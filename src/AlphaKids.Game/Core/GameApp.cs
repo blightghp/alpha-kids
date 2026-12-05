@@ -1,0 +1,170 @@
+using System.Numerics;
+using AlphaKids.Application;
+using AlphaKids.Application.Abstractions;
+using AlphaKids.Application.Services;
+using AlphaKids.Game.Audio;
+using AlphaKids.Game.Debug;
+using AlphaKids.Game.Rendering;
+using AlphaKids.Infrastructure.Persistence;
+using AlphaKids.Infrastructure.Reports;
+using AlphaKids.Infrastructure.Speech;
+using Raylib_cs;
+
+namespace AlphaKids.Game.Core;
+
+/// <summary>Window, main loop and composition root of the game.</summary>
+public sealed class GameApp(LaunchOptions options)
+{
+    private RenderTexture2D _target;
+
+    public void Run()
+    {
+        var flags = ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint;
+        if (options.Hidden) flags |= ConfigFlags.HiddenWindow;
+        Raylib.SetConfigFlags(flags);
+        Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
+        Raylib.InitWindow(1280, 720, "Alpha Kids — Aprender a ler brincando");
+        Raylib.SetWindowMinSize(960, 540);
+        Raylib.SetExitKey(KeyboardKey.Null); // children must not quit by accident
+        Raylib.SetTargetFPS(60);
+        Raylib.InitAudioDevice();
+
+        _target = Raylib.LoadRenderTexture(
+            (int)(VirtualScreen.Width * VirtualScreen.RenderScale),
+            (int)(VirtualScreen.Height * VirtualScreen.RenderScale));
+        Raylib.SetTextureFilter(_target.Texture, TextureFilter.Bilinear);
+
+        Fonts.Load();
+        foreach (var (pos, frame) in options.Clicks) Input.Simulate(pos, frame);
+
+        var services = CreateServices();
+        services.SelectProfile(null);
+        services.Scenes.Go(CreateInitialScene(services));
+
+        var screenshotIndex = 0;
+        while (!Raylib.WindowShouldClose())
+        {
+            var dt = options.IsScreenshotMode ? 1f / 60f : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
+
+            var letterbox = ComputeLetterbox(out var windowToVirtual);
+            Input.Update(letterbox, windowToVirtual);
+            services.Sfx.Update();
+            services.Scenes.Update(dt);
+
+            Raylib.BeginTextureMode(_target);
+            Raylib.ClearBackground(Theme.Background);
+            Raylib.BeginMode2D(VirtualScreen.Camera2D);
+            services.Scenes.Draw();
+            Raylib.EndMode2D();
+            Raylib.EndTextureMode();
+
+            Raylib.BeginDrawing();
+            Raylib.ClearBackground(new Color(20, 18, 32, 255));
+            var src = new Rectangle(0, 0, _target.Texture.Width, -_target.Texture.Height);
+            Raylib.DrawTexturePro(_target.Texture, src, letterbox, Vector2.Zero, 0, Color.White);
+            Raylib.EndDrawing();
+
+            if (options.IsScreenshotMode && Input.Frame >= options.ScreenshotFrames[screenshotIndex])
+            {
+                SaveScreenshot(options.ScreenshotFrames.Count == 1
+                    ? options.ScreenshotPath!
+                    : InsertSuffix(options.ScreenshotPath!, $"_{options.ScreenshotFrames[screenshotIndex]}"));
+                screenshotIndex++;
+                if (screenshotIndex >= options.ScreenshotFrames.Count) break;
+            }
+        }
+
+        services.Scenes.Shutdown();
+        services.Sfx.Dispose();
+        services.Speech.Dispose();
+        Fonts.Unload();
+        Raylib.UnloadRenderTexture(_target);
+        Raylib.CloseAudioDevice();
+        Raylib.CloseWindow();
+    }
+
+    private GameServices CreateServices()
+    {
+        var random = options.Seed is { } seed ? new Random(seed) : new Random();
+        var quiet = options.Hidden || options.IsScreenshotMode;
+        ISpeechService speech = quiet || !OperatingSystem.IsWindows()
+            ? new SilentSpeechService()
+            : new WindowsSpeechService();
+
+        AppServices? app = null;
+        var usingDev = options.DevServices;
+        if (!usingDev)
+        {
+            try
+            {
+                app = ApplicationFactory.Create(
+                    new JsonProfileRepository(),
+                    new HtmlReportExporter(),
+                    new SystemClock(),
+                    new SystemRandomSource(options.Seed));
+                app.Profiles.ListProfiles(); // smoke check of persistence
+            }
+            catch (NotImplementedException)
+            {
+                usingDev = true; // a squad branch without the real implementation yet
+            }
+        }
+
+        if (usingDev || app is null)
+        {
+            app = DevAppServices.Create(random);
+            usingDev = true;
+        }
+
+        return new GameServices
+        {
+            App = app,
+            Speech = speech,
+            Sfx = SoundEffects.Create(),
+            Scenes = new SceneManager(),
+            Options = options,
+            Random = random,
+            UsingDevServices = usingDev,
+        };
+    }
+
+    private IScene CreateInitialScene(GameServices services)
+    {
+        if (options.MiniGame is { } type)
+            return new MiniGameHarnessScene(services, type, options.Difficulty);
+
+        if (options.SceneName is { } name)
+        {
+            if (name.Equals("gallery", StringComparison.OrdinalIgnoreCase))
+                return new Art.GalleryScene(services);
+            var scene = Scenes.DevSceneLauncher.TryCreate(name, services);
+            if (scene is not null) return scene;
+        }
+
+        return new Scenes.SplashScene(services);
+    }
+
+    private static Rectangle ComputeLetterbox(out float windowToVirtual)
+    {
+        float w = Raylib.GetScreenWidth();
+        float h = Raylib.GetScreenHeight();
+        var scale = MathF.Min(w / VirtualScreen.Width, h / VirtualScreen.Height);
+        var dw = VirtualScreen.Width * scale;
+        var dh = VirtualScreen.Height * scale;
+        windowToVirtual = 1f / scale;
+        return new Rectangle((w - dw) / 2f, (h - dh) / 2f, dw, dh);
+    }
+
+    private void SaveScreenshot(string path)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var image = Raylib.LoadImageFromTexture(_target.Texture);
+        Raylib.ImageFlipVertical(ref image);
+        Raylib.ExportImage(image, path);
+        Raylib.UnloadImage(image);
+    }
+
+    private static string InsertSuffix(string path, string suffix) =>
+        Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + suffix + Path.GetExtension(path));
+}

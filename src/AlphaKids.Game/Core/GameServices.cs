@@ -1,0 +1,50 @@
+using AlphaKids.Application.Abstractions;
+using AlphaKids.Application.Services;
+using AlphaKids.Domain.Progress;
+using AlphaKids.Game.Audio;
+using AlphaKids.Game.Rendering;
+
+namespace AlphaKids.Game.Core;
+
+/// <summary>
+/// Service container handed to every scene. Created once by <see cref="GameApp"/>.
+/// </summary>
+public sealed class GameServices
+{
+    public required AppServices App { get; init; }
+    public required ISpeechService Speech { get; init; }
+    public required ISoundEffects Sfx { get; init; }
+    public required SceneManager Scenes { get; init; }
+    public required LaunchOptions Options { get; init; }
+    public required Random Random { get; init; }
+
+    /// <summary>True when running on in-memory demo services (nothing is persisted).</summary>
+    public bool UsingDevServices { get; init; }
+
+    /// <summary>The child currently playing (null on the profile selection screen).</summary>
+    public ChildProfile? CurrentProfile { get; private set; }
+
+    /// <summary>Selects the active child and applies their accessibility settings globally.</summary>
+    public void SelectProfile(ChildProfile? profile)
+    {
+        CurrentProfile = profile;
+        ApplySettings(profile?.Settings ?? new ProfileSettings());
+    }
+
+    /// <summary>Applies letter case, speech speed and volumes. Call again after editing settings.</summary>
+    public void ApplySettings(ProfileSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Text.Case = settings.LetterCase;
+        Text.AlwaysColorSyllables = settings.AlwaysShowSyllableColors;
+        Speech.Speed = settings.SpeechSpeed;
+        Sfx.EffectsVolume = settings.EffectsVolume;
+        Sfx.MusicVolume = settings.MusicVolume;
+    }
+
+    /// <summary>Persists the current profile (if any).</summary>
+    public void SaveProfile()
+    {
+        if (CurrentProfile is not null) App.Profiles.Save(CurrentProfile);
+    }
+}

@@ -1,0 +1,429 @@
+using System.Numerics;
+using System.Reflection;
+using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Worlds;
+using AlphaKids.Game.Animation;
+using AlphaKids.Game.Art;
+using AlphaKids.Game.Audio;
+using AlphaKids.Game.Core;
+using AlphaKids.Game.Rendering;
+using AlphaKids.Game.UI;
+using Raylib_cs;
+
+namespace AlphaKids.Game.MiniGames;
+
+/// <summary>Declares which <see cref="ExerciseType"/>(s) a minigame handles. Discovered automatically by reflection.</summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+public sealed class MiniGameAttribute(ExerciseType type) : Attribute
+{
+    public ExerciseType Type { get; } = type;
+}
+
+/// <summary>Context handed to a minigame when an exercise starts.</summary>
+public sealed record MiniGameContext(
+    GameServices Services,
+    WorldTheme WorldTheme,
+    bool IsPlacement = false);
+
+/// <summary>Contract for every minigame.</summary>
+public interface IMiniGame
+{
+    bool IsFinished { get; }
+    ExerciseResult? Result { get; }
+
+    void Start(Exercise exercise, MiniGameContext context);
+    void Update(float dt);
+    void Draw();
+}
+
+/// <summary>
+/// Shared base class for minigames implementing the dyslexia-friendly scaffolding policy (docs/PEDAGOGY.md §5):
+/// 1st error fades wrong option &amp; replays audio; 2nd error activates glowing hint &amp; syllable colours;
+/// 3rd error gently reveals the answer so the child always finishes with encouragement.
+/// </summary>
+public abstract class MiniGameBase : IMiniGame
+{
+    private static readonly string[] PraiseLines =
+    [
+        "Muito bem!",
+        "Isso aí!",
+        "Você conseguiu!",
+        "Que leitura linda!",
+        "Mandou muito bem!",
+        "Parabéns, campeão!",
+    ];
+
+    private static readonly string[] TryAgainLines =
+    [
+        "Quase! Vamos tentar de novo?",
+        "Boa tentativa! Ouça com atenção.",
+        "Tudo bem errar, vamos tentar outra vez!",
+    ];
+
+    protected Exercise Exercise { get; private set; } = null!;
+    protected MiniGameContext Context { get; private set; } = null!;
+    protected GameServices Services => Context.Services;
+    protected Timeline Timeline { get; } = new();
+    protected ParticleSystem Particles { get; } = new();
+
+    protected float Time { get; private set; }
+    protected int Errors { get; private set; }
+    protected bool HintActive { get; private set; }
+    protected bool HintUsed { get; private set; }
+    protected bool RevealedAnswer { get; private set; }
+    protected bool IsCompleting { get; private set; }
+    protected HashSet<string> EliminatedOptionIds { get; } = [];
+    protected List<string> WrongResponses { get; } = [];
+
+    protected MascotMood MascotMood { get; set; } = MascotMood.Idle;
+    protected string? FeedbackBanner { get; set; }
+    protected Color FeedbackColor { get; set; } = Theme.Primary;
+
+    private float _elapsedPlaySeconds;
+
+    public bool IsFinished { get; private set; }
+    public ExerciseResult? Result { get; private set; }
+
+    /// <summary>True when syllables should be colour-coded (exercise setting, hint active, or educator setting).</summary>
+    protected bool ShowSyllableColors =>
+        Exercise.ShowSyllableColors || HintActive || Text.AlwaysColorSyllables;
+
+    /// <summary>When true, the speaker button speaks Instruction + PromptSpeech. Set false for reading-only exercises until hint.</summary>
+    protected virtual bool AutoSpeakPrompt => Exercise.Type is not (ExerciseType.WordRead or ExerciseType.SentenceRead);
+
+    public void Start(Exercise exercise, MiniGameContext context)
+    {
+        Exercise = exercise;
+        Context = context;
+        Time = 0f;
+        _elapsedPlaySeconds = 0f;
+        Errors = 0;
+        HintActive = false;
+        HintUsed = false;
+        RevealedAnswer = false;
+        IsCompleting = false;
+        IsFinished = false;
+        Result = null;
+        EliminatedOptionIds.Clear();
+        WrongResponses.Clear();
+        Timeline.Clear();
+        Particles.Clear();
+        MascotMood = MascotMood.Talking;
+        FeedbackBanner = null;
+
+        OnStart();
+        SpeakInitial();
+    }
+
+    public void Update(float dt)
+    {
+        Time += dt;
+        if (!IsCompleting) _elapsedPlaySeconds += dt;
+        Timeline.Update(dt);
+        Particles.Update(dt);
+
+        if (!IsCompleting && MascotMood == MascotMood.Talking && !Services.Speech.IsSpeaking)
+            MascotMood = MascotMood.Idle;
+
+        OnUpdate(dt);
+    }
+
+    public void Draw()
+    {
+        DrawBackground();
+        OnDraw();
+        DrawMascotAndBanner();
+        Particles.Draw();
+    }
+
+    protected virtual void OnStart()
+    {
+    }
+
+    protected abstract void OnUpdate(float dt);
+
+    protected abstract void OnDraw();
+
+    protected virtual void DrawBackground()
+    {
+        WorldBackgrounds.Draw(Context.WorldTheme, Time);
+    }
+
+    /// <summary>Speaks the exercise instruction and cue at the start of the exercise.</summary>
+    protected virtual void SpeakInitial()
+    {
+        if (AutoSpeakPrompt && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+        {
+            Services.Speech.Speak($"{Exercise.Instruction} {Exercise.PromptSpeech}", interrupt: true);
+        }
+        else if (Exercise.Type == ExerciseType.SentenceRead && !string.IsNullOrWhiteSpace(Exercise.Question))
+        {
+            Services.Speech.Speak($"{Exercise.Instruction} {Exercise.Question}", interrupt: true);
+        }
+        else
+        {
+            Services.Speech.Speak(Exercise.Instruction, interrupt: true);
+        }
+    }
+
+    /// <summary>Replays the audio cue when the child clicks the speaker button.</summary>
+    protected virtual void ReplayAudio()
+    {
+        Services.Sfx.Play(SfxId.Click);
+        MascotMood = MascotMood.Talking;
+        if (AutoSpeakPrompt && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+            Services.Speech.Speak(Exercise.PromptSpeech, interrupt: true);
+        else if (HintActive && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+            Services.Speech.Speak(Exercise.PromptSpeech, interrupt: true);
+        else if (Exercise.Type == ExerciseType.SentenceRead && !string.IsNullOrWhiteSpace(Exercise.Question))
+            Services.Speech.Speak(Exercise.Question, interrupt: true);
+        else
+            Services.Speech.Speak(Exercise.Instruction, interrupt: true);
+    }
+
+    /// <summary>Draws the top instruction banner + replay speaker button + optional hint button.</summary>
+    protected void DrawInstructionBar(string? customText = null, bool showHintButton = true)
+    {
+        var bar = new Rectangle(110, 86, 1060, 74);
+        Shapes.DrawCard(bar, Theme.Panel.WithAlpha(0.95f), Theme.Primary.WithAlpha(0.45f), 0.35f, 2.5f);
+
+        // Speaker replay button (left inside bar)
+        if (Widgets.SpeakerButton(new Vector2(154, 123), 30, Services.Speech.IsSpeaking, Time))
+            ReplayAudio();
+
+        var text = customText ?? Exercise.Instruction;
+        var textRect = new Rectangle(196, 86, showHintButton ? 850 : 960, 74);
+        Text.DrawInRect(text, textRect, 24f, Theme.Text, bold: true);
+
+        if (showHintButton && !IsCompleting)
+        {
+            var hintRect = new Rectangle(1062, 99, 94, 48);
+            if (Widgets.Button(hintRect, "Dica", HintActive ? Theme.Yellow : Theme.Orange, fontSize: 20))
+                ActivateHint();
+        }
+    }
+
+    /// <summary>Activates the visual/audio hint (counts as HintUsed).</summary>
+    protected virtual void ActivateHint()
+    {
+        if (IsCompleting) return;
+        HintActive = true;
+        HintUsed = true;
+        Services.Sfx.Play(SfxId.Sparkle);
+        MascotMood = MascotMood.Encouraging;
+        FeedbackBanner = "Olha a dica brilhando!";
+        FeedbackColor = Theme.Orange;
+
+        if (!string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+            Services.Speech.Speak(Exercise.PromptSpeech, interrupt: true);
+    }
+
+    /// <summary>
+    /// Handles a wrong answer following PEDAGOGY §5 scaffolding:
+    /// 1st error = gentle retry + fade wrong option; 2nd = hint; 3rd = gentle reveal &amp; finish.
+    /// Returns true if the 3rd error triggered reveal (so the minigame should stop accepting input).
+    /// </summary>
+    protected bool RecordWrong(string responseText, string? optionIdToFade = null, string? revealSpeech = null)
+    {
+        if (IsCompleting) return true;
+
+        Errors++;
+        if (!string.IsNullOrWhiteSpace(responseText))
+            WrongResponses.Add(responseText);
+        if (!string.IsNullOrWhiteSpace(optionIdToFade))
+            EliminatedOptionIds.Add(optionIdToFade);
+
+        Services.Sfx.Play(SfxId.TryAgain);
+        MascotMood = MascotMood.Encouraging;
+
+        if (Errors == 1)
+        {
+            var msg = TryAgainLines[Services.Random.Next(TryAgainLines.Length)];
+            FeedbackBanner = msg;
+            FeedbackColor = Theme.Orange;
+            if (AutoSpeakPrompt && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+                Services.Speech.Speak($"{msg} {Exercise.PromptSpeech}", interrupt: true);
+            else
+                Services.Speech.Speak(msg, interrupt: true);
+            return false;
+        }
+
+        if (Errors == 2)
+        {
+            HintActive = true;
+            HintUsed = true;
+            FeedbackBanner = "Olha a dica! Vamos tentar juntos!";
+            FeedbackColor = Theme.Orange;
+            Services.Sfx.Play(SfxId.Sparkle);
+            if (!string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+                Services.Speech.Speak($"Olha a dica! {Exercise.PromptSpeech}", interrupt: true);
+            else
+                Services.Speech.Speak("Olha a dica! Você consegue!", interrupt: true);
+            return false;
+        }
+
+        // 3rd error: gentle reveal so child always ends positively
+        RevealedAnswer = true;
+        HintActive = true;
+        IsCompleting = true;
+        FeedbackBanner = $"A resposta é: {Text.FormatReading(Exercise.Focus)}! Vamos juntos!";
+        FeedbackColor = Theme.Primary;
+        var speech = revealSpeech ?? $"Olha só, a resposta é {Exercise.PromptSpeech ?? Exercise.Focus}. Muito bem por tentar!";
+        Services.Speech.Speak(speech, interrupt: true);
+        OnRevealAnswer();
+        Timeline.After(1.9f, FinishNow);
+        return true;
+    }
+
+    /// <summary>Called on 3rd error so a minigame can highlight/animate the revealed answer.</summary>
+    protected virtual void OnRevealAnswer()
+    {
+    }
+
+    /// <summary>Celebrates a correct answer and finishes the exercise after a short celebration.</summary>
+    protected void RecordCorrect(Vector2 celebrationOrigin, string? customPraise = null)
+    {
+        if (IsCompleting) return;
+        IsCompleting = true;
+        Services.Sfx.Play(SfxId.Correct);
+        Particles.BurstCelebration(celebrationOrigin, 40);
+        MascotMood = MascotMood.Celebrating;
+
+        var praise = customPraise ?? PraiseLines[Services.Random.Next(PraiseLines.Length)];
+        FeedbackBanner = praise;
+        FeedbackColor = Theme.Green;
+        Services.Speech.Speak(praise, interrupt: true);
+
+        Timeline.After(1.35f, FinishNow);
+    }
+
+    private void FinishNow()
+    {
+        Result = new ExerciseResult(
+            Exercise,
+            Errors,
+            RevealedAnswer,
+            HintUsed,
+            WrongResponses.AsReadOnly(),
+            TimeSpan.FromSeconds(Math.Max(0.2, _elapsedPlaySeconds)));
+        IsFinished = true;
+    }
+
+    private void DrawMascotAndBanner()
+    {
+        // Lalá sits warmly in the bottom-left corner
+        MascotRenderer.Draw(new Vector2(88, 632), 0.78f, MascotMood, Time);
+
+        if (!string.IsNullOrEmpty(FeedbackBanner))
+        {
+            var bubble = new Rectangle(162, 622, 620, 68);
+            Shapes.DrawSpeechBubble(bubble, new Vector2(142, 650), Theme.Panel, FeedbackColor);
+            Text.DrawInRect(FeedbackBanner, bubble, 24f, FeedbackColor.Darken(0.15f), bold: true);
+        }
+    }
+}
+
+/// <summary>Discovers all <see cref="IMiniGame"/> implementations via <see cref="MiniGameAttribute"/>.</summary>
+public static class MiniGameRegistry
+{
+    private static readonly Lazy<Dictionary<ExerciseType, Type>> Map = new(Discover);
+
+    public static IMiniGame Create(ExerciseType type)
+    {
+        if (Map.Value.TryGetValue(type, out var impl) && Activator.CreateInstance(impl) is IMiniGame game)
+            return game;
+        return new PlaceholderMiniGame();
+    }
+
+    public static bool HasRealImplementation(ExerciseType type) => Map.Value.ContainsKey(type);
+
+    private static Dictionary<ExerciseType, Type> Discover()
+    {
+        var dict = new Dictionary<ExerciseType, Type>();
+        var asm = typeof(MiniGameRegistry).Assembly;
+        foreach (var t in asm.GetTypes())
+        {
+            if (t.IsAbstract || !typeof(IMiniGame).IsAssignableFrom(t)) continue;
+            foreach (var attr in t.GetCustomAttributes<MiniGameAttribute>())
+                dict[attr.Type] = t;
+        }
+
+        return dict;
+    }
+}
+
+/// <summary>Fallback playable minigame used only if a specific ExerciseType has not been implemented yet.</summary>
+internal sealed class PlaceholderMiniGame : MiniGameBase
+{
+    private readonly List<Rectangle> _rects = [];
+
+    protected override void OnStart()
+    {
+        _rects.Clear();
+        var count = Math.Max(1, Exercise.Options.Count);
+        var cols = Math.Min(count, 4);
+        var w = 220f;
+        var h = 110f;
+        var gap = 24f;
+        var totalW = (cols * w) + ((cols - 1) * gap);
+        var startX = (VirtualScreen.Width - totalW) / 2f;
+        for (var i = 0; i < count; i++)
+        {
+            var col = i % cols;
+            var row = i / cols;
+            _rects.Add(new Rectangle(startX + (col * (w + gap)), 340 + (row * (h + gap)), w, h));
+        }
+    }
+
+    protected override void OnUpdate(float dt)
+    {
+        if (IsCompleting) return;
+        if (Exercise.Options.Count == 0)
+        {
+            if (Input.ClickedIn(new Rectangle(490, 420, 300, 96)))
+                RecordCorrect(new Vector2(640, 468));
+            return;
+        }
+
+        for (var i = 0; i < Exercise.Options.Count; i++)
+        {
+            var opt = Exercise.Options[i];
+            if (EliminatedOptionIds.Contains(opt.Id)) continue;
+            if (Input.ClickedIn(_rects[i]))
+            {
+                if (opt.IsCorrect)
+                    RecordCorrect(new Vector2(_rects[i].X + (_rects[i].Width / 2f), _rects[i].Y + (_rects[i].Height / 2f)));
+                else
+                    RecordWrong(opt.Text, opt.Id);
+            }
+        }
+    }
+
+    protected override void OnDraw()
+    {
+        DrawInstructionBar();
+
+        if (!string.IsNullOrEmpty(Exercise.PromptText))
+        {
+            if (Exercise.PromptSyllables.Count > 0)
+                Text.DrawSyllablesCentered(Exercise.PromptSyllables, new Vector2(640, 240), 64, ShowSyllableColors, Theme.Text);
+            else
+                Text.DrawCentered(Text.FormatReading(Exercise.PromptText), 640, 240, 56, Theme.Text, bold: true);
+        }
+
+        if (Exercise.Options.Count == 0)
+        {
+            Widgets.Button(new Rectangle(490, 420, 300, 96), $"Concluir ({Exercise.Focus})", Theme.Green, fontSize: 28);
+            return;
+        }
+
+        for (var i = 0; i < Exercise.Options.Count; i++)
+        {
+            var opt = Exercise.Options[i];
+            if (EliminatedOptionIds.Contains(opt.Id)) continue;
+            var highlight = HintActive && opt.IsCorrect;
+            var col = highlight ? Theme.Yellow : Theme.Playful[i % Theme.Playful.Length];
+            Widgets.Button(_rects[i], Text.FormatReading(opt.Text), col, fontSize: 36);
+        }
+    }
+}

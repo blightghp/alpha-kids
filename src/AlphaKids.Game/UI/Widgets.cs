@@ -1,0 +1,207 @@
+using System.Numerics;
+using AlphaKids.Game.Core;
+using AlphaKids.Game.Rendering;
+using Raylib_cs;
+
+namespace AlphaKids.Game.UI;
+
+/// <summary>
+/// Immediate-mode, child-friendly UI widgets. Designed for dyslexia accessibility:
+/// large targets, clear contrast, tactile hover/press bounce, never cluttered.
+/// </summary>
+public static class Widgets
+{
+    /// <summary>Draws a rounded button and returns true when clicked this frame.</summary>
+    public static bool Button(
+        Rectangle rect,
+        string label,
+        Color color,
+        Color? textColor = null,
+        float fontSize = 28f,
+        bool enabled = true,
+        bool bold = true)
+    {
+        var hover = enabled && Input.IsHover(rect);
+        var pressed = hover && Input.Down;
+        var drawRect = rect;
+        if (pressed)
+        {
+            drawRect.Y += 3f;
+        }
+        else if (hover)
+        {
+            drawRect.X -= 3f;
+            drawRect.Y -= 3f;
+            drawRect.Width += 6f;
+            drawRect.Height += 6f;
+        }
+
+        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.10f) : color;
+        var border = fill.Darken(0.22f);
+        var shadowOffset = pressed ? 2f : 6f;
+
+        Raylib.DrawRectangleRounded(
+            new Rectangle(drawRect.X, drawRect.Y + shadowOffset, drawRect.Width, drawRect.Height),
+            0.28f, 12, Theme.Shadow);
+        Raylib.DrawRectangleRounded(drawRect, 0.28f, 12, fill);
+        Raylib.DrawRectangleRoundedLinesEx(drawRect, 0.28f, 12, 3f, border);
+
+        // Subtle top highlight
+        if (enabled)
+        {
+            Raylib.DrawRectangleRounded(
+                new Rectangle(drawRect.X + 8, drawRect.Y + 4, drawRect.Width - 16, MathF.Min(12, drawRect.Height * 0.22f)),
+                0.5f, 8, Color.White.WithAlpha(0.22f));
+        }
+
+        var tc = textColor ?? (IsLight(fill) ? Theme.Text : Color.White);
+        Text.DrawInRect(label, drawRect, fontSize, enabled ? tc : Theme.TextSoft, bold);
+
+        return enabled && Input.ClickedIn(rect);
+    }
+
+    /// <summary>Draws a circular button (speaker, back, settings, etc.). Returns true when clicked.</summary>
+    public static bool CircleButton(
+        Vector2 center,
+        float radius,
+        Color color,
+        Action<Vector2, float> drawIcon,
+        bool enabled = true,
+        bool pulsing = false,
+        float time = 0f)
+    {
+        var hover = enabled && Input.IsHoverCircle(center, radius);
+        var r = radius * (hover ? 1.07f : 1f);
+        if (pulsing) r *= 1f + (0.05f * MathF.Sin(time * 5f));
+
+        Raylib.DrawCircleV(center + new Vector2(0, 5), r, Theme.Shadow);
+        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.12f) : color;
+        Raylib.DrawCircleV(center, r, fill);
+        Raylib.DrawCircleLinesV(center, r, fill.Darken(0.25f));
+
+        drawIcon(center, r * 1.15f);
+        return enabled && Input.ClickedInCircle(center, radius);
+    }
+
+    /// <summary>The mandatory replay-audio button on every voiced screen (ACCESSIBILITY #1).</summary>
+    public static bool SpeakerButton(Vector2 center, float radius, bool speaking, float time, Color? color = null)
+    {
+        var c = color ?? Theme.Primary;
+        return CircleButton(
+            center,
+            radius,
+            c,
+            (pos, sz) => Shapes.DrawSpeakerIcon(pos, sz, Color.White, speaking, time),
+            enabled: true,
+            pulsing: speaking,
+            time: time);
+    }
+
+    /// <summary>Standard top-left back button.</summary>
+    public static bool BackButton(Vector2? center = null)
+    {
+        var pos = center ?? new Vector2(56, 54);
+        return CircleButton(pos, 34, Theme.Panel, (p, sz) => Shapes.DrawBackArrow(p, sz, Theme.Text));
+    }
+
+    /// <summary>Draws a friendly horizontal progress bar with optional star/fraction text.</summary>
+    public static void ProgressBar(Rectangle rect, float progress, Color fill, string? label = null)
+    {
+        progress = Math.Clamp(progress, 0f, 1f);
+        Raylib.DrawRectangleRounded(rect, 0.5f, 12, Theme.Panel);
+        Raylib.DrawRectangleRoundedLinesEx(rect, 0.5f, 12, 2.5f, Theme.Gray.Darken(0.1f));
+
+        if (progress > 0.01f)
+        {
+            var innerW = MathF.Max(rect.Height * 0.8f, (rect.Width - 6) * progress);
+            innerW = MathF.Min(innerW, rect.Width - 6);
+            var bar = new Rectangle(rect.X + 3, rect.Y + 3, innerW, rect.Height - 6);
+            Raylib.DrawRectangleRounded(bar, 0.5f, 12, fill);
+            Raylib.DrawRectangleRounded(
+                new Rectangle(bar.X + 6, bar.Y + 3, MathF.Max(0, bar.Width - 12), bar.Height * 0.3f),
+                0.5f, 8, Color.White.WithAlpha(0.25f));
+        }
+
+        if (!string.IsNullOrEmpty(label))
+            Text.DrawInRect(label, rect, MathF.Min(22f, rect.Height * 0.65f), Theme.Text, bold: true);
+    }
+
+    /// <summary>Draws an on/off toggle switch and returns true when toggled.</summary>
+    public static bool Toggle(Rectangle rect, bool value)
+    {
+        var fill = value ? Theme.Green : Theme.Gray;
+        Raylib.DrawRectangleRounded(rect, 0.9f, 12, fill);
+        Raylib.DrawRectangleRoundedLinesEx(rect, 0.9f, 12, 2f, fill.Darken(0.2f));
+        var r = (rect.Height * 0.5f) - 4f;
+        var knobX = value ? rect.X + rect.Width - r - 5f : rect.X + r + 5f;
+        Raylib.DrawCircleV(new Vector2(knobX, rect.Y + (rect.Height * 0.5f)), r, Color.White);
+        return Input.ClickedIn(rect);
+    }
+
+    /// <summary>Draws a horizontal slider (0..1) and returns the updated value.</summary>
+    public static float Slider(Rectangle rect, float value, Color color)
+    {
+        value = Math.Clamp(value, 0f, 1f);
+        var cy = rect.Y + (rect.Height / 2f);
+        var track = new Rectangle(rect.X, cy - 6f, rect.Width, 12f);
+        Raylib.DrawRectangleRounded(track, 0.5f, 8, Theme.Gray.Lighten(0.3f));
+        if (value > 0.01f)
+            Raylib.DrawRectangleRounded(new Rectangle(track.X, track.Y, track.Width * value, track.Height), 0.5f, 8, color);
+
+        var knobX = rect.X + (rect.Width * value);
+        var knobCenter = new Vector2(knobX, cy);
+        var hit = new Rectangle(rect.X - 16, rect.Y - 8, rect.Width + 32, rect.Height + 16);
+        if (Input.Down && Input.IsHover(hit))
+            value = Math.Clamp((Input.Mouse.X - rect.X) / rect.Width, 0f, 1f);
+
+        Raylib.DrawCircleV(knobCenter + new Vector2(0, 3), 16f, Theme.Shadow);
+        Raylib.DrawCircleV(knobCenter, 16f, Color.White);
+        Raylib.DrawCircleLinesV(knobCenter, 16f, color);
+        return value;
+    }
+
+    /// <summary>
+    /// Simple single-line text input (supports Portuguese characters via Raylib GetCharPressed + Backspace).
+    /// Returns the updated string.
+    /// </summary>
+    public static string TextInput(Rectangle rect, string value, string placeholder, int maxLength = 18, float time = 0f, bool active = true)
+    {
+        Shapes.DrawCard(rect, Color.White, active ? Theme.Primary : Theme.Gray, 0.22f, active ? 3.5f : 2f, shadow: true);
+
+        if (active)
+        {
+            var ch = Raylib.GetCharPressed();
+            while (ch > 0)
+            {
+                if (value.Length < maxLength && (char.IsLetter((char)ch) || ch == ' '))
+                    value += (char)ch;
+                ch = Raylib.GetCharPressed();
+            }
+
+            if (Raylib.IsKeyPressed(KeyboardKey.Backspace) && value.Length > 0)
+                value = value[..^1];
+        }
+
+        var display = string.IsNullOrEmpty(value) ? placeholder : value;
+        var col = string.IsNullOrEmpty(value) ? Theme.TextSoft : Theme.Text;
+        var textPos = new Vector2(rect.X + 20, rect.Y + ((rect.Height - 32) / 2f));
+        Text.Draw(display, textPos, 32f, col, bold: !string.IsNullOrEmpty(value));
+
+        if (active && MathF.Sin(time * 6f) > 0)
+        {
+            var w = string.IsNullOrEmpty(value) ? 0f : Text.Measure(value, 32f, bold: true).X;
+            var cx = textPos.X + w + 4f;
+            Raylib.DrawLineEx(new Vector2(cx, rect.Y + 14), new Vector2(cx, rect.Y + rect.Height - 14), 3f, Theme.Primary);
+        }
+
+        return value;
+    }
+
+    /// <summary>Draws a soft dimmed backdrop for modals / overlays.</summary>
+    public static void DimBackdrop(float alpha = 0.45f)
+    {
+        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, new Color(25, 22, 40, (int)(255 * alpha)));
+    }
+
+    private static bool IsLight(Color c) => ((0.299f * c.R) + (0.587f * c.G) + (0.114f * c.B)) > 175f;
+}
