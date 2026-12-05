@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Domain.Progress;
 
@@ -5,19 +9,176 @@ namespace AlphaKids.Infrastructure.Persistence;
 
 /// <summary>
 /// Stores each profile as JSON in <c>%LOCALAPPDATA%/AlphaKids/profiles/{id}.json</c>.
-/// Owner: Squad Platform (M3). Requirements: atomic writes (temp file + replace), corrupted files are
-/// skipped (and backed up as *.corrupt), schema version handled.
+/// Writes atomically via a temporary file in the same directory and quarantines corrupted
+/// files as <c>*.corrupt.{timestamp}</c> instead of crashing.
 /// </summary>
 public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfileRepository
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        IgnoreReadOnlyProperties = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     public string RootDirectory { get; } = rootDirectory
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlphaKids");
 
-    public IReadOnlyList<ChildProfile> LoadAll() => throw new NotImplementedException("Squad Platform: M3");
+    private string ProfilesDirectory => Path.Combine(RootDirectory, "profiles");
 
-    public ChildProfile? Load(Guid id) => throw new NotImplementedException("Squad Platform: M3");
+    public IReadOnlyList<ChildProfile> LoadAll()
+    {
+        if (!Directory.Exists(ProfilesDirectory))
+        {
+            return [];
+        }
 
-    public void Save(ChildProfile profile) => throw new NotImplementedException("Squad Platform: M3");
+        var profiles = new List<ChildProfile>();
+        foreach (var filePath in Directory.EnumerateFiles(ProfilesDirectory, "*.json", SearchOption.TopDirectoryOnly))
+        {
+            var profile = TryLoadFile(filePath);
+            if (profile is not null)
+            {
+                profiles.Add(profile);
+            }
+        }
 
-    public void Delete(Guid id) => throw new NotImplementedException("Squad Platform: M3");
+        return profiles
+            .OrderByDescending(p => p.LastPlayedAt ?? p.CreatedAt)
+            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public ChildProfile? Load(Guid id)
+    {
+        var path = GetProfilePath(id);
+        return File.Exists(path) ? TryLoadFile(path) : null;
+    }
+
+    public void Save(ChildProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        profile.SchemaVersion = ChildProfile.CurrentSchemaVersion;
+        NormalizeProfile(profile);
+
+        Directory.CreateDirectory(ProfilesDirectory);
+
+        var targetPath = GetProfilePath(profile.Id);
+        var tempPath = Path.Combine(ProfilesDirectory, $".{profile.Id:N}.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, profile, JsonOptions);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(tempPath, targetPath, overwrite: true);
+        }
+        catch
+        {
+            TryDeleteFile(tempPath);
+            throw;
+        }
+    }
+
+    public void Delete(Guid id)
+    {
+        var path = GetProfilePath(id);
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+
+    private string GetProfilePath(Guid id) => Path.Combine(ProfilesDirectory, $"{id:N}.json");
+
+    private static ChildProfile? TryLoadFile(string filePath)
+    {
+        ChildProfile? profile;
+        try
+        {
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            profile = JsonSerializer.Deserialize<ChildProfile>(stream, JsonOptions);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            QuarantineCorruptFile(filePath);
+            return null;
+        }
+
+        if (profile is null)
+        {
+            QuarantineCorruptFile(filePath);
+            return null;
+        }
+
+        NormalizeProfile(profile);
+        return profile;
+    }
+
+    private static void NormalizeProfile(ChildProfile profile)
+    {
+        if (profile.SchemaVersion <= 0)
+        {
+            profile.SchemaVersion = ChildProfile.CurrentSchemaVersion;
+        }
+
+        profile.Name ??= "";
+        profile.AvatarKey ??= "avatar_arara";
+        profile.Skills ??= [];
+        profile.ReviewCards ??= [];
+        profile.RecentAnswers ??= [];
+        profile.History ??= [];
+        profile.Stickers ??= [];
+        profile.UnlockedWorlds ??= [1];
+        profile.Settings ??= new ProfileSettings();
+    }
+
+    private static void QuarantineCorruptFile(string filePath)
+    {
+        try
+        {
+            if (!File.Exists(filePath))
+            {
+                return;
+            }
+
+            var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+            var corruptPath = $"{filePath}.corrupt.{timestamp}";
+            var counter = 0;
+
+            while (File.Exists(corruptPath))
+            {
+                counter++;
+                corruptPath = $"{filePath}.corrupt.{timestamp}.{counter}";
+            }
+
+            File.Move(filePath, corruptPath);
+        }
+        catch
+        {
+            // Best-effort quarantine: corrupted file handling must never crash the application.
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup of temp file.
+        }
+    }
 }

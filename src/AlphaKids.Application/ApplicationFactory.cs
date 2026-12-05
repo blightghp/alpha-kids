@@ -16,6 +16,15 @@ public static class ApplicationFactory
         IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(repository);
-        throw new NotImplementedException("Squad Brain: implement in M2.");
+        ArgumentNullException.ThrowIfNull(exporter);
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(random);
+
+        var profiles = new ProfileService(repository, clock);
+        var placement = new PlacementService(repository, clock, random);
+        var learning = new LearningSessionService(repository, clock, random);
+        var reports = new EducatorReportService(exporter, clock);
+
+        return new AppServices(profiles, placement, learning, reports);
     }
 }

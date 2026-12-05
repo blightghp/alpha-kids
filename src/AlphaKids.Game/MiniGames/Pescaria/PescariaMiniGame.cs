@@ -1,0 +1,578 @@
+using System.Numerics;
+using AlphaKids.Domain.Exercises;
+using AlphaKids.Game.Animation;
+using AlphaKids.Game.Audio;
+using AlphaKids.Game.Core;
+using AlphaKids.Game.Rendering;
+using Raylib_cs;
+
+namespace AlphaKids.Game.MiniGames.Pescaria;
+
+/// <summary>
+/// Minigame 7 — Pescaria Junina (<see cref="ExerciseType.WordListen"/>).
+/// Classic Brazilian Festa Junina fishing booth where colourful fish carry written words
+/// (including voiceless/voiced minimal pairs) in separate non-overlapping swim lanes.
+/// </summary>
+[MiniGame(ExerciseType.WordListen)]
+public sealed class PescariaMiniGame : MiniGameBase
+{
+    private static readonly Rectangle PondRect = new(176, 214, 1036, 380);
+    private static readonly Vector2 PoleBase = new(694, 174);
+
+    private static readonly Color[] FishPalette =
+    [
+        Theme.Hex(0xFF6B8B), // coral pink
+        Theme.Hex(0xFF9642), // festive tangerine
+        Theme.Hex(0x28B5A8), // lagoon teal
+        Theme.Hex(0x8C6CEF), // bright lilac
+        Theme.Hex(0x4AC06A), // tropical emerald
+    ];
+
+    private static readonly Color[] PennantPalette =
+    [
+        Theme.Red,
+        Theme.Yellow,
+        Theme.Primary,
+        Theme.Green,
+        Theme.Pink,
+        Theme.Orange,
+    ];
+
+    private readonly List<SwimFish> _fishes = [];
+
+    private Vector2 _rodTip = new(690, 198);
+    private Vector2 _hookPos = new(690, 290);
+    private Vector2 _dipTarget;
+    private float _dipTimer;
+    private int _hookedIndex = -1;
+    private float _hintBubbleCooldown;
+
+    protected override void OnStart()
+    {
+        _fishes.Clear();
+        _hookedIndex = -1;
+        _dipTimer = 0f;
+        _hintBubbleCooldown = 0f;
+        _rodTip = new Vector2(690, 198);
+        _hookPos = new Vector2(690, 290);
+
+        var count = Exercise.Options.Count;
+        if (count == 0)
+            return;
+
+        // Assign each fish its own vertical lane so fish NEVER overlap each other
+        var fishH = count >= 5 ? 74f : 94f;
+        var fishW = count >= 5 ? 214f : 224f;
+        var padTop = fishH * 0.54f;
+        var padBottom = fishH * 0.54f;
+        var usableH = MathF.Max(10f, PondRect.Height - padTop - padBottom);
+
+        for (var i = 0; i < count; i++)
+        {
+            var laneY = count == 1
+                ? PondRect.Y + (PondRect.Height * 0.5f)
+                : PondRect.Y + padTop + (usableH * (i / (float)(count - 1)));
+
+            var dir = i % 2 == 0 ? 1f : -1f;
+            var minX = PondRect.X + (fishW * 0.62f) + 20f;
+            var maxX = PondRect.X + PondRect.Width - (fishW * 0.62f) - 20f;
+            var tStart = (i + 0.5f) / count;
+            var startX = Easing.Lerp(minX + 40f, maxX - 40f, (i % 2 == 0) ? tStart : (1f - tStart));
+            var speed = 40f + ((i * 7) % 22);
+
+            var fish = new SwimFish
+            {
+                Option = Exercise.Options[i],
+                Position = new Vector2(startX, laneY),
+                BaseLaneY = laneY,
+                Width = fishW,
+                Height = fishH,
+                Direction = dir,
+                Speed = speed,
+                Phase = i * 1.45f,
+                BodyColor = FishPalette[i % FishPalette.Length],
+                Alpha = 1f,
+                Scale = 0f,
+                HoverT = 0f,
+                WiggleTimer = 0f,
+                LiftProgress = 0f,
+            };
+
+            _fishes.Add(fish);
+
+            var captured = fish;
+            Timeline.Tween(0.42f, v => captured.Scale = v, Easing.OutBack, delaySeconds: 0.06f * i);
+        }
+    }
+
+    protected override void OnUpdate(float dt)
+    {
+        if (_dipTimer > 0f)
+            _dipTimer = MathF.Max(0f, _dipTimer - dt);
+
+        var minX = PondRect.X + 150f;
+        var maxX = PondRect.X + PondRect.Width - 150f;
+
+        // Update all fish swimming, hover slowdown, wiggle, and fade
+        for (var i = 0; i < _fishes.Count; i++)
+        {
+            var fish = _fishes[i];
+            var eliminated = EliminatedOptionIds.Contains(fish.Option.Id);
+
+            if (fish.WiggleTimer > 0f)
+                fish.WiggleTimer = MathF.Max(0f, fish.WiggleTimer - dt);
+
+            var targetAlpha = eliminated ? 0.22f : 1f;
+            fish.Alpha = Easing.Lerp(fish.Alpha, targetAlpha, Math.Clamp(dt * 6f, 0f, 1f));
+
+            if (i == _hookedIndex)
+            {
+                // Joyfully lifted up out of the pond on the fishing hook!
+                fish.LiftProgress = MathF.Min(1f, fish.LiftProgress + (dt * 1.65f));
+                var liftEase = Easing.OutBack(fish.LiftProgress);
+                var targetLiftPos = new Vector2(
+                    Math.Clamp(fish.Position.X, PondRect.X + 200f, PondRect.X + PondRect.Width - 200f),
+                    PondRect.Y + 42f);
+                fish.Position = Vector2.Lerp(fish.Position, targetLiftPos, Math.Clamp(dt * 5.5f, 0f, 1f));
+                fish.Position = new Vector2(
+                    fish.Position.X,
+                    fish.Position.Y + (MathF.Sin(Time * 9f) * 1.5f * liftEase));
+                continue;
+            }
+
+            var canInteract = !IsCompleting && !eliminated;
+            var hitRect = GetFishHitRect(fish);
+            var isHovered = canInteract && Input.IsHover(hitRect);
+            fish.HoverT = Easing.Lerp(fish.HoverT, isHovered ? 1f : 0f, Math.Clamp(dt * 12f, 0f, 1f));
+
+            // Slow fish gently while hovered so children can click effortlessly
+            var speedFactor = eliminated ? 0.45f : isHovered ? 0.22f : 1f;
+            var nextX = fish.Position.X + (fish.Direction * fish.Speed * speedFactor * dt);
+            if (nextX < minX)
+            {
+                nextX = minX;
+                fish.Direction = 1f;
+            }
+            else if (nextX > maxX)
+            {
+                nextX = maxX;
+                fish.Direction = -1f;
+            }
+
+            var bobY = MathF.Sin((Time * 2.4f) + fish.Phase) * 4.5f;
+            var diveOffset = eliminated ? 8f : 0f;
+            fish.Position = new Vector2(nextX, fish.BaseLaneY + bobY + diveOffset);
+        }
+
+        // Emit gentle golden hint bubbles from the correct fish when HintActive
+        if (HintActive && !IsCompleting)
+        {
+            _hintBubbleCooldown -= dt;
+            if (_hintBubbleCooldown <= 0f)
+            {
+                _hintBubbleCooldown = 0.32f;
+                foreach (var fish in _fishes)
+                {
+                    if (!fish.Option.IsCorrect) continue;
+                    var nose = GetFishNoseRing(fish);
+                    Particles.Emit(
+                        nose + new Vector2(0, -10f),
+                        new Vector2(((float)Services.Random.NextDouble() - 0.5f) * 28f, -65f),
+                        Theme.Yellow,
+                        6f + ((float)Services.Random.NextDouble() * 5f),
+                        0.75f,
+                        ParticleShape.Bubble,
+                        gravity: -35f);
+                }
+            }
+        }
+
+        // Smoothly update fishing pole tip & hook tracking
+        UpdateFishingLine(dt);
+
+        if (IsCompleting)
+            return;
+
+        // Check click on swimming fish
+        for (var i = 0; i < _fishes.Count; i++)
+        {
+            var fish = _fishes[i];
+            var opt = fish.Option;
+            if (EliminatedOptionIds.Contains(opt.Id))
+                continue;
+
+            if (!Input.ClickedIn(GetFishHitRect(fish)))
+                continue;
+
+            var nosePos = GetFishNoseRing(fish);
+            _dipTarget = nosePos;
+            _dipTimer = 0.26f;
+
+            Services.Sfx.Play(SfxId.Splash);
+            Particles.BurstBubbles(nosePos, Theme.Sky.Lighten(0.35f), 14);
+
+            if (opt.IsCorrect)
+            {
+                _hookedIndex = i;
+                Particles.BurstSparkles(fish.Position, Theme.Yellow, 22, 145f);
+                var spoken = opt.Speech ?? opt.Text.ToLowerInvariant();
+                RecordCorrect(fish.Position, $"Pescou! É {spoken}!");
+            }
+            else
+            {
+                fish.WiggleTimer = 0.55f;
+                fish.Direction = -fish.Direction;
+                RecordWrong(opt.Text, opt.Id);
+            }
+
+            break;
+        }
+    }
+
+    protected override void OnDraw()
+    {
+        DrawInstructionBar();
+        DrawJuninaBoothAndPond();
+        DrawPennantFlags();
+        DrawFishes();
+        DrawFishingPoleAndHook();
+    }
+
+    protected override void OnRevealAnswer()
+    {
+        for (var i = 0; i < _fishes.Count; i++)
+        {
+            if (!_fishes[i].Option.IsCorrect)
+                continue;
+
+            _hookedIndex = i;
+            var pos = _fishes[i].Position;
+            Particles.BurstBubbles(pos, Theme.Sky.Lighten(0.35f), 14);
+            Particles.BurstSparkles(pos, Theme.Yellow, 20, 120f);
+            break;
+        }
+    }
+
+    private void UpdateFishingLine(float dt)
+    {
+        Vector2 desiredHook;
+        if (_hookedIndex >= 0 && _hookedIndex < _fishes.Count)
+        {
+            desiredHook = GetFishNoseRing(_fishes[_hookedIndex]);
+        }
+        else if (_dipTimer > 0f)
+        {
+            desiredHook = _dipTarget;
+        }
+        else if (Input.IsHover(PondRect))
+        {
+            desiredHook = new Vector2(
+                Math.Clamp(Input.Mouse.X, PondRect.X + 40f, PondRect.X + PondRect.Width - 40f),
+                Math.Clamp(Input.Mouse.Y, PondRect.Y + 24f, PondRect.Y + PondRect.Height - 28f));
+        }
+        else
+        {
+            desiredHook = new Vector2(
+                PondRect.X + (PondRect.Width * 0.5f) + (MathF.Sin(Time * 1.1f) * 90f),
+                PondRect.Y + 72f + (MathF.Sin(Time * 2.2f) * 10f));
+        }
+
+        var desiredTip = new Vector2(
+            Math.Clamp(Easing.Lerp(PoleBase.X, desiredHook.X, 0.72f), PondRect.X + 90f, PondRect.X + PondRect.Width - 90f),
+            196f + (MathF.Sin(Time * 2.4f) * 3f));
+
+        var follow = Math.Clamp(dt * 14f, 0f, 1f);
+        _rodTip = Vector2.Lerp(_rodTip, desiredTip, follow);
+        _hookPos = Vector2.Lerp(_hookPos, desiredHook, follow);
+    }
+
+    private void DrawJuninaBoothAndPond()
+    {
+        // Wooden booth outer frame
+        var frame = new Rectangle(PondRect.X - 16, PondRect.Y - 12, PondRect.Width + 32, PondRect.Height + 24);
+        Raylib.DrawRectangleRounded(new Rectangle(frame.X, frame.Y + 7, frame.Width, frame.Height), 0.08f, 12, Theme.Shadow);
+        Raylib.DrawRectangleRounded(frame, 0.08f, 12, Theme.Wood);
+        Raylib.DrawRectangleRoundedLinesEx(frame, 0.08f, 12, 3.5f, Theme.Wood.Darken(0.28f));
+
+        // Decorative wooden plank corner posts
+        var postLeft = new Rectangle(frame.X - 6, frame.Y - 16, 22, frame.Height + 22);
+        var postRight = new Rectangle(frame.X + frame.Width - 16, frame.Y - 16, 22, frame.Height + 22);
+        Raylib.DrawRectangleRounded(postLeft, 0.3f, 8, Theme.Wood.Darken(0.12f));
+        Raylib.DrawRectangleRounded(postRight, 0.3f, 8, Theme.Wood.Darken(0.12f));
+
+        // Pond water gradient (shallow sunlit turquoise to calm lagoon blue)
+        var waterTop = Theme.Hex(0x69D7EC);
+        var waterBottom = Theme.Hex(0x2899C2);
+        Raylib.DrawRectangleGradientV(
+            (int)PondRect.X,
+            (int)PondRect.Y,
+            (int)PondRect.Width,
+            (int)PondRect.Height,
+            waterTop,
+            waterBottom);
+
+        // Animated gentle horizontal water waves across the pond
+        VirtualScreen.BeginClip(PondRect);
+        for (var row = 0; row < 6; row++)
+        {
+            var baseY = PondRect.Y + 34f + (row * 62f);
+            var waveColor = Color.White.WithAlpha(0.16f + ((row % 2) * 0.06f));
+            var phase = (Time * (1.2f + (row * 0.12f))) + (row * 1.1f);
+            const int segments = 24;
+            var stepX = PondRect.Width / segments;
+            for (var s = 0; s < segments; s++)
+            {
+                var x1 = PondRect.X + (s * stepX);
+                var x2 = x1 + stepX;
+                var y1 = baseY + (MathF.Sin((s * 0.7f) + phase) * 5.5f);
+                var y2 = baseY + (MathF.Sin(((s + 1) * 0.7f) + phase) * 5.5f);
+                Raylib.DrawLineEx(new Vector2(x1, y1), new Vector2(x2, y2), 3f, waveColor);
+            }
+        }
+        VirtualScreen.EndClip();
+
+        // Crisp inner wooden lip
+        Raylib.DrawRectangleLinesEx(PondRect, 3f, Theme.Wood.Darken(0.32f));
+    }
+
+    private void DrawPennantFlags()
+    {
+        // Festive Festa Junina bandeirinhas draped gently across top corners & upper rim
+        var leftAnchor = new Vector2(PondRect.X - 12, 184);
+        var rightAnchor = new Vector2(PondRect.X + PondRect.Width + 12, 184);
+
+        // Draw draped string on left wing and right wing (leaving center open for fishing pole)
+        DrawPennantStrand(leftAnchor, new Vector2(PondRect.X + 350, 198), 8, 0);
+        DrawPennantStrand(new Vector2(PondRect.X + PondRect.Width - 350, 198), rightAnchor, 8, 3);
+    }
+
+    private void DrawPennantStrand(Vector2 start, Vector2 end, int flagCount, int colorOffset)
+    {
+        var prev = start;
+        for (var i = 1; i <= flagCount; i++)
+        {
+            var t = i / (float)flagCount;
+            var sag = MathF.Sin(t * MathF.PI) * 14f;
+            var curr = Vector2.Lerp(start, end, t) + new Vector2(0, sag);
+            Raylib.DrawLineEx(prev, curr, 2.5f, Theme.Wood.Darken(0.3f));
+
+            var mid = (prev + curr) * 0.5f;
+            var sway = MathF.Sin((Time * 3.1f) + (i * 0.8f) + colorOffset) * 3.5f;
+            var col = PennantPalette[(i + colorOffset) % PennantPalette.Length];
+            var pLeft = prev + new Vector2(4f, 1f);
+            var pRight = curr + new Vector2(-4f, 1f);
+            var tipLeft = new Vector2(pLeft.X + sway, mid.Y + 26f);
+            var tipRight = new Vector2(pRight.X + sway, mid.Y + 26f);
+            var notch = new Vector2(mid.X + sway, mid.Y + 18f);
+
+            // Classic notched Brazilian bandeirinha shape
+            DrawTriangleSafe(pLeft, tipLeft, notch, col);
+            DrawTriangleSafe(pLeft, notch, pRight, col);
+            DrawTriangleSafe(pRight, notch, tipRight, col);
+
+            prev = curr;
+        }
+    }
+
+    private void DrawFishes()
+    {
+        // Draw non-hooked fish first, hooked fish on top
+        for (var i = 0; i < _fishes.Count; i++)
+        {
+            if (i != _hookedIndex)
+                DrawFish(_fishes[i], isHooked: false);
+        }
+
+        if (_hookedIndex >= 0 && _hookedIndex < _fishes.Count)
+            DrawFish(_fishes[_hookedIndex], isHooked: true);
+    }
+
+    private void DrawFish(SwimFish fish, bool isHooked)
+    {
+        if (fish.Scale <= 0.01f)
+            return;
+
+        var eliminated = EliminatedOptionIds.Contains(fish.Option.Id);
+        var isHinted = HintActive && fish.Option.IsCorrect && !isHooked;
+        var alpha = fish.Alpha;
+        var scale = fish.Scale * (1f + (fish.HoverT * 0.06f) + (isHooked ? 0.07f : 0f));
+
+        var wiggleOffset = fish.WiggleTimer > 0f
+            ? MathF.Sin(fish.WiggleTimer * 44f) * 9f * (fish.WiggleTimer / 0.55f)
+            : 0f;
+
+        var center = fish.Position + new Vector2(wiggleOffset, 0f);
+        var dir = fish.Direction; // +1 swims right, -1 swims left
+        var bodyRx = (fish.Width * 0.44f) * scale;
+        var bodyRy = (fish.Height * 0.47f) * scale;
+        var bodyCol = fish.BodyColor.WithAlpha(alpha);
+        var finCol = fish.BodyColor.Darken(0.16f).WithAlpha(alpha);
+
+        // Soft underwater shadow beneath fish
+        if (!isHooked)
+        {
+            Raylib.DrawEllipseV(
+                center + new Vector2(0, bodyRy + 7f),
+                bodyRx * 0.78f,
+                bodyRy * 0.22f,
+                new Color(12, 54, 76, (int)(55 * alpha)));
+        }
+
+        // Golden shimmering hint outline
+        if (isHinted || isHooked)
+        {
+            var pulse = Easing.SmoothPulse(Time, 5.5f);
+            var glowCol = isHooked ? Theme.Green : Theme.Yellow;
+            Raylib.DrawEllipseV(
+                center,
+                bodyRx + 10f + (pulse * 4f),
+                bodyRy + 9f + (pulse * 4f),
+                glowCol.WithAlpha(0.32f + (0.28f * pulse)));
+            Raylib.DrawEllipseLinesV(
+                center,
+                bodyRx + 8f,
+                bodyRy + 7f,
+                glowCol.WithAlpha(0.85f));
+        }
+
+        // Wagging forked tail fin (on the back side: -dir)
+        var tailWag = MathF.Sin((Time * (isHooked ? 15f : 7.5f)) + fish.Phase) * 9f * scale;
+        var tailBase = center + new Vector2(-dir * (bodyRx * 0.88f), 0f);
+        var tailTop = center + new Vector2(-dir * (bodyRx * 1.38f), (-bodyRy * 0.72f) + tailWag);
+        var tailBot = center + new Vector2(-dir * (bodyRx * 1.38f), (bodyRy * 0.72f) + tailWag);
+        var tailMid = center + new Vector2(-dir * (bodyRx * 1.18f), tailWag * 0.6f);
+        DrawTriangleSafe(tailBase, tailTop, tailMid, finCol);
+        DrawTriangleSafe(tailBase, tailMid, tailBot, finCol);
+
+        // Dorsal top fin
+        var d1 = center + new Vector2(-dir * (bodyRx * 0.32f), -bodyRy * 0.82f);
+        var d2 = center + new Vector2(dir * (bodyRx * 0.22f), -bodyRy * 0.84f);
+        var d3 = center + new Vector2(-dir * (bodyRx * 0.14f), -bodyRy * 1.24f);
+        DrawTriangleSafe(d1, d2, d3, finCol);
+
+        // Ventral bottom fin
+        var v1 = center + new Vector2(-dir * (bodyRx * 0.22f), bodyRy * 0.80f);
+        var v2 = center + new Vector2(dir * (bodyRx * 0.15f), bodyRy * 0.82f);
+        var v3 = center + new Vector2(-dir * (bodyRx * 0.18f), bodyRy * 1.14f);
+        DrawTriangleSafe(v1, v2, v3, finCol);
+
+        // Main plump fish body
+        Raylib.DrawEllipseV(center, bodyRx, bodyRy, bodyCol);
+        Raylib.DrawEllipseLinesV(center, bodyRx, bodyRy, fish.BodyColor.Darken(0.28f).WithAlpha(alpha));
+
+        // Subtle decorative scales & top sheen
+        Raylib.DrawEllipseV(
+            center + new Vector2(0, -bodyRy * 0.45f),
+            bodyRx * 0.66f,
+            bodyRy * 0.24f,
+            Color.White.WithAlpha(0.24f * alpha));
+
+        // Classic pescaria golden nose hook-ring at front of fish (+dir)
+        var ringPos = GetFishNoseRing(fish);
+        var ringCol = (isHinted || isHooked) ? Theme.Yellow : Theme.Hex(0xFFD15C);
+        Raylib.DrawCircleLinesV(ringPos, 8.5f * scale, ringCol.WithAlpha(alpha));
+        Raylib.DrawCircleLinesV(ringPos, 7f * scale, ringCol.Darken(0.18f).WithAlpha(alpha));
+
+        // Expressive friendly eye near front of fish (+dir)
+        var eyePos = center + new Vector2(dir * (bodyRx * 0.72f), -bodyRy * 0.22f);
+        Raylib.DrawCircleV(eyePos, 8.5f * scale, Color.White.WithAlpha(alpha));
+        Raylib.DrawCircleV(eyePos + new Vector2(dir * 2.2f * scale, 0f), 4.6f * scale, Theme.Text.WithAlpha(alpha));
+        Raylib.DrawCircleV(eyePos + new Vector2(dir * 3.2f * scale, -2f * scale), 1.8f * scale, Color.White.WithAlpha(alpha));
+
+        // Cute smile arc
+        var smileCenter = center + new Vector2(dir * (bodyRx * 0.78f), bodyRy * 0.22f);
+        Raylib.DrawCircleV(smileCenter, 2.5f * scale, fish.BodyColor.Darken(0.45f).WithAlpha(alpha));
+
+        // High-contrast cream word banner (ALWAYS horizontal left-to-right, NEVER flipped!)
+        var bannerW = bodyRx * 1.38f;
+        var bannerH = MathF.Max(42f * scale, bodyRy * 0.96f);
+        var bannerRect = new Rectangle(
+            center.X - (bannerW / 2f) - (dir * 6f * scale),
+            center.Y - (bannerH / 2f),
+            bannerW,
+            bannerH);
+        var bannerBorder = isHooked
+            ? Theme.Green
+            : isHinted
+                ? Theme.Orange
+                : fish.HoverT > 0.2f
+                    ? Theme.Primary
+                    : fish.BodyColor.Darken(0.25f);
+
+        Raylib.DrawRectangleRounded(bannerRect, 0.42f, 10, Theme.Panel.WithAlpha(alpha));
+        Raylib.DrawRectangleRoundedLinesEx(bannerRect, 0.42f, 10, (isHooked || isHinted) ? 3.5f : 2.5f, bannerBorder.WithAlpha(alpha));
+
+        // Reading target word — crisp, bold, dyslexia-spaced
+        var word = Text.FormatReading(fish.Option.Text);
+        var fontSize = word.Length >= 9 ? 22f : word.Length >= 7 ? 26f : 30f;
+        var textColor = isHooked
+            ? Theme.GreenDark
+            : eliminated
+                ? Theme.TextSoft.WithAlpha(alpha)
+                : Theme.Text.WithAlpha(alpha);
+        Text.DrawInRect(word, bannerRect, fontSize * MathF.Min(1f, scale), textColor, bold: true);
+    }
+
+    private void DrawFishingPoleAndHook()
+    {
+        // Wooden bamboo fishing rod curving gently from top-center to the moving rod tip
+        var rodAnchor = new Vector2(PoleBase.X + 44f, 166f);
+        Raylib.DrawLineEx(rodAnchor, _rodTip, 7f, Theme.Wood.Darken(0.15f));
+        Raylib.DrawLineEx(rodAnchor + new Vector2(0, -1.5f), _rodTip + new Vector2(0, -1.5f), 2.5f, Theme.Sand);
+        Raylib.DrawCircleV(_rodTip, 5f, Theme.Yellow);
+
+        // Fishing line from rod tip down to hook
+        Raylib.DrawLineEx(_rodTip, _hookPos, 2.5f, Color.White.WithAlpha(0.88f));
+
+        // Red-and-white cork bobber float partway along the line
+        var bobberPos = Vector2.Lerp(_rodTip, _hookPos, 0.42f);
+        Raylib.DrawCircleV(bobberPos, 9f, Color.White);
+        Raylib.DrawCircleSector(bobberPos, 9f, 180f, 360f, 12, Theme.Red);
+        Raylib.DrawCircleLinesV(bobberPos, 9f, Theme.Text.WithAlpha(0.45f));
+
+        // Cute golden J-hook at the bottom of the line
+        Raylib.DrawCircleV(_hookPos, 3.5f, Theme.Yellow);
+        Raylib.DrawRing(_hookPos + new Vector2(0, 7f), 5.5f, 9f, 0f, 200f, 12, Theme.Yellow.Darken(0.12f));
+    }
+
+    private static Vector2 GetFishNoseRing(SwimFish fish)
+    {
+        var bodyRx = fish.Width * 0.44f * MathF.Max(0.2f, fish.Scale);
+        return fish.Position + new Vector2(fish.Direction * (bodyRx + 6f), 0f);
+    }
+
+    private static Rectangle GetFishHitRect(SwimFish fish) =>
+        new(
+            fish.Position.X - (fish.Width * 0.54f),
+            fish.Position.Y - (fish.Height * 0.52f),
+            fish.Width * 1.08f,
+            fish.Height * 1.04f);
+
+    private static void DrawTriangleSafe(Vector2 a, Vector2 b, Vector2 c, Color color)
+    {
+        // Raylib 2D triangles require negative cross-product (CCW visually in +Y-down screen space)
+        var cross = ((b.X - a.X) * (c.Y - a.Y)) - ((b.Y - a.Y) * (c.X - a.X));
+        if (cross > 0f)
+            Raylib.DrawTriangle(a, c, b, color);
+        else
+            Raylib.DrawTriangle(a, b, c, color);
+    }
+
+    private sealed class SwimFish
+    {
+        public required ExerciseOption Option { get; init; }
+        public Vector2 Position { get; set; }
+        public float BaseLaneY { get; init; }
+        public float Width { get; init; }
+        public float Height { get; init; }
+        public float Direction { get; set; }
+        public float Speed { get; init; }
+        public float Phase { get; init; }
+        public Color BodyColor { get; init; }
+        public float Alpha { get; set; }
+        public float Scale { get; set; }
+        public float HoverT { get; set; }
+        public float WiggleTimer { get; set; }
+        public float LiftProgress { get; set; }
+    }
+}
