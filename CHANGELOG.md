@@ -2,6 +2,21 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.1.0] - 2026-12-05
+
+### Added
+- **Aparato Legal & Marca Léxikognos**:
+  - Tela obrigatória de primeiro acesso (`LegalTermsScene`) com Termo de Autorização de Direitos de Reprodução, Propriedade Intelectual (LDA 9.610/1998 e Lei de Software 9.609/1998), Licença Educacional e Privacidade Infantil (LGPD Art. 14 / ECA) vinculado à **Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)**, persistido atomicamente em `legal_consent.json` e consultável a qualquer momento no Painel do Educador.
+  - Assinatura discreta `"Desenvolvido por Léxikognos"` no rodapé das telas principais e dos relatórios HTML exportados.
+- **Tela Inicial Intuitiva & Autorização Parental (`WelcomeOnboardingScene`)**:
+  - Identificação imediata de quem acessa: *Sou Criança*, *Sou Responsável* ou *Sou Professor(a)*.
+  - No fluxo infantil, solicita data de nascimento da criança (com cálculo automático de idade) e exige autorização de responsável legal maior de 18 anos com data de nascimento e campo digitável de grau de parentesco (LGPD Art. 14).
+- **Sistema de Triagem Inteligente & Customização (`IntakeTriageEngine` & `IntakeTriageScene`)**:
+  - Questionário inicial de 7 perguntas de múltipla escolha que calcula o perfil cognitivo-pedagógico em 5 eixos (Consciência Fonológica, Decodificação, Fôlego de Atenção, Risco de Espelhamento e Risco Auditivo/Fonológico).
+  - Customiza automaticamente apresentação (`LetterCase`, sílabas coloridas, velocidade da voz, tamanho da sessão), tipos de minijogos priorizados no `SessionPlanner`, ilha recomendada e orientações *"Por Onde Começar"*.
+- **Telas de Carregamento Neurocientíficas (`LoadingTransitionScene` & `NeuroLiteracyInsights`)**:
+  - Animações temáticas da Lalá voando com rastro mágico e 42 cartões curados sobre *Os Neurônios da Leitura* e *Como Aprendemos* (Stanislas Dehaene), *Paulo Freire*, história da leitura, dislexia e dicas de alfabetização, estruturados com neuromarketing ético (*Hook de Curiosidade → Evidência → Ponte Alpha Kids*).
+
 ## [1.0.0] - 2026-12-05
 
 ### Added

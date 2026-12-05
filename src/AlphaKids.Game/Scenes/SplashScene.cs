@@ -152,6 +152,8 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         // Click anywhere after 1.2s advances smoothly
         if (!_navigated && Time >= 1.2f && Input.ConsumeClick())
             GoToProfiles();
+
+        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
     }
 
     private void GoToProfiles()
@@ -159,6 +161,19 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         if (_navigated) return;
         _navigated = true;
         Services.Sfx.Play(SfxId.Click);
+
+        if (!Services.App.Onboarding.HasAcceptedCurrentTerms())
+        {
+            Services.Scenes.Go(new LegalTermsScene(Services));
+            return;
+        }
+
+        if (Services.App.Profiles.ListProfiles().Count == 0)
+        {
+            Services.Scenes.Go(new WelcomeOnboardingScene(Services));
+            return;
+        }
+
         Services.Scenes.Go(new ProfileSelectScene(Services));
     }
 }

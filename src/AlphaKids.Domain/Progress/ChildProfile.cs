@@ -1,3 +1,6 @@
+using AlphaKids.Domain.Adaptive;
+using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
 
 namespace AlphaKids.Domain.Progress;
@@ -14,6 +17,11 @@ public sealed class ChildProfile
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
     public string AvatarKey { get; set; } = "avatar_arara";
+    public AccessRole CreatedByRole { get; set; } = AccessRole.Responsavel;
+    public DateOnly? BirthDate { get; set; }
+    public GuardianAuthorization? Guardian { get; set; }
+    public TriageProfile? Triage { get; set; }
+    public List<ExerciseType> PreferredExerciseTypes { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastPlayedAt { get; set; }
 

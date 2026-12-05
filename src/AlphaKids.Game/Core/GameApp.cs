@@ -42,7 +42,7 @@ public sealed class GameApp(LaunchOptions options)
         services.Scenes.Go(CreateInitialScene(services));
 
         var screenshotIndex = 0;
-        while (!Raylib.WindowShouldClose())
+        while (!Raylib.WindowShouldClose() && !services.ShouldExit)
         {
             var dt = options.IsScreenshotMode ? 1f / 60f : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
 
@@ -101,7 +101,8 @@ public sealed class GameApp(LaunchOptions options)
                     new JsonProfileRepository(),
                     new HtmlReportExporter(),
                     new SystemClock(),
-                    new SystemRandomSource(options.Seed));
+                    new SystemRandomSource(options.Seed),
+                    new JsonLegalConsentRepository());
                 app.Profiles.ListProfiles(); // smoke check of persistence
             }
             catch (NotImplementedException)

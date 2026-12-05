@@ -1,3 +1,4 @@
+using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Progress;
 
 namespace AlphaKids.Application.Abstractions;
@@ -9,6 +10,13 @@ public interface IProfileRepository
     ChildProfile? Load(Guid id);
     void Save(ChildProfile profile);
     void Delete(Guid id);
+}
+
+/// <summary>Persistence port for the global legal consent linked to Lexikognos Apoio A Educacao LTDA.</summary>
+public interface ILegalConsentRepository
+{
+    LegalConsentRecord Load();
+    void Save(LegalConsentRecord record);
 }
 
 /// <summary>Text-to-speech port (pt-BR). Implementations must never throw from Speak/Stop.</summary>

@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Worlds;
@@ -130,6 +131,8 @@ public sealed class HtmlReportExporter(string? outputDirectory = null) : IReport
         sb.AppendLine("    <footer class=\"footer\">");
         sb.AppendLine("      <p>Gerado localmente pelo <strong>Alpha Kids</strong>. Nenhum dado pessoal é enviado à internet.</p>");
         sb.AppendLine("      <p>Este relatório oferece evidências de apoio pedagógico (método fônico estruturado) e não substitui avaliação clínica ou psicopedagógica especializada.</p>");
+        sb.Append("      <p><strong>").Append(E(LegalDocuments.FooterCredit)).Append("</strong> &mdash; ")
+            .Append(E(LegalDocuments.CompanyName)).Append(" (CNPJ ").Append(E(LegalDocuments.CompanyCnpj)).AppendLine(")</p>");
         sb.AppendLine("    </footer>");
         sb.AppendLine("  </div>");
         sb.AppendLine("</body>");

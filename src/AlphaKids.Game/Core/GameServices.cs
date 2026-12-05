@@ -21,6 +21,12 @@ public sealed class GameServices
     /// <summary>True when running on in-memory demo services (nothing is persisted).</summary>
     public bool UsingDevServices { get; init; }
 
+    /// <summary>When set to true (e.g., user declines legal terms), the main loop exits cleanly.</summary>
+    public bool ShouldExit { get; set; }
+
+    /// <summary>Insight IDs already displayed in loading screens during this run so every loading screen feels fresh.</summary>
+    public HashSet<string> ShownInsightIds { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The child currently playing (null on the profile selection screen).</summary>
     public ChildProfile? CurrentProfile { get; private set; }
 

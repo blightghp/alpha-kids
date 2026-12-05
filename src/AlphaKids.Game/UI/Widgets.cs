@@ -164,7 +164,16 @@ public static class Widgets
     /// Simple single-line text input (supports Portuguese characters via Raylib GetCharPressed + Backspace).
     /// Returns the updated string.
     /// </summary>
-    public static string TextInput(Rectangle rect, string value, string placeholder, int maxLength = 18, float time = 0f, bool active = true)
+    public static string TextInput(
+        Rectangle rect,
+        string value,
+        string placeholder,
+        int maxLength = 18,
+        float time = 0f,
+        bool active = true,
+        bool digitsOnly = false,
+        bool allowHyphen = false,
+        float fontSize = 32f)
     {
         Shapes.DrawCard(rect, Color.White, active ? Theme.Primary : Theme.Gray, 0.22f, active ? 3.5f : 2f, shadow: true);
 
@@ -173,8 +182,12 @@ public static class Widgets
             var ch = Raylib.GetCharPressed();
             while (ch > 0)
             {
-                if (value.Length < maxLength && (char.IsLetter((char)ch) || ch == ' '))
-                    value += (char)ch;
+                var c = (char)ch;
+                var allowed = digitsOnly
+                    ? char.IsDigit(c)
+                    : char.IsLetter(c) || c == ' ' || (allowHyphen && (c == '-' || c == '/'));
+                if (value.Length < maxLength && allowed)
+                    value += c;
                 ch = Raylib.GetCharPressed();
             }
 
@@ -184,17 +197,38 @@ public static class Widgets
 
         var display = string.IsNullOrEmpty(value) ? placeholder : value;
         var col = string.IsNullOrEmpty(value) ? Theme.TextSoft : Theme.Text;
-        var textPos = new Vector2(rect.X + 20, rect.Y + ((rect.Height - 32) / 2f));
-        Text.Draw(display, textPos, 32f, col, bold: !string.IsNullOrEmpty(value));
+        var textPos = new Vector2(rect.X + 18, rect.Y + ((rect.Height - fontSize) / 2f));
+        Text.Draw(display, textPos, fontSize, col, bold: !string.IsNullOrEmpty(value));
 
         if (active && MathF.Sin(time * 6f) > 0)
         {
-            var w = string.IsNullOrEmpty(value) ? 0f : Text.Measure(value, 32f, bold: true).X;
+            var w = string.IsNullOrEmpty(value) ? 0f : Text.Measure(value, fontSize, bold: true).X;
             var cx = textPos.X + w + 4f;
-            Raylib.DrawLineEx(new Vector2(cx, rect.Y + 14), new Vector2(cx, rect.Y + rect.Height - 14), 3f, Theme.Primary);
+            Raylib.DrawLineEx(new Vector2(cx, rect.Y + 12), new Vector2(cx, rect.Y + rect.Height - 12), 3f, Theme.Primary);
         }
 
         return value;
+    }
+
+    /// <summary>Draws a large accessible checkbox with label and returns true when toggled.</summary>
+    public static bool Checkbox(Rectangle hitRect, bool isChecked, string label, float fontSize = 18f)
+    {
+        var boxSize = 32f;
+        var box = new Rectangle(hitRect.X, hitRect.Y + ((hitRect.Height - boxSize) * 0.5f), boxSize, boxSize);
+        var hover = Input.IsHover(hitRect);
+        var borderCol = isChecked ? Theme.GreenDark : hover ? Theme.Primary : Theme.Gray.Darken(0.15f);
+        var fillCol = isChecked ? Theme.Green : Color.White;
+
+        Raylib.DrawRectangleRounded(box, 0.28f, 8, fillCol);
+        Raylib.DrawRectangleRoundedLinesEx(box, 0.28f, 8, 3f, borderCol);
+        if (isChecked)
+            Shapes.DrawCheck(new Vector2(box.X + (box.Width * 0.5f), box.Y + (box.Height * 0.5f)), boxSize * 0.72f, Color.White);
+
+        var textX = box.X + boxSize + 14f;
+        var textW = MathF.Max(80f, hitRect.Width - boxSize - 14f);
+        Text.DrawWrapped(label, new Vector2(textX, hitRect.Y + 4f), textW, fontSize, Theme.Text, bold: isChecked, lineSpacing: 1.25f);
+
+        return Input.ClickedIn(hitRect);
     }
 
     /// <summary>Draws a soft dimmed backdrop for modals / overlays.</summary>

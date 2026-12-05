@@ -5,7 +5,6 @@ namespace AlphaKids.Application;
 
 /// <summary>
 /// Composition root of the application layer. Wires domain engine + ports into <see cref="AppServices"/>.
-/// Owner: Squad Brain (M2).
 /// </summary>
 public static class ApplicationFactory
 {
@@ -13,18 +12,21 @@ public static class ApplicationFactory
         IProfileRepository repository,
         IReportExporter exporter,
         IClock clock,
-        IRandomSource random)
+        IRandomSource random,
+        ILegalConsentRepository? legalConsentRepository = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(exporter);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(random);
 
+        var consentRepo = legalConsentRepository ?? new InMemoryLegalConsentRepository();
         var profiles = new ProfileService(repository, clock);
         var placement = new PlacementService(repository, clock, random);
         var learning = new LearningSessionService(repository, clock, random);
         var reports = new EducatorReportService(exporter, clock);
+        var onboarding = new OnboardingService(consentRepo, repository, clock);
 
-        return new AppServices(profiles, placement, learning, reports);
+        return new AppServices(profiles, placement, learning, reports, onboarding);
     }
 }

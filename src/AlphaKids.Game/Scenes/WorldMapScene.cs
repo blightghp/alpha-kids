@@ -321,7 +321,13 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     private void StartWorldSession(int worldId)
     {
         Services.Sfx.Play(SfxId.Sparkle);
-        Services.Scenes.Go(new SessionScene(Services, worldId));
+        var world = WorldCatalog.Get(worldId);
+        LoadingTransitionScene.Go(
+            Services,
+            () => new SessionScene(Services, worldId),
+            world.Theme,
+            $"Chegando em {world.Name}...",
+            $"world_{world.Id}");
     }
 
     private static void DrawPadlockIcon(Vector2 center, Color color)

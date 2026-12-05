@@ -126,6 +126,21 @@ public sealed class EducatorReportService(IReportExporter exporter, IClock clock
                 $"para {profile.Level.DisplayName()}. Celebre esse progresso junto com a criança!");
         }
 
+        // 1.5 Include intake triage summary & guardian authorization note when present
+        if (profile.Triage is { } triage)
+        {
+            tips.Add(
+                $"Triagem inicial: {triage.StartHeadline} " +
+                $"(Risco visual/espelhamento: {triage.VisualMirrorRisk}%, risco fonológico/auditivo: {triage.AuditoryDiscriminationRisk}%).");
+        }
+
+        if (profile.Guardian is { ConsentConfirmed: true } g)
+        {
+            tips.Add(
+                $"Autorização parental registrada (LGPD Art. 14): responsável ({g.Relationship}, {g.GuardianAgeYears} anos) " +
+                $"para criança de {g.ChildAgeYears} anos em {g.AuthorizedAt:dd/MM/yyyy}.");
+        }
+
         // 2. Targeted recommendations from any flagged dyslexia error patterns
         foreach (var pattern in patterns)
             tips.Add(pattern.Recommendation);

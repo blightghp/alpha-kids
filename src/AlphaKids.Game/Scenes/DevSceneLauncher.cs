@@ -1,5 +1,7 @@
+using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Core;
 
 namespace AlphaKids.Game.Scenes;
@@ -14,6 +16,33 @@ public static class DevSceneLauncher
         name.ToLowerInvariant() switch
         {
             "splash" => new SplashScene(services),
+            "legal" => new LegalTermsScene(services),
+            "welcome" => new WelcomeOnboardingScene(services),
+            "welcome_child" => new WelcomeOnboardingScene(services, AccessRole.Crianca),
+            "triage" => CreateWithProfile(services, () => new IntakeTriageScene(services, services.CurrentProfile!)),
+            "triage_plan" => CreateWithProfile(services, () =>
+            {
+                var sampleEval = services.App.Onboarding.EvaluateTriage(
+                    new Dictionary<string, string>
+                    {
+                        ["q_stage"] = "stage_1",
+                        ["q_mirror"] = "mirror_high",
+                        ["q_phonology"] = "phono_mid_risk",
+                        ["q_visual"] = "vis_bastao_cor",
+                        ["q_attention"] = "att_short",
+                        ["q_theme"] = "theme_floresta",
+                        ["q_goal"] = "goal_dyslexia",
+                    },
+                    childAgeYears: 7);
+                return new IntakeTriageScene(services, services.CurrentProfile!, AccessRole.Responsavel, sampleEval);
+            }),
+            "loading" => CreateWithProfile(services, () => new LoadingTransitionScene(
+                services,
+                () => new WorldMapScene(services),
+                WorldTheme.Praia,
+                "Chegando à Praia das Vogais...",
+                "mirror",
+                allowAutoAdvance: false)),
             "profiles" => new ProfileSelectScene(services),
             "create" => new CreateProfileScene(services),
             "placement" => CreateWithProfile(services, () => new PlacementScene(services)),

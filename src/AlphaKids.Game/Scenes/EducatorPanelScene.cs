@@ -116,6 +116,15 @@ public sealed class EducatorPanelScene(
 
         if (_confirmRetakePlacement)
             DrawRetakeConfirmModal();
+
+        // Subtle legal-terms viewer button + discreet Léxikognos footer
+        if (!_confirmRetakePlacement && Widgets.Button(new Rectangle(1096, 684, 160, 28), "Termos Legais", Theme.Panel, Theme.PrimaryDark, fontSize: 13f))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Go(new LegalTermsScene(Services, readOnlyMode: true, returnSceneFactory: () => new EducatorPanelScene(Services, _profile, _returnToProfiles)));
+        }
+
+        BrandFooter.Draw(lightText: false, rightAligned: false, y: 702f);
     }
 
     private void DrawTopBar(EducatorReport report)

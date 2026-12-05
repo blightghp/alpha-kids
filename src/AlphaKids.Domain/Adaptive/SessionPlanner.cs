@@ -64,7 +64,7 @@ public static class SessionPlanner
 
                     ExerciseType? remType = topPattern.Pattern == ErrorPatternAnalyzer.PatternSyllableOrder
                         ? ExerciseType.WordBuild
-                        : PickVarietyType(remDef, lastExercise?.Type, rng);
+                        : PickVarietyType(remDef, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
 
                     string? remFocus = ExtractFocusFromExample(topPattern.Examples);
                     return new PlannedExercise(remDef.Id, remType, remDifficulty, remFocus, "remediation");
@@ -86,7 +86,7 @@ public static class SessionPlanner
             var cardDef = Curriculum.Curriculum.TryGet(card.SkillId);
             if (cardDef is not null)
             {
-                var type = PickVarietyType(cardDef, lastExercise?.Type, rng);
+                var type = PickVarietyType(cardDef, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
                 return new PlannedExercise(cardDef.Id, type, GetDifficulty(profile, cardDef.Id), card.Item, "review");
             }
         }
@@ -115,7 +115,7 @@ public static class SessionPlanner
                 frontier = unmastered;
 
             var chosenSkill = PickFrontierSkill(profile, frontier, lastExercise?.Skill, rng);
-            var chosenType = PickVarietyType(chosenSkill, lastExercise?.Type, rng);
+            var chosenType = PickVarietyType(chosenSkill, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
             return new PlannedExercise(chosenSkill.Id, chosenType, GetDifficulty(profile, chosenSkill.Id), null, "frontier");
         }
 
@@ -130,7 +130,7 @@ public static class SessionPlanner
             : pool;
 
         var reviewSkill = variedPool[rng.Next(0, variedPool.Count)];
-        var reviewType = PickVarietyType(reviewSkill, lastExercise?.Type, rng);
+        var reviewType = PickVarietyType(reviewSkill, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
         return new PlannedExercise(reviewSkill.Id, reviewType, GetDifficulty(profile, reviewSkill.Id), null, "fluency");
     }
 
@@ -163,19 +163,29 @@ public static class SessionPlanner
     private static ExerciseType PickVarietyType(
         SkillDefinition skill,
         ExerciseType? lastType,
+        IReadOnlyList<ExerciseType>? preferredTypes,
         IDomainRandom rng)
     {
         if (skill.ExerciseTypes.Count == 0)
             return ExerciseType.WordRead;
 
-        if (lastType is not null && skill.ExerciseTypes.Count > 1)
+        var candidates = skill.ExerciseTypes;
+        if (lastType is not null && candidates.Count > 1)
         {
-            var other = skill.ExerciseTypes.Where(t => t != lastType.Value).ToList();
+            var other = candidates.Where(t => t != lastType.Value).ToList();
             if (other.Count > 0)
-                return other[rng.Next(0, other.Count)];
+                candidates = other;
         }
 
-        return skill.ExerciseTypes[rng.Next(0, skill.ExerciseTypes.Count)];
+        // Honor intake-triage game preferences ~70% of the time when compatible with this skill
+        if (preferredTypes is { Count: > 0 } && candidates.Count > 1 && rng.NextDouble() < 0.70)
+        {
+            var matched = candidates.Where(t => preferredTypes.Contains(t)).ToList();
+            if (matched.Count > 0)
+                return matched[rng.Next(0, matched.Count)];
+        }
+
+        return candidates[rng.Next(0, candidates.Count)];
     }
 
     private static string? ExtractFocusFromExample(IReadOnlyList<string> examples)

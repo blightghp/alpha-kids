@@ -136,8 +136,10 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         if (Widgets.Button(new Rectangle(520, 430, 440, 96), "+ Nova Criança", Theme.Green, Color.White, fontSize: 34f))
         {
             Services.Sfx.Play(SfxId.Click);
-            Services.Scenes.Go(new CreateProfileScene(Services));
+            Services.Scenes.Go(new WelcomeOnboardingScene(Services));
         }
+
+        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
     }
 
     private void DrawProfileGrid()
@@ -191,8 +193,10 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         if (Widgets.Button(new Rectangle(450, 566, 380, 82), "+ Nova Criança", Theme.Green, Color.White, fontSize: 30f))
         {
             Services.Sfx.Play(SfxId.Click);
-            Services.Scenes.Go(new CreateProfileScene(Services));
+            Services.Scenes.Go(new WelcomeOnboardingScene(Services));
         }
+
+        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
     }
 
     private bool DrawProfileCard(Rectangle rect, ChildProfile profile, int index)
@@ -259,8 +263,22 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         Services.Speech.Speak($"Oi, {profile.Name}! Que bom te ver!", interrupt: true);
 
         if (!profile.PlacementCompleted)
-            Services.Scenes.Go(new PlacementScene(Services));
+        {
+            LoadingTransitionScene.Go(
+                Services,
+                () => new PlacementScene(Services),
+                profile.Triage?.FavoriteTheme ?? WorldTheme.Praia,
+                $"Preparando a aventura de {profile.Name}...",
+                "placement");
+        }
         else
-            Services.Scenes.Go(new WorldMapScene(Services));
+        {
+            LoadingTransitionScene.Go(
+                Services,
+                () => new WorldMapScene(Services),
+                profile.Triage?.FavoriteTheme ?? WorldTheme.Praia,
+                $"Viajando para o mapa do Brasil com {profile.Name}...",
+                "general");
+        }
     }
 }

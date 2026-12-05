@@ -1,4 +1,6 @@
+using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
 
@@ -119,9 +121,32 @@ public sealed record EducatorReport(
     IReadOnlyList<string> Recommendations,
     IReadOnlyList<SessionSummary> RecentSessions);
 
+/// <summary>Manages first-access legal consent, age/guardian authorization, and intelligent intake triage.</summary>
+public interface IOnboardingService
+{
+    LegalConsentRecord GetLegalConsent();
+
+    bool HasAcceptedCurrentTerms();
+
+    LegalConsentRecord AcceptLegalTerms(AccessRole? initialRole = null);
+
+    GuardianValidationResult ValidateGuardianAuthorization(
+        string? childBirthRaw,
+        string? guardianBirthRaw,
+        string? relationship,
+        bool consentConfirmed);
+
+    TriageEvaluation EvaluateTriage(
+        IReadOnlyDictionary<string, string> answers,
+        int? childAgeYears);
+
+    void ApplyTriage(ChildProfile profile, TriageEvaluation evaluation, bool markPlacementDone = false);
+}
+
 /// <summary>Bundle of application services consumed by the game.</summary>
 public sealed record AppServices(
     IProfileService Profiles,
     IPlacementService Placement,
     ILearningSessionService Learning,
-    IEducatorReportService Reports);
+    IEducatorReportService Reports,
+    IOnboardingService Onboarding);

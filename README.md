@@ -18,6 +18,12 @@ Construído em **C# / .NET 9** com **Clean Architecture**, gráficos e animaçõ
   - **Coloração alternada de sílabas** (azul / vermelho) automática em níveis iniciais ou como dica.
   - **100 % narrado em pt-BR** com botão 🔊 em todas as telas, alvos grandes (≥ 96 px), sem cronômetros punitivos e política de andaimes (*scaffolding*) em 3 passos (nunca há *game over*).
 
+### Conformidade Legal, Triagem Inteligente & Neurociência nas Transições (v1.1)
+- **Termo Legal & Marca Léxikognos**: No primeiro acesso, exibe o Termo de Autorização de Direitos de Reprodução, Propriedade Intelectual (LDA 9.610/1998 e Lei de Software 9.609/1998) e Privacidade Infantil (LGPD Art. 14 / ECA) vinculado à **Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)**, com assinatura discreta `"Desenvolvido por Léxikognos"` no rodapé.
+- **Triagem de Acesso & Autorização Parental**: Identifica *Professor(a)*, *Responsável* ou *Criança*; quando acessado por criança, solicita data de nascimento/idade e exige autorização de responsável legal maior de 18 anos com data de nascimento e grau de parentesco.
+- **Algoritmo de Triagem Inicial (`IntakeTriageEngine`)**: 7 perguntas de múltipla escolha que calculam 5 indicadores cognitivos e customizam automaticamente apresentação visual, ritmo de voz, minijogos priorizados, ilha inicial e orientações *"Por Onde Começar"*.
+- **Telas de Carregamento Neurocientíficas (`LoadingTransitionScene`)**: Animações da Lalá voando sobre o Brasil acompanhadas de 42 cartões curados (*Stanislas Dehaene — Os Neurônios da Leitura & Como Aprendemos*, *Paulo Freire*, história da leitura, dislexia e dicas de alfabetização) com narração pt-BR e arquitetura de engajamento positivo.
+
 ### Motor Adaptativo Inteligente ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md))
 - **Avaliação Inicial (*Aventura de Boas-Vindas*)**: escada adaptativa em 6 estágios que posiciona a criança entre os níveis 0 e 5 em 8–14 desafios e semeia os estados iniciais das habilidades.
 - **Bayesian Knowledge Tracing (BKT)**: estima continuamente a probabilidade de domínio (`P(Known)`) de cada uma das 57 habilidades curriculares.
@@ -47,7 +53,7 @@ dotnet build AlphaKids.sln -c Release
 dotnet run --project src/AlphaKids.Game -c Release
 ```
 
-### Rodar todos os testes automatizados (120 testes)
+### Rodar todos os testes automatizados (138 testes)
 ```powershell
 dotnet test AlphaKids.sln -c Release
 ```
@@ -65,7 +71,7 @@ dotnet run --project src/AlphaKids.Game -- --minigame WordBuild --difficulty 3
 # Abrir a galeria de arte procedural (84 ilustrações, mascote e 5 mundos)
 dotnet run --project src/AlphaKids.Game -- --scene gallery
 
-# Ir direto para uma cena específica (splash, profiles, create, placement, map, session, result, album, educator, settings)
+# Ir direto para uma cena específica (splash, legal, welcome, welcome_child, triage, triage_plan, loading, profiles, create, placement, map, session, result, album, educator, settings)
 dotnet run --project src/AlphaKids.Game -- --scene map --dev-services --seed 42
 ```
 

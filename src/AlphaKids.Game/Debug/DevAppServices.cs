@@ -1,6 +1,9 @@
+using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Worlds;
@@ -20,7 +23,8 @@ public static class DevAppServices
             profiles,
             new DevPlacementService(random),
             new DevLearningService(random),
-            new DevReportService());
+            new DevReportService(),
+            new DevOnboardingService(profiles));
     }
 
     public static Exercise SampleExercise(ExerciseType type, int difficulty = 1) => type switch
@@ -363,5 +367,56 @@ public static class DevAppServices
             profile.History);
 
         public string Export(ChildProfile profile) => Path.Combine(Path.GetTempPath(), $"relatorio_{profile.Name}.html");
+    }
+
+    private sealed class DevOnboardingService(DevProfileService profiles) : IOnboardingService
+    {
+        private LegalConsentRecord _consent = new()
+        {
+            Accepted = true,
+            TermsVersion = LegalDocuments.CurrentVersion,
+            AcceptedAt = DateTimeOffset.Now,
+        };
+
+        public LegalConsentRecord GetLegalConsent() => _consent;
+
+        public bool HasAcceptedCurrentTerms() => _consent.Accepted;
+
+        public LegalConsentRecord AcceptLegalTerms(AccessRole? initialRole = null)
+        {
+            _consent = new LegalConsentRecord
+            {
+                Accepted = true,
+                TermsVersion = LegalDocuments.CurrentVersion,
+                AcceptedAt = DateTimeOffset.Now,
+                InitialAccessRole = initialRole,
+            };
+            return _consent;
+        }
+
+        public GuardianValidationResult ValidateGuardianAuthorization(
+            string? childBirthRaw,
+            string? guardianBirthRaw,
+            string? relationship,
+            bool consentConfirmed)
+        {
+            var now = DateTimeOffset.Now;
+            return AgeVerification.ValidateChildWithGuardian(
+                childBirthRaw,
+                guardianBirthRaw,
+                relationship,
+                consentConfirmed,
+                DateOnly.FromDateTime(now.Date),
+                now);
+        }
+
+        public TriageEvaluation EvaluateTriage(IReadOnlyDictionary<string, string> answers, int? childAgeYears) =>
+            IntakeTriageEngine.Evaluate(answers, childAgeYears, DateTimeOffset.Now);
+
+        public void ApplyTriage(ChildProfile profile, TriageEvaluation evaluation, bool markPlacementDone = false)
+        {
+            IntakeTriageEngine.ApplyToProfile(profile, evaluation, markPlacementDone);
+            profiles.Save(profile);
+        }
     }
 }
