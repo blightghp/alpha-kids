@@ -6,6 +6,10 @@
     <RootNamespace>AlphaKids.Game</RootNamespace>
     <AssemblyName>AlphaKids</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AlphaKids.ico</ApplicationIcon>
+    <Version>1.2.0</Version>
+    <Company>Lexikognos Apoio A Educacao LTDA</Company>
+    <Copyright>Copyright (c) 2026 Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,7 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Assets\Fonts\*.ttf" LogicalName="AlphaKids.Assets.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\AlphaKids_icon.png" LogicalName="AlphaKids.Assets.AlphaKids_icon.png" />
+    <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

@@ -2,6 +2,20 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.2.0] - 2026-12-05
+
+### Added & Improved
+- **Identidade Visual Nível Estúdio & Logo ALPHA KIDS**:
+  - Nova logo animada 3D em blocos/adesivos tropicais (`BrandLogoRenderer`) com livrinho mágico aberto, estrelas cintilantes, tipografia **Fredoka** (OFL) para títulos/display combinada à **Lexend** (OFL) para leitura acessível.
+  - Botões 3D táteis com profundidade física estilo Duolingo em todo o jogo (`Widgets.Button` e `Widgets.CircleButton`).
+  - Selo vetorial discreto da **Léxikognos** no rodapé (`BrandFooter`) e ícone oficial multi-resolução `AlphaKids.ico` para a janela e o executável Windows.
+- **Menu Inicial Cinematográfico & Elenco Brasileiro**:
+  - Menu vivo em `SplashScene` com jangada/barquinho à vela, Pipoca (boto-cor-de-rosa), borboletas Morpho, bloquinhos de letras flutuantes, **Lalá** interativa (clique para comemorar!), **Tico Tucano** e **Caju Sapinho**.
+  - Modal **Sobre & Apoiar** integrado ao menu com informações da **Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)**, botão **Copiar Chave Pix** e acesso rápido aos Termos Legais.
+- **Auditoria, Empacotamento & Publicação**:
+  - Auditoria de fluxos, acessibilidade por teclado (`Tab`/`Enter`/`Esc`), zero vazamento de cliques/recursos e build independente (`win-x64` self-contained).
+  - Licença de uso educacional (`LICENSE`), política de segurança infantil (`SECURITY.md`), `.github/FUNDING.yml` (Sponsor + Pix) e Release oficial no GitHub.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

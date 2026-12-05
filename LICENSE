@@ -1,0 +1,59 @@
+LICENÇA DE USO EDUCACIONAL E DIREITOS AUTORAIS — ALPHA KIDS
+==============================================================
+
+Copyright (c) 2026 Lexikognos Apoio A Educacao LTDA
+CNPJ: 68.352.391/0001-47
+Marca: Léxikognos
+Contato: contato@lexikognos.com.br
+
+Todos os direitos patrimoniais e morais sobre o software ALPHA KIDS, seu
+código-fonte, algoritmos adaptativos, léxico pedagógico, ilustrações,
+animações 2D e 3D, identidade visual, textos e marca são de titularidade
+exclusiva da Lexikognos Apoio A Educacao LTDA, protegidos pela Lei Brasileira
+de Direitos Autorais (Lei nº 9.610/1998) e pela Lei de Programa de Computador
+(Lei nº 9.609/1998).
+
+1. USO EDUCACIONAL AUTORIZADO (GRATUITO)
+----------------------------------------
+É concedida autorização gratuita, não exclusiva, intransferível e revogável
+para baixar, instalar, executar localmente e reproduzir em tela o software
+ALPHA KIDS exclusivamente para:
+  a) Uso familiar e domiciliar de apoio à alfabetização infantil;
+  b) Uso educacional em escolas públicas ou privadas, salas de recursos
+     multifuncionais e Atendimento Educacional Especializado (AEE);
+  c) Uso por educadores, psicopedagogos e profissionais de apoio escolar no
+     acompanhamento pedagógico de crianças com dislexia ou dificuldades de
+     leitura;
+  d) Estudo e auditoria técnica do código-fonte para fins acadêmicos e
+     contribuições submetidas ao repositório oficial.
+
+2. RESTRIÇÕES DE REPRODUÇÃO E EXPLORAÇÃO COMERCIAL
+--------------------------------------------------
+Salvo mediante autorização prévia e por escrito da Lexikognos Apoio A Educacao
+LTDA (CNPJ 68.352.391/0001-47), NÃO é permitido:
+  a) Comercializar, vender, alugar, sublicenciar ou distribuir o software ou
+     obras derivadas em produtos pagos ou com anúncios;
+  b) Remover, ocultar ou alterar avisos de direitos autorais, o Termo de
+     Autorização de Direitos de Reprodução ou o crédito "Desenvolvido por
+     Léxikognos";
+  c) Extrair e reutilizar comercialmente o acervo pedagógico, ilustrações,
+     identidade visual ou a marca "Alpha Kids" / "Léxikognos".
+
+3. PRIVACIDADE INFANTIL (LGPD E ECA)
+------------------------------------
+O software opera integralmente offline/local, em conformidade com a Lei Geral
+de Proteção de Dados Pessoais (Lei nº 13.709/2018, Art. 14) e o Estatuto da
+Criança e do Adolescente (Lei nº 8.069/1990).
+
+4. ISENÇÃO DE GARANTIAS E NATUREZA PEDAGÓGICA
+---------------------------------------------
+O software é fornecido "como está" ("AS IS"), como ferramenta gamificada de
+apoio educacional, não substituindo avaliação ou diagnóstico médico,
+fonoaudiológico ou psicopedagógico clínico.
+
+5. COMPONENTES DE TERCEIROS
+---------------------------
+Este software utiliza componentes sob licenças open-source compatíveis:
+  - Fontes Lexend e Fredoka: SIL Open Font License 1.1 (OFL) — veja Assets/Fonts/
+  - Raylib / Raylib-cs: Zlib License
+  - .NET Runtime / xUnit: MIT / Apache-2.0 License

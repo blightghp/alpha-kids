@@ -65,6 +65,59 @@ public static class Text
         DrawCentered(text, center, size, color, bold);
     }
 
+    /// <summary>Draws playful rounded display typography (Fredoka) for logos, banners and world headings.</summary>
+    public static void DrawDisplayCentered(string text, Vector2 center, float size, Color color, bool extraBold = true)
+    {
+        var font = extraBold ? Fonts.Display : Fonts.DisplaySemi;
+        var spacing = size * 0.04f;
+        var m = Raylib.MeasureTextEx(font, text, size, spacing);
+        Raylib.DrawTextEx(font, text, new Vector2(center.X - (m.X * 0.5f), center.Y - (m.Y * 0.5f)), size, spacing, color);
+    }
+
+    /// <summary>Draws a single rotated 3D sticker letter with thick crisp outline + drop extrusion (Duolingo-grade title art).</summary>
+    public static void DrawStickerGlyph(
+        string glyph,
+        Vector2 center,
+        float size,
+        float rotationDeg,
+        Color fill,
+        Color outline,
+        Color extrusion,
+        float outlinePx = 6f,
+        float extrudePx = 7f)
+    {
+        var font = Fonts.Display;
+        var spacing = size * 0.02f;
+        var m = Raylib.MeasureTextEx(font, glyph, size, spacing);
+        var origin = new Vector2(m.X * 0.5f, m.Y * 0.5f);
+
+        // 1. Deep 3D extrusion below the sticker
+        for (var step = extrudePx; step >= 1f; step -= 1.5f)
+        {
+            Raylib.DrawTextPro(
+                font,
+                glyph,
+                center + new Vector2(0f, step + (outlinePx * 0.35f)),
+                origin,
+                rotationDeg,
+                size,
+                spacing,
+                extrusion);
+        }
+
+        // 2. Crisp thick 12-sample sticker outline
+        const int samples = 12;
+        for (var i = 0; i < samples; i++)
+        {
+            var a = i * (2f * MathF.PI / samples);
+            var off = new Vector2(MathF.Cos(a) * outlinePx, MathF.Sin(a) * outlinePx);
+            Raylib.DrawTextPro(font, glyph, center + off, origin, rotationDeg, size, spacing, outline);
+        }
+
+        // 3. Vibrant main letter face
+        Raylib.DrawTextPro(font, glyph, center, origin, rotationDeg, size, spacing, fill);
+    }
+
     /// <summary>
     /// Draws a word with its syllables in alternating colours (blue/red) when <paramref name="colorSyllables"/>
     /// or <see cref="AlwaysColorSyllables"/> is true; otherwise draws in <paramref name="normalColor"/>.

@@ -1,27 +1,33 @@
+using System.Reflection;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Rendering;
 
 /// <summary>
-/// Loads Lexend (OFL) with full Portuguese (Latin-1 + punctuation) glyphs.
-/// Rasterised at high resolution (96 px) with mipmaps &amp; bilinear filtering so letters stay crisp at any size.
+/// Loads typography assets (preferring embedded resources so single-file executables are 100% self-contained,
+/// with filesystem fallback):
+/// - <b>Lexend</b> (Regular &amp; SemiBold, OFL): dyslexia-friendly font for all reading targets &amp; UI copy.
+/// - <b>Fredoka</b> (SemiBold &amp; Bold, OFL): playful rounded display font for the ALPHA KIDS logo &amp; headings.
 /// </summary>
 public static class Fonts
 {
     public static Font Regular { get; private set; }
     public static Font Bold { get; private set; }
+    public static Font Display { get; private set; }
+    public static Font DisplaySemi { get; private set; }
+
     private static bool _loadedCustomRegular;
     private static bool _loadedCustomBold;
+    private static bool _loadedCustomDisplay;
+    private static bool _loadedCustomDisplaySemi;
 
     public static void Load()
     {
         var codepoints = BuildPortugueseCodepoints();
-        var baseDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts");
 
-        var regPath = Path.Combine(baseDir, "Lexend-Regular.ttf");
-        if (File.Exists(regPath))
+        if (TryLoadFont("Lexend-Regular.ttf", 96, codepoints, out var reg))
         {
-            Regular = LoadWithMipmaps(regPath, 96, codepoints);
+            Regular = reg;
             _loadedCustomRegular = true;
         }
         else
@@ -29,34 +35,89 @@ public static class Fonts
             Regular = Raylib.GetFontDefault();
         }
 
-        var boldPath = Path.Combine(baseDir, "Lexend-SemiBold.ttf");
-        if (File.Exists(boldPath))
+        if (TryLoadFont("Lexend-SemiBold.ttf", 96, codepoints, out var bold))
         {
-            Bold = LoadWithMipmaps(boldPath, 96, codepoints);
+            Bold = bold;
             _loadedCustomBold = true;
         }
         else
         {
             Bold = Regular;
         }
+
+        if (TryLoadFont("Fredoka-Bold.ttf", 112, codepoints, out var disp))
+        {
+            Display = disp;
+            _loadedCustomDisplay = true;
+        }
+        else
+        {
+            Display = Bold;
+        }
+
+        if (TryLoadFont("Fredoka-SemiBold.ttf", 96, codepoints, out var dispSemi))
+        {
+            DisplaySemi = dispSemi;
+            _loadedCustomDisplaySemi = true;
+        }
+        else
+        {
+            DisplaySemi = Display;
+        }
     }
 
     public static void Unload()
     {
+        if (_loadedCustomDisplaySemi) Raylib.UnloadFont(DisplaySemi);
+        if (_loadedCustomDisplay) Raylib.UnloadFont(Display);
         if (_loadedCustomBold) Raylib.UnloadFont(Bold);
         if (_loadedCustomRegular) Raylib.UnloadFont(Regular);
-        _loadedCustomRegular = false;
+        _loadedCustomDisplaySemi = false;
+        _loadedCustomDisplay = false;
         _loadedCustomBold = false;
+        _loadedCustomRegular = false;
     }
 
-    private static Font LoadWithMipmaps(string path, int fontSize, int[] codepoints)
+    private static bool TryLoadFont(string fileName, int fontSize, int[] codepoints, out Font font)
     {
-        var font = Raylib.LoadFontEx(path, fontSize, codepoints, codepoints.Length);
+        // 1. Try embedded resource first (guarantees 100% reliability in single-file published executables)
+        var bytes = ReadEmbeddedBytes($"AlphaKids.Assets.Fonts.{fileName}");
+        if (bytes is { Length: > 0 })
+        {
+            font = Raylib.LoadFontFromMemory(".ttf", bytes, fontSize, codepoints, codepoints.Length);
+            ApplyTrilinearMipmaps(ref font);
+            return font.GlyphCount > 0;
+        }
+
+        // 2. Fallback to Assets/Fonts on disk
+        var diskPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", fileName);
+        if (File.Exists(diskPath))
+        {
+            font = Raylib.LoadFontEx(diskPath, fontSize, codepoints, codepoints.Length);
+            ApplyTrilinearMipmaps(ref font);
+            return font.GlyphCount > 0;
+        }
+
+        font = default;
+        return false;
+    }
+
+    private static void ApplyTrilinearMipmaps(ref Font font)
+    {
         var tex = font.Texture;
         Raylib.GenTextureMipmaps(ref tex);
         Raylib.SetTextureFilter(tex, TextureFilter.Trilinear);
         font.Texture = tex;
-        return font;
+    }
+
+    internal static byte[]? ReadEmbeddedBytes(string resourceName)
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        using var stream = asm.GetManifestResourceStream(resourceName);
+        if (stream is null) return null;
+        using var ms = new MemoryStream();
+        stream.CopyTo(ms);
+        return ms.ToArray();
     }
 
     private static int[] BuildPortugueseCodepoints()

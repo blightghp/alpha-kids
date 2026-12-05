@@ -1,108 +1,223 @@
-# Alpha Kids
+<div align="center">
+  <img src="docs/screenshots/app_icon.png" alt="Alpha Kids — Ícone Oficial (Lalá, a Arara-Azul)" width="140" />
 
-> **Aprender a ler brincando** — Ferramenta gamificada de apoio à alfabetização para crianças brasileiras com dislexia, do **nível 0 (pré-silábico)** ao **leitor fluente**.
+  <h1>ALPHA KIDS</h1>
+  <p><strong>Aprender a ler brincando — Alfabetização gamificada baseada em neurociência para crianças brasileiras com dislexia (do nível 0 ao leitor fluente).</strong></p>
 
-Construído em **C# / .NET 9** com **Clean Architecture**, gráficos e animações **2D e 3D** (Raylib-cs), síntese de voz nativa em **português do Brasil (pt-BR)**, arte vetorial procedural brasileira e um **motor adaptativo inteligente** baseado em evidências pedagógicas.
+  <p>
+    <a href="https://github.com/blightghp/alpha-kids/releases/latest">
+      <img src="https://img.shields.io/badge/Download-Windows%20x64%20(.exe%20%2F%20.zip)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar para Windows x64" />
+    </a>
+    <a href="#apoie-o-projeto-sponsor--pix">
+      <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
+    </a>
+    <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
+    <img src="https://img.shields.io/badge/Testes-138%20Aprovados-1E6FD9?style=for-the-badge" alt="138 Testes Automatizados" />
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
+    </a>
+  </p>
 
----
-
-## Principais Recursos
-
-### Pedagogia Baseada em Evidências ([docs/PEDAGOGY.md](docs/PEDAGOGY.md))
-- **Método Fônico Sistemático e Explícito (PNA / Structured Literacy / Orton-Gillingham)**: progressão estruturada de consciência fonológica → vogais → consoantes e famílias silábicas → palavras simples → dígrafos e sílabas complexas → frases e compreensão.
-- **Psicogênese da Língua Escrita (Ferreiro & Teberosky)**: níveis de leitura exibidos na nomenclatura usada por educadores brasileiros (*Pré-silábico* a *Leitor fluente*).
-- **Acessibilidade para Dislexia**:
-  - Tipografia **Lexend** (OFL) com espaçamento ampliado (+8 %), suporte completo a acentuação em pt-BR, sem itálico e sem texto justificado.
-  - Paleta acolhedora em fundo creme (`#FBF5E6`) com texto cinza-escuro (`#2B2B2B`) para reduzir ofuscamento visual.
-  - **Letra bastão (MAIÚSCULA)** por padrão, com opção de alternar para minúscula nas *Configurações*.
-  - **Coloração alternada de sílabas** (azul / vermelho) automática em níveis iniciais ou como dica.
-  - **100 % narrado em pt-BR** com botão 🔊 em todas as telas, alvos grandes (≥ 96 px), sem cronômetros punitivos e política de andaimes (*scaffolding*) em 3 passos (nunca há *game over*).
-
-### Conformidade Legal, Triagem Inteligente & Neurociência nas Transições (v1.1)
-- **Termo Legal & Marca Léxikognos**: No primeiro acesso, exibe o Termo de Autorização de Direitos de Reprodução, Propriedade Intelectual (LDA 9.610/1998 e Lei de Software 9.609/1998) e Privacidade Infantil (LGPD Art. 14 / ECA) vinculado à **Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)**, com assinatura discreta `"Desenvolvido por Léxikognos"` no rodapé.
-- **Triagem de Acesso & Autorização Parental**: Identifica *Professor(a)*, *Responsável* ou *Criança*; quando acessado por criança, solicita data de nascimento/idade e exige autorização de responsável legal maior de 18 anos com data de nascimento e grau de parentesco.
-- **Algoritmo de Triagem Inicial (`IntakeTriageEngine`)**: 7 perguntas de múltipla escolha que calculam 5 indicadores cognitivos e customizam automaticamente apresentação visual, ritmo de voz, minijogos priorizados, ilha inicial e orientações *"Por Onde Começar"*.
-- **Telas de Carregamento Neurocientíficas (`LoadingTransitionScene`)**: Animações da Lalá voando sobre o Brasil acompanhadas de 42 cartões curados (*Stanislas Dehaene — Os Neurônios da Leitura & Como Aprendemos*, *Paulo Freire*, história da leitura, dislexia e dicas de alfabetização) com narração pt-BR e arquitetura de engajamento positivo.
-
-### Motor Adaptativo Inteligente ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md))
-- **Avaliação Inicial (*Aventura de Boas-Vindas*)**: escada adaptativa em 6 estágios que posiciona a criança entre os níveis 0 e 5 em 8–14 desafios e semeia os estados iniciais das habilidades.
-- **Bayesian Knowledge Tracing (BKT)**: estima continuamente a probabilidade de domínio (`P(Known)`) de cada uma das 57 habilidades curriculares.
-- **Controlador de Dificuldade (ZPD)**: mantém a taxa de acerto na Zona de Desenvolvimento Proximal (70–85 %), ajustando quantidade e semelhança de distratores.
-- **Repetição Espaçada (Leitner)**: 5 caixas de revisão para consolidar letras, sílabas e palavras desafiadoras.
-- **Analisador de Padrões de Erro Disléxicos**: detecta automaticamente *Espelhamento* (`B/D/P/Q`, `N/U`, `M/W`), *Surdas/Sonoras* (`P/B`, `T/D`, `F/V`, `C/G`, `S/Z`, `X/J`), *Vogais* (`E/I`, `O/U`), *Ordem de Sílabas* e *Dígrafos*, inserindo atividades de reforço e relatando tudo ao educador.
-
-### Cultura Brasileira, 2D/3D e Gamificação ([docs/GAME_DESIGN.md](docs/GAME_DESIGN.md))
-- **Lalá, a arara-azul**: mascote animada com 6 expressões emocionais.
-- **Mapa 3D do Brasil**: 5 ilhas temáticas animadas em 3D (*Praia das Vogais*, *Floresta Amazônica*, *Arraial Junino*, *Rio dos Botos* e *Sítio do Folclore*) + **Baú do Tesouro 3D** ao fim das sessões.
-- **9 Minijogos Animados**: *Balões da Lalá*, *Pomar do Cajueiro*, *Trem das Sílabas*, *Sapo da Lagoa*, *Tambor do Boi-Bumbá*, *Lagoa Espelhada*, *Pescaria Junina*, *Livro Mágico* e *Areia Mágica* (traçado multissensorial A–Z).
-- **Sistema de Progresso**: estrelas por esforço, **Álbum com 24 Figurinhas** da fauna, culinária e folclore brasileiro (com curiosidades narradas), insígnias de nível e desbloqueio de ilhas.
-- **Painel do Educador & Relatório HTML**: protegido por verificação para adultos, com gráficos de domínio por habilidade, padrões de erro detectados, recomendações pedagógicas e exportação de relatório HTML imprimível.
+  <p>
+    <a href="#download-rápido-windows">Baixar Executável</a> •
+    <a href="#galeria-do-jogo">Galeria</a> •
+    <a href="#pedagogia-e-neurociência">Pedagogia & Neurociência</a> •
+    <a href="#motor-adaptativo-inteligente">Motor Adaptativo</a> •
+    <a href="#apoie-o-projeto-sponsor--pix">Apoie (Sponsor & Pix)</a> •
+    <a href="#licença-e-aparato-legal">Licença & LGPD</a>
+  </p>
+</div>
 
 ---
 
-## Como Executar
+## Sobre o Alpha Kids
+
+O **Alpha Kids** é uma ferramenta gamificada de apoio à alfabetização desenvolvida em **C# / .NET 9** pela **Lexikognos Apoio A Educacao LTDA** (`CNPJ 68.352.391/0001-47`) para apoiar famílias, professores, salas de recursos multifuncionais e profissionais de **AEE / psicopedagogia** no ensino da leitura para crianças brasileiras com **dislexia** ou dificuldades iniciais de leitura.
+
+Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em **português do Brasil**, cultura brasileira viva e um **motor adaptativo inteligente**, o jogo acompanha a criança desde o **nível 0 (pré-silábico)** até o **nível 5 (leitor fluente)** — sem cronômetros punitivos, sem anúncios e 100 % offline.
+
+---
+
+## Download Rápido (Windows)
+
+> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.2.0](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+
+1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.2.0-win-x64.exe`** e dê duplo clique para jogar imediatamente!
+2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.2.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+
+*(Recomendado no Windows: manter a voz pt-BR **Microsoft Maria Desktop** ativa em Configurações → Hora e Idioma → Fala para narração completa de todas as telas e atividades.)*
+
+---
+
+## Galeria do Jogo
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/menu.png" alt="Menu Inicial Animado Alpha Kids" />
+      <br /><sub><strong>Menu Inicial Animado</strong> — Logo 3D, Lalá, Tico Tucano, Caju Sapinho, Pipoca Boto e acesso rápido</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/map3d.png" alt="Mapa 3D do Brasil" />
+      <br /><sub><strong>Mapa 3D do Arquipélago Brasileiro</strong> — 5 ilhas temáticas desbloqueáveis</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/triage_plan.png" alt="Triagem Inteligente e Plano Por Onde Começar" />
+      <br /><sub><strong>Triagem Inteligente (5 Eixos)</strong> — Customização automática e guia "Por Onde Começar"</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/loading_neuro.png" alt="Tela de Carregamento Neurocientífica" />
+      <br /><sub><strong>Carregamento Neurocientífico</strong> — Curiosidades de Stanislas Dehaene, Paulo Freire e Dislexia</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_livro.png" alt="Minijogo Livro Mágico" />
+      <br /><sub><strong>Livro Mágico</strong> — Sílabas coloridas alternadas e compreensão de palavras e frases</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_trem.png" alt="Minijogo Trem das Sílabas" />
+      <br /><sub><strong>Trem das Sílabas</strong> — Construção fonológica na Maria-fumaça com clique ou arraste</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/result_chest3d.png" alt="Baú do Tesouro 3D e Recompensas" />
+      <br /><sub><strong>Baú 3D & Álbum de 24 Figurinhas</strong> — Recompensas por esforço e curiosidades do Brasil</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador" />
+      <br /><sub><strong>Painel do Educador & Relatório HTML</strong> — Domínio por habilidade e padrões de erro disléxicos</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Pedagogia e Neurociência
+
+Toda a experiência segue rigorosamente evidências científicas ([docs/PEDAGOGY.md](docs/PEDAGOGY.md)):
+
+- **Método Fônico Sistemático e Explícito (PNA / Structured Literacy / Orton-Gillingham)**: progressão cumulativa em **57 habilidades** (consciência fonológica → vogais → 17 consoantes e famílias silábicas → palavras CVCV/CVCVCV → discriminação de espelhamento e surdas/sonoras → dígrafos `CH, LH, NH, RR, SS, QU/GU`, nasais e encontros consonantais → frases e compreensão).
+- **Psicogênese da Língua Escrita (Emilia Ferreiro & Ana Teberosky)**: níveis reportados ao educador de `Pré-silábico (0)` a `Leitor fluente (5)`.
+- **Design Inclusivo para Dislexia**:
+  - Tipografia **Lexend** (OFL) com espaçamento ampliado (+8 %) para leitura + **Fredoka** (OFL) para títulos lúdicos.
+  - Paleta acolhedora em creme (`#FBF5E6`) com alto contraste suave (`#2B2B2B`), sem itálico e sem texto justificado.
+  - **Letra bastão (MAIÚSCULA)** por padrão (alternável para minúscula pelo educador) e **coloração alternada de sílabas** (azul/vermelho).
+  - **100 % narrado em pt-BR**, alvos táteis 3D grandes (≥ 96 px), sem cronômetro regressivo e política de andaimes (*scaffolding*) em 3 etapas.
+- **Telas de Carregamento Educativas (42 Cartões Curados)**: animações temáticas acompanhadas de insights sobre *Os Neurônios da Leitura* e *Como Aprendemos* (**Stanislas Dehaene**), citações de **Paulo Freire**, história da escrita na humanidade, neurodiversidade na dislexia e dicas práticas para família e escola.
+
+---
+
+## Motor Adaptativo Inteligente
+
+Implementado em domínio puro (`AlphaKids.Domain`, zero dependências externas — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
+
+1. **Triagem Inicial Inteligente (`IntakeTriageEngine`)**: 7 perguntas de múltipla escolha que calculam 5 indicadores cognitivos e customizam automaticamente formato de letra, sílabas coloridas, ritmo de voz, tamanho da sessão, minijogos priorizados e orientações *"Por Onde Começar"*.
+2. **Avaliação Lúdica em Escada (`PlacementEngine`)**: calibra em 8–14 desafios o nível de leitura inicial (0–5) e semeia os estados iniciais.
+3. **Bayesian Knowledge Tracing (`KnowledgeTracer`)**: estima `P(Known)` de cada uma das 57 habilidades considerando acertos, deslizes e chutes.
+4. **Controlador ZPD (`DifficultyController`)**: ajusta distratores para manter a criança na Zona de Desenvolvimento Proximal (**70–85 %** de sucesso).
+5. **Repetição Espaçada (`LeitnerScheduler`)**: 5 caixas de revisão (`1, 2, 4, 8, 16` sessões).
+6. **Analisador de Padrões de Erro Disléxicos (`ErrorPatternAnalyzer`)**: detecta *Espelhamento* (`B/D/P/Q`, `N/U`, `M/W`), *Surdas/Sonoras* (`P/B`, `T/D`, `F/V`, `C/G`, `S/Z`, `X/J`), *Vogais*, *Ordem de Sílabas* e *Dígrafos*, inserindo atividades de reforço e relatando evidências no **Painel do Educador** e no **Relatório HTML imprimível**.
+
+### Os 9 Minijogos Brasileiros
+| Minijogo | Habilidade / Mecânica |
+|---|---|
+| **Balões da Lalá** | Associação som-letra na praia |
+| **Pomar do Cajueiro** | Caça às sílabas em frutas tropicais |
+| **Trem das Sílabas** | Montagem de palavras na Maria-fumaça (clique ou arraste) |
+| **Sapo da Lagoa** | Consciência fonológica de rimas e som inicial |
+| **Tambor do Boi-Bumbá** | Contagem rítmica de sílabas com o Boi-Bumbá |
+| **Lagoa Espelhada** | Discriminação visual de letras espelhadas (`b/d/p/q`) |
+| **Pescaria Junina** | Leitura auditiva e pares mínimos (`PATO × BATO`, `FACA × VACA`) |
+| **Livro Mágico** | Leitura silenciosa de palavras (com ilustrações) e compreensão de frases |
+| **Areia Mágica** | Traçado multissensorial A–Z na areia da praia |
+
+---
+
+## Apoie o Projeto (Sponsor & Pix)
+
+O **Alpha Kids** é oferecido gratuitamente para famílias, escolas públicas e salas de AEE com o sonho de garantir que **toda criança brasileira com dislexia aprenda a ler com alegria e dignidade**.
+
+Se este projeto faz diferença para você, sua família ou sua escola, considere apoiar o desenvolvimento contínuo de novas ilhas, reconhecimento de voz infantil, versões para tablet/Android e recursos de acessibilidade:
+
+### Doação via Pix (Brasil)
+| Campo | Dados Oficiais |
+|---|---|
+| **Titular / Razão Social** | **Lexikognos Apoio A Educacao LTDA** |
+| **Chave Pix (CNPJ)** | **`68.352.391/0001-47`** |
+| **Contato** | `contato@lexikognos.com.br` |
+
+### GitHub Sponsors
+Você também pode patrocinar o projeto diretamente pelo botão **Sponsor** no topo deste repositório:
+- **[Patrocinar via GitHub Sponsors (@blightghp)](https://github.com/sponsors/blightghp)**
+
+*(Dentro do próprio jogo, na tela inicial em **Sobre e Apoiar**, também há um botão com cópia rápida da Chave Pix CNPJ.)*
+
+---
+
+## Como Compilar e Executar a partir do Código-Fonte
 
 ### Pré-requisitos
 - **Windows 10/11 (x64)**
 - **.NET 9 SDK** (`dotnet --version` ≥ 9.0)
-- *(Recomendado)* Voz pt-BR instalada no Windows (ex.: *Microsoft Maria Desktop* em Configurações do Windows → Hora e Idioma → Fala). Se não houver voz disponível, o jogo funciona normalmente com recursos visuais.
 
-### Compilar e jogar
 ```powershell
+git clone https://github.com/blightghp/alpha-kids.git
+cd alpha-kids
+
+# Compilar em Release (0 avisos, 0 erros)
 dotnet build AlphaKids.sln -c Release
+
+# Rodar todos os 138 testes automatizados
+dotnet test AlphaKids.sln -c Release
+
+# Executar o jogo
 dotnet run --project src/AlphaKids.Game -c Release
 ```
 
-### Rodar todos os testes automatizados (138 testes)
-```powershell
-dotnet test AlphaKids.sln -c Release
-```
-
-### Gerar executável independente (win-x64)
-```powershell
-dotnet publish src/AlphaKids.Game -c Release -r win-x64 --self-contained true -o publish/win-x64
-```
-
-### Opções de linha de comando (Desenvolvimento & QA)
+### Atalhos de Desenvolvimento & QA
 ```powershell
 # Testar qualquer minijogo diretamente (dificuldade 1 a 5)
-dotnet run --project src/AlphaKids.Game -- --minigame WordBuild --difficulty 3
+dotnet run --project src/AlphaKids.Game -- --minigame WordBuild --difficulty 2
 
-# Abrir a galeria de arte procedural (84 ilustrações, mascote e 5 mundos)
+# Abrir galeria de arte procedural (84 ilustrações + Lalá + 5 mundos)
 dotnet run --project src/AlphaKids.Game -- --scene gallery
 
-# Ir direto para uma cena específica (splash, legal, welcome, welcome_child, triage, triage_plan, loading, profiles, create, placement, map, session, result, album, educator, settings)
+# Abrir diretamente qualquer cena (splash, legal, welcome, welcome_child, triage, triage_plan, loading, profiles, map, result, album, educator, settings)
 dotnet run --project src/AlphaKids.Game -- --scene map --dev-services --seed 42
 ```
 
 ---
 
-## Arquitetura do Projeto
+## Arquitetura & Documentação
 
 ```text
 src/
-  AlphaKids.Domain/          Regras pedagógicas, léxico (306 palavras), currículo (57 habilidades) e motor adaptativo (0 dependências)
-  AlphaKids.Application/     Casos de uso e portas (perfis, avaliação, sessões, relatórios)
-  AlphaKids.Infrastructure/  Persistência JSON atômica, TTS pt-BR (System.Speech) e exportador HTML5
-  AlphaKids.Game/            Cliente desktop Raylib-cs (renderização 2D/3D, áudio procedural, arte, 10 telas e 9 minijogos)
+  AlphaKids.Domain/          Regras pedagógicas, 306 palavras, 57 habilidades, triagem, aparato legal e 42 cartões neurocientíficos
+  AlphaKids.Application/     Casos de uso e serviços (perfis, onboarding/LGPD, avaliação, sessões, relatórios)
+  AlphaKids.Infrastructure/  Persistência JSON atômica + quarentena, TTS pt-BR (System.Speech) e exportador HTML5
+  AlphaKids.Game/            Cliente desktop Raylib-cs (identidade visual 2D/3D, áudio procedural, arte, 14 telas e 9 minijogos)
 tests/
-  AlphaKids.Domain.Tests/          Testes do currículo, gerador de exercícios e motor adaptativo
-  AlphaKids.Application.Tests/     Testes dos serviços de aplicação
-  AlphaKids.Infrastructure.Tests/  Testes de persistência, recuperação de corrupção, HTML e fala
-docs/
-  ROADMAP.md, ARCHITECTURE.md, PEDAGOGY.md, GAME_DESIGN.md, QA_CHECKLIST.md, adr/
+  AlphaKids.Domain.Tests/          96 testes unitários
+  AlphaKids.Application.Tests/     14 testes de aplicação
+  AlphaKids.Infrastructure.Tests/  28 testes de infraestrutura
 ```
 
-Os dados locais ficam salvos com privacidade (apenas primeiro nome, sem envio à internet) em `%LOCALAPPDATA%\AlphaKids\profiles` e os relatórios exportados em `%USERPROFILE%\Documents\AlphaKids\Relatorios`.
+- [Roadmap de Engenharia](docs/ROADMAP.md) • [Arquitetura](docs/ARCHITECTURE.md) • [Pedagogia](docs/PEDAGOGY.md) • [Game Design](docs/GAME_DESIGN.md) • [ADRs](docs/adr/) • [Checklist QA](docs/QA_CHECKLIST.md) • [Changelog](CHANGELOG.md) • [Contribuir](CONTRIBUTING.md)
 
 ---
 
-## Documentação de Engenharia
-- [Roadmap de Engenharia](docs/ROADMAP.md)
-- [Arquitetura de Software](docs/ARCHITECTURE.md)
-- [Fundamentação Pedagógica & Currículo](docs/PEDAGOGY.md)
-- [Game Design Document](docs/GAME_DESIGN.md)
-- [Checklist de QA & Acessibilidade](docs/QA_CHECKLIST.md)
-- [Registros de Decisão Arquitetural (ADRs)](docs/adr/)
-- [Guia de Contribuição](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
+## Licença e Aparato Legal
+
+- **Titularidade**: **Lexikognos Apoio A Educacao LTDA** — CNPJ **`68.352.391/0001-47`** (Marca **Léxikognos**).
+- **Licença de Uso**: Gratuito para uso domiciliar, familiar, escolar e AEE. Consulte os termos completos de direitos autorais, autorização de reprodução e restrições comerciais em [LICENSE](LICENSE) e na tela de primeiro acesso do jogo.
+- **Privacidade Infantil (LGPD Art. 14 & ECA)**: Armazenamento 100 % local em `%LOCALAPPDATA%\AlphaKids`, sem envio à internet, com verificação de data de nascimento e autorização obrigatória de responsável legal maior de 18 anos no acesso infantil. Consulte [SECURITY.md](SECURITY.md).
+- **Fontes e Bibliotecas**: Lexend & Fredoka (SIL OFL 1.1), Raylib-cs (Zlib), .NET 9 (MIT).
+
+<div align="center">
+  <br />
+  <sub><strong>Desenvolvido por Léxikognos</strong> • Lexikognos Apoio A Educacao LTDA • CNPJ 68.352.391/0001-47</sub>
+</div>

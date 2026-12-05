@@ -63,8 +63,21 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
     protected override void OnUpdate(float dt)
     {
-        if (_selectedRole is not null && Input.KeyPressed(KeyboardKey.Tab))
-            CycleActiveField();
+        if (_selectedRole is not null)
+        {
+            if (Input.KeyPressed(KeyboardKey.Tab))
+                CycleActiveField();
+            else if (Input.KeyPressed(KeyboardKey.Escape))
+            {
+                _selectedRole = null;
+                _errorMessage = null;
+                Services.Sfx.Play(SfxId.Click);
+            }
+            else if (Input.KeyPressed(KeyboardKey.Enter))
+            {
+                SubmitProfile(_selectedRole == AccessRole.Crianca);
+            }
+        }
     }
 
     protected override void OnDraw()
@@ -103,9 +116,9 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
             }
         }
 
-        // Warm header with Lalá
+        // Warm header with Lalá + Fredoka Display heading
         MascotRenderer.Draw(new Vector2(640, 134), 0.92f, Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy, Time);
-        Text.DrawCentered("Quem está acessando agora?", 640f, 232f, 40f, Theme.PrimaryDark, bold: true);
+        Text.DrawDisplayCentered("Quem está acessando agora?", new Vector2(640f, 232f), 44f, Theme.PrimaryDark);
         Text.DrawCentered(
             "Vamos adaptar a tela, as orientações e os jogos especialmente para você.",
             640f,

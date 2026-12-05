@@ -11,7 +11,7 @@ namespace AlphaKids.Game.UI;
 /// </summary>
 public static class Widgets
 {
-    /// <summary>Draws a rounded button and returns true when clicked this frame.</summary>
+    /// <summary>Draws a Duolingo-inspired 3D tactile rounded button with physical press depth and returns true when clicked.</summary>
     public static bool Button(
         Rectangle rect,
         string label,
@@ -23,44 +23,49 @@ public static class Widgets
     {
         var hover = enabled && Input.IsHover(rect);
         var pressed = hover && Input.Down;
-        var drawRect = rect;
-        if (pressed)
-        {
-            drawRect.Y += 3f;
-        }
-        else if (hover)
-        {
-            drawRect.X -= 3f;
-            drawRect.Y -= 3f;
-            drawRect.Width += 6f;
-            drawRect.Height += 6f;
-        }
+        var lipHeight = Math.Clamp(rect.Height * 0.11f, 4f, 8f);
+        var sink = pressed ? lipHeight * 0.72f : hover ? -2f : 0f;
 
-        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.10f) : color;
-        var border = fill.Darken(0.22f);
-        var shadowOffset = pressed ? 2f : 6f;
+        var faceRect = new Rectangle(
+            rect.X - (hover && !pressed ? 2f : 0f),
+            rect.Y + sink,
+            rect.Width + (hover && !pressed ? 4f : 0f),
+            rect.Height);
 
+        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.08f) : color;
+        var lipColor = !enabled ? Theme.Gray.Darken(0.22f) : fill.Darken(0.28f);
+        var border = fill.Darken(0.18f);
+        var roundness = rect.Height <= 42f ? 0.42f : 0.30f;
+
+        // Soft ambient drop shadow
         Raylib.DrawRectangleRounded(
-            new Rectangle(drawRect.X, drawRect.Y + shadowOffset, drawRect.Width, drawRect.Height),
-            0.28f, 12, Theme.Shadow);
-        Raylib.DrawRectangleRounded(drawRect, 0.28f, 12, fill);
-        Raylib.DrawRectangleRoundedLinesEx(drawRect, 0.28f, 12, 3f, border);
+            new Rectangle(faceRect.X, rect.Y + lipHeight + 4f, faceRect.Width, faceRect.Height),
+            roundness, 14, Theme.Shadow);
 
-        // Subtle top highlight
+        // Solid 3D bottom lip (tactile Duolingo-style depth)
+        Raylib.DrawRectangleRounded(
+            new Rectangle(faceRect.X, rect.Y + lipHeight, faceRect.Width, faceRect.Height),
+            roundness, 14, lipColor);
+
+        // Main vibrant button face
+        Raylib.DrawRectangleRounded(faceRect, roundness, 14, fill);
+        Raylib.DrawRectangleRoundedLinesEx(faceRect, roundness, 14, 2.2f, border);
+
+        // Glossy top capsule highlight
         if (enabled)
         {
             Raylib.DrawRectangleRounded(
-                new Rectangle(drawRect.X + 8, drawRect.Y + 4, drawRect.Width - 16, MathF.Min(12, drawRect.Height * 0.22f)),
-                0.5f, 8, Color.White.WithAlpha(0.22f));
+                new Rectangle(faceRect.X + 12, faceRect.Y + 4, MathF.Max(0, faceRect.Width - 24), MathF.Min(11, faceRect.Height * 0.22f)),
+                0.6f, 8, Color.White.WithAlpha(0.26f));
         }
 
         var tc = textColor ?? (IsLight(fill) ? Theme.Text : Color.White);
-        Text.DrawInRect(label, drawRect, fontSize, enabled ? tc : Theme.TextSoft, bold);
+        Text.DrawInRect(label, faceRect, fontSize, enabled ? tc : Theme.TextSoft, bold);
 
         return enabled && Input.ClickedIn(rect);
     }
 
-    /// <summary>Draws a circular button (speaker, back, settings, etc.). Returns true when clicked.</summary>
+    /// <summary>Draws a 3D tactile circular button (speaker, back, settings, etc.). Returns true when clicked.</summary>
     public static bool CircleButton(
         Vector2 center,
         float radius,
@@ -71,15 +76,25 @@ public static class Widgets
         float time = 0f)
     {
         var hover = enabled && Input.IsHoverCircle(center, radius);
-        var r = radius * (hover ? 1.07f : 1f);
+        var pressed = hover && Input.Down;
+        var r = radius * (hover && !pressed ? 1.07f : 1f);
         if (pulsing) r *= 1f + (0.05f * MathF.Sin(time * 5f));
 
-        Raylib.DrawCircleV(center + new Vector2(0, 5), r, Theme.Shadow);
-        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.12f) : color;
-        Raylib.DrawCircleV(center, r, fill);
-        Raylib.DrawCircleLinesV(center, r, fill.Darken(0.25f));
+        var lip = MathF.Max(3.5f, radius * 0.16f);
+        var faceCenter = center + new Vector2(0, pressed ? lip * 0.65f : 0f);
+        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.10f) : color;
+        var lipCol = fill.Darken(0.28f);
 
-        drawIcon(center, r * 1.15f);
+        Raylib.DrawCircleV(center + new Vector2(0, lip + 3f), r, Theme.Shadow);
+        Raylib.DrawCircleV(center + new Vector2(0, lip), r, lipCol);
+        Raylib.DrawCircleV(faceCenter, r, fill);
+        Raylib.DrawCircleLinesV(faceCenter, r, fill.Darken(0.20f));
+
+        // Subtle specular highlight arc on upper half
+        if (enabled)
+            Raylib.DrawEllipseV(faceCenter + new Vector2(-r * 0.18f, -r * 0.44f), r * 0.40f, r * 0.18f, Color.White.WithAlpha(0.24f));
+
+        drawIcon(faceCenter, r * 1.15f);
         return enabled && Input.ClickedInCircle(center, radius);
     }
 

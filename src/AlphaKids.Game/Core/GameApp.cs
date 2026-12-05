@@ -23,7 +23,8 @@ public sealed class GameApp(LaunchOptions options)
         if (options.Hidden) flags |= ConfigFlags.HiddenWindow;
         Raylib.SetConfigFlags(flags);
         Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
-        Raylib.InitWindow(1280, 720, "Alpha Kids — Aprender a ler brincando");
+        Raylib.InitWindow(1280, 720, "Alpha Kids — Aprender a ler brincando (Léxikognos)");
+        TrySetWindowIcon();
         Raylib.SetWindowMinSize(960, 540);
         Raylib.SetExitKey(KeyboardKey.Null); // children must not quit by accident
         Raylib.SetTargetFPS(60);
@@ -168,4 +169,31 @@ public sealed class GameApp(LaunchOptions options)
 
     private static string InsertSuffix(string path, string suffix) =>
         Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + suffix + Path.GetExtension(path));
+
+    private static void TrySetWindowIcon()
+    {
+        try
+        {
+            var bytes = Fonts.ReadEmbeddedBytes("AlphaKids.Assets.AlphaKids_icon.png");
+            if (bytes is { Length: > 0 })
+            {
+                var img = Raylib.LoadImageFromMemory(".png", bytes);
+                if (img.Width > 0 && img.Height > 0)
+                    Raylib.SetWindowIcon(img);
+                Raylib.UnloadImage(img);
+                return;
+            }
+
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AlphaKids_icon.png");
+            if (!File.Exists(iconPath)) return;
+            var diskImg = Raylib.LoadImage(iconPath);
+            if (diskImg.Width > 0 && diskImg.Height > 0)
+                Raylib.SetWindowIcon(diskImg);
+            Raylib.UnloadImage(diskImg);
+        }
+        catch
+        {
+            // Safe fallback to OS default icon.
+        }
+    }
 }

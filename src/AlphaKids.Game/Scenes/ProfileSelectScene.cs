@@ -71,8 +71,16 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
 
     private void DrawHeaderBar()
     {
-        // Speaker button top-left
-        if (Widgets.SpeakerButton(new Vector2(62, 56), 32, Services.Speech.IsSpeaking, Time))
+        // Back to Title Menu button
+        if (Widgets.BackButton(new Vector2(48, 56)))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Go(new SplashScene(Services));
+            return;
+        }
+
+        // Speaker button
+        if (Widgets.SpeakerButton(new Vector2(126, 56), 28, Services.Speech.IsSpeaking, Time))
         {
             Services.Sfx.Play(SfxId.Click);
             var msg = _profiles.Count == 0
@@ -81,7 +89,10 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
             Services.Speech.Speak(msg, interrupt: true);
         }
 
-        Text.Draw("Quem vai brincar hoje?", 112, 34, 40f, Theme.PrimaryDark, bold: true);
+        Text.DrawDisplayCentered("Quem vai brincar hoje?", new Vector2(404, 56), 42f, Theme.PrimaryDark);
+
+        // Compact brand pill in upper-right-center
+        BrandLogoRenderer.DrawCompactLogo(new Vector2(746, 54), 0.90f, Time);
 
         // Audio / Music toggle button
         var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
