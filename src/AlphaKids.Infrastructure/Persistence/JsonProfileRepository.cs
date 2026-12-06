@@ -14,9 +14,13 @@ namespace AlphaKids.Infrastructure.Persistence;
 /// </summary>
 public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfileRepository
 {
+    private const long MaxProfileFileBytes = 2 * 1024 * 1024; // 2 MB cap against JSON DoS (CWE-400)
+    private const int MaxProfilesToLoad = 100;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        MaxDepth = 16,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         IgnoreReadOnlyProperties = true,
@@ -39,6 +43,11 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         var profiles = new List<ChildProfile>();
         foreach (var filePath in Directory.EnumerateFiles(ProfilesDirectory, "*.json", SearchOption.TopDirectoryOnly))
         {
+            if (profiles.Count >= MaxProfilesToLoad)
+            {
+                break;
+            }
+
             var profile = TryLoadFile(filePath);
             if (profile is not null)
             {
@@ -103,12 +112,28 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         ChildProfile? profile;
         try
         {
+            var info = new FileInfo(filePath);
+            if (!info.Exists || (info.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                return null;
+            }
+
+            if (info.Length > MaxProfileFileBytes)
+            {
+                QuarantineCorruptFile(filePath);
+                return null;
+            }
+
             using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             profile = JsonSerializer.Deserialize<ChildProfile>(stream, JsonOptions);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             QuarantineCorruptFile(filePath);
+            return null;
+        }
+        catch (IOException)
+        {
             return null;
         }
 

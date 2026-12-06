@@ -13,9 +13,12 @@ namespace AlphaKids.Infrastructure.Persistence;
 /// </summary>
 public sealed class JsonLegalConsentRepository(string? rootDirectory = null) : ILegalConsentRepository
 {
+    private const long MaxConsentFileBytes = 256 * 1024; // 256 KB cap against JSON DoS (CWE-400)
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        MaxDepth = 12,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -34,6 +37,16 @@ public sealed class JsonLegalConsentRepository(string? rootDirectory = null) : I
 
         try
         {
+            var info = new FileInfo(FilePath);
+            if (!info.Exists || (info.Attributes & FileAttributes.ReparsePoint) != 0)
+                return new LegalConsentRecord { Accepted = false };
+
+            if (info.Length > MaxConsentFileBytes)
+            {
+                QuarantineCorruptFile(FilePath);
+                return new LegalConsentRecord { Accepted = false };
+            }
+
             using var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             var parsed = JsonSerializer.Deserialize<LegalConsentRecord>(stream, JsonOptions);
             if (parsed is not null)

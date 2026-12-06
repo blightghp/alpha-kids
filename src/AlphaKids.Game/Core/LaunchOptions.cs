@@ -35,6 +35,8 @@ public sealed class LaunchOptions
     public static LaunchOptions Parse(string[] args)
     {
         var o = new LaunchOptions();
+        if (args is null) return o;
+
         for (var i = 0; i < args.Length; i++)
         {
             var a = args[i];
@@ -42,42 +44,65 @@ public sealed class LaunchOptions
             switch (a)
             {
                 case "--minigame":
-                    o.MiniGame = Enum.Parse<ExerciseType>(Next(), ignoreCase: true);
+                    if (Enum.TryParse<ExerciseType>(Next(), ignoreCase: true, out var parsedType))
+                        o.MiniGame = parsedType;
                     break;
                 case "--difficulty":
-                    o.Difficulty = Math.Clamp(int.Parse(Next(), CultureInfo.InvariantCulture), 1, 5);
+                    if (int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var diff))
+                        o.Difficulty = Math.Clamp(diff, 1, 5);
                     break;
                 case "--scene":
-                    o.SceneName = Next();
+                    var scene = Next().Trim();
+                    if (scene.Length > 0 && scene.Length <= 48)
+                        o.SceneName = scene;
                     break;
                 case "--screenshot":
-                    o.ScreenshotPath = Next();
+                    var shot = Next().Trim();
+                    if (shot.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        o.ScreenshotPath = shot;
                     break;
                 case "--frames":
-                    o.ScreenshotFrames.AddRange(Next().Split(',', StringSplitOptions.RemoveEmptyEntries)
-                        .Select(s => int.Parse(s, CultureInfo.InvariantCulture)));
+                    foreach (var token in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var frame)
+                            && frame is >= 0 and <= 36_000)
+                        {
+                            o.ScreenshotFrames.Add(frame);
+                        }
+                    }
+
                     break;
                 case "--click":
                 {
                     // x,y@frame
                     var spec = Next();
                     var at = spec.Split('@');
-                    var xy = at[0].Split(',');
-                    o.Clicks.Add((new Vector2(
-                            float.Parse(xy[0], CultureInfo.InvariantCulture),
-                            float.Parse(xy[1], CultureInfo.InvariantCulture)),
-                        int.Parse(at[1], CultureInfo.InvariantCulture)));
+                    if (at.Length == 2)
+                    {
+                        var xy = at[0].Split(',');
+                        if (xy.Length == 2
+                            && float.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var cx)
+                            && float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var cy)
+                            && int.TryParse(at[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var frame)
+                            && frame is >= 0 and <= 36_000)
+                        {
+                            o.Clicks.Add((new Vector2(cx, cy), frame));
+                        }
+                    }
+
                     break;
                 }
 
                 case "--hidden":
                     o.Hidden = true;
                     break;
+                case "--dev":
                 case "--dev-services":
                     o.DevServices = true;
                     break;
                 case "--seed":
-                    o.Seed = int.Parse(Next(), CultureInfo.InvariantCulture);
+                    if (int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed))
+                        o.Seed = seed;
                     break;
             }
         }

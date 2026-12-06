@@ -5,7 +5,8 @@ namespace AlphaKids.Infrastructure.Speech;
 
 /// <summary>
 /// Low-latency Windows MME (<c>winmm.dll</c>) in-memory PCM16 WAV player with instant cancellation,
-/// zero temp files, thread-safe disposal, and graceful failure handling on headless/audio-less environments.
+/// zero temp files, strict native-handle locking (CWE-362/CWE-416 hardened), System32 DLL pinning (CWE-427),
+/// and graceful failure handling on headless/audio-less environments.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WinMmWavePlayer : IDisposable
@@ -100,16 +101,24 @@ internal sealed class WinMmWavePlayer : IDisposable
             };
             Marshal.StructureToPtr(hdr, headerPtr, false);
 
-            if (WaveOutPrepareHeader(hWaveOut, headerPtr, (uint)headerSize) != 0)
+            lock (_sync)
             {
-                return;
-            }
+                if (_disposed || _stopRequested || ct.IsCancellationRequested || _hWaveOut != hWaveOut)
+                {
+                    return;
+                }
 
-            prepared = true;
+                if (WaveOutPrepareHeader(hWaveOut, headerPtr, (uint)headerSize) != 0)
+                {
+                    return;
+                }
 
-            if (WaveOutWrite(hWaveOut, headerPtr, (uint)headerSize) != 0)
-            {
-                return;
+                prepared = true;
+
+                if (WaveOutWrite(hWaveOut, headerPtr, (uint)headerSize) != 0)
+                {
+                    return;
+                }
             }
 
             // Poll WHDR_DONE flag cleanly at 6 ms cadence so Stop() aborts within a few milliseconds
@@ -123,11 +132,6 @@ internal sealed class WinMmWavePlayer : IDisposable
 
                 Thread.Sleep(6);
             }
-
-            if (_stopRequested || ct.IsCancellationRequested || _disposed)
-            {
-                _ = WaveOutReset(hWaveOut);
-            }
         }
         catch
         {
@@ -137,28 +141,34 @@ internal sealed class WinMmWavePlayer : IDisposable
         {
             _isPlaying = false;
 
-            if (hWaveOut != IntPtr.Zero)
+            // Serialize reset + unprepare + close under _sync to eliminate any handle-use-after-close race with Stop()
+            lock (_sync)
             {
-                try
+                if (hWaveOut != IntPtr.Zero)
                 {
-                    if (prepared && headerPtr != IntPtr.Zero)
+                    try
                     {
-                        _ = WaveOutUnprepareHeader(hWaveOut, headerPtr, (uint)Marshal.SizeOf<WaveHdr>());
-                    }
+                        if (_stopRequested || ct.IsCancellationRequested || _disposed)
+                        {
+                            _ = WaveOutReset(hWaveOut);
+                        }
 
-                    lock (_sync)
-                    {
+                        if (prepared && headerPtr != IntPtr.Zero)
+                        {
+                            _ = WaveOutUnprepareHeader(hWaveOut, headerPtr, (uint)Marshal.SizeOf<WaveHdr>());
+                        }
+
                         if (_hWaveOut == hWaveOut)
                         {
                             _hWaveOut = IntPtr.Zero;
                         }
-                    }
 
-                    _ = WaveOutClose(hWaveOut);
-                }
-                catch
-                {
-                    // Ignore native cleanup failure.
+                        _ = WaveOutClose(hWaveOut);
+                    }
+                    catch
+                    {
+                        // Ignore native cleanup failure.
+                    }
                 }
             }
 
@@ -177,21 +187,18 @@ internal sealed class WinMmWavePlayer : IDisposable
     public void Stop()
     {
         _stopRequested = true;
-        IntPtr h;
         lock (_sync)
         {
-            h = _hWaveOut;
-        }
-
-        if (h != IntPtr.Zero)
-        {
-            try
+            if (_hWaveOut != IntPtr.Zero)
             {
-                _ = WaveOutReset(h);
-            }
-            catch
-            {
-                // Ignore native reset failure.
+                try
+                {
+                    _ = WaveOutReset(_hWaveOut);
+                }
+                catch
+                {
+                    // Ignore native reset failure.
+                }
             }
         }
     }
@@ -227,6 +234,7 @@ internal sealed class WinMmWavePlayer : IDisposable
         public IntPtr Reserved;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("winmm.dll", EntryPoint = "waveOutOpen")]
     private static extern int WaveOutOpen(
         out IntPtr phwo,
@@ -236,18 +244,23 @@ internal sealed class WinMmWavePlayer : IDisposable
         IntPtr dwInstance,
         uint fdwOpen);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("winmm.dll", EntryPoint = "waveOutPrepareHeader")]
     private static extern int WaveOutPrepareHeader(IntPtr hwo, IntPtr pwh, uint cbwh);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("winmm.dll", EntryPoint = "waveOutWrite")]
     private static extern int WaveOutWrite(IntPtr hwo, IntPtr pwh, uint cbwh);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("winmm.dll", EntryPoint = "waveOutUnprepareHeader")]
     private static extern int WaveOutUnprepareHeader(IntPtr hwo, IntPtr pwh, uint cbwh);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("winmm.dll", EntryPoint = "waveOutReset")]
     private static extern int WaveOutReset(IntPtr hwo);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("winmm.dll", EntryPoint = "waveOutClose")]
     private static extern int WaveOutClose(IntPtr hwo);
 }

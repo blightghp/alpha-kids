@@ -16,7 +16,8 @@ namespace AlphaKids.Infrastructure.Speech;
 [SupportedOSPlatform("windows10.0.19041.0")]
 public sealed class WindowsSpeechService : ISpeechService
 {
-    private const int MaxCacheEntries = 64;
+    private const int MaxCacheEntries = 48;
+    private const long MaxCacheBytes = 6 * 1024 * 1024; // 6 MB strict RAM ceiling for 8 GB RAM systems
     private const int MaxQueueLength = 12;
 
     private readonly object _sync = new();
@@ -27,6 +28,8 @@ public sealed class WindowsSpeechService : ISpeechService
     private readonly Dictionary<CacheKey, LinkedListNode<CacheEntry>> _cacheMap = [];
     private readonly LinkedList<CacheEntry> _cacheOrder = new();
     private readonly Thread? _worker;
+
+    private long _cacheTotalBytes;
 
     private CancellationTokenSource _utteranceCts = new();
     private SpeechSpeed _speed = SpeechSpeed.Normal;
@@ -437,8 +440,8 @@ public sealed class WindowsSpeechService : ISpeechService
 
         var sculpted = VoiceProsodyDsp.ProcessWav(raw.WavBytes, persona);
 
-        // Cache short-to-medium utterances (<= 160 chars) for instant 0 ms replay
-        if (cleanText.Length <= 160 && sculpted.Length <= 262_144)
+        // Cache short-to-medium utterances (<= 160 chars, <= 192 KB) within strict 6 MB RAM budget
+        if (cleanText.Length <= 160 && sculpted.Length <= 196_608)
         {
             lock (_sync)
             {
@@ -447,11 +450,14 @@ public sealed class WindowsSpeechService : ISpeechService
                     var node = new LinkedListNode<CacheEntry>(new CacheEntry(key, sculpted));
                     _cacheOrder.AddFirst(node);
                     _cacheMap[key] = node;
+                    _cacheTotalBytes += sculpted.Length;
 
-                    while (_cacheOrder.Count > MaxCacheEntries && _cacheOrder.Last is { } oldest)
+                    while ((_cacheOrder.Count > MaxCacheEntries || _cacheTotalBytes > MaxCacheBytes)
+                        && _cacheOrder.Last is { } oldest)
                     {
                         _cacheOrder.RemoveLast();
                         _cacheMap.Remove(oldest.Value.Key);
+                        _cacheTotalBytes = Math.Max(0, _cacheTotalBytes - oldest.Value.WavBytes.Length);
                     }
                 }
             }

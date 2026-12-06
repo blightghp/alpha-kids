@@ -18,6 +18,15 @@ public sealed class GameServices
     public required LaunchOptions Options { get; init; }
     public required Random Random { get; init; }
 
+    /// <summary>Detected host hardware profile (RAM, CPU cores, iGPU vs dGPU).</summary>
+    public HardwareCapabilities Hardware { get; init; } = new(8.0, Math.Max(1, Environment.ProcessorCount), "");
+
+    /// <summary>Currently active resolved hardware profile for rendering and future AI budgets.</summary>
+    public ResolvedHardwareProfile ActiveHardwareProfile { get; private set; } =
+        HardwareTierAdvisor.Resolve(new HardwareCapabilities(8.0, Math.Max(1, Environment.ProcessorCount), ""), GraphicsQualityTier.Auto);
+
+    /// <summary>Notifies <see cref="GameApp"/> when the render scale should be rebuilt cleanly between frames.</summary>
+    internal Action<float>? OnRenderScaleRequested { get; set; }
     /// <summary>True when running on in-memory demo services (nothing is persisted).</summary>
     public bool UsingDevServices { get; init; }
 
@@ -37,7 +46,7 @@ public sealed class GameServices
         ApplySettings(profile?.Settings ?? new ProfileSettings());
     }
 
-    /// <summary>Applies letter case, speech persona/speed/enabled and volumes. Call again after editing settings.</summary>
+    /// <summary>Applies letter case, speech persona/speed/enabled, graphics quality tier, and volumes.</summary>
     public void ApplySettings(ProfileSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -48,6 +57,12 @@ public sealed class GameServices
         Speech.Enabled = settings.NarrationEnabled;
         Sfx.EffectsVolume = settings.EffectsVolume;
         Sfx.MusicVolume = settings.MusicVolume;
+
+        ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, settings.GraphicsQuality);
+        if (!Options.IsScreenshotMode)
+        {
+            OnRenderScaleRequested?.Invoke(ActiveHardwareProfile.RenderScale);
+        }
     }
 
     /// <summary>Toggles voice narration globally and persists the choice on the active profile (if any).</summary>

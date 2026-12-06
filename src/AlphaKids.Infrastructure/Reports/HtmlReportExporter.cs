@@ -23,19 +23,54 @@ public sealed class HtmlReportExporter(string? outputDirectory = null) : IReport
     public string OutputDirectory { get; } = outputDirectory
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AlphaKids", "Relatorios");
 
+    private static readonly HashSet<string> WindowsReservedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
     public string Export(EducatorReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
-        Directory.CreateDirectory(OutputDirectory);
+        var rootFull = Path.GetFullPath(OutputDirectory);
+        Directory.CreateDirectory(rootFull);
 
         var safeName = SanitizeFileName(report.ChildName);
         var stamp = report.GeneratedAt.ToString("yyyyMMdd_HHmmss", Invariant);
         var fileName = $"Relatorio_{safeName}_{stamp}.html";
-        var fullPath = Path.GetFullPath(Path.Combine(OutputDirectory, fileName));
+        var fullPath = Path.GetFullPath(Path.Combine(rootFull, fileName));
+
+        // Strict path containment check (CWE-22)
+        var rootWithSep = rootFull.EndsWith(Path.DirectorySeparatorChar)
+            ? rootFull
+            : rootFull + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Resolved report path escaped the configured output directory.");
+        }
 
         var html = BuildHtml(report);
-        File.WriteAllText(fullPath, html, Utf8NoBom);
+        var tempPath = Path.Combine(rootFull, $".report_{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllText(tempPath, html, Utf8NoBom);
+            File.Move(tempPath, fullPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath)) File.Delete(tempPath);
+            }
+            catch
+            {
+                // Best-effort cleanup.
+            }
+
+            throw;
+        }
 
         return fullPath;
     }
@@ -55,6 +90,8 @@ public sealed class HtmlReportExporter(string? outputDirectory = null) : IReport
         sb.AppendLine("<head>");
         sb.AppendLine("  <meta charset=\"utf-8\">");
         sb.AppendLine("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
+        sb.AppendLine("  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';\">");
+        sb.AppendLine("  <meta name=\"referrer\" content=\"no-referrer\">");
         sb.Append("  <title>Alpha Kids — Relatório Pedagógico de ").Append(childName).AppendLine("</title>");
         AppendStyles(sb);
         sb.AppendLine("</head>");
@@ -581,7 +618,12 @@ public sealed class HtmlReportExporter(string? outputDirectory = null) : IReport
         }
 
         var result = sb.ToString().Trim('_');
-        return result.Length == 0 ? "Crianca" : result;
+        if (result.Length == 0 || WindowsReservedNames.Contains(result))
+        {
+            return "Crianca";
+        }
+
+        return result;
     }
 
     private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);

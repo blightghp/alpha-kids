@@ -126,14 +126,18 @@ $$
 
 O deslocamento de meio texel nas texturas ímpares quebra o alinhamento de fronteiras de blocos $4\times 4$ e elimina artefatos de quadriculado.
 
-### 3.2 Decoder MLP Compartilhado por Bioma (`2608.27888v1` & `2606.26913v1`)
-Para o bioma $g \in \{1..5\}$, todos os materiais compartilham o mesmo decoder MLP de 1 camada oculta com ativação SiLU ($\sigma(z) = z / (1 + e^{-z})$) e largura $D_h \in \{16 \text{ (Eco)}, 32 \text{ (High)}\}$:
+### 3.2 Decoder MLP Compartilhado por Bioma (`2608.27888v1` & `2606.26913v1`) — Calibrado para iGPU (8 GB RAM)
+Para o bioma $g \in \{1..5\}$, todos os materiais compartilham o mesmo decoder MLP de 1 camada oculta com ativação **`LeakyReLU(0.1)`** ($\sigma(z) = \max(z, 0.1z)$, zero instruções `exp()`, seguindo `2608.27888v1` §4) e largura $D_h = 16$:
 
 $$
-\mathbf{h} = \text{SiLU}\!\left(W_1^{(g)}\,\mathbf{x}(u,v) + \mathbf{b}_1^{(g)}\right) \in \mathbb{R}^{D_h}, \qquad \hat{\mathbf{f}} = \mathbf{s}_m \odot \left(W_2^{(g)}\,\mathbf{h} + \mathbf{b}_2^{(g)}\right) + \boldsymbol{\mu}_m
+\mathbf{h} = \text{LeakyReLU}_{0.1}\!\left(W_1^{(g)}\,\mathbf{x}(u,v) + \mathbf{b}_1^{(g)}\right) \in \mathbb{R}^{16}, \qquad \hat{\mathbf{f}} = \mathbf{s}_m \odot \left(W_2^{(g)}\,\mathbf{h} + \mathbf{b}_2^{(g)}\right) + \boldsymbol{\mu}_m
 $$
 
-onde $\hat{\mathbf{f}} = (\text{Albedo}_{rgb}, \text{Normal}_{xy}, \text{Roughness}, \text{AO})$ e $(\mathbf{s}_m, \boldsymbol{\mu}_m)$ corrigem a média e variância específicas do material $m$ após a decodificação (técnica de token compartilhado da Seção 4.1 de `2606.26913v1`!).
+onde $\hat{\mathbf{f}} = (\text{Albedo}_{rgb}, \text{Normal}_{xy}, \text{Roughness}, \text{AO})$ e $(\mathbf{s}_m, \boldsymbol{\mu}_m)$ corrigem a média e variância específicas do material $m$ após a decodificação (Seção 4.1 de `2606.26913v1`).
+
+**Regime de Execução por Hardware (`HardwareTierAdvisor`):**
+- **Vídeo Integrado / 8 GB RAM (`Eco` & `Equilibrado` — Padrão):** O MLP acima é avaliado **uma única vez durante a tela de carregamento da ilha** sobre o grid do Atlas (`512×512` em `Eco`, `< 8 ms` uma vez), gravando $\hat{\mathbf{f}}$ em `RenderTexture2D` (~2 MB VRAM). Em gameplay a 60 FPS, cada fragmento faz apenas **1 leitura bilinear + shading analítico (~26 ops ALU → ≤ 6,0 ms/frame em Intel UHD 600)**!
+- **GPU Dedicada (`High`, ≥ 12 GB RAM):** Avaliação em tempo real por pixel com $\mathcal{D}(X) = 0$ (divergência nula por bioma).
 
 Como toda a ilha usa o mesmo $g$, a métrica de divergência de threads de Matai et al. (`2608.27888v1`, Eq. 1):
 
@@ -182,9 +186,9 @@ $$
 \mathbf{C}_{\text{final}} = \text{lerp}\!\left(\text{Albedo} \cdot (0.52\,I_{\text{hemi}} + 0.68\,I_{\text{diff}}\,\mathbf{C}_{\text{sun}}) + 0.28\,I_{\text{rim}},\; \mathbf{C}_{\text{fog}},\; 1 - e^{-(\text{dist}/\sigma_{\text{fog}})^2}\right)
 $$
 
-### 5.2 Ondas Gerstner Econômicas (4 Oitavas no Vertex Shader)
+### 5.2 Ondas Gerstner Econômicas (Adaptativas: 2 Oitavas Eco / 4 Oitavas High)
 $$
-\mathbf{P}(x,z,t) = \begin{pmatrix}x \\ 0 \\ z\end{pmatrix} + \sum_{k=1}^{4} \begin{pmatrix}Q_k A_k D_{k,x}\cos(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t) \\ A_k \sin(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t) \\ Q_k A_k D_{k,z}\cos(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t)\end{pmatrix}
+\mathbf{P}(x,z,t) = \begin{pmatrix}x \\ 0 \\ z\end{pmatrix} + \sum_{k=1}^{K_{\text{tier}}} \begin{pmatrix}Q_k A_k D_{k,x}\cos(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t) \\ A_k \sin(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t) \\ Q_k A_k D_{k,z}\cos(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t)\end{pmatrix}, \qquad K_{\text{tier}} = \begin{cases}2, & \text{Eco (40×28 grid)} \\ 4, & \text{High (72×48 grid)}\end{cases}
 $$
 
 ---
@@ -200,8 +204,8 @@ $$
 
 selecionando exercícios cuja probabilidade prevista de acerto caia na Zona de Desenvolvimento Proximal $P \in [0.72, 0.85]$.
 
-### 6.2 Arquitetura de Guardrails para Google Gemma 3 (270M / 1B Local)
-A geração via `LLamaSharp` nunca vai diretamente à tela da criança. Toda saída $y_{\text{llm}}$ passa por um pipeline determinístico de verificação em C# puro:
+### 6.2 Arquitetura de Guardrails & Orçamento 8 GB RAM para Google Gemma 3 (270M Local)
+A geração via `LLamaSharp` utiliza **Gemma 3 270M-it (Q4_K_M ≈ 175 MB, `ContextSize = 512`, `GpuLayerCount = 0` em iGPU, `Threads ≤ 2` em prioridade `BelowNormal`, auto-descarga após 90 s ocioso → pico ≤ 480 MB RAM total)** e nunca vai diretamente à tela da criança. Toda saída $y_{\text{llm}}$ passa por validação de integridade SHA-256 do modelo na carga e por um pipeline determinístico de verificação em C# puro:
 
 $$
 \text{Output} = \begin{cases}

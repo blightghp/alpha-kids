@@ -552,7 +552,25 @@ public sealed class EducatorPanelScene(
         Services.Sfx.Play(SfxId.Click);
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                _exportStatusNote = "Caminho de relatório inválido.";
+                return;
+            }
+
+            // AppSec hardening (CWE-78 / CWE-22): only open verified local non-symlink .html files
+            var fullPath = Path.GetFullPath(path);
+            var info = new FileInfo(fullPath);
+            if (!info.Exists
+                || fullPath.StartsWith(@"\\", StringComparison.Ordinal)
+                || (info.Attributes & FileAttributes.ReparsePoint) != 0
+                || !fullPath.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+            {
+                _exportStatusNote = "Por segurança, apenas relatórios HTML locais podem ser abertos.";
+                return;
+            }
+
+            Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
         {

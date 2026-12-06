@@ -21,11 +21,13 @@ public static class Fonts
     private static bool _loadedCustomDisplay;
     private static bool _loadedCustomDisplaySemi;
 
-    public static void Load()
+    public static void Load(bool ecoMode = false)
     {
         var codepoints = BuildPortugueseCodepoints();
+        var bodyPx = ecoMode ? 64 : 96;
+        var displayPx = ecoMode ? 80 : 112;
 
-        if (TryLoadFont("Lexend-Regular.ttf", 96, codepoints, out var reg))
+        if (TryLoadFont("Lexend-Regular.ttf", bodyPx, codepoints, out var reg))
         {
             Regular = reg;
             _loadedCustomRegular = true;
@@ -35,7 +37,7 @@ public static class Fonts
             Regular = Raylib.GetFontDefault();
         }
 
-        if (TryLoadFont("Lexend-SemiBold.ttf", 96, codepoints, out var bold))
+        if (TryLoadFont("Lexend-SemiBold.ttf", bodyPx, codepoints, out var bold))
         {
             Bold = bold;
             _loadedCustomBold = true;
@@ -45,7 +47,7 @@ public static class Fonts
             Bold = Regular;
         }
 
-        if (TryLoadFont("Fredoka-Bold.ttf", 112, codepoints, out var disp))
+        if (TryLoadFont("Fredoka-Bold.ttf", displayPx, codepoints, out var disp))
         {
             Display = disp;
             _loadedCustomDisplay = true;
@@ -55,7 +57,7 @@ public static class Fonts
             Display = Bold;
         }
 
-        if (TryLoadFont("Fredoka-SemiBold.ttf", 96, codepoints, out var dispSemi))
+        if (TryLoadFont("Fredoka-SemiBold.ttf", bodyPx, codepoints, out var dispSemi))
         {
             DisplaySemi = dispSemi;
             _loadedCustomDisplaySemi = true;

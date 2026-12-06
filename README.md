@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-147%20Aprovados-1E6FD9?style=for-the-badge" alt="147 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-163%20Aprovados-1E6FD9?style=for-the-badge" alt="163 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -101,7 +101,9 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 O Alpha Kids está evoluindo em **6 etapas grandes e em cascata**, documentadas com rigor de engenharia sênior:
 - **[Plano Diretor v2.0 (6 Etapas em Cascata)](docs/V2_MASTER_PLAN.md)** — Roadmap executivo, dependências e portões de auditoria.
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
-- **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, shaders NPR/Gerstner e IA local (Google Gemma 3).
+- **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, shaders NPR/Gerstner e IA local (Google Gemma 3 270M).
+- **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com 10 remediações aplicadas e testadas.
 - **[Architecture Decision Records (ADRs 0001–0008)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---

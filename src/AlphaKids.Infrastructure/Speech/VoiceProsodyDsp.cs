@@ -190,11 +190,18 @@ public static class VoiceProsodyDsp
         return result;
     }
 
-    /// <summary>Parses a standard RIFF/WAVE 16-bit PCM file, gracefully skipping non-data metadata chunks.</summary>
+    private const int MaxWavBytes = 16 * 1024 * 1024;
+    private const int MaxSampleCount = 4_000_000;
+    private const int MinSampleRate = 8_000;
+    private const int MaxSampleRate = 96_000;
+    private const short MaxChannels = 8;
+
+    /// <summary>Parses a standard RIFF/WAVE 16-bit PCM file, gracefully skipping non-data metadata chunks
+    /// with strict bounds checking against integer overflow and oversized allocations (CWE-190 / CWE-770).</summary>
     public static bool TryParsePcm16Wav(ReadOnlySpan<byte> wav, out PcmWavData data)
     {
         data = default;
-        if (wav.Length < 44)
+        if (wav.Length < 44 || wav.Length > MaxWavBytes)
         {
             return false;
         }
@@ -206,7 +213,7 @@ public static class VoiceProsodyDsp
             return false;
         }
 
-        var offset = 12;
+        long offset = 12;
         short audioFormat = 0;
         short channels = 0;
         int sampleRate = 0;
@@ -215,8 +222,9 @@ public static class VoiceProsodyDsp
 
         while (offset + 8 <= wav.Length)
         {
-            var chunkId = wav.Slice(offset, 4);
-            var chunkSize = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(offset + 4, 4));
+            var offInt = (int)offset;
+            var chunkId = wav.Slice(offInt, 4);
+            var chunkSize = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(offInt + 4, 4));
             var chunkStart = offset + 8;
 
             if (chunkSize < 0)
@@ -224,42 +232,52 @@ public static class VoiceProsodyDsp
                 return false;
             }
 
-            var available = Math.Min(chunkSize, wav.Length - chunkStart);
+            var available = (int)Math.Min((long)chunkSize, wav.Length - chunkStart);
 
             if (chunkId[0] == 'f' && chunkId[1] == 'm' && chunkId[2] == 't' && chunkId[3] == ' ' && available >= 16)
             {
-                audioFormat = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart, 2));
-                channels = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart + 2, 2));
-                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(chunkStart + 4, 4));
-                bitsPerSample = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart + 14, 2));
+                var cs = (int)chunkStart;
+                audioFormat = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(cs, 2));
+                channels = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(cs + 2, 2));
+                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(cs + 4, 4));
+                bitsPerSample = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(cs + 14, 2));
                 hasFmt = true;
             }
             else if (chunkId[0] == 'd' && chunkId[1] == 'a' && chunkId[2] == 't' && chunkId[3] == 'a')
             {
-                if (!hasFmt || audioFormat != 1 || bitsPerSample != 16 || channels < 1 || sampleRate <= 0)
+                if (!hasFmt || audioFormat != 1 || bitsPerSample != 16 ||
+                    channels < 1 || channels > MaxChannels ||
+                    sampleRate < MinSampleRate || sampleRate > MaxSampleRate)
                 {
                     return false;
                 }
 
                 var sampleCount = available / 2;
+                if (sampleCount > MaxSampleCount)
+                {
+                    return false;
+                }
+
+                var cs = (int)chunkStart;
                 var samples = new short[sampleCount];
                 for (var i = 0; i < sampleCount; i++)
                 {
-                    samples[i] = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart + (i * 2), 2));
+                    samples[i] = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(cs + (i * 2), 2));
                 }
 
                 data = new PcmWavData(sampleRate, channels, bitsPerSample, samples);
                 return true;
             }
 
-            // Chunks are word-aligned (padded to even byte boundary)
-            var advance = chunkSize + (chunkSize & 1);
-            if (advance <= 0)
+            // Use 64-bit arithmetic to prevent int32 overflow on chunkSize == int.MaxValue
+            long paddedSize = (long)chunkSize + (chunkSize & 1L);
+            long nextOffset = chunkStart + paddedSize;
+            if (nextOffset <= offset || nextOffset > wav.Length)
             {
                 break;
             }
 
-            offset = chunkStart + advance;
+            offset = nextOffset;
         }
 
         return false;

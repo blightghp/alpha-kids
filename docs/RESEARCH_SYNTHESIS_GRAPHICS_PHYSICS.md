@@ -29,10 +29,10 @@ flowchart LR
     CACHE["Retained Illustration Cache<br/>• Renderiza ícones/fundos estáticos 1× em Atlas<br/>• Zero retesselação por frame (-75% draw calls)"]
   end
 
-  subgraph GPU["GPU Budget (< 8 ms / frame em iGPU)"]
-    LAT["Pirâmides Latentes Compactas (BCF1)<br/>• 4 níveis 64²..16² com shift 0.5 texel<br/>• < 4 MB VRAM total"]
-    MLP["Shared-Decoder GLSL por Bioma (AMD)<br/>• 1 MLP compartilhado = Divergência D(X) ≈ 0<br/>• Multi-Head LOD: D=16 (Eco) / D=32 (High)"]
-    NPR["Stylized PBR-Toon + Oceano Gerstner<br/>• 1 pass 3D + 1 pass 2D smooth SDF<br/>• Sem deferred pesado nem G-Buffer 4K"]
+  subgraph GPU["GPU Budget (≤ 6,0 ms / frame em Intel UHD 600 — 8 GB RAM)"]
+    LAT["Pirâmides Latentes Compactas (BCF1)<br/>• < 1 MB em disco / binário<br/>• 1 Shared Decoder por bioma"]
+    MLP["Decodificação Adaptativa ao Hardware<br/>• Eco/iGPU (Padrão 8 GB): Pré-decodifica 1× no Load → Atlas 512² (~2 MB VRAM)<br/>• High (GPU Dedicada): Shared-Decoder tempo real D=16 LeakyReLU"]
+    NPR["Stylized PBR-Toon + Oceano Gerstner<br/>• Eco: 720p 1.0×, sem MSAA, ≤ 10k tris, 2 oitavas<br/>• 0 passes extras de shadow map"]
   end
 
   DYN -->|"Poses & Tokens x_t"| NPR
@@ -40,16 +40,18 @@ flowchart LR
   LAT --> MLP --> NPR
 ```
 
-### Metas Mensuráveis de Desempenho (Budget Alvo v2.0)
+### Metas Mensuráveis de Desempenho (Revisadas após Auditoria 8 GB RAM / iGPU — ver `PERFORMANCE_BENCHMARK_8GB_IGPU.md`)
 
-| Métrica | v1.2 (Atual) | Meta v2.0 (Eco — iGPU) | Meta v2.0 (High — GPU dedicada) |
+| Métrica | v1.2 (Original) | Meta v2.0 (Eco — 8 GB RAM + Intel UHD 600/620 / Vega 3) | Meta v2.0 (High — ≥ 12 GB + GPU dedicada) |
 |---|---|---|---|
-| **FPS Alvo** | 60 FPS (cenas simples) | **60 FPS constantes** | **60–144 FPS constantes** |
-| **Tempo de Frame CPU** | ~2.5–6 ms (retesselação 2D) | **< 3.5 ms** | **< 2.5 ms** |
-| **Tempo de Frame GPU** | ~2 ms (primitivas sem shader) | **< 8.0 ms** | **< 3.0 ms** |
-| **VRAM de Texturas/Atlas** | ~12 MB (RenderTarget 1.5×) | **< 32 MB** | **< 48 MB** |
-| **RAM Total (sem Gemma)** | ~95 MB | **< 160 MB** | **< 180 MB** |
-| **Tamanho do Executável Portátil** | ~85 MB (single-file .NET 9) | **< 110 MB** (core sem LLM) | Pacote Gemma opcional à parte (~180 MB) |
+| **Resolução Interna (`RenderScale`)** | 1080p (`1.5×`) + MSAA 4× fixos | **720p (`1.0×`), sem MSAA 4×** *(−60% a −75% banda GPU)* | **1080p (`1.5×`) + MSAA 4×** |
+| **FPS Alvo** | 60 FPS (cenas simples) | **60 FPS constantes (mesmo em Celeron + UHD 600)** | **60–144 FPS constantes** |
+| **Tempo de Frame CPU** | ~2,5–6 ms (retesselação 2D) | **≤ 2,5 ms** | **≤ 2,0 ms** |
+| **Tempo de Frame GPU** | ~2 ms (primitivas sem shader) | **≤ 6,0 ms** *(Atlas pré-decodificado, 0 MLP/pixel)* | **≤ 2,5 ms** *(Shared-Decoder D=16 LeakyReLU)* |
+| **VRAM Total (UMA)** | ~14 MB | **≤ 30 MB** *(Atlas 512² = ~2 MB)* | **≤ 48 MB** |
+| **RAM Base (sem LLM)** | ~95 MB | **≤ 170 MB** | **≤ 185 MB** |
+| **RAM Pico (com IA local sob demanda)** | — | **≤ 480 MB** *(Gemma 3 270M, ctx=512, auto-unload 90 s)* | **≤ 1,1 GB** *(Gemma 3 1B opcional)* |
+| **Tamanho do Executável Portátil** | ~42–85 MB | **< 65 MB** (core sem LLM) | Pacote Gemma 270M opcional à parte (~175 MB) |
 
 ---
 
@@ -57,9 +59,9 @@ flowchart LR
 
 Como o Alpha Kids utiliza **Raylib-cs 8.1 sobre OpenGL 3.3** (garantindo compatibilidade universal com qualquer GPU Windows dos últimos 12 anos, inclusive Intel HD/UHD sem suporte a Vulkan Cooperative Vectors), traduzimos os insights dos artigos de forma pragmaticamente fiel:
 
-1. **Do Cooperative Vectors (`2506.06040v1`) + Shared Decoder (`2608.27888v1`) → OpenGL 3.3 Vectorized `vec4` Uniform MLP:**
-   - Em vez de exigir DirectX 12 Cooperative Vectors (exclusivo de GPUs 2024+), empacotamos os pesos do **decoder compartilhado por bioma** em matrizes `mat4` / arrays `vec4` constantes em `uniform`, utilizando operações `dot(vec4, vec4)` que compilam diretamente para instruções vetoriais FMA nativas em qualquer GPU OpenGL 3.3!
-   - Como **todos os objetos do mesmo bioma compartilham o mesmo decoder MLP** (exatamente o resultado ótimo do artigo da AMD `2608.27888v1`), **eliminamos completamente a divergência de threads** (`D(X) = 0`) e o custo de passes extras de ordenação de tiles!
+1. **Do Cooperative Vectors (`2506.06040v1`) + Shared Decoder (`2608.27888v1`) + NTBC `[FH24]` → Decodificação Híbrida para iGPU:**
+   - **Análise de FLOPs crítica:** Rodar um MLP `D=32` com `SiLU` (`exp()`) por pixel em 1080p custaria `~20–40 ms` em Intel UHD 600/620 (quebrando 60 FPS).
+   - **Solução adotada:** Em **GPUs integradas / 8 GB RAM (`Eco` / `Equilibrado`)**, o Shared Decoder MLP decodifica as pirâmides latentes compactas **uma única vez ao entrar na ilha (< 8 ms)** para um Atlas GPU `512×512` (~2 MB VRAM), reduzindo o fragment shader de gameplay a **1 fetch + 26 ops ALU (< 6 ms totais em UHD 600!)**. Apenas em **GPUs dedicadas (`High`)** ativa-se o modo tempo real por pixel com **`D=16` e `LeakyReLU(0.1)`** (sem `exp()`, mesma ativação de `2608.27888v1` §4, divergência $\mathcal{D}(X) = 0$).
 2. **Do Treino Offline com Gradual Cosine Freezing (`2608.27888v1`) + Hypernetwork Multi-Head (`2606.26913v1`) → Pipeline de Compilação de Materiais Pictóricos:**
    - Um utilitário offline em Python/PyTorch (ferramenta de build, não enviada ao usuário final) ou sintetizador de coeficientes de materiais comprime paletas de superfícies brasileiras (areia da praia, madeira de barco, folhagem amazônica, barro de fogueira, pedra folclórica, papel aquarela) em tabelas de pesos `D=16` e `D=32` + mapas latentes minúsculos embutidos no recurso do jogo.
 3. **Do Dojo (`2203.00806v5`) + OrbiSim (`2605.16395v2`) → `AlphaKids.Game/Engine/Physics` em C# Puro (Etapa 1):**

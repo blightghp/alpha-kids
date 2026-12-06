@@ -54,12 +54,15 @@ flowchart TB
 ### ETAPA 1 — Fundação Arquitetural v2.0, Motor de Vozes Naturais, Controle de Narração & Núcleo Matemático-Físico *(v1.3.0)*
 **Objetivo:** Resolver imediatamente o problema de áudio arrastado e falta de variedade vocal/silenciamento, higienizar referências nominais mantendo 100% da ciência, produzir todos os artefatos de engenharia sênior e implantar o núcleo matemático-físico desacoplado que alimentará as Etapas 2, 3 e 4.
 
-- **Entregáveis de Engenharia & Documentação:**
+- **Entregáveis de Engenharia, Segurança & Benchmark:**
   - `docs/V2_MASTER_PLAN.md` (este documento)
   - `docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md` (estudo técnico dos 5 artigos anexos)
   - `docs/MATH_AND_SYSTEMS_SPEC.md` (equações formais e sistemas de todas as 6 etapas)
+  - `docs/APPSEC_AUDIT_REPORT.md` (auditoria completa AppSec / LGPD / CWE / OWASP LLM)
+  - `docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md` (auditoria matemática de CPU/GPU/VRAM/RAM para PCs de 8 GB sem placa de vídeo dedicada)
   - ADRs `0004`, `0005`, `0006`, `0007`, `0008`
-  - Atualização de `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `README.md`, `CHANGELOG.md`
+  - `HardwareTierAdvisor` + `HardwareProfileDetector` + `VirtualScreen.RenderScale` dinâmico (`1.0×` Eco sem MSAA em PCs de 8 GB / vídeo integrado; `1.25×` iGPU moderna; `1.5×` GPU dedicada)
+  - Atualização de `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `SECURITY.md`, `README.md`, `CHANGELOG.md`
 - **Entregáveis de Conteúdo Pedagógico:**
   - Remoção integral de citações nominais a autores específicos (e títulos de obras vinculadas) em `NeuroLiteracyInsights.cs`, `IntakeTriage.cs`, `LoadingTransitionScene.cs`, `SplashScene.cs`, docs e testes, preservando **100% dos 42 conhecimentos científicos, históricos e afetivos**.
   - Teste automatizado de regressão garantindo conformidade contínua.
@@ -87,8 +90,10 @@ flowchart TB
 
 ### ETAPA 2 — Motor Gráfico Smooth/Artístico 2D, Materiais Compactos Shared-Decoder & Sistema Avançado de Cartas *(v1.4.0 — Planejada)*
 **Cascata sobre Etapa 1:** Consome `DynamicsWorld`, `VariationalSpring2D`, `CubicBezierPath2D` e `GraphicsQualityTier`.
-- **Pipeline de Materiais Compactos (Artigos `2506.06040v1` + `2608.27888v1` + `2606.26913v1`):**
-  - Codificação de materiais pictóricos (papel aquarela, madeira, areia, folha tropical, pedra, tecido junino) em **pirâmides latentes LDR compactas** (`64×64` + `32×32` + `16×16` com offset de meio texel) decodificadas por **1 MLP compartilhado por bioma** em shader GLSL OpenGL 3.3 (`D=16` no modo Eco, `D=32` no modo High) — eliminando divergência de threads na GPU (`D(X) → 0`) e mantendo VRAM total de texturas abaixo de 4 MB!
+- **Pipeline de Materiais Compactos (Artigos `2506.06040v1` + `2608.27888v1` + `2606.26913v1`) — Calibrado para Vídeo Integrado (8 GB RAM):**
+  - Codificação de materiais pictóricos em **pirâmides latentes LDR compactas + 1 Shared Decoder por bioma** (< 1 MB em disco/binário).
+  - **Modo `Eco` & `Equilibrado` (padrão em Intel UHD / AMD Vega / 8 GB RAM):** pré-decodifica o Shared Decoder MLP **uma única vez no carregamento da ilha (< 8 ms)** para um **Atlas GPU `512×512` (~2 MB VRAM)**; durante o gameplay a 60 FPS, o shader executa apenas **1 fetch + iluminação analítica (~26 ops ALU, ZERO `exp()`, < 3,8 ms GPU em Intel UHD 600!)**.
+  - **Modo `High` (GPU dedicada ≥ 12 GB RAM):** decodificação *Shared-Decoder* em tempo real com **`D=16` e `LeakyReLU(0.1)`** (sem `exp()`, divergência $\mathcal{D}(X) \approx 0$).
 - **Motor 2D Smooth & Retained Illustration Cache:**
   - Primitivas SDF anti-serrilhadas em shader (cartões, bordas, sombras suaves gaussianas, brilho especular e grão de papel orgânico).
   - Cache em `RenderTexture2D` atlas para ilustrações estáticas/semi-estáticas (redução de ~75% de chamadas de desenho por frame na CPU).
@@ -111,11 +116,11 @@ flowchart TB
 
 ### ETAPA 4 — Refinamento Avançado do 3D Gráfico com Iluminação Stylized PBR-Toon & Física Natural *(v1.6.0 — Planejada)*
 **Cascata sobre Etapas 1, 2 e 3:** Consome `VariationalBody3D`, `DynamicsWorld`, BCF1 Shared-Decoder shaders e progresso do mapa de fases.
-- **Malhas Orgânicas Procedurais (`SculptedMeshBuilder`):**
-  - Substituição integral de primitivas cruas (`DrawCube`/`DrawSphere`/`DrawCylinder`) por malhas suaves com normais analíticas contínuas, relevo de terreno multi-oitava, falésias estilizadas, troncos curvados com folhas orgânicas, copas volumétricas, casas folclóricas detalhadas, boto esculpido e baú de tesouro chanfrado com ferragens douradas.
-- **Shader 3D Stylized PBR-Toon + Oceano Gerstner:**
-  - Iluminação direcional quente tropical + luz hemisférica céu/mar + wrap-diffuse suave + Fresnel rim-light + sombras suaves de contato + névoa atmosférica de horizonte (eliminando a borda retangular do plano do oceano!).
-  - Shader de oceano com ondas Gerstner animadas, gradiente de profundidade (turquesa raso → azul profundo), espuma animada na costa das ilhas e reflexos solares suaves.
+- **Malhas Orgânicas Procedurais (`SculptedMeshBuilder`) com Orçamento Estrito de iGPU:**
+  - Substituição integral de primitivas cruas (~260 draw calls) por **malhas estáticas agrupadas (1 mesh por ilha = 5 draw calls)** com teto de **≤ 10.000 triângulos (`Eco`) / ≤ 24.000 (`High`)**, normais analíticas suaves, relevo multi-oitava e baú chanfrado (≤ 1.500 tris).
+- **Shader 3D Stylized PBR-Toon + Oceano Gerstner Adaptativo:**
+  - Iluminação direcional + hemisférica + wrap-diffuse + Fresnel rim-light + sombras suaves de contato analíticas (**0 passes extras de shadow map na iGPU!**) + névoa de horizonte.
+  - Oceano Gerstner: **grade 40×28 com 2 oitavas (`Eco`)** ou **72×48 com 4 oitavas (`High`)**, mantendo **≤ 5,8 ms GPU em Intel UHD 600 (720p)**.
 - **Animação Natural Desacoplada (OrbiSim + Dojo):**
   - Balanço hierárquico natural de palmeiras ao vento, corrente física de bandeirinhas juninas, salto parabólico suave do boto com gotículas, barquinhos navegando entre ilhas desbloqueadas e órbita de câmera amortecida por mola variacional.
 
@@ -130,19 +135,16 @@ flowchart TB
   4. `RiddleRead` (*Adivinha do Saci*): charadas rimadas em pt-BR com leitura e inferência semântica.
   5. `SentenceBuild` (*Trem das Frases*): ordenação sintática de palavras em frases culturais brasileiras.
   6. `WordLadder` (*Escada Mágica*): transformação de pares mínimos letra a letra (`PATO → GATO → MATO`), altamente eficaz na dislexia ortográfica.
-- **IA Generativa Leve Open-Source Local (`AlphaKids.AI` — Google Gemma 3 270M / 1B GGUF via `LLamaSharp`):**
-  - **Escolha tecnológica auditada:** **Google Gemma 3 (270M-it / 1B-it quantizado Q4_K_M, ~180–650 MB)** rodando 100% em CPU local via `LLamaSharp` (`llama.cpp`), licença open-weights, sem API paga, sem internet e 100% compatível com privacidade infantil (LGPD). *(Observação de engenharia: os modelos da Anthropic são de pesos fechados/cloud-only; portanto, Google Gemma 3 é a opção open-weights leve ideal para execução local em escolas e residências).*
-  - **Onde a IA atua ("nos pontos certos", sempre em thread assíncrona com fallback determinístico instantâneo):**
-    1. Feedback pedagógico afetivo personalizado pela Lalá, adaptado ao erro específico da criança (ex.: confusão B/D ou P/B) e tema favorito.
-    2. Geração de charadas, frases de contexto e micro-histórias inéditas restritas ao vocabulário da fronteira BKT da criança, passando obrigatoriamente por **Validador Fonológico, Silábico e de Segurança Infantil em C# puro** antes de chegar à tela.
-    3. Síntese narrativa clínica/pedagógica no Painel do Educador e relatório HTML exportável.
+- **IA Generativa Leve Open-Source Local (`AlphaKids.AI` — Google Gemma 3 270M Local via `LLamaSharp`, Seguro para 8 GB RAM):**
+  - **Escolha tecnológica auditada para 8 GB RAM:** **Google Gemma 3 270M-it (Q4_K_M, ~175 MB em disco, ~260 MB RAM total com `ContextSize = 512`)** rodando 100% em CPU local (`GpuLayerCount = 0` em iGPU, `≤ 2 threads` em prioridade `BelowNormal`, **auto-descarga da RAM após 90 s ocioso**!). *(O modelo `Gemma 3 1B` só é liberado automaticamente em PCs com ≥ 12 GB RAM via `HardwareTierAdvisor`; em qualquer máquina, o jogo funciona 100% sem o pacote de IA em ≤ 170 MB RAM).*
+  - **Controles AppSec obrigatórios (OWASP LLM + LGPD):** verificação **SHA-256** antes de carregar o `.gguf`, defesa contra *prompt injection* e **Validador Fonológico, Silábico e de Segurança Infantil em C# puro** com fallback determinístico instantâneo.
 - **Upgrade do Motor Adaptativo:** BKT + Calibração de Dificuldade estilo IRT (2PL) + Detector de Fadiga/Engajamento + Integração nativa com o Mapa de Fases SMW.
 
 ---
 
-### ETAPA 6 — Polimento Sistêmico, Otimização Extrema, Gerenciador Local de Pacotes & Release v2.0.0 *(v2.0.0 — Planejada)*
-- Profiler integrado (`--perf`) validando metas estritas: **CPU < 4 ms/frame**, **GPU < 8 ms/frame**, **RAM < 180 MB (sem LLM) / < 750 MB (com Gemma 3 270M)**, **VRAM < 40 MB**, 60 FPS estáveis em Intel UHD Graphics.
-- Gerenciador opcional na Área do Educador para instalar/verificar localmente pacotes avançados (Gemma 3 GGUF e vozes neurais Piper/Sherpa-ONNX pt-BR), mantendo o app 100% jogável offline sem downloads obrigatórios.
+### ETAPA 6 — Polimento Sistêmico, Otimização Extrema (Benchmark 8 GB / iGPU), Gerenciador Local de Pacotes & Release v2.0.0 *(v2.0.0 — Planejada)*
+- Profiler integrado (`--perf`) validando metas estritas em **Benchmark A (8 GB RAM + Intel UHD 600 / sem GPU dedicada)**: **CPU ≤ 2,5 ms/frame**, **GPU ≤ 6,0 ms/frame (720p `1.0×` Eco)**, **RAM base ≤ 170 MB / pico c/ Gemma 270M ≤ 480 MB**, **VRAM ≤ 30 MB**, **60 FPS constantes sem queda de quadros**.
+- Gerenciador opcional na Área do Educador (protegido por `ParentalGateOverlay` + manifesto SHA-256) para instalar/verificar localmente pacotes avançados (Gemma 3 270M GGUF e vozes neurais Piper/Sherpa-ONNX pt-BR), mantendo o app 100% jogável offline sem downloads obrigatórios.
 - Auditoria final de acessibilidade (BDA Style Guide, WCAG AAA de contraste, zero timers punitivos), QA end-to-end em todos os 16 minijogos e 5 mapas de ilha, build final e publicação **v2.0.0**.
 
 ---

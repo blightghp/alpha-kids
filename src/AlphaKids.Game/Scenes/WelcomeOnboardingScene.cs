@@ -40,10 +40,12 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
     private bool _guardianConsent;
     private int _avatarIndex;
     private string? _errorMessage;
+    private bool _hasExistingProfiles;
 
     public override void Enter()
     {
         _errorMessage = null;
+        _hasExistingProfiles = Services.App.Profiles.ListProfiles().Count > 0;
         if (_selectedRole is null)
         {
             Services.Speech.Speak(
@@ -97,16 +99,16 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
     private void DrawRoleSelectionStep()
     {
-        var profiles = Services.App.Profiles.ListProfiles();
-
-        // Top speaker + optional shortcut to existing profiles
-        if (Widgets.SpeakerButton(new Vector2(60, 56), 30, Services.Speech.IsSpeaking, Time))
+        // Top speaker + optional shortcut to existing profiles (cached in Enter to avoid 60 FPS disk I/O)
+        if (Widgets.SpeakerButton(new Vector2(60, 56), 30, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (!Services.Speech.Enabled)
+                Services.ToggleNarration();
             Services.Speech.Speak("Quem está acessando o Alpha Kids agora? Toque em Sou Criança, Sou Responsável ou Sou Professor.", interrupt: true);
         }
 
-        if (profiles.Count > 0)
+        if (_hasExistingProfiles)
         {
             if (Widgets.Button(new Rectangle(972, 28, 274, 52), "Já tenho perfil >", Theme.Primary, Color.White, fontSize: 19f))
             {

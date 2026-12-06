@@ -2,6 +2,7 @@ using System.Numerics;
 using AlphaKids.Application;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Progress;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Debug;
 using AlphaKids.Game.Rendering;
@@ -16,10 +17,16 @@ namespace AlphaKids.Game.Core;
 public sealed class GameApp(LaunchOptions options)
 {
     private RenderTexture2D _target;
+    private float _pendingRenderScale;
 
     public void Run()
     {
-        var flags = ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint;
+        var startupRamGb = HardwareProfileDetector.GetTotalSystemRamGb();
+        var startupCores = Math.Max(1, Environment.ProcessorCount);
+        var useMsaa = options.IsScreenshotMode || HardwareTierAdvisor.ShouldEnableMsaaAtStartup(startupRamGb, startupCores);
+
+        var flags = ConfigFlags.ResizableWindow | ConfigFlags.VSyncHint;
+        if (useMsaa) flags |= ConfigFlags.Msaa4xHint;
         if (options.Hidden) flags |= ConfigFlags.HiddenWindow;
         Raylib.SetConfigFlags(flags);
         Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
@@ -30,21 +37,31 @@ public sealed class GameApp(LaunchOptions options)
         Raylib.SetTargetFPS(60);
         Raylib.InitAudioDevice();
 
-        _target = Raylib.LoadRenderTexture(
-            (int)(VirtualScreen.Width * VirtualScreen.RenderScale),
-            (int)(VirtualScreen.Height * VirtualScreen.RenderScale));
-        Raylib.SetTextureFilter(_target.Texture, TextureFilter.Bilinear);
+        var hardwareCaps = HardwareProfileDetector.DetectAfterWindowInit();
+        var initialProfile = Domain.Progress.HardwareTierAdvisor.Resolve(hardwareCaps, Domain.Progress.GraphicsQualityTier.Auto);
+        var initialScale = options.IsScreenshotMode ? 1.5f : initialProfile.RenderScale;
+        VirtualScreen.SetRenderScale(initialScale);
+        _pendingRenderScale = initialScale;
 
-        Fonts.Load();
+        _target = CreateRenderTarget(initialScale);
+
+        Fonts.Load(ecoMode: !options.IsScreenshotMode && initialProfile.EffectiveTier == GraphicsQualityTier.Eco);
         foreach (var (pos, frame) in options.Clicks) Input.Simulate(pos, frame);
 
-        var services = CreateServices();
+        var services = CreateServices(hardwareCaps);
+        services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
         services.SelectProfile(null);
         services.Scenes.Go(CreateInitialScene(services));
 
         var screenshotIndex = 0;
         while (!Raylib.WindowShouldClose() && !services.ShouldExit)
         {
+            if (MathF.Abs(_pendingRenderScale - VirtualScreen.RenderScale) > 0.01f)
+            {
+                Raylib.UnloadRenderTexture(_target);
+                VirtualScreen.SetRenderScale(_pendingRenderScale);
+                _target = CreateRenderTarget(_pendingRenderScale);
+            }
             var dt = options.IsScreenshotMode ? 1f / 60f : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
 
             var letterbox = ComputeLetterbox(out var windowToVirtual);
@@ -84,7 +101,16 @@ public sealed class GameApp(LaunchOptions options)
         Raylib.CloseWindow();
     }
 
-    private GameServices CreateServices()
+    private static RenderTexture2D CreateRenderTarget(float scale)
+    {
+        var rt = Raylib.LoadRenderTexture(
+            (int)MathF.Round(VirtualScreen.Width * scale),
+            (int)MathF.Round(VirtualScreen.Height * scale));
+        Raylib.SetTextureFilter(rt.Texture, TextureFilter.Bilinear);
+        return rt;
+    }
+
+    private GameServices CreateServices(Domain.Progress.HardwareCapabilities hardwareCaps)
     {
         var random = options.Seed is { } seed ? new Random(seed) : new Random();
         var quiet = options.Hidden || options.IsScreenshotMode;
@@ -126,6 +152,7 @@ public sealed class GameApp(LaunchOptions options)
             Scenes = new SceneManager(),
             Options = options,
             Random = random,
+            Hardware = hardwareCaps,
             UsingDevServices = usingDev,
         };
     }

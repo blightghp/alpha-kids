@@ -7,10 +7,13 @@
 O projeto precisa expandir a variedade de modelos de exercícios (de 10 para 16) e incorporar uma inteligência artificial generativa leve e de código aberto para potencializar personalização pedagógica, feedback e conteúdo sem violar privacidade infantil (LGPD), sem custos de API e funcionando offline.
 
 ## Decisão
-1. **Modelo Escolhido — Google Gemma 3 (270M-it / 1B-it GGUF Q4_K_M):**
-   - Família open-weights ultraleve desenvolvida pelo Google, executável 100% em CPU local via **LLamaSharp** (`llama.cpp` nativo em .NET 9), consumindo ~180–650 MB em disco e zero tráfego de rede.
-   - *(Justificativa comparativa: modelos da Anthropic não possuem pesos abertos locais; Gemma 3 oferece o melhor equilíbrio em português brasileiro sob pesos abertos em escala sub-1B).*
-2. **Escopo Cirúrgico ("nos pontos certos") + Guardrails Determinísticos:**
+1. **Modelo Escolhido — Google Gemma 3 270M-it (Padrão 8 GB RAM) / 1B-it (Apenas ≥ 12 GB RAM) via `LLamaSharp`:**
+   - Família open-weights ultraleve desenvolvida pelo Google, executável 100% em CPU local via **LLamaSharp** (`llama.cpp` nativo em .NET 9), zero tráfego de rede e conformidade integral com LGPD.
+   - **Blindagem para PCs de 8 GB RAM sem GPU dedicada:** `Gemma 3 270M-it Q4_K_M` (~175 MB em disco, `ContextSize = 512`, `GpuLayerCount = 0`, `Threads ≤ 2` em `ThreadPriority.BelowNormal`, **auto-descarga após 90 s ocioso** → pico máximo ≤ 480 MB RAM total, devolvendo para ≤ 170 MB durante o jogo). `Gemma 3 1B` só é permitido automaticamente se `TotalRamGb >= 11.5` via `HardwareTierAdvisor`.
+   - *(Justificativa comparativa: modelos da Anthropic não possuem pesos abertos locais; Gemma 3 270M é a opção open-weights leve viável para execução em escolas com 8 GB de RAM).*
+2. **Escopo Cirúrgico ("nos pontos certos") + AppSec & Guardrails Determinísticos:**
+   - **Supply Chain (CWE-494):** todo `.gguf` passa por verificação obrigatória **SHA-256** e bloqueio de symlink antes de carregar.
+   - **Defesa contra Prompt Injection (OWASP LLM01):** nome da criança sanitizado e jamais inserido em diretivas de sistema; saída limitada a ≤ 96 tokens com timeout ≤ 2,5 s.
    - A IA atua via porta `IGenerativePedagogyService` em thread assíncrona dedicada:
      1. Micro-feedback afetivo personalizado pela Lalá ao erro fonológico específico.
      2. Geração de charadas, frases cloze e micro-histórias inéditas na fronteira BKT da criança.

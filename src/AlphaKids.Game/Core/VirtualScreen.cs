@@ -5,13 +5,19 @@ namespace AlphaKids.Game.Core;
 
 /// <summary>
 /// All game code draws in a fixed virtual resolution of 1280×720. The frame is rendered into an internal
-/// render texture of <see cref="RenderScale"/>× that size (crisp text on 1080p) and letterboxed into the window.
+/// render texture scaled by <see cref="RenderScale"/> (1.0× on 8 GB / integrated GPUs for rock-solid 60 FPS;
+/// 1.25×–1.5× on mid/high hardware) and letterboxed cleanly into the window.
 /// </summary>
 public static class VirtualScreen
 {
     public const int Width = 1280;
     public const int Height = 720;
-    public const float RenderScale = 1.5f;
+
+    /// <summary>Active internal render scale (1.0f Eco/iGPU .. 1.5f High/dGPU).</summary>
+    public static float RenderScale { get; private set; } = 1.0f;
+
+    internal static void SetRenderScale(float scale) =>
+        RenderScale = Math.Clamp(scale, 1.0f, 1.5f);
 
     public static Vector2 Size => new(Width, Height);
     public static Vector2 Center => new(Width / 2f, Height / 2f);

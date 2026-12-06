@@ -13,8 +13,8 @@ Na v1.2, o mapa 3D e o baú utilizam chamadas imediatas `DrawCube`/`DrawSphere`/
 2. **Integrador Variacional com Parâmetro de Suavidade $\kappa$ (Dojo):**
    - Usar discretização variacional de ponto médio e atualização rotacional por quatérnios unitários, mantendo estabilidade incondicional de 20 a 144 Hz sem sub-stepping caro.
    - Controlar maciez de contato/rebote via $\kappa$ (alto para cartas/balões/baú; baixo para contato firme de solo).
-3. **Malhas Orgânicas + Shader 3D Stylized PBR-Toon + Oceano Gerstner (Etapa 4):**
-   - Gerar malhas procedurais suaves com normais analíticas, iluminação direcional + hemisférica + Fresnel rim-light + névoa de horizonte e ondas Gerstner em shader GLSL 3.3.
+3. **Malhas Orgânicas Agrupadas + Shader 3D Stylized PBR-Toon + Oceano Gerstner Adaptativo (Etapa 4):**
+   - Gerar malhas procedurais suaves pré-agrupadas (**1 mesh estático por ilha = 5 draw calls**, teto **≤ 10.000 triângulos em `Eco` / ≤ 24.000 em `High`**), iluminação direcional + hemisférica + Fresnel rim-light + sombras analíticas de contato (**0 passes de shadow map em iGPU**) + névoa de horizonte e ondas Gerstner (**2 oitavas em `Eco` / 4 oitavas em `High`**).
 
 ## Consequências
 - **Positivas:** Movimento organicamente natural em toda a experiência (2D, Cartas, Mapa SMW e Ilhas 3D), zero instabilidade numérica e visual 3D de animação moderna com baixo custo computacional.

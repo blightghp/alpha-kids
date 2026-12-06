@@ -13,8 +13,12 @@ public static class SsmlProsodyBuilder
 {
     private static readonly CultureInfo PtBrCulture = CultureInfo.GetCultureInfo("pt-BR");
 
+    /// <summary>Maximum allowed characters per spoken utterance (CWE-770 memory/audio DoS bound).</summary>
+    public const int MaxSpeechLength = 600;
+
     /// <summary>
-    /// Normalizes whitespace and converts ALL-CAPS literacy tokens (e.g. "BOLA", "SAPO") to lowercase pt-BR
+    /// Normalizes whitespace, strips illegal XML 1.0 control characters (CWE-91), clamps length,
+    /// and converts ALL-CAPS literacy tokens (e.g. "BOLA", "SAPO") to lowercase pt-BR
     /// so speech engines read them as natural words instead of spelling them letter by letter.
     /// </summary>
     public static string PreprocessForSpeech(string text)
@@ -25,27 +29,42 @@ public static class SsmlProsodyBuilder
         }
 
         var trimmed = text.Trim();
-        var normalized = new StringBuilder(trimmed.Length);
+        var normalized = new StringBuilder(Math.Min(trimmed.Length, MaxSpeechLength));
         var prevSpace = false;
 
         foreach (var ch in trimmed)
         {
+            if (normalized.Length >= MaxSpeechLength)
+            {
+                break;
+            }
+
             if (char.IsWhiteSpace(ch))
             {
-                if (!prevSpace)
+                if (!prevSpace && normalized.Length > 0)
                 {
                     normalized.Append(' ');
                     prevSpace = true;
                 }
+
+                continue;
             }
-            else
+
+            // Strip XML 1.0 illegal control characters and non-character codepoints
+            if (ch < 0x20 || ch == 0x7F || ch is '\uFFFE' or '\uFFFF')
             {
-                normalized.Append(ch);
-                prevSpace = false;
+                continue;
             }
+
+            normalized.Append(ch);
+            prevSpace = false;
         }
 
-        var clean = normalized.ToString();
+        var clean = normalized.ToString().Trim();
+        if (clean.Length == 0)
+        {
+            return string.Empty;
+        }
 
         var hasLetter = false;
         var hasLower = false;
