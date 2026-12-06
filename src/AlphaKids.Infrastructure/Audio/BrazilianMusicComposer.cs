@@ -17,6 +17,14 @@ namespace AlphaKids.Infrastructure.Audio;
 /// Output is deterministic 22,050 Hz 16-bit mono PCM WAV (~800–940 KB per theme) with seamless
 /// wrapped loop tails, balanced RMS headroom for TTS narration, and zero clipping.
 /// </summary>
+/// <summary>Zero-crossing aligned 3-stem vertical music bundle for a Brazilian biome (Stage P-05 / v4.0).</summary>
+public sealed record BrazilianMusicStemSet(
+    WorldTheme Theme,
+    byte[] Stem1BaseWav,
+    byte[] Stem2HarmonyWav,
+    byte[] Stem3FullWav,
+    int SampleCount);
+
 public static class BrazilianMusicComposer
 {
     public const int MusicSampleRate = 22_050;
@@ -33,21 +41,37 @@ public static class BrazilianMusicComposer
         _ => "MPB Atmosférica",
     };
 
-    /// <summary>Synthesizes a seamless looping 22,050 Hz PCM16 WAV for the requested Brazilian biome.</summary>
-    public static byte[] ComposeThemeWav(WorldTheme theme) => theme switch
+    /// <summary>Synthesizes a seamless looping 22,050 Hz PCM16 WAV for the requested Brazilian biome (full 3-stem mix).</summary>
+    public static byte[] ComposeThemeWav(WorldTheme theme) => ComposeThemeWav(theme, MusicIntensityTier.Stem3Full);
+
+    /// <summary>Synthesizes a seamless looping 22,050 Hz PCM16 WAV for the requested biome and vertical stem intensity.</summary>
+    public static byte[] ComposeThemeWav(WorldTheme theme, MusicIntensityTier intensity) => theme switch
     {
-        WorldTheme.Praia => ComposePraiaBossaNova(),
-        WorldTheme.Floresta => ComposeFlorestaMpbChoro(),
-        WorldTheme.Arraial => ComposeArraialBaiaoXote(),
-        WorldTheme.Rio => ComposeRioSambaCancao(),
-        WorldTheme.Folclore => ComposeFolcloreRockNacional(),
-        _ => ComposePraiaBossaNova(),
+        WorldTheme.Praia => ComposePraiaBossaNova(intensity),
+        WorldTheme.Floresta => ComposeFlorestaMpbChoro(intensity),
+        WorldTheme.Arraial => ComposeArraialBaiaoXote(intensity),
+        WorldTheme.Rio => ComposeRioSambaCancao(intensity),
+        WorldTheme.Folclore => ComposeFolcloreRockNacional(intensity),
+        _ => ComposePraiaBossaNova(intensity),
     };
+
+    /// <summary>
+    /// Generates all 3 vertically synchronized zero-crossing loop stems (<see cref="MusicIntensityTier.Stem1Base"/>,
+    /// <see cref="MusicIntensityTier.Stem2Harmony"/>, <see cref="MusicIntensityTier.Stem3Full"/>) with identical sample lengths.
+    /// </summary>
+    public static BrazilianMusicStemSet ComposeThemeStems(WorldTheme theme)
+    {
+        var s1 = ComposeThemeWav(theme, MusicIntensityTier.Stem1Base);
+        var s2 = ComposeThemeWav(theme, MusicIntensityTier.Stem2Harmony);
+        var s3 = ComposeThemeWav(theme, MusicIntensityTier.Stem3Full);
+        var samples = Math.Max(0, (s3.Length - 44) / 2);
+        return new BrazilianMusicStemSet(theme, s1, s2, s3, samples);
+    }
 
     // =========================================================================
     // 1. PRAIA — Bossa Nova & MPB Praiana (96 BPM, 8 bars = 20.0 s)
     // =========================================================================
-    private static byte[] ComposePraiaBossaNova()
+    private static byte[] ComposePraiaBossaNova(MusicIntensityTier intensity = MusicIntensityTier.Stem3Full)
     {
         const double beat = 60.0 / 96.0; // 0.625 s
         const double bar = beat * 4.0;   // 2.5 s
@@ -79,24 +103,27 @@ public static class BrazilianMusicComposer
             var t0 = b * bar;
             var chord = chords[b];
 
-            // Iconic Bossa Nova nylon guitar batida (syncopated 2-bar clave)
-            double[] strumBeats = b % 2 == 0
-                ? [0.0, 1.5, 3.0]
-                : [0.5, 2.0, 3.5];
-
-            foreach (var sb in strumBeats)
+            // Stem 2: Iconic Bossa Nova nylon guitar batida (syncopated 2-bar clave)
+            if (intensity >= MusicIntensityTier.Stem2Harmony)
             {
-                AddNylonChord(buf, t0 + (sb * beat), chord, durationSec: 1.05, amplitude: 0.095, rng, brightness: 0.42);
+                double[] strumBeats = b % 2 == 0
+                    ? [0.0, 1.5, 3.0]
+                    : [0.5, 2.0, 3.5];
+
+                foreach (var sb in strumBeats)
+                {
+                    AddNylonChord(buf, t0 + (sb * beat), chord, durationSec: 1.05, amplitude: 0.095, rng, brightness: 0.42);
+                }
             }
 
-            // Warm bossa upright bass pulse (1, 2.5, 3, 4.5)
+            // Stem 1: Warm bossa upright bass pulse (1, 2.5, 3, 4.5)
             AddWarmBass(buf, t0 + (0.0 * beat), 0.72, bassRoots[b], 0.16);
             AddWarmBass(buf, t0 + (1.5 * beat), 0.45, bassFifths[b], 0.11);
             AddWarmBass(buf, t0 + (2.0 * beat), 0.72, bassRoots[b], 0.15);
             AddWarmBass(buf, t0 + (3.5 * beat), 0.45, bassFifths[b], 0.10);
 
-            // Soft vibraphone atmospheric shimmer on beat 1 of alternate bars
-            if (b % 2 == 0)
+            // Stem 2: Soft vibraphone atmospheric shimmer on beat 1 of alternate bars
+            if (intensity >= MusicIntensityTier.Stem2Harmony && b % 2 == 0)
             {
                 AddVibraphone(buf, t0 + (0.25 * beat), 2.2, chord[3], 0.055);
                 AddVibraphone(buf, t0 + (2.25 * beat), 1.9, chord[4], 0.048);
@@ -134,10 +161,13 @@ public static class BrazilianMusicComposer
             (29.0, 587.33, 1.5), (30.5, 493.88, 1.25),
         ];
 
-        foreach (var (pos, freq, dur) in melody)
+        if (intensity >= MusicIntensityTier.Stem3Full)
         {
-            AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.088, rng);
-            AddVibraphone(buf, pos * beat, Math.Min(1.6, dur * beat * 1.15), freq, amplitude: 0.048);
+            foreach (var (pos, freq, dur) in melody)
+            {
+                AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.088, rng);
+                AddVibraphone(buf, pos * beat, Math.Min(1.6, dur * beat * 1.15), freq, amplitude: 0.048);
+            }
         }
 
         return MasterAndEncodeWav(buf, targetRms: 0.135);
@@ -146,7 +176,7 @@ public static class BrazilianMusicComposer
     // =========================================================================
     // 2. FLORESTA — MPB Amazônica & Choro-Ambiente (90 BPM, 8 bars = 21.333 s)
     // =========================================================================
-    private static byte[] ComposeFlorestaMpbChoro()
+    private static byte[] ComposeFlorestaMpbChoro(MusicIntensityTier intensity = MusicIntensityTier.Stem3Full)
     {
         const double beat = 60.0 / 90.0; // 0.6667 s
         const double bar = beat * 4.0;   // 2.6667 s
@@ -187,11 +217,14 @@ public static class BrazilianMusicComposer
         {
             var t0 = b * bar;
 
-            // Rolling nylon fingerpicking arpeggios (8th notes)
-            for (var step = 0; step < 8; step++)
+            // Stem 2: Rolling nylon fingerpicking arpeggios (8th notes)
+            if (intensity >= MusicIntensityTier.Stem2Harmony)
             {
-                var amp = step == 0 ? 0.105 : step % 2 == 0 ? 0.082 : 0.068;
-                AddPluckedString(buf, t0 + (step * beat * 0.5), 1.15, arps[b][step], amp, rng, damping: 0.9945, nylonWarmth: true);
+                for (var step = 0; step < 8; step++)
+                {
+                    var amp = step == 0 ? 0.105 : step % 2 == 0 ? 0.082 : 0.068;
+                    AddPluckedString(buf, t0 + (step * beat * 0.5), 1.15, arps[b][step], amp, rng, damping: 0.9945, nylonWarmth: true);
+                }
             }
 
             // Expressive baixaria bassline
@@ -228,12 +261,15 @@ public static class BrazilianMusicComposer
             (28.0, 659.25, 1.0, true), (29.0, 587.33, 1.5, true), (30.5, 493.88, 1.5, true),
         ];
 
-        foreach (var (pos, freq, dur, isFlute) in forestMelody)
+        if (intensity >= MusicIntensityTier.Stem3Full)
         {
-            if (isFlute)
-                AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.095, rng);
-            else
-                AddWoodenMarimba(buf, pos * beat, Math.Min(1.1, dur * beat * 1.25), freq, amplitude: 0.13);
+            foreach (var (pos, freq, dur, isFlute) in forestMelody)
+            {
+                if (isFlute)
+                    AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.095, rng);
+                else
+                    AddWoodenMarimba(buf, pos * beat, Math.Min(1.1, dur * beat * 1.25), freq, amplitude: 0.13);
+            }
         }
 
         return MasterAndEncodeWav(buf, targetRms: 0.135);
@@ -242,7 +278,7 @@ public static class BrazilianMusicComposer
     // =========================================================================
     // 3. ARRAIAL — Baião, Xote & Samba-de-Roda (104 BPM, 8 bars = 18.4615 s)
     // =========================================================================
-    private static byte[] ComposeArraialBaiaoXote()
+    private static byte[] ComposeArraialBaiaoXote(MusicIntensityTier intensity = MusicIntensityTier.Stem3Full)
     {
         const double beat = 60.0 / 104.0; // ~0.5769 s
         const double bar = beat * 4.0;    // ~2.3077 s
@@ -292,10 +328,13 @@ public static class BrazilianMusicComposer
             AddWarmBass(buf, t0 + (1.5 * beat), 0.55, fifths[b], 0.13);
             AddWarmBass(buf, t0 + (3.0 * beat), 0.45, roots[b], 0.14);
 
-            // Nylon acoustic guitar comping on offbeats (Xote/Baião swing)
-            AddNylonChord(buf, t0 + (0.5 * beat), chords[b], 0.52, 0.088, rng, brightness: 0.48);
-            AddNylonChord(buf, t0 + (2.0 * beat), chords[b], 0.48, 0.080, rng, brightness: 0.46);
-            AddNylonChord(buf, t0 + (3.5 * beat), chords[b], 0.45, 0.075, rng, brightness: 0.44);
+            // Stem 2: Nylon acoustic guitar comping on offbeats (Xote/Baião swing)
+            if (intensity >= MusicIntensityTier.Stem2Harmony)
+            {
+                AddNylonChord(buf, t0 + (0.5 * beat), chords[b], 0.52, 0.088, rng, brightness: 0.48);
+                AddNylonChord(buf, t0 + (2.0 * beat), chords[b], 0.48, 0.080, rng, brightness: 0.46);
+                AddNylonChord(buf, t0 + (3.5 * beat), chords[b], 0.45, 0.075, rng, brightness: 0.44);
+            }
         }
 
         // Warm Sanfona (Accordion) cheerful Northeastern Baião melody
@@ -315,9 +354,12 @@ public static class BrazilianMusicComposer
             (28.0, 659.25, 0.75), (28.75, 587.33, 0.75), (29.5, 554.37, 1.0), (30.5, 587.33, 1.25),
         ];
 
-        foreach (var (pos, freq, dur) in sanfona)
+        if (intensity >= MusicIntensityTier.Stem3Full)
         {
-            AddWarmAccordion(buf, pos * beat, dur * beat, freq, amplitude: 0.095);
+            foreach (var (pos, freq, dur) in sanfona)
+            {
+                AddWarmAccordion(buf, pos * beat, dur * beat, freq, amplitude: 0.095);
+            }
         }
 
         return MasterAndEncodeWav(buf, targetRms: 0.135);
@@ -326,7 +368,7 @@ public static class BrazilianMusicComposer
     // =========================================================================
     // 4. RIO — Samba-Canção & MPB Fluvial (94 BPM, 8 bars = 20.4255 s)
     // =========================================================================
-    private static byte[] ComposeRioSambaCancao()
+    private static byte[] ComposeRioSambaCancao(MusicIntensityTier intensity = MusicIntensityTier.Stem3Full)
     {
         const double beat = 60.0 / 94.0; // ~0.6383 s
         const double bar = beat * 4.0;   // ~2.5532 s
@@ -376,10 +418,13 @@ public static class BrazilianMusicComposer
                 AddRimClick(buf, t0 + (th * beat), 0.044);
             }
 
-            // 7-string nylon guitar comping + melodic baixaria pickup
-            AddNylonChord(buf, t0 + (0.0 * beat), chords[b], 0.80, 0.090, rng, brightness: 0.45);
-            AddNylonChord(buf, t0 + (1.5 * beat), chords[b], 0.65, 0.078, rng, brightness: 0.42);
-            AddNylonChord(buf, t0 + (2.75 * beat), chords[b], 0.72, 0.082, rng, brightness: 0.44);
+            // Stem 2: 7-string nylon guitar comping + melodic baixaria pickup
+            if (intensity >= MusicIntensityTier.Stem2Harmony)
+            {
+                AddNylonChord(buf, t0 + (0.0 * beat), chords[b], 0.80, 0.090, rng, brightness: 0.45);
+                AddNylonChord(buf, t0 + (1.5 * beat), chords[b], 0.65, 0.078, rng, brightness: 0.42);
+                AddNylonChord(buf, t0 + (2.75 * beat), chords[b], 0.72, 0.082, rng, brightness: 0.44);
+            }
 
             // Warm bass supporting the surdo
             AddWarmBass(buf, t0 + (0.0 * beat), 0.65, surdoLow[b], 0.15);
@@ -400,10 +445,13 @@ public static class BrazilianMusicComposer
             (28.0, 523.25, 1.25), (29.5, 440.00, 1.75),
         ];
 
-        foreach (var (pos, freq, dur) in rioMelody)
+        if (intensity >= MusicIntensityTier.Stem3Full)
         {
-            AddVibraphone(buf, pos * beat, Math.Min(1.75, dur * beat * 1.2), freq, amplitude: 0.088);
-            AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.056, rng);
+            foreach (var (pos, freq, dur) in rioMelody)
+            {
+                AddVibraphone(buf, pos * beat, Math.Min(1.75, dur * beat * 1.2), freq, amplitude: 0.088);
+                AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.056, rng);
+            }
         }
 
         return MasterAndEncodeWav(buf, targetRms: 0.135);
@@ -412,7 +460,7 @@ public static class BrazilianMusicComposer
     // =========================================================================
     // 5. FOLCLORE — Rock Nacional Acústico & Folk Brasileiro (102 BPM, 8 bars = 18.8235 s)
     // =========================================================================
-    private static byte[] ComposeFolcloreRockNacional()
+    private static byte[] ComposeFolcloreRockNacional(MusicIntensityTier intensity = MusicIntensityTier.Stem3Full)
     {
         const double beat = 60.0 / 102.0; // ~0.5882 s
         const double bar = beat * 4.0;    // ~2.3529 s
@@ -444,20 +492,23 @@ public static class BrazilianMusicComposer
             var t0 = b * bar;
             var ch = chords[b];
 
-            // Driving warm acoustic steel-guitar strum pattern (Rock Nacional Unplugged: 1, 2.5, 3, 4, 4.5)
-            double[] strums = [0.0, 1.5, 2.0, 3.0, 3.5];
-            double[] strumAmps = [0.095, 0.072, 0.082, 0.075, 0.064];
-            for (var si = 0; si < strums.Length; si++)
+            // Stem 2: Driving warm acoustic steel-guitar strum + clean electric arpeggio
+            if (intensity >= MusicIntensityTier.Stem2Harmony)
             {
-                AddAcousticRockChord(buf, t0 + (strums[si] * beat), ch, 0.72, strumAmps[si], rng);
-            }
+                double[] strums = [0.0, 1.5, 2.0, 3.0, 3.5];
+                double[] strumAmps = [0.095, 0.072, 0.082, 0.075, 0.064];
+                for (var si = 0; si < strums.Length; si++)
+                {
+                    AddAcousticRockChord(buf, t0 + (strums[si] * beat), ch, 0.72, strumAmps[si], rng);
+                }
 
-            // Shimmering clean electric guitar 8th-note arpeggio (iconic Brazilian Pop-Rock atmosphere!)
-            int[] arpOrder = [0, 1, 2, 3, 2, 1, 3, 2];
-            for (var step = 0; step < 8; step++)
-            {
-                var freq = ch[arpOrder[step]] * 2.0; // sparkling upper octave
-                AddCleanElectricArp(buf, t0 + (step * beat * 0.5), 0.85, freq, amplitude: 0.056, rng);
+                // Shimmering clean electric guitar 8th-note arpeggio (iconic Brazilian Pop-Rock atmosphere!)
+                int[] arpOrder = [0, 1, 2, 3, 2, 1, 3, 2];
+                for (var step = 0; step < 8; step++)
+                {
+                    var freq = ch[arpOrder[step]] * 2.0; // sparkling upper octave
+                    AddCleanElectricArp(buf, t0 + (step * beat * 0.5), 0.85, freq, amplitude: 0.056, rng);
+                }
             }
 
             // Groovy melodic rock-nacional bassline (root, root, 5th/passing)
@@ -497,10 +548,13 @@ public static class BrazilianMusicComposer
             (28.0, 587.33, 1.25), (29.5, 523.25, 1.25), (30.75, 587.33, 1.25),
         ];
 
-        foreach (var (pos, freq, dur) in rockLead)
+        if (intensity >= MusicIntensityTier.Stem3Full)
         {
-            AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.080, rng);
-            AddCleanElectricArp(buf, pos * beat, Math.Min(1.5, dur * beat * 1.1), freq, amplitude: 0.055, rng);
+            foreach (var (pos, freq, dur) in rockLead)
+            {
+                AddBreathyFlute(buf, pos * beat, dur * beat, freq, amplitude: 0.080, rng);
+                AddCleanElectricArp(buf, pos * beat, Math.Min(1.5, dur * beat * 1.1), freq, amplitude: 0.055, rng);
+            }
         }
 
         return MasterAndEncodeWav(buf, targetRms: 0.135);
@@ -908,6 +962,15 @@ public static class BrazilianMusicComposer
         span[38] = (byte)'t';
         span[39] = (byte)'a';
         BinaryPrimitives.WriteInt32LittleEndian(span.Slice(40, 4), dataSize);
+
+        // 4. Zero-crossing 24-sample cosine loop boundary taper (~1.1 ms) guaranteeing mathematically click-free wraps
+        var edge = Math.Min(24, samples.Length / 8);
+        for (var i = 0; i < edge; i++)
+        {
+            var fade = 0.5 * (1.0 - Math.Cos(Math.PI * i / edge));
+            samples[i] *= fade;
+            samples[samples.Length - 1 - i] *= fade;
+        }
 
         for (var i = 0; i < samples.Length; i++)
         {

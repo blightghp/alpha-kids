@@ -67,8 +67,10 @@ public sealed class StageP03RenderPassGraphTests
         public float MusicVolume { get; set; } = 0.55f;
         public bool MusicEnabled { get; set; }
         public Domain.Worlds.WorldTheme ActiveMusicTheme { get; private set; } = Domain.Worlds.WorldTheme.Praia;
+        public Domain.Worlds.MusicIntensityTier ActiveMusicIntensity { get; private set; } = Domain.Worlds.MusicIntensityTier.Stem3Full;
         public void Play(Audio.SfxId id) { }
         public void SetMusicTheme(Domain.Worlds.WorldTheme theme) => ActiveMusicTheme = theme;
+        public void SetMusicIntensity(Domain.Worlds.MusicIntensityTier intensity) => ActiveMusicIntensity = intensity;
         public void Update(float dt, bool speechActive) { }
         public void Dispose() { }
     }

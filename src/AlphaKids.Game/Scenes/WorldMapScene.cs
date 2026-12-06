@@ -90,15 +90,19 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         if (_profile is null) return;
 
         var unlockedSet = GetUnlockedWorldSet(_profile);
+        var progressByWorld = new Dictionary<int, float>(5);
+        foreach (var w in WorldCatalog.All)
+            progressByWorld[w.Id] = (float)Math.Clamp(Services.App.Learning.WorldProgress(_profile, w.Id), 0.0, 1.0);
 
-        // 1. Full-screen 3D Brazilian Archipelago diorama
-        _map3D.Draw(unlockedSet, _recommendedWorldId, _selectedWorldId, _hoveredWorldId);
+        // 1. Full-screen 3D Brazilian Archipelago diorama (with Island 6 silhouette & Borrão Cinzento progress veil!)
+        _map3D.Draw(unlockedSet, _recommendedWorldId, _selectedWorldId, _hoveredWorldId, progressByWorld);
 
         // 2. Top HUD Bar (Child pill + navigation buttons)
         DrawTopHud(_profile);
 
-        // 3. Interactive 2D Island Badges projected from 3D world positions
+        // 3. Interactive 2D Island Badges projected from 3D world positions + distant Island 6 teaser badge
         DrawIslandBadges(_profile, unlockedSet);
+        DrawIsland6TeaserBadge();
 
         // 4. Bottom Selected-Island Info Card with Lalá & "Jogar nesta Ilha!" CTA
         DrawBottomInfoCard(_profile);
@@ -282,6 +286,33 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         }
 
         _hoveredWorldId = nextHover;
+    }
+
+    private void DrawIsland6TeaserBadge()
+    {
+        var anchor = _map3D.GetIsland6ScreenPos();
+        // Keep neatly in the open northeastern sky right above Island 5, 100% clear of Rio dos Botos & subtitle bar!
+        var cx = Math.Clamp(anchor.X, 1100f, VirtualScreen.Width - 134f);
+        var cy = Math.Clamp(anchor.Y - 14f, 152f, 182f);
+        var rect = new Rectangle(cx - 124f, cy - 17f, 248f, 34f);
+        var hover = Input.IsHover(rect);
+
+        Shapes.DrawCard(
+            rect,
+            Theme.Hex(0xE8EEF5).WithAlpha(hover ? 0.96f : 0.88f),
+            Theme.Hex(0x6D7D94).WithAlpha(0.85f),
+            0.45f,
+            1.8f,
+            shadow: true);
+        Text.DrawInRect("Ilha 6: Torre Cifra-Cinza (Em breve)", rect, 12.5f, Theme.Hex(0x2F3A4D), bold: true);
+
+        if (Input.ClickedIn(rect))
+        {
+            Services.Sfx.Play(SfxId.Sparkle);
+            _lockedMessageActive = true;
+            _mascotMessage = "Ao norte, entre a névoa, ergue-se a Torre Cifra-Cinza! Complete as 5 ilhas para se preparar para essa grande expedição!";
+            Services.Speech.Speak(_mascotMessage, interrupt: true);
+        }
     }
 
     private void DrawBottomInfoCard(ChildProfile profile)

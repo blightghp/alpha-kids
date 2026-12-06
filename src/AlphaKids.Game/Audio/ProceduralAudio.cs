@@ -24,8 +24,11 @@ public sealed class ProceduralAudio : ISoundEffects
     private Sound _bgMusic;
     private WorldTheme _activeTheme = WorldTheme.Praia;
     private WorldTheme _requestedTheme = WorldTheme.Praia;
+    private MusicIntensityTier _activeIntensity = MusicIntensityTier.Stem3Full;
+    private MusicIntensityTier _requestedIntensity = MusicIntensityTier.Stem3Full;
     private byte[]? _pendingThemeWav;
     private WorldTheme _pendingThemeId;
+    private MusicIntensityTier _pendingIntensity;
     private bool _synthesizingTheme;
 
     private float _effectsVolume = 0.8f;
@@ -58,10 +61,11 @@ public sealed class ProceduralAudio : ISoundEffects
         LoadSfx(SfxId.Unlock, SynthUnlock());
 
         // Start asynchronously synthesizing the default Praia Bossa Nova theme so startup is instant
-        BeginAsyncThemeSynthesis(WorldTheme.Praia);
+        BeginAsyncThemeSynthesis(WorldTheme.Praia, _requestedIntensity);
     }
 
     public WorldTheme ActiveMusicTheme => _requestedTheme;
+    public MusicIntensityTier ActiveMusicIntensity => _requestedIntensity;
 
     public float EffectsVolume
     {
@@ -131,7 +135,23 @@ public sealed class ProceduralAudio : ISoundEffects
             return;
         }
 
-        BeginAsyncThemeSynthesis(theme);
+        BeginAsyncThemeSynthesis(theme, _requestedIntensity);
+    }
+
+    public void SetMusicIntensity(MusicIntensityTier intensity)
+    {
+        if (_requestedIntensity == intensity && (_hasBgMusic || _synthesizingTheme))
+        {
+            return;
+        }
+
+        _requestedIntensity = intensity;
+        if (!_ready || _disposed || !IsAudioReady())
+        {
+            return;
+        }
+
+        BeginAsyncThemeSynthesis(_requestedTheme, intensity);
     }
 
     public void Play(SfxId sfx)
@@ -173,8 +193,8 @@ public sealed class ProceduralAudio : ISoundEffects
         var duckRate = duckActive ? 12.5f : 2.2f;
         _duckGain += (targetDuck - _duckGain) * MathF.Min(1f, dt * duckRate);
 
-        // 2. Strict Single-Biome Audio Residency crossfade swap
-        var wantSwap = _requestedTheme != _activeTheme || !_hasBgMusic;
+        // 2. Strict Single-Biome Audio Residency crossfade swap (honors both theme & 3-stem intensity!)
+        var wantSwap = _requestedTheme != _activeTheme || _requestedIntensity != _activeIntensity || !_hasBgMusic;
         if (wantSwap)
         {
             if (_hasBgMusic && _transitionGain > 0.02f)
@@ -186,12 +206,14 @@ public sealed class ProceduralAudio : ISoundEffects
             {
                 byte[]? readyWav = null;
                 WorldTheme readyId = _activeTheme;
+                MusicIntensityTier readyInt = _activeIntensity;
                 lock (_swapLock)
                 {
-                    if (_pendingThemeWav is not null && _pendingThemeId == _requestedTheme)
+                    if (_pendingThemeWav is not null && _pendingThemeId == _requestedTheme && _pendingIntensity == _requestedIntensity)
                     {
                         readyWav = _pendingThemeWav;
                         readyId = _pendingThemeId;
+                        readyInt = _pendingIntensity;
                         _pendingThemeWav = null;
                     }
                 }
@@ -211,6 +233,7 @@ public sealed class ProceduralAudio : ISoundEffects
                         _bgMusic = newSound;
                         _hasBgMusic = true;
                         _activeTheme = readyId;
+                        _activeIntensity = readyInt;
                         _transitionGain = 0f;
                     }
                 }
@@ -251,7 +274,7 @@ public sealed class ProceduralAudio : ISoundEffects
         Raylib.SetSoundVolume(_bgMusic, eff);
     }
 
-    private void BeginAsyncThemeSynthesis(WorldTheme theme)
+    private void BeginAsyncThemeSynthesis(WorldTheme theme, MusicIntensityTier intensity)
     {
         lock (_swapLock)
         {
@@ -263,13 +286,14 @@ public sealed class ProceduralAudio : ISoundEffects
         {
             try
             {
-                var wav = BrazilianMusicComposer.ComposeThemeWav(theme);
+                var wav = BrazilianMusicComposer.ComposeThemeWav(theme, intensity);
                 lock (_swapLock)
                 {
-                    if (!_disposed && theme == _requestedTheme)
+                    if (!_disposed && theme == _requestedTheme && intensity == _requestedIntensity)
                     {
                         _pendingThemeWav = wav;
                         _pendingThemeId = theme;
+                        _pendingIntensity = intensity;
                     }
 
                     _synthesizingTheme = false;

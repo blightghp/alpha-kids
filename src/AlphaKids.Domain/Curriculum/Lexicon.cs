@@ -379,6 +379,9 @@ public static class Lexicon
         new("MOCHILA", ["MO", "CHI", "LA"], null, ["ch"], "ila"),
         new("BOLACHA", ["BO", "LA", "CHA"], null, ["ch"]),
         new("CHOCOLATE", ["CHO", "CO", "LA", "TE"], null, ["ch"], "ate"),
+        new("CHÁCARA", ["CHÁ", "CA", "RA"], null, ["ch"]),
+        new("CHUPETA", ["CHU", "PE", "TA"], null, ["ch"]),
+        new("CACHECOL", ["CA", "CHE", "COL"], null, ["ch", "cvc"], "ol"),
 
         // === Digraphs: LH ===
         new("MILHO", ["MI", "LHO"], "milho", ["lh"], "ilho"),
@@ -408,6 +411,8 @@ public static class Lexicon
         new("SONHO", ["SO", "NHO"], null, ["nh"]),
         new("ARANHA", ["A", "RA", "NHA"], null, ["nh", "vogal_inicial"]),
         new("DESENHO", ["DE", "SE", "NHO"], null, ["nh"]),
+        new("COZINHA", ["CO", "ZI", "NHA"], null, ["nh"], "inha"),
+        new("CAMINHÃO", ["CA", "MI", "NHÃO"], null, ["nh", "nasal"], "ao"),
 
         // === Digraphs: RR ===
         new("CARRO", ["CAR", "RO"], "carro", ["rr"], "arro"),
@@ -434,6 +439,9 @@ public static class Lexicon
         new("PÊSSEGO", ["PÊS", "SE", "GO"], null, ["ss"]),
         new("TRAVESSEIRO", ["TRA", "VES", "SEI", "RO"], null, ["ss", "ccv"]),
         new("ASSOBIO", ["AS", "SO", "BI", "O"], null, ["ss", "vogal_inicial"], "io"),
+        new("PESSOA", ["PES", "SO", "A"], null, ["ss"]),
+        new("BÚSSOLA", ["BÚS", "SO", "LA"], null, ["ss"]),
+        new("CARROSSEL", ["CAR", "ROS", "SEL"], null, ["ss", "rr", "cvc"], "el"),
 
         // === Digraphs: QU / GU ===
         new("QUEIJO", ["QUEI", "JO"], "queijo", ["qu_gu", "minimal_pair"]),
@@ -448,6 +456,9 @@ public static class Lexicon
         new("QUINTAL", ["QUIN", "TAL"], null, ["qu_gu", "nasal", "cvc"]),
         new("PERIQUITO", ["PE", "RI", "QUI", "TO"], null, ["qu_gu"]),
         new("QUEDA", ["QUE", "DA"], null, ["qu_gu"]),
+        new("BRINQUEDO", ["BRIN", "QUE", "DO"], null, ["qu_gu", "ccv", "nasal"]),
+        new("GUARANÁ", ["GUA", "RA", "NÁ"], null, ["qu_gu"]),
+        new("AQUÁRIO", ["A", "QUÁ", "RIO"], null, ["qu_gu", "vogal_inicial"]),
 
         // === Complex: Nasal ===
         new("PÃO", ["PÃO"], "pao", ["nasal"], "ao"),

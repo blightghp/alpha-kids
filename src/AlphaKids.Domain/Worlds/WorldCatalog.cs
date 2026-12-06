@@ -12,6 +12,21 @@ public enum WorldTheme
     Folclore,
 }
 
+/// <summary>
+/// Vertical adaptive music intensity layers synchronized to world color restoration (Stage P-05 / v4.0, Doc 09 §5.1):
+/// <list type="bullet">
+///   <item><see cref="Stem1Base"/>: Percussion &amp; bass groove (calm exploration / Borrão Cinzento).</item>
+///   <item><see cref="Stem2Harmony"/>: Adds Brazilian guitars, arpeggios &amp; comping (Brisa Despertando).</item>
+///   <item><see cref="Stem3Full"/>: Full celebratory arrangement with iconic Brazilian lead melody (Onda de Cor!).</item>
+/// </list>
+/// </summary>
+public enum MusicIntensityTier
+{
+    Stem1Base = 1,
+    Stem2Harmony = 2,
+    Stem3Full = 3,
+}
+
 /// <summary>An island on the 3D map (docs/GAME_DESIGN.md §3).</summary>
 public sealed record World(
     int Id,

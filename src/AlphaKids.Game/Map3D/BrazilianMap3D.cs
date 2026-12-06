@@ -60,6 +60,7 @@ public sealed class BrazilianMap3D : IDisposable
     private BuiltSculptedMesh _sailboatMesh;
     private BuiltSculptedMesh _beaconMesh;
     private BuiltSculptedMesh _flameMesh;
+    private BuiltSculptedMesh _torreCifraCinzaMesh; // Stage P-05: Distant northern silhouette of Island 6 (A Torre Cifra-Cinza — v4.0!)
 
     // Stage 4: Dynamic DQS + 5-joint FABRIK Leaping Pink Boto (zero alloc per frame!)
     private BuiltSculptedMesh _botoMesh;
@@ -163,11 +164,16 @@ public sealed class BrazilianMap3D : IDisposable
         return VirtualScreen.WorldToVirtual(pos, _camera);
     }
 
+    /// <summary>Projects the northeastern horizon silhouette of Island 6 (A Torre Cifra-Cinza — right beyond Island 5!) onto 2D coords.</summary>
+    public Vector2 GetIsland6ScreenPos() =>
+        VirtualScreen.WorldToVirtual(new Vector3(8.5f, 2.35f, -7.4f), _camera);
+
     public void Draw(
         IReadOnlyCollection<int> unlockedWorlds,
         int recommendedWorldId,
         int? selectedWorldId,
-        int? hoveredWorldId)
+        int? hoveredWorldId,
+        IReadOnlyDictionary<int, float>? worldProgress = null)
     {
         if (_disposed) return;
 
@@ -183,13 +189,13 @@ public sealed class BrazilianMap3D : IDisposable
         {
             passGraph.ExecuteWorld3DPass(
                 _camera,
-                () => Draw3DArchipelago(unlockedWorlds, recommendedWorldId, selectedWorldId, hoveredWorldId, features),
+                () => Draw3DArchipelago(unlockedWorlds, recommendedWorldId, selectedWorldId, hoveredWorldId, features, worldProgress),
                 drawSkyBackdrop2D: DrawTropicalSkyBackdrop2D);
         }
         else
         {
             DrawTropicalSkyBackdrop2D();
-            VirtualScreen.Draw3D(_camera, () => Draw3DArchipelago(unlockedWorlds, recommendedWorldId, selectedWorldId, hoveredWorldId, features));
+            VirtualScreen.Draw3D(_camera, () => Draw3DArchipelago(unlockedWorlds, recommendedWorldId, selectedWorldId, hoveredWorldId, features, worldProgress));
         }
     }
 
@@ -225,7 +231,8 @@ public sealed class BrazilianMap3D : IDisposable
         int recommendedWorldId,
         int? selectedWorldId,
         int? hoveredWorldId,
-        GraphicsFeatureSet features)
+        GraphicsFeatureSet features,
+        IReadOnlyDictionary<int, float>? worldProgress = null)
     {
         var shaders3D = Stylized3DShaderLibrary.Active;
         var hasStylized = shaders3D is { IsStylizedReady: true };
@@ -293,6 +300,8 @@ public sealed class BrazilianMap3D : IDisposable
             }
 
             var useLowRimInk = features.EffectiveTier <= GraphicsQualityTier.Low;
+            var prog = worldProgress is not null && worldProgress.TryGetValue(worldId, out var pVal) ? Math.Clamp(pVal, 0f, 1f) : 1f;
+            var islandDesat = !unlocked ? 0.56f : Math.Clamp(0.24f * (1f - prog), 0f, 0.24f);
             if (hasStylized)
             {
                 shaders3D!.ConfigureStylizedPass(
@@ -307,7 +316,7 @@ public sealed class BrazilianMap3D : IDisposable
                     windStrength: unlocked ? 0.088f : 0.032f,
                     metallic: 0f,
                     emissiveBoost: 0f,
-                    desaturate: unlocked ? 0f : 0.56f,
+                    desaturate: islandDesat,
                     rimInkStrength: useLowRimInk ? 0.35f : 0f);
                 drawCalls += shaders3D.DrawMeshToonInk(
                     _islandMeshes[i].Mesh,
@@ -527,6 +536,35 @@ public sealed class BrazilianMap3D : IDisposable
                     culled++;
                 }
             }
+        }
+
+        // 7b. Stage P-05: Mysterious northeastern silhouette of Island 6 (A Torre Cifra-Cinza — beyond Island 5, clear of subtitle bar!)
+        if (_torreCifraCinzaMesh.IsValid)
+        {
+            var tPos = new Vector3(8.5f, -0.02f + (MathF.Sin(_time * 0.7f) * 0.03f), -7.4f);
+            if (hasStylized)
+            {
+                shaders3D!.ConfigureStylizedPass(
+                    _neutralSh,
+                    _time,
+                    _camera.Position,
+                    SunDir,
+                    SunColor,
+                    FogColor,
+                    new Vector2(18f, 44f),
+                    groundY: GerstnerOceanMath.BaseSeaLevelY,
+                    windStrength: 0f,
+                    metallic: 0.18f,
+                    emissiveBoost: 0f,
+                    desaturate: 0.72f);
+            }
+
+            Raylib.DrawMesh(_torreCifraCinzaMesh.Mesh, styMat, MakeRaylibTransform(tPos));
+            tris += _torreCifraCinzaMesh.TriangleCount;
+            drawCalls++;
+            var mist = Theme.Hex(0xDCEAF5).WithAlpha(0.36f);
+            Raylib.DrawCircle3D(tPos + new Vector3(0f, 0.35f, 0f), 1.65f, Vector3.UnitX, 90f, mist);
+            Raylib.DrawCircle3D(tPos + new Vector3(0f, 0.75f, 0f), 1.30f, Vector3.UnitX, 90f, mist.WithAlpha(0.24f));
         }
 
         // 7. Sculpted 3D Fluffy Drifting Clouds high in the sky backdrop (Frustum Culled)
@@ -753,6 +791,7 @@ public sealed class BrazilianMap3D : IDisposable
         _sailboatMesh = BuildSailboatMesh(builder, detail);
         _beaconMesh = BuildBeaconMesh(builder);
         _flameMesh = BuildFlameMesh(builder);
+        _torreCifraCinzaMesh = BuildTorreCifraCinzaMesh(builder);
 
         // 4. Build dynamic DQS + FABRIK leaping pink Boto mesh
         BuildBotoDynamicMesh();
@@ -765,6 +804,7 @@ public sealed class BrazilianMap3D : IDisposable
             + _sailboatMesh.GpuVramBytes
             + _beaconMesh.GpuVramBytes
             + _flameMesh.GpuVramBytes
+            + _torreCifraCinzaMesh.GpuVramBytes
             + _botoMesh.GpuVramBytes;
         for (var i = 0; i < 5; i++)
             _totalMeshVramBytes += _islandMeshes[i].GpuVramBytes;
@@ -1269,8 +1309,23 @@ public sealed class BrazilianMap3D : IDisposable
         _sailboatMesh.Dispose();
         _beaconMesh.Dispose();
         _flameMesh.Dispose();
+        _torreCifraCinzaMesh.Dispose();
         _botoMesh.Dispose();
         _totalMeshVramBytes = 0;
+    }
+
+    private static BuiltSculptedMesh BuildTorreCifraCinzaMesh(SculptedMeshBuilder b)
+    {
+        b.Clear();
+        var slateDark = Theme.Hex(0x454E63);
+        var slateMid = Theme.Hex(0x636E85);
+        var slateLight = Theme.Hex(0x8E99B0);
+        var glass = Theme.Hex(0xA6B8CC);
+        // Rocky northern islet base + stylized geometric Cifra-Cinza citadel spire
+        b.AddContouredIslandMound(Vector3.Zero, 1.45f, 1.15f, -0.35f, 0.52f, 16, slateDark, slateMid, slateLight, 4.2f);
+        b.AddContouredIslandMound(new Vector3(0f, 0.45f, 0f), 0.62f, 0.56f, 0f, 1.35f, 12, slateDark, slateMid, glass, 1.1f);
+        b.AddContouredIslandMound(new Vector3(0f, 1.65f, 0f), 0.34f, 0.32f, 0f, 0.85f, 10, slateMid, glass, Theme.Hex(0xC9D8E6), 2.3f);
+        return b.BuildMesh(dynamic: false);
     }
 
     public void Dispose()

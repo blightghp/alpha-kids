@@ -115,7 +115,99 @@ public static class ErrorPatternAnalyzer
         if (IsVowelConfusion(exp, wrg))
             return PatternVowels;
 
+        // 6. Stage P-05 v2: Weighted phonological-orthographic distance fallback for multi-syllable words (Islands 3–5)
+        if (exp.Length >= 4 && wrg.Length >= 3)
+        {
+            var weighted = ComputePhonologicalEditDistance(exp, wrg);
+            if (weighted <= 0.75)
+            {
+                if (ContainsAnyDigraph(exp) && !ContainsAnyDigraph(wrg))
+                    return PatternDigraphs;
+                if (HasAdjacentTransposition(exp, wrg))
+                    return PatternSyllableOrder;
+            }
+        }
+
         return null;
+    }
+
+    /// <summary>
+    /// Stage P-05 v2: Computes a weighted phonological-orthographic edit distance (inspired by Myers / Levenshtein)
+    /// assigning clinically smaller substitution costs to known Brazilian Portuguese dyslexia confusion pairs
+    /// (mirror letters 0.25, voicing pairs 0.30, digraph collapses 0.35, E/I or O/U vowels 0.40) versus unrelated edits (1.0).
+    /// </summary>
+    public static double ComputePhonologicalEditDistance(string expected, string actual)
+    {
+        var a = NormalizeAccents((expected ?? string.Empty).Trim().ToUpperInvariant());
+        var b = NormalizeAccents((actual ?? string.Empty).Trim().ToUpperInvariant());
+        if (a == b) return 0.0;
+        if (a.Length == 0) return b.Length;
+        if (b.Length == 0) return a.Length;
+
+        // Normalize canonical digraph reductions at low clinical cost (0.35) before DP
+        foreach (var (digraph, single) in DigraphPairs)
+        {
+            if (a.Contains(digraph, StringComparison.Ordinal) && a.Replace(digraph, single) == b)
+                return 0.35;
+            if (b.Contains(digraph, StringComparison.Ordinal) && b.Replace(digraph, single) == a)
+                return 0.35;
+        }
+
+        var rows = a.Length + 1;
+        var cols = b.Length + 1;
+        var prev = new double[cols];
+        var curr = new double[cols];
+        for (var j = 0; j < cols; j++) prev[j] = j;
+
+        for (var i = 1; i < rows; i++)
+        {
+            curr[0] = i;
+            for (var j = 1; j < cols; j++)
+            {
+                var subCost = GetPhonologicalSubstitutionCost(a[i - 1], b[j - 1]);
+                var del = prev[j] + 1.0;
+                var ins = curr[j - 1] + 1.0;
+                var sub = prev[j - 1] + subCost;
+                curr[j] = Math.Min(Math.Min(del, ins), sub);
+            }
+
+            (prev, curr) = (curr, prev);
+        }
+
+        return Math.Round(prev[cols - 1], 4);
+    }
+
+    private static double GetPhonologicalSubstitutionCost(char a, char b)
+    {
+        if (a == b) return 0.0;
+        if (MatchesPair(a, b, StrictMirrorPairs)) return 0.25;
+        if (MatchesPair(a, b, VoicingCharPairs)) return 0.30;
+        if (MatchesPair(a, b, VowelPairs)) return 0.40;
+        return 1.0;
+    }
+
+    private static bool ContainsAnyDigraph(string text) =>
+        text.Contains("CH", StringComparison.Ordinal)
+        || text.Contains("LH", StringComparison.Ordinal)
+        || text.Contains("NH", StringComparison.Ordinal)
+        || text.Contains("RR", StringComparison.Ordinal)
+        || text.Contains("SS", StringComparison.Ordinal)
+        || text.Contains("QU", StringComparison.Ordinal)
+        || text.Contains("GU", StringComparison.Ordinal);
+
+    private static bool HasAdjacentTransposition(string a, string b)
+    {
+        if (a.Length != b.Length || a.Length < 3) return false;
+        var diffs = 0;
+        var first = -1;
+        for (var i = 0; i < a.Length; i++)
+        {
+            if (a[i] == b[i]) continue;
+            diffs++;
+            if (first < 0) first = i;
+        }
+
+        return diffs == 2 && first + 1 < a.Length && a[first] == b[first + 1] && a[first + 1] == b[first];
     }
 
     /// <summary>Analyzes the last 30 answers and returns all flagged error patterns.</summary>

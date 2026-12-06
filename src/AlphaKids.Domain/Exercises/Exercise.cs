@@ -80,6 +80,9 @@ public sealed record Exercise
     /// <summary>When true, the game draws syllables in alternating colours (dyslexia support).</summary>
     public bool ShowSyllableColors { get; init; }
 
+    /// <summary>Resolved visual scaffolding profile controlling gradual withdrawal of picture support (Stage P-05).</summary>
+    public ExercisePresentationProfile Presentation { get; init; } = ExercisePresentationProfile.Default;
+
     /// <summary>The learning item practised (letter "M", syllable "BA", word "BOLA"). Used by spaced repetition and error analysis.</summary>
     public required string Focus { get; init; }
 
