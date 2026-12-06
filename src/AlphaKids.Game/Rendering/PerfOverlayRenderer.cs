@@ -33,7 +33,7 @@ public sealed class PerfOverlayRenderer
             RefreshLines(services);
         }
 
-        var panel = new Rectangle(12f, 12f, 496f, 114f);
+        var panel = new Rectangle(12f, 12f, 540f, 134f);
         Raylib.DrawRectangleRounded(panel, 0.14f, 8, new Color(18, 22, 34, 224));
         Raylib.DrawRectangleRoundedLinesEx(panel, 0.14f, 8, 1.8f, Theme.Yellow.WithAlpha(0.75f));
 
@@ -49,7 +49,10 @@ public sealed class PerfOverlayRenderer
         Text.Draw(_line2, 22f, 44f, 14f, Theme.Hex(0xDCE8FF), bold: false);
         Text.Draw(_line3, 22f, 67f, 14f, Theme.Hex(0xB8F0D2), bold: false);
         Text.Draw(_line4, 22f, 90f, 13.5f, Theme.Hex(0xFFE49E), bold: false);
+        Text.Draw(_line5, 22f, 112f, 13.5f, Theme.Hex(0xB4E4FF), bold: false);
     }
+
+    private string _line5 = "";
 
     private void RefreshLines(GameServices services)
     {
@@ -63,13 +66,19 @@ public sealed class PerfOverlayRenderer
         var vramMb = (services.BiomeAtlas.ResidentVramBytes
             + services.IllustrationCache.ResidentVramBytes
             + services.BackdropCache.ResidentVramBytes
-            + services.Radiance2D.ResidentVramBytes) / (1024.0 * 1024.0);
+            + services.Radiance2D.ResidentVramBytes
+            + services.Taa3D.ResidentVramBytes
+            + GraphicsQualityRuntime.Last3DMeshVramBytes) / (1024.0 * 1024.0);
         var feat = services.EffectiveFeatures;
         var tierName = Domain.Progress.HardwareTierAdvisor.GetTierShortName(feat.EffectiveTier);
         var sdfTag = services.Shaders.IsSdfCardReady ? "SDF:ON" : "SDF:FB";
         var rcTag = feat.RadianceCascadesEnabled && services.Radiance2D.IsShaderReady
             ? $"RC2D:{services.Radiance2D.ActiveWidth}x{services.Radiance2D.ActiveHeight}({services.Radiance2D.ActiveCascadeCount}c)"
             : "RC2D:OFF";
+        var taaTag = services.Taa3D.IsActive
+            ? $"TAA3D:{services.Taa3D.ActiveWidth}x{services.Taa3D.ActiveHeight}"
+            : "TAA3D:OFF";
+        var sh3dTag = services.Shaders3D.IsStylizedReady ? "SH-L2:ON" : "SH-L2:FB";
 
         _line1 = string.Create(
             CultureInfo.InvariantCulture,
@@ -83,5 +92,8 @@ public sealed class PerfOverlayRenderer
         _line4 = string.Create(
             CultureInfo.InvariantCulture,
             $"VRAM {vramMb:0.0}MB | Heap {heapMb:0.0}MB | Tiles {services.IllustrationCache.CachedTileCount} | F3 oculta");
+        _line5 = string.Create(
+            CultureInfo.InvariantCulture,
+            $"3D {sh3dTag} {taaTag} | {GraphicsQualityRuntime.Last3DTriangles} tris / {GraphicsQualityRuntime.Last3DDrawCalls} DC | Culled {GraphicsQualityRuntime.Last3DCulledObjects} | Oct {feat.MaxOceanOctaves} | UMA {GraphicsQualityRuntime.Last3DUmaRingUsedBytes / 1024.0:0.0}KB");
     }
 }

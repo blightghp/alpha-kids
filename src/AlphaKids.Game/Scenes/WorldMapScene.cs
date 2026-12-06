@@ -42,6 +42,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         _selectedWorldId = _recommendedWorldId;
         _hoveredWorldId = null;
         _lockedMessageActive = false;
+        Services.Taa3D.ResetHistory();
 
         if (_newlyUnlockedWorldId is >= 1 and <= 5)
         {
@@ -66,6 +67,11 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             _mascotMessage = world.Welcome;
             Services.Speech.Speak($"Olá, {_profile.Name}! Escolha uma ilha no mapa! {world.Welcome}", interrupt: true);
         }
+    }
+
+    public override void Exit()
+    {
+        _map3D.Dispose();
     }
 
     protected override void OnUpdate(float dt)
@@ -172,15 +178,16 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             var isSelected = unlocked && world.Id == _selectedWorldId;
             var isRecommended = unlocked && world.Id == _recommendedWorldId;
 
-            var anchor = _map3D.GetIslandScreenPos(world.Id, yOffset: 2.55f);
+            var yOff = world.Id is 2 or 4 ? 3.05f : 3.22f;
+            var anchor = _map3D.GetIslandScreenPos(world.Id, yOffset: yOff);
             var basePos = _map3D.GetIslandBaseScreenPos(world.Id);
 
-            // Keep floating badge cleanly inside safe viewport bounds
+            // Keep floating badge cleanly above palm crowns/bunting and below top HUD bar
             var cx = Math.Clamp(anchor.X, 114f, VirtualScreen.Width - 114f);
-            var cy = Math.Clamp(anchor.Y - 12f, 128f, 476f);
+            var cy = Math.Clamp(anchor.Y - 14f, 124f, 466f);
 
-            const float bw = 204f;
-            const float bh = 74f;
+            const float bw = 202f;
+            const float bh = 70f;
             var badgeRect = new Rectangle(cx - (bw * 0.5f), cy - (bh * 0.5f), bw, bh);
 
             var hoverBadge = Input.IsHover(badgeRect);

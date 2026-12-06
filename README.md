@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-204%20Aprovados-1E6FD9?style=for-the-badge" alt="204 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-213%20Aprovados-1E6FD9?style=for-the-badge" alt="213 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,12 +40,12 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.5.5 (Etapa 3.5 / Onda 2.5)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.6.0 (Etapa 4 / Onda 3 — 3D Estilizado em iGPU)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.5.5-win-x64.exe`** (~42,9 MB) e dê duplo clique para jogar imediatamente!
-2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.5.5-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.6.0-win-x64.exe`** (~42,9 MB) e dê duplo clique para jogar imediatamente!
+2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.6.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
 
-*(Novidades v1.5.5 — Etapa 3.5: **Sistema de Nivelamento Gráfico em 5 Perfis** — `Automático`, `Baixo`, **`Médio` (padrão 8 GB RAM / GPU integrada)**, `Alto` e `Ultra` — com leitura automática da GPU local, chaves individuais de recursos gráficos e **Governador Dinâmico Performance-First** que protege 60 FPS constantes acima da beleza gráfica; **Repaginação Artística Completa dos 5 Biomas Brasileiros em Dioramas 6-Camadas** via `RetainedBackdropCache` com sombras projetadas, reflexos na água e raios de sol; e **Nova Tela Principal Cinematográfica** com deck de mirante em madeira, farol, bandeirinhas XPBD, luz global 2D e coerência com o cenário favorito escolhido na Triagem — rodando em **~139,6 MB de RAM privada** e **3,9 MB de VRAM** no perfil `Médio` em PCs de 8 GB sem placa dedicada!)*
+*(Novidades v1.6.0 — Etapa 4: **Pipeline 3D Estilizado Nível Animação em iGPU** — **5 Ilhas Brasileiras Esculpidas** em 1 draw call por ilha via vértices compactos de 16 bytes + normais octaédricas, **Harmônicos Esféricos L2 (108 B/ilha)**, **Vento Botânico 100% em Vertex Shader (0,00 ms CPU)**, **Oceano Trocoide Gerstner** em 0–4 oitavas com lagoas turquesa, espuma costeira e fusão suave no horizonte, **Boto-cor-de-rosa 3D** animado por **Dual Quaternion Skinning + FABRIK**, **Jangada 3D** surfando as ondas físicas, **Baú do Tesouro 3D** em carvalho e ouro com tampa variacional Dojo + **18 moedas e gemas em física XPBD 3D**, culling **Frustum + Software Hi-Z 64×36** e **TAA Exclusivo do Passe 3D** em Alto/Ultra mantendo 100% da tipografia Lexend fora do TAA — rodando em **~137,6 MB de RAM privada** e **1,0 MB de VRAM** no perfil `Médio` em PCs de 8 GB sem placa dedicada!)*
 
 ---
 
@@ -88,38 +88,44 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
       <br /><sub><strong>Mapa de Fases — Sítio do Folclore (v1.5.0)</strong> — Vaga-lumes em Flow Field O(1) com luz global 2D e trilha de lanternas</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/map3d.png" alt="Mapa 3D do Brasil" />
-      <br /><sub><strong>Mapa 3D do Arquipélago Brasileiro</strong> — 5 ilhas temáticas desbloqueáveis</sub>
+      <img src="docs/screenshots/map3d.png" alt="Mapa 3D Estilizado do Arquipélago Brasileiro (v1.6.0)" />
+      <br /><sub><strong>Mapa 3D Estilizado (v1.6.0)</strong> — 5 ilhas esculpidas (SH L2 + vento GPU), Oceano Gerstner, Boto DQS+FABRIK, jangada e TAA 3D</sub>
     </td>
   </tr>
   <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/result.png" alt="Baú do Tesouro 3D com Física XPBD e Tampa Variacional (v1.6.0)" />
+      <br /><sub><strong>Baú do Tesouro 3D (v1.6.0)</strong> — Carvalho e ouro em SH L2, tampa variacional Dojo, raios aditivos e 18 moedas/gemas XPBD 3D</sub>
+    </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/triage_plan.png" alt="Triagem Inteligente e Plano Por Onde Começar" />
       <br /><sub><strong>Triagem Inteligente (5 Eixos)</strong> — Customização automática e guia "Por Onde Começar"</sub>
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/loading_neuro.png" alt="Tela de Carregamento Neurocientífica" />
       <br /><sub><strong>Carregamento Neurocientífico</strong> — Curiosidades de Neurociência da Leitura, Afetividade e Dislexia</sub>
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/minigame_livro.png" alt="Minijogo Livro Mágico com Cartas Táteis 3D SDF" />
       <br /><sub><strong>Livro Mágico (v1.4.0)</strong> — Cartas táteis 3D SDF com medalhões em cache GPU e sílabas coloridas</sub>
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/sticker_album.png" alt="Álbum de Figurinhas Colecionáveis Foil" />
       <br /><sub><strong>Álbum de Figurinhas (v1.4.0)</strong> — Cartas colecionáveis com brilho foil, molduras SDF e 24 curiosidades</sub>
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/settings_voices.png" alt="Configurações de Vozes Naturais e Acessibilidade" />
       <br /><sub><strong>3 Vozes Naturais Jovens + Narração ON/OFF</strong> — Lalá, Lucas e Bia com DSP acústico e modo silencioso</sub>
     </td>
-    <td width="50%" align="center">
-      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador" />
-      <br /><sub><strong>Painel do Educador & Relatório HTML</strong> — Domínio por habilidade e padrões de erro disléxicos</sub>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador" width="52%" />
+      <br /><sub><strong>Painel do Educador &amp; Relatório HTML</strong> — Domínio por habilidade e padrões de erro disléxicos</sub>
     </td>
   </tr>
 </table>
@@ -135,7 +141,7 @@ O Alpha Kids está evoluindo em **etapas grandes e em cascata (`1 → 2 → 3 �
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
-- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **24 remediações aplicadas e testadas** (Etapas 1 a 3.5).
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **27 remediações aplicadas e testadas** (Etapas 1 a 4).
 - **[Architecture Decision Records (ADRs 0001–0011)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---

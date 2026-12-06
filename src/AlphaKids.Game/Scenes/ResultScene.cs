@@ -44,6 +44,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
         _stickerScale = 0f;
         _openedOnce = false;
         Array.Clear(_starScale);
+        Services.Taa3D.ResetHistory();
 
         var starsEarned = Math.Clamp(_summary.Stars, 1, 3);
         for (var i = 0; i < starsEarned; i++)
@@ -54,7 +55,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
             Timeline.After(delay + 0.05f, () =>
             {
                 Services.Sfx.Play(SfxId.Sparkle);
-                Particles.BurstSparkles(new Vector2(265f + (idx * 96f), 152f), Theme.Yellow, 14, 110f);
+                Particles.BurstSparkles(new Vector2(265f + (idx * 96f), 132f), Theme.Yellow, 14, 110f);
             });
         }
 
@@ -67,6 +68,11 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
         SpeakCelebration();
     }
 
+    public override void Exit()
+    {
+        _chest.Dispose();
+    }
+
     protected override void OnUpdate(float dt)
     {
         _chest.Update(dt);
@@ -74,33 +80,34 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
 
     protected override void OnDraw()
     {
-        // Cheerful warm celebration sky gradient
-        Raylib.DrawRectangleGradientV(
-            0,
-            0,
-            VirtualScreen.Width,
-            VirtualScreen.Height,
-            Theme.Hex(0x8FD8FF),
-            Theme.Background);
-
-        // Soft glowing sunburst behind the 3D treasure chest
         var chestPos = _chest.GetChestScreenPos();
-        Raylib.DrawCircleGradient(
-            chestPos,
-            235f,
-            Theme.Yellow.WithAlpha(_chest.OpenTriggered ? 0.50f : 0.26f),
-            Theme.Yellow.WithAlpha(0f));
 
-        // 3D Wooden Treasure Chest
-        _chest.Draw();
+        // 3D Wooden Treasure Chest (with sky gradient + golden sunburst inside 3D-only TAA pass so 2D text stays 100% crisp!)
+        _chest.Draw(drawSkyBackdrop2D: () =>
+        {
+            Raylib.DrawRectangleGradientV(
+                0,
+                0,
+                VirtualScreen.Width,
+                VirtualScreen.Height,
+                Theme.Hex(0x8FD8FF),
+                Theme.Background);
 
-        // Click the 3D chest directly to open it right away (or trigger bonus sparkles when open)
+            Raylib.DrawCircleGradient(
+                chestPos,
+                240f,
+                Theme.Yellow.WithAlpha(_chest.OpenTriggered ? 0.52f : 0.28f),
+                Theme.Yellow.WithAlpha(0f));
+        });
+
+        // Click the 3D chest directly to open it right away (or trigger bonus XPBD coin burst + sparkles when open!)
         if (Input.ClickedInCircle(chestPos, 130f))
         {
             if (!_openedOnce)
                 TriggerChestOpen();
             else
             {
+                _chest.TriggerBonusCoinBurst();
                 Services.Sfx.Play(SfxId.Sparkle);
                 Particles.BurstCelebration(chestPos, 28);
             }
@@ -157,7 +164,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
         var starsEarned = Math.Clamp(_summary.Stars, 1, 3);
         for (var i = 0; i < 3; i++)
         {
-            var center = new Vector2(265f + (i * 96f), 152f);
+            var center = new Vector2(265f + (i * 96f), 132f);
             var earned = i < starsEarned;
             if (earned && _starScale[i] > 0.01f)
             {

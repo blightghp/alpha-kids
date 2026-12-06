@@ -2,6 +2,28 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.6.0] - 2026-12-06 (Programa v2.0 — Etapa 4 / Onda 3 — 3D Estilizado em iGPU)
+
+### Added & Improved
+- **Núcleo Matemático 3D Compacto, SH L2, DQS, Culling & Física Rígida (`AlphaKids.Domain.Simulation`)**:
+  - `CompactGeometry3D`: `CompactVertex16` (`[StructLayout(Pack=1)]` = exatos **16 bytes/vértice**, `Half` pos + **Normal Octaédrica `int8×2`** < 0,015 rad + `UNORM16` UV/vento + `RGBA8`), `SmallestThreeQuaternion` (4 B, < 0,0035 rad) e **`DualQuaternion`** (`FromRigidTransform`, `Normalize`, `Blend2` antipodal-safe sem colapso de volume *candy-wrapper*).
+  - `SphericalHarmonicsL2`: sondas de irradiância difusa indireta **Order-2 SH (9 × RGB = 108 bytes/ilha, ~12 FMAs)** curadas para cada um dos 5 biomas brasileiros + Baú do Tesouro.
+  - `VisibilityCulling3D`: `FrustumPlanes` (Gribb-Hartmann + *backface cone culling*) e **`SoftwareHiZBuffer`** (`64×36 → 32×18 → 16×9`, 12.096 B fixos, **0 B/frame no GC**).
+  - `GerstnerOceanMath` & `UmaAndRigidCoins3D`: ondas trocoides Gerstner 4-oitavas sincronizadas 1:1 CPU↔GPU, sequência sub-pixel `HaltonJitter23` para TAA 3D, planejador **`TripleRingAllocator`** (`3 × 256 KB = 768 KB`, alinhamento 64 B) e solver **`XpbdRigidCoins3D`** (2 sub-passos, colisão esfera-esfera e pedestal, **0 B/frame no GC**).
+- **Pipeline GPU 3D GLSL 330, Malhas Esculpidas Seguras & TAA Exclusivo 3D (`AlphaKids.Game.Rendering`)**:
+  - `SculptedMeshBuilder`: construtor procedural **100% C# gerenciado seguro (0 blocos `unsafe`)** via `Mesh.Alloc*()` do Raylib-cs 8.1, empacotando cada ilha por `CompactVertex16` em **1 draw call estático por ilha** com tetos rígidos de segurança (`24k` vértices / `36k` triângulos).
+  - `Stylized3DShaderLibrary`: shaders GLSL 330 embutidos com fallback seguro — **Stylized PBR-Toon + SH L2 + Vento Botânico em GPU (0,00 ms CPU!)** (wrap-diffuse, AO analítica de contato, Fresnel rim-light, especular metálico Blinn-Phong racional e névoa atmosférica) e **Gerstner Ocean** (0–4 oitavas por perfil gráfico, lagoas turquesa em torno das 5 ilhas, espuma costeira animada, reflexos Fresnel de céu e fusão alfa suave no horizonte).
+  - `Taa3DPass`: **TAA Exclusivo do Passe 3D** (*Halton(2,3)* + *YCoCg 3×3 variance clipping* + *5-tap CAS*, teto `1280×720` ≤ 11,1 MB VRAM) ativo apenas em `Alto`/`Ultra` (**0 B VRAM** em `Baixo`/`Médio` e L3+ do governador), renderizando céu+3D em alvo opaco (zero halos alfa) e mantendo **100% da tipografia 2D Lexend fora do TAA (0% de borrão para dislexia!)**.
+- **Arquipélago 3D Repaginado (`BrazilianMap3D` v2) & Baú do Tesouro 3D (`TreasureChest3D` v2)**:
+  - **5 Ilhas Esculpidas em 1 Draw Call cada** (redução de ~260 primitivas imediatas para **24–30 draw calls** totais), escalonadas em `Baixo` (`6.915 tris`, 0 oct) / `Médio` (`9.840 tris`, 2 oct) / `Alto` (`16.246 tris`, 3 oct + TAA 3D) / `Ultra` (`18.434 tris`, 4 oct + TAA 3D).
+  - **Pipoca (Boto-cor-de-rosa 3D)** saltando sobre o *Rio dos Botos* deformado em tempo real via **espinha `FabrikChain2D` de 5 juntas + `DualQuaternion.Blend2`**, **Veleiro/Jangada 3D** surfando as ondas físicas em mar aberto, nuvens 3D esculpidas no horizonte e selos 2D flutuando limpos acima das copas.
+  - **Baú do Tesouro 3D** (`1.894 tris`) em carvalho e ouro real em relevo com tampa em abóbada de berço guiada por **mola variacional Dojo (`VariationalSpring1D`)**, feixes dourados aditivos sem oclusão e **18 moedas douradas e gemas facetadas em física rígida `XpbdRigidCoins3D`**.
+  - Telemetria 3D ao vivo adicionada ao HUD `--perf` / `F3` (`SH-L2:ON`, `TAA3D`, `tris/DC`, `Culled`, `Oct`, `UMA`).
+- **Auditoria AppSec (`SEC-25`–`SEC-27`), CI, Inspeção Visual & Benchmark 4-Perfis (7,8 GB RAM + Intel UHD)**:
+  - Remediados e testados na mesma etapa: sanitização `float.IsFinite` de 100% dos uniforms 3D (`SEC-25`), construtor 100% seguro com tetos rígidos e teardown determinístico em `WorldMapScene.Exit`/`ResultScene.Exit` (`SEC-26`), teto de VRAM + restauração `try/finally` de FBO/DepthMask no `Taa3DPass` e `TreasureChest3D` (`SEC-27`), além de 7 ajustes visuais e de LOD aplicados imediatamente após inspeção pixel a pixel.
+  - **213 / 213 testes aprovados** (`159 Domain + 15 Application + 39 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet, 0 menções a terceiros).
+  - Benchmark empírico 12s contínuos (host real 7,8 GB RAM + Intel UHD): `Map3D Auto/Médio` = **`137,6–137,8 MB`** RAM / **`1,0 MB`** VRAM / `30 DC`; `Map3D Baixo` = **`137,2 MB`** RAM / **`0,7 MB`** VRAM / `24 DC`; `Map3D Alto` = **`183,7 MB`** RAM / **`12,0 MB`** VRAM (`TAA3D:ON`); `Map3D Ultra` = **`188,3 MB`** RAM / **`12,4 MB`** VRAM; `Result3D Médio` = **`135,2 MB`** RAM / **`0,8 MB`** VRAM; `GC0 +0` em todos os perfis; executável único compactado = **`42,89 MB`**.
+
 ## [1.5.5] - 2026-12-05 (Programa v2.0 — Etapa 3.5 / Onda 2.5 — ADR-0011)
 
 ### Added & Improved

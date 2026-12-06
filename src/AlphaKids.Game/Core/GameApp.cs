@@ -65,12 +65,17 @@ public sealed class GameApp(LaunchOptions options)
                 initialProfile.BaseFeatures.RadianceWidth,
                 initialProfile.BaseFeatures.RadianceHeight,
                 initialProfile.BaseFeatures.RadianceCascadeCount);
+            services.Shaders3D.Load();
+            services.Taa3D.Initialize();
+            services.Taa3D.Configure(initialProfile.BaseFeatures.Enable3DTaa, 1.0f);
 
             ShaderLibrary.Active = services.Shaders;
             SingleBiomeAtlasManager.Active = services.BiomeAtlas;
             RetainedIllustrationCache.Active = services.IllustrationCache;
             RetainedBackdropCache.Active = services.BackdropCache;
             RadianceCascades2D.Active = services.Radiance2D;
+            Stylized3DShaderLibrary.Active = services.Shaders3D;
+            Taa3DPass.Active = services.Taa3D;
 
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
             services.SelectProfile(null);
@@ -107,6 +112,7 @@ public sealed class GameApp(LaunchOptions options)
                 ParticleSystem.GlobalInterpolationAlpha = alpha;
                 ParticleSystem.GlobalBudgetMultiplier = services.EffectiveFeatures.FaunaDensityMultiplier;
                 ParticleSystem.ActiveGlobalParticles = 0;
+                GraphicsQualityRuntime.Reset3DTelemetry();
                 VirtualScreen.SetDynamic3DScale(services.FramePacer.Render3DViewportMultiplier);
 
                 var letterbox = ComputeLetterbox(out var windowToVirtual);
@@ -154,6 +160,8 @@ public sealed class GameApp(LaunchOptions options)
             services.Scenes.Shutdown();
             services.Sfx.Dispose();
             services.Speech.Dispose();
+            services.Taa3D.Dispose();
+            services.Shaders3D.Dispose();
             services.Radiance2D.Dispose();
             services.BackdropCache.Dispose();
             services.IllustrationCache.Dispose();

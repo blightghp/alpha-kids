@@ -17,6 +17,22 @@ public static class GraphicsQualityRuntime
 {
     public static GraphicsFeatureSet Features { get; internal set; } =
         HardwareTierAdvisor.BuildPresetFeatures(GraphicsQualityTier.Medium, isIntegratedOrSoftwareGpu: true);
+
+    /// <summary>Zero-allocation per-frame 3D telemetry reported by <c>BrazilianMap3D</c> / <c>TreasureChest3D</c> to <c>PerfOverlayRenderer</c>.</summary>
+    public static int Last3DTriangles { get; internal set; }
+    public static int Last3DDrawCalls { get; internal set; }
+    public static int Last3DCulledObjects { get; internal set; }
+    public static long Last3DMeshVramBytes { get; internal set; }
+    public static int Last3DUmaRingUsedBytes { get; internal set; }
+
+    public static void Reset3DTelemetry()
+    {
+        Last3DTriangles = 0;
+        Last3DDrawCalls = 0;
+        Last3DCulledObjects = 0;
+        Last3DMeshVramBytes = 0;
+        Last3DUmaRingUsedBytes = 0;
+    }
 }
 
 /// <summary>
@@ -66,6 +82,12 @@ public sealed class GameServices
 
     /// <summary>Stage 3/3.5 Economical Multi-Tier 2D Global Illumination renderer (Off / 320×180 / 480×270 / 640×360).</summary>
     public RadianceCascades2D Radiance2D { get; init; } = new();
+
+    /// <summary>Stage 4 GLSL 330 Stylized PBR-Toon + L2 Spherical Harmonics + GPU Wind &amp; Gerstner Ocean shader library.</summary>
+    public Stylized3DShaderLibrary Shaders3D { get; init; } = new();
+
+    /// <summary>Stage 4 3D-Only Variance-Clipped TAA + 5-tap CAS pass (High/Ultra only; 0 B VRAM on Low/Medium; 2D text outside TAA).</summary>
+    public Taa3DPass Taa3D { get; init; } = new();
 
     /// <summary>Number of fixed simulation steps executed in the current display frame.</summary>
     public int FixedStepsThisFrame { get; internal set; } = 1;
@@ -178,6 +200,8 @@ public sealed class GameServices
             Radiance2D.ConfigureQuality(EffectiveFeatures.RadianceWidth, EffectiveFeatures.RadianceHeight, EffectiveFeatures.RadianceCascadeCount);
         else
             Radiance2D.ConfigureQuality(0, 0, 0);
+
+        Taa3D.Configure(EffectiveFeatures.Enable3DTaa, VirtualScreen.Dynamic3DScale);
     }
 
     /// <summary>Toggles voice narration globally and persists the choice on the active profile (if any).</summary>
