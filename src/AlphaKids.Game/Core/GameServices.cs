@@ -37,15 +37,45 @@ public sealed class GameServices
         ApplySettings(profile?.Settings ?? new ProfileSettings());
     }
 
-    /// <summary>Applies letter case, speech speed and volumes. Call again after editing settings.</summary>
+    /// <summary>Applies letter case, speech persona/speed/enabled and volumes. Call again after editing settings.</summary>
     public void ApplySettings(ProfileSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         Text.Case = settings.LetterCase;
         Text.AlwaysColorSyllables = settings.AlwaysShowSyllableColors;
         Speech.Speed = settings.SpeechSpeed;
+        Speech.Persona = settings.VoicePersona;
+        Speech.Enabled = settings.NarrationEnabled;
         Sfx.EffectsVolume = settings.EffectsVolume;
         Sfx.MusicVolume = settings.MusicVolume;
+    }
+
+    /// <summary>Toggles voice narration globally and persists the choice on the active profile (if any).</summary>
+    public bool ToggleNarration()
+    {
+        var next = !Speech.Enabled;
+        Speech.Enabled = next;
+        if (CurrentProfile is not null)
+        {
+            CurrentProfile.Settings.NarrationEnabled = next;
+            SaveProfile();
+        }
+
+        return next;
+    }
+
+    /// <summary>Cycles between the 3 natural pt-BR voice personas and persists on the active profile.</summary>
+    public VoicePersona CycleVoicePersona()
+    {
+        var next = VoicePersonaCatalog.Next(Speech.Persona);
+        Speech.Persona = next;
+        if (CurrentProfile is not null)
+        {
+            CurrentProfile.Settings.VoicePersona = next;
+            SaveProfile();
+        }
+
+        return next;
     }
 
     /// <summary>Persists the current profile (if any).</summary>

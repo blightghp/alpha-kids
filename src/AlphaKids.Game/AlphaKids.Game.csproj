@@ -1,13 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>AlphaKids.Game</RootNamespace>
     <AssemblyName>AlphaKids</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AlphaKids.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Company>Lexikognos Apoio A Educacao LTDA</Company>
     <Copyright>Copyright (c) 2026 Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)</Copyright>
   </PropertyGroup>

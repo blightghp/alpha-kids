@@ -382,4 +382,52 @@ public sealed class JsonProfileRepositoryTests : IDisposable
         Assert.NotNull(card);
         Assert.Equal(2, card.Box);
     }
+
+    [Fact]
+    public void Load_MigratesV1ProfileTransparentlyWithDefaultNaturalVoiceAndNarrationOn()
+    {
+        var id = Guid.NewGuid();
+        var profilesDir = Path.Combine(_tempRoot, "profiles");
+        Directory.CreateDirectory(profilesDir);
+
+        // Legacy v1 JSON without voicePersona, narrationEnabled, or graphicsQuality
+        var legacyJson = $$"""
+            {
+              "schemaVersion": 1,
+              "id": "{{id}}",
+              "name": "Sofia",
+              "level": "Silabico",
+              "settings": {
+                "letterCase": "Upper",
+                "speechSpeed": "Normal",
+                "sessionLength": 8,
+                "musicVolume": 0.35,
+                "effectsVolume": 0.8,
+                "alwaysShowSyllableColors": true
+              }
+            }
+            """;
+        File.WriteAllText(Path.Combine(profilesDir, $"{id:N}.json"), legacyJson);
+
+        var loaded = _repo.Load(id);
+        Assert.NotNull(loaded);
+        Assert.Equal(ChildProfile.CurrentSchemaVersion, loaded.SchemaVersion);
+        Assert.Equal("Sofia", loaded.Name);
+        Assert.True(loaded.Settings.NarrationEnabled);
+        Assert.Equal(VoicePersona.LalaJovem, loaded.Settings.VoicePersona);
+        Assert.Equal(GraphicsQualityTier.Auto, loaded.Settings.GraphicsQuality);
+        Assert.True(loaded.Settings.AlwaysShowSyllableColors);
+
+        // Round-trip saving custom Stage 1 voice & narration settings
+        loaded.Settings.VoicePersona = VoicePersona.LucasJovem;
+        loaded.Settings.NarrationEnabled = false;
+        loaded.Settings.GraphicsQuality = GraphicsQualityTier.Eco;
+        _repo.Save(loaded);
+
+        var reloaded = _repo.Load(id);
+        Assert.NotNull(reloaded);
+        Assert.Equal(VoicePersona.LucasJovem, reloaded.Settings.VoicePersona);
+        Assert.False(reloaded.Settings.NarrationEnabled);
+        Assert.Equal(GraphicsQualityTier.Eco, reloaded.Settings.GraphicsQuality);
+    }
 }

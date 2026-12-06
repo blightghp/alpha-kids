@@ -11,7 +11,7 @@ namespace AlphaKids.Domain.Progress;
 /// </summary>
 public sealed class ChildProfile
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -122,14 +122,39 @@ public enum SpeechSpeed
     Fast,
 }
 
+/// <summary>Three distinct, natural, youthful Brazilian Portuguese voice personas.</summary>
+public enum VoicePersona
+{
+    /// <summary>Bright, lively young female voice (Lalá).</summary>
+    LalaJovem = 0,
+    /// <summary>Warm, curious young male voice (Lucas).</summary>
+    LucasJovem = 1,
+    /// <summary>Silky, expressive storyteller female voice (Bia).</summary>
+    BiaSuave = 2,
+}
+
+/// <summary>Graphics LOD tier (consumed by the v2.0 Shared-Decoder &amp; Shader pipeline).</summary>
+public enum GraphicsQualityTier
+{
+    Auto = 0,
+    Eco = 1,
+    High = 2,
+}
+
 /// <summary>Educator-configurable settings, per child.</summary>
 public sealed class ProfileSettings
 {
     public LetterCase LetterCase { get; set; } = LetterCase.Upper;
     public SpeechSpeed SpeechSpeed { get; set; } = SpeechSpeed.Normal;
+    /// <summary>Active voice persona among the 3 natural pt-BR voices.</summary>
+    public VoicePersona VoicePersona { get; set; } = VoicePersona.LalaJovem;
+    /// <summary>When false, all voice narration is silenced while SFX and music remain independent.</summary>
+    public bool NarrationEnabled { get; set; } = true;
     /// <summary>Exercises per session (6..12).</summary>
     public int SessionLength { get; set; } = 8;
     public float MusicVolume { get; set; } = 0.35f;
     public float EffectsVolume { get; set; } = 0.8f;
     public bool AlwaysShowSyllableColors { get; set; }
+    /// <summary>Graphics quality LOD tier (Eco = D=16 / iGPU, High = D=32).</summary>
+    public GraphicsQualityTier GraphicsQuality { get; set; } = GraphicsQualityTier.Auto;
 }

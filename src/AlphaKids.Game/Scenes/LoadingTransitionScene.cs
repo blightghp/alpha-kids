@@ -14,9 +14,9 @@ namespace AlphaKids.Game.Scenes;
 
 /// <summary>
 /// Animated Brazilian-themed loading transition displaying neurologically crafted literacy insights
-/// (Stanislas Dehaene's "Os Neurônios da Leitura" &amp; "Como Aprendemos", Paulo Freire, dyslexia science,
+/// (reading neuroscience, cognitive science of learning, affective literacy, dyslexia science,
 /// history of reading, and practical tips) using ethical neuromarketing framing:
-/// Curiosity Hook → Scientific/Cultural Insight → Authority Citation → Alpha Kids Value Bridge.
+/// Curiosity Hook → Scientific/Cultural Insight → Pillar Tag → Alpha Kids Value Bridge.
 /// </summary>
 public sealed class LoadingTransitionScene : Scene
 {
@@ -188,10 +188,12 @@ public sealed class LoadingTransitionScene : Scene
 
         // Top-right audio + next-card controls inside card
         var speakCenter = new Vector2(card.X + card.Width - 46f, card.Y + 45f);
-        if (Widgets.SpeakerButton(speakCenter, 24f, Services.Speech.IsSpeaking, Time, accent))
+        if (Widgets.SpeakerButton(speakCenter, 24f, Services.Speech.IsSpeaking, Time, accent, muted: !Services.Speech.Enabled))
         {
             _pausedForReading = true;
             Services.Sfx.Play(SfxId.Click);
+            if (!Services.Speech.Enabled)
+                Services.ToggleNarration();
             Services.Speech.Speak($"{_insight.HookQuestion} {_insight.Body} {_insight.AlphaKidsBridge}", interrupt: true);
         }
 
@@ -335,9 +337,9 @@ public sealed class LoadingTransitionScene : Scene
 
     private static Color CategoryColor(InsightCategory category) => category switch
     {
-        InsightCategory.NeurocienciaDehaene => Theme.Primary,
-        InsightCategory.ComoAprendemos => Theme.Purple,
-        InsightCategory.PauloFreire => Theme.Green,
+        InsightCategory.CerebroLeitor => Theme.Primary,
+        InsightCategory.CienciaDaAprendizagem => Theme.Purple,
+        InsightCategory.LeituraEAfetividade => Theme.Green,
         InsightCategory.HistoriaDaLeitura => Theme.Orange,
         InsightCategory.Dislexia => Theme.Pink,
         InsightCategory.DicaAlfabetizacao => Theme.Sea,

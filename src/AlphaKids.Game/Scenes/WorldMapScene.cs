@@ -288,19 +288,29 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
                 : MascotMood.Happy;
         MascotRenderer.Draw(new Vector2(182, 636), 0.90f, mood, Time);
 
-        // Replay voice speaker button
-        if (Widgets.SpeakerButton(new Vector2(268, 636), 28, Services.Speech.IsSpeaking, Time, accent))
+        // Replay voice speaker button (or re-enable narration if muted)
+        if (Widgets.SpeakerButton(new Vector2(268, 636), 28, Services.Speech.IsSpeaking, Time, accent, muted: !Services.Speech.Enabled))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (!Services.Speech.Enabled)
+                Services.ToggleNarration();
             Services.Speech.Speak(_mascotMessage, interrupt: true);
         }
 
-        // World name + mastery progress tag
-        Text.Draw(world.Name, 316, 584, 28f, accent.Darken(0.22f), bold: true);
+        // World name + quick narration toggle + mastery progress tag
+        Text.Draw(world.Name, 316, 584, 26f, accent.Darken(0.22f), bold: true);
 
-        var progPill = new Rectangle(684, 584, 138, 32);
+        var vozPill = new Rectangle(586, 583, 108, 32);
+        var vozOn = Services.Speech.Enabled;
+        if (Widgets.Button(vozPill, vozOn ? "Voz: ON" : "Voz: OFF", vozOn ? Theme.Primary : Theme.Gray, Color.White, fontSize: 14f))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.ToggleNarration();
+        }
+
+        var progPill = new Rectangle(704, 583, 128, 32);
         Shapes.DrawCard(progPill, accent.WithAlpha(0.16f), accent.WithAlpha(0.5f), 0.5f, 1.5f, shadow: false);
-        Text.DrawInRect($"{progressPct}% domínio", progPill, 16f, Theme.Text, bold: true);
+        Text.DrawInRect($"{progressPct}% domínio", progPill, 15f, Theme.Text, bold: true);
 
         // Warm description / welcome text
         Text.DrawWrapped(

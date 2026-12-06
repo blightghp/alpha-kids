@@ -1,7 +1,8 @@
-# Alpha Kids — Engineering Roadmap (v1.0)
+# Alpha Kids — Engineering Roadmap (v1.0 → v2.0)
 
 > Gamified literacy support tool for Brazilian children with dyslexia, from **level 0 (pré-silábico)** to **literate (leitor fluente)**.
 > Language & culture: **Português do Brasil**. Platform: **C# / .NET 9**, desktop (Windows first).
+> **Programa v2.0 em Cascata (Etapas 1–6):** veja [V2_MASTER_PLAN.md](V2_MASTER_PLAN.md), [RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md) e [MATH_AND_SYSTEMS_SPEC.md](MATH_AND_SYSTEMS_SPEC.md).
 
 This document is the single source of truth for *how* the product is built. Every developer follows it strictly.
 Companion documents:

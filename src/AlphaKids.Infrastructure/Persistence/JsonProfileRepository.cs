@@ -124,7 +124,7 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
 
     private static void NormalizeProfile(ChildProfile profile)
     {
-        if (profile.SchemaVersion <= 0)
+        if (profile.SchemaVersion <= 0 || profile.SchemaVersion < ChildProfile.CurrentSchemaVersion)
         {
             profile.SchemaVersion = ChildProfile.CurrentSchemaVersion;
         }
@@ -138,6 +138,16 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         profile.Stickers ??= [];
         profile.UnlockedWorlds ??= [1];
         profile.Settings ??= new ProfileSettings();
+
+        if (!Enum.IsDefined(profile.Settings.VoicePersona))
+        {
+            profile.Settings.VoicePersona = VoicePersona.LalaJovem;
+        }
+
+        if (!Enum.IsDefined(profile.Settings.GraphicsQuality))
+        {
+            profile.Settings.GraphicsQuality = GraphicsQualityTier.Auto;
+        }
     }
 
     private static void QuarantineCorruptFile(string filePath)

@@ -22,23 +22,35 @@ public interface ILegalConsentRepository
 /// <summary>Text-to-speech port (pt-BR). Implementations must never throw from Speak/Stop.</summary>
 public interface ISpeechService : IDisposable
 {
-    /// <summary>True when a pt-BR (or fallback) voice is available.</summary>
+    /// <summary>True when a pt-BR (or fallback) voice backend is available.</summary>
     bool IsAvailable { get; }
 
     /// <summary>True while audio is being spoken.</summary>
     bool IsSpeaking { get; }
 
-    /// <summary>Name of the voice in use (for the settings/educator screen).</summary>
+    /// <summary>When false, all voice narration is silenced (independent of SFX/music).</summary>
+    bool Enabled { get; set; }
+
+    /// <summary>Selected natural pt-BR voice persona (Lalá Jovem, Lucas Jovem, Bia Suave).</summary>
+    VoicePersona Persona { get; set; }
+
+    /// <summary>Human-readable name of the active voice/persona (for Settings and Educator UI).</summary>
     string VoiceName { get; }
+
+    /// <summary>Name of the underlying synthesis backend (e.g. "Windows OneCore + DSP").</summary>
+    string EngineName { get; }
 
     SpeechSpeed Speed { get; set; }
 
     /// <summary>Volume 0..1.</summary>
     float Volume { get; set; }
 
-    /// <summary>Speaks text asynchronously. When <paramref name="interrupt"/> is true, current speech is cancelled first;
-    /// otherwise the text is queued.</summary>
+    /// <summary>Speaks text asynchronously when <see cref="Enabled"/> is true. When <paramref name="interrupt"/> is true,
+    /// current speech is cancelled first; otherwise the text is queued.</summary>
     void Speak(string text, bool interrupt = true);
+
+    /// <summary>Plays a friendly preview sample for the chosen persona (even if narration is currently muted when <paramref name="forceWhenMuted"/> is true).</summary>
+    void SpeakPreview(VoicePersona persona, bool forceWhenMuted = true);
 
     void Stop();
 }

@@ -10,7 +10,10 @@ public sealed class SilentSpeechService : ISpeechService
 
     public bool IsAvailable => false;
     public bool IsSpeaking => false;
+    public bool Enabled { get; set; } = true;
+    public VoicePersona Persona { get; set; } = VoicePersona.LalaJovem;
     public string VoiceName => "(sem voz)";
+    public string EngineName => "Silencioso";
     public SpeechSpeed Speed { get; set; } = SpeechSpeed.Normal;
 
     public float Volume
@@ -20,6 +23,10 @@ public sealed class SilentSpeechService : ISpeechService
     }
 
     public void Speak(string text, bool interrupt = true)
+    {
+    }
+
+    public void SpeakPreview(VoicePersona persona, bool forceWhenMuted = true)
     {
     }
 

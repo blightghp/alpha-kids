@@ -1,99 +1,133 @@
-using System.Globalization;
 using System.Runtime.Versioning;
-using System.Speech.Synthesis;
-using System.Text;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Domain.Progress;
 
 namespace AlphaKids.Infrastructure.Speech;
 
 /// <summary>
-/// pt-BR text-to-speech using System.Speech (SAPI, e.g. "Microsoft Maria Desktop").
-/// Thread-safe, asynchronous, gracefully degrades when audio/SAPI is unavailable,
-/// and never throws from <see cref="Speak"/> or <see cref="Stop"/>.
+/// Next-generation Brazilian Portuguese speech service for Alpha Kids v2.0 (ADR-0004).
+/// Features:
+/// - Three distinct, youthful, fluent voice personas (Lalá Jovem, Lucas Jovem, Bia Suave);
+/// - Layered synthesis backend: Windows OneCore WinRT (Maria + Daniel + Natural voices) -> SAPI5 fallback;
+/// - Real-time studio DSP sculpting (<see cref="VoiceProsodyDsp"/>: silence trimming, youthful presence EQ, RMS limiter);
+/// - 64-utterance in-memory LRU cache for 0 ms repeat latency;
+/// - Dedicated background worker thread (never stalls 60 FPS game loop) + instant narration ON/OFF control.
 /// </summary>
-[SupportedOSPlatform("windows")]
+[SupportedOSPlatform("windows10.0.19041.0")]
 public sealed class WindowsSpeechService : ISpeechService
 {
-    private static readonly CultureInfo PtBrCulture = CultureInfo.GetCultureInfo("pt-BR");
+    private const int MaxCacheEntries = 64;
+    private const int MaxQueueLength = 12;
 
     private readonly object _sync = new();
-    private SpeechSynthesizer? _synth;
+    private readonly IVoiceSynthesizerBackend? _backend;
+    private readonly WinMmWavePlayer _player = new();
+    private readonly Queue<UtteranceRequest> _queue = new();
+    private readonly AutoResetEvent _signal = new(false);
+    private readonly Dictionary<CacheKey, LinkedListNode<CacheEntry>> _cacheMap = [];
+    private readonly LinkedList<CacheEntry> _cacheOrder = new();
+    private readonly Thread? _worker;
+
+    private CancellationTokenSource _utteranceCts = new();
     private SpeechSpeed _speed = SpeechSpeed.Normal;
+    private VoicePersona _persona = VoicePersona.LalaJovem;
     private float _volume = 1f;
+    private bool _enabled = true;
     private volatile bool _isSpeaking;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public WindowsSpeechService()
+        : this(CreateDefaultBackend())
     {
-        SpeechSynthesizer? synth = null;
-        try
+    }
+
+    /// <summary>Internal/test constructor allowing injection of a custom <see cref="IVoiceSynthesizerBackend"/>.</summary>
+    public WindowsSpeechService(IVoiceSynthesizerBackend? backend)
+    {
+        _backend = backend is { IsAvailable: true } ? backend : null;
+        IsAvailable = _backend is not null;
+
+        if (IsAvailable)
         {
-            synth = new SpeechSynthesizer();
-            synth.SetOutputToDefaultAudioDevice();
-
-            var selected = SelectBestVoice(synth);
-            if (selected is null)
+            _worker = new Thread(WorkerLoop)
             {
-                synth.Dispose();
-                IsAvailable = false;
-                VoiceName = "(sem voz instalada)";
-                return;
-            }
-
-            synth.SelectVoice(selected.Name);
-            synth.Rate = MapRate(_speed);
-            synth.Volume = MapVolume(_volume);
-            synth.SpeakStarted += OnSpeakStarted;
-            synth.SpeakCompleted += OnSpeakCompleted;
-
-            _synth = synth;
-            IsAvailable = true;
-            VoiceName = selected.Name;
-        }
-        catch
-        {
-            try
-            {
-                synth?.Dispose();
-            }
-            catch
-            {
-                // Ignore cleanup failure during graceful fallback.
-            }
-
-            _synth = null;
-            IsAvailable = false;
-            VoiceName = "(indisponível)";
+                IsBackground = true,
+                Name = "AlphaKids.SpeechWorker",
+            };
+            _worker.Start();
         }
     }
 
     public bool IsAvailable { get; }
 
-    public bool IsSpeaking
+    public bool IsSpeaking => !_disposed && (_isSpeaking || _player.IsPlaying);
+
+    public bool Enabled
     {
         get
         {
             lock (_sync)
             {
-                if (_synth is null || _disposed)
+                return _enabled;
+            }
+        }
+        set
+        {
+            var shouldStop = false;
+            lock (_sync)
+            {
+                _enabled = value;
+                if (!value)
                 {
-                    return false;
+                    shouldStop = true;
                 }
+            }
 
-                try
-                {
-                    return _isSpeaking || _synth.State == SynthesizerState.Speaking;
-                }
-                catch
-                {
-                    return false;
-                }
+            if (shouldStop)
+            {
+                Stop();
             }
         }
     }
 
-    public string VoiceName { get; }
+    public VoicePersona Persona
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _persona;
+            }
+        }
+        set
+        {
+            lock (_sync)
+            {
+                _persona = Enum.IsDefined(value) ? value : VoicePersona.LalaJovem;
+            }
+        }
+    }
+
+    public string VoiceName
+    {
+        get
+        {
+            if (!IsAvailable || _backend is null)
+            {
+                return "(sem voz instalada)";
+            }
+
+            VoicePersona p;
+            lock (_sync)
+            {
+                p = _persona;
+            }
+
+            return _backend.GetVoiceDisplayName(p);
+        }
+    }
+
+    public string EngineName => _backend?.BackendName ?? "(indisponível)";
 
     public SpeechSpeed Speed
     {
@@ -109,19 +143,6 @@ public sealed class WindowsSpeechService : ISpeechService
             lock (_sync)
             {
                 _speed = value;
-                if (_synth is null || _disposed)
-                {
-                    return;
-                }
-
-                try
-                {
-                    _synth.Rate = MapRate(value);
-                }
-                catch
-                {
-                    // Never throw from speech configuration.
-                }
             }
         }
     }
@@ -141,107 +162,134 @@ public sealed class WindowsSpeechService : ISpeechService
             lock (_sync)
             {
                 _volume = clamped;
-                if (_synth is null || _disposed)
-                {
-                    return;
-                }
-
-                try
-                {
-                    _synth.Volume = MapVolume(clamped);
-                }
-                catch
-                {
-                    // Never throw from speech configuration.
-                }
             }
         }
     }
 
     public void Speak(string text, bool interrupt = true)
     {
-        if (!IsAvailable || string.IsNullOrWhiteSpace(text))
+        if (!IsAvailable || _disposed || string.IsNullOrWhiteSpace(text))
         {
             return;
         }
 
-        var processed = PreprocessForSpeech(text);
-        if (processed.Length == 0)
-        {
-            return;
-        }
-
+        VoicePersona persona;
+        SpeechSpeed speed;
         lock (_sync)
         {
-            if (_synth is null || _disposed)
+            if (!_enabled || _disposed)
             {
                 return;
             }
 
-            try
-            {
-                if (interrupt)
-                {
-                    _synth.SpeakAsyncCancelAll();
-                }
-
-                _synth.SpeakAsync(processed);
-            }
-            catch
-            {
-                // Contract: Speak must never throw.
-            }
+            persona = _persona;
+            speed = _speed;
         }
+
+        EnqueueRequest(text, persona, speed, interrupt);
+    }
+
+    public void SpeakPreview(VoicePersona persona, bool forceWhenMuted = true)
+    {
+        if (!IsAvailable || _disposed)
+        {
+            return;
+        }
+
+        SpeechSpeed speed;
+        lock (_sync)
+        {
+            if (_disposed || (!forceWhenMuted && !_enabled))
+            {
+                return;
+            }
+
+            speed = _speed;
+        }
+
+        var descriptor = VoicePersonaCatalog.Get(persona);
+        EnqueueRequest(descriptor.PreviewPhrase, persona, speed, interrupt: true);
     }
 
     public void Stop()
     {
-        lock (_sync)
-        {
-            if (_synth is null || _disposed)
-            {
-                return;
-            }
-
-            try
-            {
-                _synth.SpeakAsyncCancelAll();
-                _isSpeaking = false;
-            }
-            catch
-            {
-                // Contract: Stop must never throw.
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        SpeechSynthesizer? synth;
-        lock (_sync)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            _isSpeaking = false;
-            synth = _synth;
-            _synth = null;
-        }
-
-        if (synth is null)
+        if (_disposed)
         {
             return;
         }
 
+        CancellationTokenSource oldCts;
+        lock (_sync)
+        {
+            _queue.Clear();
+            oldCts = _utteranceCts;
+            _utteranceCts = new CancellationTokenSource();
+            _isSpeaking = false;
+        }
+
         try
         {
-            synth.SpeakStarted -= OnSpeakStarted;
-            synth.SpeakCompleted -= OnSpeakCompleted;
-            synth.SpeakAsyncCancelAll();
-            synth.Dispose();
+            oldCts.Cancel();
+            oldCts.Dispose();
+        }
+        catch
+        {
+            // Never throw from Stop.
+        }
+
+        _player.Stop();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _isSpeaking = false;
+
+        CancellationTokenSource oldCts;
+        lock (_sync)
+        {
+            _queue.Clear();
+            oldCts = _utteranceCts;
+        }
+
+        try
+        {
+            oldCts.Cancel();
+        }
+        catch
+        {
+            // Ignore cancellation failure.
+        }
+
+        _player.Dispose();
+        try
+        {
+            _signal.Set();
+        }
+        catch
+        {
+            // Ignore signal failure.
+        }
+
+        try
+        {
+            _worker?.Join(TimeSpan.FromMilliseconds(350));
+        }
+        catch
+        {
+            // Never hang on shutdown.
+        }
+
+        try
+        {
+            oldCts.Dispose();
+            _signal.Dispose();
+            _backend?.Dispose();
         }
         catch
         {
@@ -249,143 +297,205 @@ public sealed class WindowsSpeechService : ISpeechService
         }
     }
 
-    private void OnSpeakStarted(object? sender, SpeakStartedEventArgs e)
+    private void EnqueueRequest(string text, VoicePersona persona, SpeechSpeed speed, bool interrupt)
     {
-        _isSpeaking = true;
+        var clean = SsmlProsodyBuilder.PreprocessForSpeech(text);
+        if (clean.Length == 0)
+        {
+            return;
+        }
+
+        CancellationTokenSource? toCancel = null;
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (interrupt)
+            {
+                _queue.Clear();
+                toCancel = _utteranceCts;
+                _utteranceCts = new CancellationTokenSource();
+            }
+            else if (_queue.Count >= MaxQueueLength)
+            {
+                _queue.Dequeue();
+            }
+
+            _queue.Enqueue(new UtteranceRequest(clean, persona, speed, _utteranceCts.Token));
+        }
+
+        if (toCancel is not null)
+        {
+            try
+            {
+                toCancel.Cancel();
+                toCancel.Dispose();
+            }
+            catch
+            {
+                // Ignore cancel failure.
+            }
+
+            _player.Stop();
+        }
+
+        try
+        {
+            _signal.Set();
+        }
+        catch
+        {
+            // Ignore signal failure after disposal race.
+        }
     }
 
-    private void OnSpeakCompleted(object? sender, SpeakCompletedEventArgs e)
+    private void WorkerLoop()
     {
-        _isSpeaking = false;
+        while (!_disposed)
+        {
+            UtteranceRequest? next = null;
+            float volume = 1f;
+
+            lock (_sync)
+            {
+                if (_queue.Count > 0)
+                {
+                    next = _queue.Dequeue();
+                    volume = _volume;
+                }
+            }
+
+            if (next is null)
+            {
+                try
+                {
+                    _signal.WaitOne(120);
+                }
+                catch
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            if (_disposed || next.Token.IsCancellationRequested)
+            {
+                continue;
+            }
+
+            try
+            {
+                _isSpeaking = true;
+                var wav = GetOrSynthesizeProcessedWav(next.Text, next.Persona, next.Speed);
+                if (wav is not null && !_disposed && !next.Token.IsCancellationRequested)
+                {
+                    _player.PlayBlocking(wav, volume, next.Token);
+                }
+            }
+            catch
+            {
+                // Contract: speech worker must never crash the host process.
+            }
+            finally
+            {
+                lock (_sync)
+                {
+                    _isSpeaking = _queue.Count > 0 && !_disposed;
+                }
+            }
+        }
     }
 
-    private static VoiceInfo? SelectBestVoice(SpeechSynthesizer synth)
+    private byte[]? GetOrSynthesizeProcessedWav(string cleanText, VoicePersona persona, SpeechSpeed speed)
     {
-        var enabledVoices = synth.GetInstalledVoices()
-            .Where(v => v.Enabled && v.VoiceInfo is not null)
-            .Select(v => v.VoiceInfo)
-            .ToList();
+        var key = new CacheKey(cleanText, persona, speed);
 
-        if (enabledVoices.Count == 0)
+        lock (_sync)
+        {
+            if (_cacheMap.TryGetValue(key, out var existing))
+            {
+                _cacheOrder.Remove(existing);
+                _cacheOrder.AddFirst(existing);
+                return existing.Value.WavBytes;
+            }
+        }
+
+        if (_backend is null || _disposed)
         {
             return null;
         }
 
-        var ptBr = enabledVoices.FirstOrDefault(v =>
-            v.Culture is not null &&
-            v.Culture.Name.Equals("pt-BR", StringComparison.OrdinalIgnoreCase));
-        if (ptBr is not null)
+        var raw = _backend.Synthesize(cleanText, persona, speed);
+        if (raw is null || raw.WavBytes.Length < 44)
         {
-            return ptBr;
+            return null;
         }
 
-        var ptAny = enabledVoices.FirstOrDefault(v =>
-            v.Culture is not null &&
-            v.Culture.TwoLetterISOLanguageName.Equals("pt", StringComparison.OrdinalIgnoreCase));
-        if (ptAny is not null)
+        var sculpted = VoiceProsodyDsp.ProcessWav(raw.WavBytes, persona);
+
+        // Cache short-to-medium utterances (<= 160 chars) for instant 0 ms replay
+        if (cleanText.Length <= 160 && sculpted.Length <= 262_144)
         {
-            return ptAny;
+            lock (_sync)
+            {
+                if (!_cacheMap.ContainsKey(key))
+                {
+                    var node = new LinkedListNode<CacheEntry>(new CacheEntry(key, sculpted));
+                    _cacheOrder.AddFirst(node);
+                    _cacheMap[key] = node;
+
+                    while (_cacheOrder.Count > MaxCacheEntries && _cacheOrder.Last is { } oldest)
+                    {
+                        _cacheOrder.RemoveLast();
+                        _cacheMap.Remove(oldest.Value.Key);
+                    }
+                }
+            }
         }
 
-        return synth.Voice is { } defaultVoice && enabledVoices.Any(v => v.Name == defaultVoice.Name)
-            ? defaultVoice
-            : enabledVoices[0];
+        return sculpted;
     }
 
-    private static int MapRate(SpeechSpeed speed) => speed switch
+    private static IVoiceSynthesizerBackend? CreateDefaultBackend()
     {
-        SpeechSpeed.Slow => -3,
-        SpeechSpeed.Normal => -1,
-        SpeechSpeed.Fast => 1,
-        _ => -1,
-    };
-
-    private static int MapVolume(float volume) => (int)MathF.Round(Math.Clamp(volume, 0f, 1f) * 100f);
-
-    private static string PreprocessForSpeech(string text)
-    {
-        var trimmed = text.Trim();
-        if (trimmed.Length == 0)
+        try
         {
-            return string.Empty;
+            var oneCore = new WinRtOneCoreSpeechBackend();
+            if (oneCore.IsAvailable)
+            {
+                return oneCore;
+            }
+
+            oneCore.Dispose();
+        }
+        catch
+        {
+            // Fall through to SAPI5 backend.
         }
 
-        var normalized = new StringBuilder(trimmed.Length);
-        var prevSpace = false;
-        foreach (var ch in trimmed)
+        try
         {
-            if (char.IsWhiteSpace(ch))
+            var sapi = new Sapi5SpeechBackend();
+            if (sapi.IsAvailable)
             {
-                if (!prevSpace)
-                {
-                    normalized.Append(' ');
-                    prevSpace = true;
-                }
+                return sapi;
             }
-            else
-            {
-                normalized.Append(ch);
-                prevSpace = false;
-            }
+
+            sapi.Dispose();
+        }
+        catch
+        {
+            // No Windows TTS backend available.
         }
 
-        var clean = normalized.ToString();
-
-        var hasLetter = false;
-        var hasLower = false;
-        foreach (var ch in clean)
-        {
-            if (char.IsLetter(ch))
-            {
-                hasLetter = true;
-                if (char.IsLower(ch))
-                {
-                    hasLower = true;
-                    break;
-                }
-            }
-        }
-
-        if (hasLetter && !hasLower)
-        {
-            return clean.ToLower(PtBrCulture);
-        }
-
-        var result = new StringBuilder(clean.Length);
-        var i = 0;
-        while (i < clean.Length)
-        {
-            if (!char.IsLetter(clean[i]))
-            {
-                result.Append(clean[i]);
-                i++;
-                continue;
-            }
-
-            var start = i;
-            var allUpper = true;
-            while (i < clean.Length && char.IsLetter(clean[i]))
-            {
-                if (!char.IsUpper(clean[i]))
-                {
-                    allUpper = false;
-                }
-
-                i++;
-            }
-
-            var length = i - start;
-            var word = clean.AsSpan(start, length);
-            if (allUpper && length >= 2)
-            {
-                result.Append(word.ToString().ToLower(PtBrCulture));
-            }
-            else
-            {
-                result.Append(word);
-            }
-        }
-
-        return result.ToString();
+        return null;
     }
+
+    private sealed record UtteranceRequest(string Text, VoicePersona Persona, SpeechSpeed Speed, CancellationToken Token);
+    private readonly record struct CacheKey(string Text, VoicePersona Persona, SpeechSpeed Speed);
+    private readonly record struct CacheEntry(CacheKey Key, byte[] WavBytes);
 }

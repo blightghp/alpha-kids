@@ -104,20 +104,40 @@ public sealed class SplashScene(GameServices services) : Scene(services)
             CastRenderer.DrawFloatingLetterTile(new Vector2(t.X, t.Y), t.Letter, t.Color, 44f, Time, t.Phase);
         }
 
-        // 3. Top-right audio & music controls
+        // 3. Top-right voice narration, voice persona & music quick controls
         if (!_showAboutModal)
         {
+            var voiceDesc = Domain.Progress.VoicePersonaCatalog.Get(Services.Speech.Persona);
+            var voiceBtnLabel = Services.Speech.Enabled ? $"Voz: {voiceDesc.ShortName}" : "Voz: OFF";
+            var voiceBtnCol = Services.Speech.Enabled ? Theme.Hex(voiceDesc.AccentColorHex) : Theme.Gray;
+            if (Widgets.Button(new Rectangle(856f, 24f, 154f, 48f), voiceBtnLabel, voiceBtnCol, Color.White, fontSize: 16f))
+            {
+                Services.Sfx.Play(SfxId.Click);
+                if (!Services.Speech.Enabled)
+                {
+                    Services.ToggleNarration();
+                    Services.Speech.SpeakPreview(Services.Speech.Persona, forceWhenMuted: false);
+                }
+                else
+                {
+                    var nextPersona = Services.CycleVoicePersona();
+                    Services.Speech.SpeakPreview(nextPersona, forceWhenMuted: false);
+                }
+            }
+
             var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
-            if (Widgets.Button(new Rectangle(1022f, 24f, 156f, 48f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 17f))
+            if (Widgets.Button(new Rectangle(1022f, 24f, 156f, 48f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 16f))
             {
                 Services.Sfx.Play(SfxId.Click);
                 Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
             }
 
-            if (Widgets.SpeakerButton(new Vector2(1220f, 48f), 26f, Services.Speech.IsSpeaking, Time))
+            if (Widgets.SpeakerButton(new Vector2(1220f, 48f), 26f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
             {
                 Services.Sfx.Play(SfxId.Click);
-                Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
+                var nowOn = Services.ToggleNarration();
+                if (nowOn)
+                    Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
             }
         }
 
@@ -218,10 +238,10 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         Shapes.DrawCard(modal, Theme.Panel, Theme.Primary, 0.08f, 4f, shadow: true);
 
         BrandLogoRenderer.DrawCompactLogo(new Vector2(modal.X + 148f, modal.Y + 46f), 1.0f, Time);
-        Text.Draw("Versão 1.2.0 — Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 278f, modal.Y + 36f), 18f, Theme.TextSoft, bold: true);
+        Text.Draw("Versão 1.3.0 — Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 278f, modal.Y + 36f), 18f, Theme.TextSoft, bold: true);
 
         Text.DrawWrapped(
-            "O Alpha Kids é uma ferramenta gamificada de apoio à alfabetização para crianças brasileiras com dislexia, construída com base na neurociência da leitura (Stanislas Dehaene), no método fônico estruturado e na cultura do Brasil.",
+            "O Alpha Kids é uma ferramenta gamificada de apoio à alfabetização para crianças brasileiras com dislexia, construída com base na neurociência da leitura, no método fônico estruturado e na cultura do Brasil.",
             new Vector2(modal.X + 34f, modal.Y + 94f),
             modal.Width - 68f,
             18f,

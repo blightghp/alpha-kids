@@ -7,9 +7,9 @@
 ```mermaid
 flowchart TB
   Game["AlphaKids.Game<br/>(Raylib-cs, 2D/3D Rendering, Scenes, Minigames, Art, Audio)"]
-  Infra["AlphaKids.Infrastructure<br/>(JSON Persistence, System.Speech TTS, HTML Reports)"]
+  Infra["AlphaKids.Infrastructure<br/>(JSON Persistence, WinRT OneCore + DSP Multi-Voice TTS, HTML Reports)"]
   App["AlphaKids.Application<br/>(Use Cases, Session Orchestration, Ports)"]
-  Domain["AlphaKids.Domain<br/>(Curriculum, Lexicon, Adaptive Engine, Models — ZERO dependencies)"]
+  Domain["AlphaKids.Domain<br/>(Curriculum, Lexicon, Adaptive Engine, Simulation/Variational Physics — ZERO dependencies)"]
 
   Game --> App
   Game --> Infra
@@ -25,8 +25,11 @@ flowchart TB
 * `AlphaKids.Application` depends only on `Domain`. It defines ports (`IProfileRepository`, `ISpeechService`,
   `IClock`, `IRandomSource`, `IReportExporter`) and application services (`IProfileService`,
   `IPlacementService`, `ILearningSessionService`, `IEducatorReportService`).
-* `AlphaKids.Infrastructure` implements the I/O ports (JSON persistence with atomic writes, Windows SAPI
-  pt-BR TTS, printable HTML report exporter).
+* `AlphaKids.Infrastructure` implements the I/O ports (JSON persistence with atomic writes and schema v1→v2 migration,
+  multi-backend pt-BR TTS via Windows WinRT OneCore + SSML + VoiceProsodyDsp + LRU cache with SAPI5 fallback and
+  3 natural youthful voice personas + narration ON/OFF control, printable HTML report exporter).
+* See [V2_MASTER_PLAN.md](V2_MASTER_PLAN.md), [RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md),
+  and [MATH_AND_SYSTEMS_SPEC.md](MATH_AND_SYSTEMS_SPEC.md) for the full 6-stage v2.0 cascading architecture.
 * `AlphaKids.Game` is the composition root and presentation layer. It renders at a fixed **1280×720** virtual
   resolution (internally supersampled at 1.5× for crisp Lexend typography on HiDPI displays) and switches cleanly
   between 2D UI/minigames and 3D worlds (`VirtualScreen.Draw3D`).

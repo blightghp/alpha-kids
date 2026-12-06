@@ -187,9 +187,14 @@ public abstract class MiniGameBase : IMiniGame
         var bar = new Rectangle(110, 86, 1060, 74);
         Shapes.DrawCard(bar, Theme.Panel.WithAlpha(0.95f), Theme.Primary.WithAlpha(0.45f), 0.35f, 2.5f);
 
-        // Speaker replay button (left inside bar)
-        if (Widgets.SpeakerButton(new Vector2(154, 123), 30, Services.Speech.IsSpeaking, Time))
+        // Speaker replay button (left inside bar) — shows mute icon if narration is disabled
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(154, 123), 30, Services.Speech.IsSpeaking, Time, muted: muted))
+        {
+            if (muted)
+                Services.ToggleNarration();
             ReplayAudio();
+        }
 
         var text = customText ?? Exercise.Instruction;
         var textRect = new Rectangle(196, 86, showHintButton ? 850 : 960, 74);

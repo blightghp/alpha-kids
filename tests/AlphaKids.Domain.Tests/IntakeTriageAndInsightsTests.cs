@@ -115,28 +115,48 @@ public sealed class IntakeTriageAndInsightsTests
     }
 
     [Fact]
-    public void NeuroLiteracyInsights_HasRichCoverageValidIconsAndDehaeneFreireContent()
+    public void NeuroLiteracyInsights_HasRichCoverageValidIconsAndNoRestrictedAuthorMentions()
     {
         Assert.True(NeuroLiteracyInsights.All.Count >= 40);
         Assert.Equal(NeuroLiteracyInsights.All.Count, NeuroLiteracyInsights.All.Select(i => i.Id).Distinct().Count());
 
-        // All 6 categories represented
+        // All 6 knowledge categories represented
         foreach (var cat in Enum.GetValues<InsightCategory>())
             Assert.Contains(NeuroLiteracyInsights.All, i => i.Category == cat);
 
-        // Specific requested themes & authors present
-        Assert.Contains(NeuroLiteracyInsights.All, i => i.SourceCitation.Contains("Os Neurônios da Leitura", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(NeuroLiteracyInsights.All, i => i.SourceCitation.Contains("Como Aprendemos", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(NeuroLiteracyInsights.All, i => i.SourceCitation.Contains("Paulo Freire", StringComparison.OrdinalIgnoreCase));
+        // Must preserve core scientific & cultural knowledge WITHOUT naming restricted authors or book titles
+        string[] forbiddenTerms =
+        [
+            "Paulo Freire",
+            "Freire",
+            "Stanislas",
+            "Dehaene",
+            "Os Neurônios da Leitura",
+            "Como Aprendemos",
+            "Pedagogia da Autonomia",
+            "Pedagogia do Oprimido",
+            "Pedagogia da Indignação",
+            "Importância do Ato de Ler",
+        ];
 
-        // Every IconKey is drawable by IconLibrary
         Assert.All(NeuroLiteracyInsights.All, i =>
         {
             Assert.True(ArtKeys.IsWordPicture(i.IconKey), $"Invalid IconKey '{i.IconKey}' on insight '{i.Id}'");
             Assert.False(string.IsNullOrWhiteSpace(i.HookQuestion));
             Assert.False(string.IsNullOrWhiteSpace(i.Body));
             Assert.False(string.IsNullOrWhiteSpace(i.AlphaKidsBridge));
+
+            string combined = $"{i.Id} {i.CategoryBadge} {i.HookQuestion} {i.Body} {i.SourceCitation} {i.AlphaKidsBridge}";
+            foreach (var term in forbiddenTerms)
+            {
+                Assert.DoesNotContain(term, combined, StringComparison.OrdinalIgnoreCase);
+            }
         });
+
+        // Core knowledge pillars preserved
+        Assert.Contains(NeuroLiteracyInsights.All, i => i.Body.Contains("reciclagem neuronal", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(NeuroLiteracyInsights.All, i => i.Body.Contains("4 pilares", StringComparison.OrdinalIgnoreCase) || i.HookQuestion.Contains("4 Pilares", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(NeuroLiteracyInsights.All, i => i.HookQuestion.Contains("leitura do mundo", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

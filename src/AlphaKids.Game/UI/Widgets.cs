@@ -99,16 +99,16 @@ public static class Widgets
     }
 
     /// <summary>The mandatory replay-audio button on every voiced screen (ACCESSIBILITY #1).</summary>
-    public static bool SpeakerButton(Vector2 center, float radius, bool speaking, float time, Color? color = null)
+    public static bool SpeakerButton(Vector2 center, float radius, bool speaking, float time, Color? color = null, bool muted = false)
     {
-        var c = color ?? Theme.Primary;
+        var c = muted ? Theme.Gray : (color ?? Theme.Primary);
         return CircleButton(
             center,
             radius,
             c,
-            (pos, sz) => Shapes.DrawSpeakerIcon(pos, sz, Color.White, speaking, time),
+            (pos, sz) => Shapes.DrawSpeakerIcon(pos, sz, Color.White, speaking && !muted, time, muted),
             enabled: true,
-            pulsing: speaking,
+            pulsing: speaking && !muted,
             time: time);
     }
 

@@ -113,7 +113,7 @@ public static class IntakeTriageEngine
         new(
             "q_attention",
             "Qual é o ritmo ideal de foco e narração para ela?",
-            "Sessões curtas geram mais consolidação cerebral (Stanislas Dehaene).",
+            "Sessões curtas e frequentes geram mais consolidação cerebral.",
             [
                 new("att_short", "Sessões bem curtas (6 desafios) e voz devagar", "Se cansa rápido ou precisa de tempo extra para processar o som.", AttentionDelta: -30, AuditoryRiskDelta: 18),
                 new("att_medium", "Sessões equilibradas (8 desafios) e voz natural", "Ritmo recomendado de 8 a 10 minutos diários.", AttentionDelta: 5),

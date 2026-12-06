@@ -70,8 +70,9 @@ public static class Shapes
             Raylib.DrawTriangle(center, pts[(i + 1) % 8], pts[i], color);
     }
 
-    /// <summary>Draws a clear speaker icon (for the replay-audio button). Animates sound waves when <paramref name="speaking"/>.</summary>
-    public static void DrawSpeakerIcon(Vector2 center, float size, Color color, bool speaking = false, float time = 0f)
+    /// <summary>Draws a clear speaker icon (for the replay-audio button). Animates sound waves when <paramref name="speaking"/>,
+    /// or draws a clear mute slash when <paramref name="muted"/> is true.</summary>
+    public static void DrawSpeakerIcon(Vector2 center, float size, Color color, bool speaking = false, float time = 0f, bool muted = false)
     {
         var s = size * 0.5f;
         // Speaker body
@@ -87,6 +88,15 @@ public static class Shapes
             new Vector2(center.X + (s * 0.15f), center.Y + (s * 0.72f)),
             new Vector2(center.X + (s * 0.15f), center.Y - (s * 0.72f)),
             color);
+
+        if (muted)
+        {
+            var xOrigin = center + new Vector2(s * 0.56f, 0f);
+            var xr = s * 0.28f;
+            Raylib.DrawLineEx(xOrigin + new Vector2(-xr, -xr), xOrigin + new Vector2(xr, xr), MathF.Max(2.5f, s * 0.16f), color);
+            Raylib.DrawLineEx(xOrigin + new Vector2(-xr, xr), xOrigin + new Vector2(xr, -xr), MathF.Max(2.5f, s * 0.16f), color);
+            return;
+        }
 
         // Sound waves
         var wave1Alpha = speaking ? 0.5f + (0.5f * MathF.Sin(time * 9f)) : 0.9f;

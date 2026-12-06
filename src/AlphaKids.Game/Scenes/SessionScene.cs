@@ -130,7 +130,7 @@ public sealed class SessionScene(GameServices services, int worldId) : Scene(ser
         var currentNum = Math.Min(session.Answered + 1, total);
         var progress = (float)session.Answered / total;
         Widgets.ProgressBar(
-            new Rectangle(386, 17, 508, 40),
+            new Rectangle(376, 17, 424, 40),
             progress,
             Theme.Green,
             $"Desafio {currentNum} de {total}");
@@ -141,15 +141,24 @@ public sealed class SessionScene(GameServices services, int worldId) : Scene(ser
             : Math.Clamp((int)Math.Ceiling((double)_firstTryCount / total * 3.0), 1, 3);
         for (var i = 0; i < 3; i++)
         {
-            var starCenter = new Vector2(948f + (i * 44f), 37f);
+            var starCenter = new Vector2(834f + (i * 40f), 37f);
             var lit = i < earnedVisualStars;
-            Shapes.DrawStar(starCenter, 17f, lit ? Theme.Yellow : Theme.Gray.Lighten(0.25f), outlineOnly: !lit);
+            Shapes.DrawStar(starCenter, 16f, lit ? Theme.Yellow : Theme.Gray.Lighten(0.25f), outlineOnly: !lit);
+        }
+
+        // Quick narration ON/OFF toggle
+        var vozText = Services.Speech.Enabled ? "Voz: ON" : "Voz: OFF";
+        var vozCol = Services.Speech.Enabled ? Theme.Primary : Theme.Gray;
+        if (Widgets.Button(new Rectangle(960, 15, 136, 44), vozText, vozCol, Color.White, fontSize: 15f, enabled: !_confirmExit))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.ToggleNarration();
         }
 
         // Quick music toggle on far right
         var musicText = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
         var musicCol = Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray;
-        if (Widgets.Button(new Rectangle(1100, 15, 158, 44), musicText, musicCol, Color.White, fontSize: 16f, enabled: !_confirmExit))
+        if (Widgets.Button(new Rectangle(1106, 15, 152, 44), musicText, musicCol, Color.White, fontSize: 15f, enabled: !_confirmExit))
         {
             Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
             Services.Sfx.Play(SfxId.Click);

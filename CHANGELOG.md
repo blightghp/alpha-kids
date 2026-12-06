@@ -2,6 +2,22 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.3.0] - 2026-12-05 (Programa v2.0 — Etapa 1)
+
+### Added & Improved
+- **Arquitetura & Engenharia v2.0 (Plano em 6 Etapas em Cascata)**:
+  - Plano Diretor completo ([docs/V2_MASTER_PLAN.md](docs/V2_MASTER_PLAN.md)), Síntese Científica dos 5 artigos gráficos/físicos ([docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)), Especificação Matemática e de Sistemas ([docs/MATH_AND_SYSTEMS_SPEC.md](docs/MATH_AND_SYSTEMS_SPEC.md)) e ADRs `0004`–`0008`.
+- **Motor de Vozes Naturais 3-Perfis (pt-BR) + Controle de Narração ON/OFF**:
+  - Fim do áudio arrastado: novo backend **WinRT OneCore (`WinRtOneCoreSpeechBackend`)** desbloqueando vozes pt-BR masculina e feminina (`Microsoft Maria`, `Microsoft Daniel` e vozes Naturais do Windows 11) + fallback SAPI5 com cadência fluida calibrada (`Suave 0.96×`, `Natural 1.15×`, `Dinâmica 1.32×`).
+  - **3 Personas Jovens e Fluidas**: **Lalá (Jovem Alegre)**, **Lucas (Amigo Curioso)** e **Bia (Contadora Fluida)** selecionáveis em `SettingsScene` com prévia ao vivo e troca rápida no menu.
+  - **Escultura Vocal DSP (`VoiceProsodyDsp`) + Cache LRU**: corte automático de silêncio morto nas pontas (250–450 ms removidos), EQ biquad IIR juvenil de presença/clareza fonêmica, normalizador RMS com limitador suave `tanh` e player assíncrono `WinMmWavePlayer` com cancelamento instantâneo.
+  - **Opção de Desligar Narração (`NarrationEnabled`)**: toggle destacado em Configurações + botões rápidos `Voz: ON/OFF` no Menu, Mapa 3D e Sessões + ícone mudo visual nos botões de alto-falante (persistido por perfil com migração automática de schema v1 → v2).
+- **Núcleo Matemático-Físico Desacoplado (`AlphaKids.Domain.Simulation`)**:
+  - Integradores variacionais estáveis a 20–144 Hz (`VariationalSpring1D/2D`, `VariationalBody3D` com quatérnios unitários e contato suave parametrizado por $\kappa$), curvas `CubicBezierPath2D` com tabela LUT de comprimento de arco e `DecoupledDynamicsWorld` (base em cascata para as Etapas 2, 3 e 4).
+  - Seletor de **Qualidade Gráfica LOD** (`Automático` / `Eco (Leve)` / `Alta`) preparado em `ProfileSettings` e `SettingsScene`.
+- **Saneamento Pedagógico**:
+  - Removidas todas as citações nominais a autores específicos nas telas de carregamento, triagem e documentação, preservando integralmente os 42 conhecimentos científicos, históricos e afetivos (com teste de regressão automatizado).
+
 ## [1.2.0] - 2026-12-05
 
 ### Added & Improved
@@ -29,7 +45,7 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
   - Questionário inicial de 7 perguntas de múltipla escolha que calcula o perfil cognitivo-pedagógico em 5 eixos (Consciência Fonológica, Decodificação, Fôlego de Atenção, Risco de Espelhamento e Risco Auditivo/Fonológico).
   - Customiza automaticamente apresentação (`LetterCase`, sílabas coloridas, velocidade da voz, tamanho da sessão), tipos de minijogos priorizados no `SessionPlanner`, ilha recomendada e orientações *"Por Onde Começar"*.
 - **Telas de Carregamento Neurocientíficas (`LoadingTransitionScene` & `NeuroLiteracyInsights`)**:
-  - Animações temáticas da Lalá voando com rastro mágico e 42 cartões curados sobre *Os Neurônios da Leitura* e *Como Aprendemos* (Stanislas Dehaene), *Paulo Freire*, história da leitura, dislexia e dicas de alfabetização, estruturados com neuromarketing ético (*Hook de Curiosidade → Evidência → Ponte Alpha Kids*).
+  - Animações temáticas da Lalá voando com rastro mágico e 42 cartões curados sobre neurociência da leitura, ciência da aprendizagem, afetividade na alfabetização, história da leitura, dislexia e dicas práticas, estruturados com neuromarketing ético (*Hook de Curiosidade → Evidência → Ponte Alpha Kids*).
 
 ## [1.0.0] - 2026-12-05
 

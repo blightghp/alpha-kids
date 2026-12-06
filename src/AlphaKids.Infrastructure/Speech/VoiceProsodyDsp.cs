@@ -1,0 +1,394 @@
+using System.Buffers.Binary;
+using AlphaKids.Domain.Progress;
+
+namespace AlphaKids.Infrastructure.Speech;
+
+/// <summary>
+/// Parsed uncompressed 16-bit PCM WAV payload.
+/// </summary>
+public readonly record struct PcmWavData(
+    int SampleRate,
+    short Channels,
+    short BitsPerSample,
+    short[] Samples);
+
+/// <summary>
+/// Pure-C# zero-dependency acoustic voice sculptor (MATH_AND_SYSTEMS_SPEC §1.2):
+/// 1) RMS energy silence trimming (eliminates 250–450 ms TTS lead/tail drag);
+/// 2) Cascaded Biquad IIR EQ (105 Hz high-pass, persona warmth, youthful formant presence shelf, gentle de-harsh);
+/// 3) RMS normalization + soft-knee tanh limiter + 6 ms cosine anti-click fades.
+/// </summary>
+public static class VoiceProsodyDsp
+{
+    private const float SilenceThresholdRms = 0.012f;
+    private const float SilenceWindowSeconds = 0.008f;
+    private const float LeadMarginSeconds = 0.018f;
+    private const float TailMarginSeconds = 0.038f;
+    private const float TargetRms = 0.22f;
+    private const float MaxGain = 3.5f;
+    private const float LimiterCeiling = 0.92f;
+    private const float FadeSeconds = 0.006f;
+
+    /// <summary>
+    /// Sculpted processing entry point: parses a 16-bit PCM WAV, applies silence trimming,
+    /// persona-tuned EQ and dynamics, and returns a clean RIFF/WAVE buffer ready for playback.
+    /// Falls back safely to the original buffer if the WAV format is non-PCM16.
+    /// </summary>
+    public static byte[] ProcessWav(byte[] wavBytes, VoicePersona persona)
+    {
+        if (wavBytes is null || wavBytes.Length < 44)
+        {
+            return wavBytes ?? [];
+        }
+
+        if (!TryParsePcm16Wav(wavBytes, out var pcm) || pcm.Samples.Length == 0 || pcm.SampleRate < 8000)
+        {
+            return wavBytes;
+        }
+
+        var channels = Math.Max(1, (int)pcm.Channels);
+        var frameCount = pcm.Samples.Length / channels;
+        if (frameCount == 0)
+        {
+            return wavBytes;
+        }
+
+        // Convert to mono float [-1, 1] for crisp consistent DSP processing
+        var mono = new float[frameCount];
+        const float inv32768 = 1f / 32768f;
+        if (channels == 1)
+        {
+            for (var i = 0; i < frameCount; i++)
+            {
+                mono[i] = pcm.Samples[i] * inv32768;
+            }
+        }
+        else
+        {
+            var invCh = inv32768 / channels;
+            for (var i = 0; i < frameCount; i++)
+            {
+                float sum = 0f;
+                var baseIdx = i * channels;
+                for (var c = 0; c < channels; c++)
+                {
+                    sum += pcm.Samples[baseIdx + c];
+                }
+
+                mono[i] = sum * invCh;
+            }
+        }
+
+        // 1. Trim sluggish OS TTS leading/trailing dead air
+        var trimmed = TrimSilence(mono, pcm.SampleRate);
+        if (trimmed.Length == 0)
+        {
+            return wavBytes;
+        }
+
+        // 2. Persona-tuned cascaded Biquad IIR voice sculpting
+        var desc = VoicePersonaCatalog.Get(persona);
+        var highPass = BiquadFilter.CreateHighPass(pcm.SampleRate, 105f, 0.707f);
+        var warmth = BiquadFilter.CreatePeaking(pcm.SampleRate, desc.WarmthFreqHz, 1.1f, desc.WarmthGainDb);
+        var presence = BiquadFilter.CreateHighShelf(pcm.SampleRate, desc.PresenceFreqHz, 0.85f, desc.PresenceGainDb);
+        var deHarsh = BiquadFilter.CreateHighShelf(pcm.SampleRate, MathF.Min(6200f, pcm.SampleRate * 0.42f), 0.75f, desc.DeHarshGainDb);
+
+        double sumSq = 0.0;
+        for (var i = 0; i < trimmed.Length; i++)
+        {
+            var s = highPass.Process(trimmed[i]);
+            s = warmth.Process(s);
+            s = presence.Process(s);
+            if (MathF.Abs(desc.DeHarshGainDb) > 0.05f && pcm.SampleRate >= 16000)
+            {
+                s = deHarsh.Process(s);
+            }
+
+            trimmed[i] = s;
+            sumSq += s * s;
+        }
+
+        // 3. RMS Normalization + Soft-Knee Tanh Limiter + Cosine Micro-Fade Envelope
+        var rms = MathF.Sqrt((float)(sumSq / trimmed.Length));
+        var gain = rms > 1e-5f ? MathF.Min(TargetRms / rms, MaxGain) : 1f;
+        var fadeSamples = Math.Min(trimmed.Length / 4, Math.Max(1, (int)(pcm.SampleRate * FadeSeconds)));
+
+        var outSamples = new short[trimmed.Length];
+        for (var i = 0; i < trimmed.Length; i++)
+        {
+            var env = 1f;
+            if (i < fadeSamples)
+            {
+                env = 0.5f * (1f - MathF.Cos(MathF.PI * i / fadeSamples));
+            }
+            else if (i >= trimmed.Length - fadeSamples)
+            {
+                var rem = trimmed.Length - 1 - i;
+                env = 0.5f * (1f - MathF.Cos(MathF.PI * rem / fadeSamples));
+            }
+
+            var driven = (trimmed[i] * gain) / LimiterCeiling;
+            var limited = MathF.Tanh(driven) * LimiterCeiling * env;
+            var scaled = Math.Clamp((int)MathF.Round(limited * 32767f), short.MinValue, short.MaxValue);
+            outSamples[i] = (short)scaled;
+        }
+
+        return EncodePcm16MonoWav(outSamples, pcm.SampleRate);
+    }
+
+    /// <summary>Trims leading and trailing low-energy silence while preserving natural breath margins.</summary>
+    public static float[] TrimSilence(float[] samples, int sampleRate)
+    {
+        if (samples.Length == 0 || sampleRate <= 0)
+        {
+            return samples;
+        }
+
+        var window = Math.Max(16, (int)(sampleRate * SilenceWindowSeconds));
+        var leadMargin = (int)(sampleRate * LeadMarginSeconds);
+        var tailMargin = (int)(sampleRate * TailMarginSeconds);
+
+        var firstActive = -1;
+        var lastActive = -1;
+
+        for (var pos = 0; pos < samples.Length; pos += window)
+        {
+            var end = Math.Min(samples.Length, pos + window);
+            double sumSq = 0.0;
+            for (var i = pos; i < end; i++)
+            {
+                sumSq += samples[i] * samples[i];
+            }
+
+            var rms = MathF.Sqrt((float)(sumSq / (end - pos)));
+            if (rms >= SilenceThresholdRms)
+            {
+                if (firstActive < 0)
+                {
+                    firstActive = pos;
+                }
+
+                lastActive = end;
+            }
+        }
+
+        if (firstActive < 0 || lastActive <= firstActive)
+        {
+            return samples;
+        }
+
+        var start = Math.Max(0, firstActive - leadMargin);
+        var stop = Math.Min(samples.Length, lastActive + tailMargin);
+        var len = stop - start;
+        if (len <= 0 || (start == 0 && stop == samples.Length))
+        {
+            return samples;
+        }
+
+        var result = new float[len];
+        Array.Copy(samples, start, result, 0, len);
+        return result;
+    }
+
+    /// <summary>Parses a standard RIFF/WAVE 16-bit PCM file, gracefully skipping non-data metadata chunks.</summary>
+    public static bool TryParsePcm16Wav(ReadOnlySpan<byte> wav, out PcmWavData data)
+    {
+        data = default;
+        if (wav.Length < 44)
+        {
+            return false;
+        }
+
+        // "RIFF" ... "WAVE"
+        if (wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F' ||
+            wav[8] != 'W' || wav[9] != 'A' || wav[10] != 'V' || wav[11] != 'E')
+        {
+            return false;
+        }
+
+        var offset = 12;
+        short audioFormat = 0;
+        short channels = 0;
+        int sampleRate = 0;
+        short bitsPerSample = 0;
+        var hasFmt = false;
+
+        while (offset + 8 <= wav.Length)
+        {
+            var chunkId = wav.Slice(offset, 4);
+            var chunkSize = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(offset + 4, 4));
+            var chunkStart = offset + 8;
+
+            if (chunkSize < 0)
+            {
+                return false;
+            }
+
+            var available = Math.Min(chunkSize, wav.Length - chunkStart);
+
+            if (chunkId[0] == 'f' && chunkId[1] == 'm' && chunkId[2] == 't' && chunkId[3] == ' ' && available >= 16)
+            {
+                audioFormat = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart, 2));
+                channels = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart + 2, 2));
+                sampleRate = BinaryPrimitives.ReadInt32LittleEndian(wav.Slice(chunkStart + 4, 4));
+                bitsPerSample = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart + 14, 2));
+                hasFmt = true;
+            }
+            else if (chunkId[0] == 'd' && chunkId[1] == 'a' && chunkId[2] == 't' && chunkId[3] == 'a')
+            {
+                if (!hasFmt || audioFormat != 1 || bitsPerSample != 16 || channels < 1 || sampleRate <= 0)
+                {
+                    return false;
+                }
+
+                var sampleCount = available / 2;
+                var samples = new short[sampleCount];
+                for (var i = 0; i < sampleCount; i++)
+                {
+                    samples[i] = BinaryPrimitives.ReadInt16LittleEndian(wav.Slice(chunkStart + (i * 2), 2));
+                }
+
+                data = new PcmWavData(sampleRate, channels, bitsPerSample, samples);
+                return true;
+            }
+
+            // Chunks are word-aligned (padded to even byte boundary)
+            var advance = chunkSize + (chunkSize & 1);
+            if (advance <= 0)
+            {
+                break;
+            }
+
+            offset = chunkStart + advance;
+        }
+
+        return false;
+    }
+
+    /// <summary>Encodes 16-bit mono PCM samples into a clean 44-byte-header RIFF/WAVE byte array.</summary>
+    public static byte[] EncodePcm16MonoWav(ReadOnlySpan<short> samples, int sampleRate)
+    {
+        var dataSize = samples.Length * 2;
+        var wav = new byte[44 + dataSize];
+        var span = wav.AsSpan();
+
+        span[0] = (byte)'R'; span[1] = (byte)'I'; span[2] = (byte)'F'; span[3] = (byte)'F';
+        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(4, 4), 36 + dataSize);
+        span[8] = (byte)'W'; span[9] = (byte)'A'; span[10] = (byte)'V'; span[11] = (byte)'E';
+
+        span[12] = (byte)'f'; span[13] = (byte)'m'; span[14] = (byte)'t'; span[15] = (byte)' ';
+        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(16, 4), 16); // PCM fmt chunk size
+        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(20, 2), 1);  // PCM format
+        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(22, 2), 1);  // Mono
+        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(24, 4), sampleRate);
+        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(28, 4), sampleRate * 2); // ByteRate
+        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(32, 2), 2);  // BlockAlign
+        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(34, 2), 16); // BitsPerSample
+
+        span[36] = (byte)'d'; span[37] = (byte)'a'; span[38] = (byte)'t'; span[39] = (byte)'a';
+        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(40, 4), dataSize);
+
+        for (var i = 0; i < samples.Length; i++)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(44 + (i * 2), 2), samples[i]);
+        }
+
+        return wav;
+    }
+
+    /// <summary>Applies a software volume multiplier (0..1) to an already-encoded PCM16 WAV buffer (returns a copy).</summary>
+    public static byte[] ScalePcm16Volume(byte[] wavBytes, float volume)
+    {
+        volume = Math.Clamp(volume, 0f, 1f);
+        if (volume >= 0.995f || !TryParsePcm16Wav(wavBytes, out var pcm))
+        {
+            return wavBytes;
+        }
+
+        var scaled = new short[pcm.Samples.Length];
+        if (volume > 0.001f)
+        {
+            for (var i = 0; i < pcm.Samples.Length; i++)
+            {
+                scaled[i] = (short)Math.Clamp((int)MathF.Round(pcm.Samples[i] * volume), short.MinValue, short.MaxValue);
+            }
+        }
+
+        return EncodePcm16MonoWav(scaled, pcm.SampleRate);
+    }
+
+    /// <summary>RBJ Audio EQ Cookbook Direct-Form II Transposed Biquad IIR filter.</summary>
+    private struct BiquadFilter
+    {
+        private readonly float _b0, _b1, _b2, _a1, _a2;
+        private float _z1, _z2;
+
+        private BiquadFilter(float b0, float b1, float b2, float a0, float a1, float a2)
+        {
+            var invA0 = 1f / a0;
+            _b0 = b0 * invA0;
+            _b1 = b1 * invA0;
+            _b2 = b2 * invA0;
+            _a1 = a1 * invA0;
+            _a2 = a2 * invA0;
+        }
+
+        public float Process(float x)
+        {
+            var y = (_b0 * x) + _z1;
+            _z1 = (_b1 * x) - (_a1 * y) + _z2;
+            _z2 = (_b2 * x) - (_a2 * y);
+            return y;
+        }
+
+        public static BiquadFilter CreateHighPass(float sampleRate, float freqHz, float q)
+        {
+            var fc = Math.Clamp(freqHz, 20f, sampleRate * 0.45f);
+            var w0 = 2f * MathF.PI * fc / sampleRate;
+            var cosW0 = MathF.Cos(w0);
+            var alpha = MathF.Sin(w0) / (2f * q);
+            return new BiquadFilter(
+                (1f + cosW0) * 0.5f,
+                -(1f + cosW0),
+                (1f + cosW0) * 0.5f,
+                1f + alpha,
+                -2f * cosW0,
+                1f - alpha);
+        }
+
+        public static BiquadFilter CreatePeaking(float sampleRate, float freqHz, float q, float gainDb)
+        {
+            var fc = Math.Clamp(freqHz, 40f, sampleRate * 0.45f);
+            var a = MathF.Pow(10f, gainDb / 40f);
+            var w0 = 2f * MathF.PI * fc / sampleRate;
+            var cosW0 = MathF.Cos(w0);
+            var alpha = MathF.Sin(w0) / (2f * q);
+            return new BiquadFilter(
+                1f + (alpha * a),
+                -2f * cosW0,
+                1f - (alpha * a),
+                1f + (alpha / a),
+                -2f * cosW0,
+                1f - (alpha / a));
+        }
+
+        public static BiquadFilter CreateHighShelf(float sampleRate, float freqHz, float slope, float gainDb)
+        {
+            var fc = Math.Clamp(freqHz, 80f, sampleRate * 0.45f);
+            var a = MathF.Pow(10f, gainDb / 40f);
+            var w0 = 2f * MathF.PI * fc / sampleRate;
+            var cosW0 = MathF.Cos(w0);
+            var sinW0 = MathF.Sin(w0);
+            var alpha = (sinW0 * 0.5f) * MathF.Sqrt(MathF.Max(0.01f, ((a + (1f / a)) * ((1f / slope) - 1f)) + 2f));
+            var twoSqrtAAlpha = 2f * MathF.Sqrt(a) * alpha;
+
+            return new BiquadFilter(
+                a * ((a + 1f) + ((a - 1f) * cosW0) + twoSqrtAAlpha),
+                -2f * a * ((a - 1f) + ((a + 1f) * cosW0)),
+                a * ((a + 1f) + ((a - 1f) * cosW0) - twoSqrtAAlpha),
+                (a + 1f) - ((a - 1f) * cosW0) + twoSqrtAAlpha,
+                2f * ((a - 1f) - ((a + 1f) * cosW0)),
+                (a + 1f) - ((a - 1f) * cosW0) - twoSqrtAAlpha);
+        }
+    }
+}

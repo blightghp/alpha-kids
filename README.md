@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-138%20Aprovados-1E6FD9?style=for-the-badge" alt="138 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-147%20Aprovados-1E6FD9?style=for-the-badge" alt="147 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,12 +40,12 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.2.0](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.3.0 (Etapa 1)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.2.0-win-x64.exe`** e dê duplo clique para jogar imediatamente!
-2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.2.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.3.0-win-x64.exe`** e dê duplo clique para jogar imediatamente!
+2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.3.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
 
-*(Recomendado no Windows: manter a voz pt-BR **Microsoft Maria Desktop** ativa em Configurações → Hora e Idioma → Fala para narração completa de todas as telas e atividades.)*
+*(Motor de Voz Natural v2.0: utiliza nativamente as vozes Windows OneCore pt-BR com **3 personas jovens e fluidas** — **Lalá**, **Lucas** e **Bia** — além de opção rápida para **ligar/desligar a narração** a qualquer momento!)*
 
 ---
 
@@ -69,7 +69,7 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/loading_neuro.png" alt="Tela de Carregamento Neurocientífica" />
-      <br /><sub><strong>Carregamento Neurocientífico</strong> — Curiosidades de Stanislas Dehaene, Paulo Freire e Dislexia</sub>
+      <br /><sub><strong>Carregamento Neurocientífico</strong> — Curiosidades de Neurociência da Leitura, Afetividade e Dislexia</sub>
     </td>
   </tr>
   <tr>
@@ -84,8 +84,8 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/result_chest3d.png" alt="Baú do Tesouro 3D e Recompensas" />
-      <br /><sub><strong>Baú 3D & Álbum de 24 Figurinhas</strong> — Recompensas por esforço e curiosidades do Brasil</sub>
+      <img src="docs/screenshots/settings_voices.png" alt="Configurações de Vozes Naturais e Acessibilidade" />
+      <br /><sub><strong>3 Vozes Naturais Jovens + Narração ON/OFF</strong> — Lalá, Lucas e Bia com DSP acústico e modo silencioso</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador" />
@@ -93,6 +93,16 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
     </td>
   </tr>
 </table>
+
+---
+
+## Programa de Evolução v2.0 (Engenharia em Cascata)
+
+O Alpha Kids está evoluindo em **6 etapas grandes e em cascata**, documentadas com rigor de engenharia sênior:
+- **[Plano Diretor v2.0 (6 Etapas em Cascata)](docs/V2_MASTER_PLAN.md)** — Roadmap executivo, dependências e portões de auditoria.
+- **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
+- **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, shaders NPR/Gerstner e IA local (Google Gemma 3).
+- **[Architecture Decision Records (ADRs 0001–0008)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---
 
@@ -107,7 +117,7 @@ Toda a experiência segue rigorosamente evidências científicas ([docs/PEDAGOGY
   - Paleta acolhedora em creme (`#FBF5E6`) com alto contraste suave (`#2B2B2B`), sem itálico e sem texto justificado.
   - **Letra bastão (MAIÚSCULA)** por padrão (alternável para minúscula pelo educador) e **coloração alternada de sílabas** (azul/vermelho).
   - **100 % narrado em pt-BR**, alvos táteis 3D grandes (≥ 96 px), sem cronômetro regressivo e política de andaimes (*scaffolding*) em 3 etapas.
-- **Telas de Carregamento Educativas (42 Cartões Curados)**: animações temáticas acompanhadas de insights sobre *Os Neurônios da Leitura* e *Como Aprendemos* (**Stanislas Dehaene**), citações de **Paulo Freire**, história da escrita na humanidade, neurodiversidade na dislexia e dicas práticas para família e escola.
+- **Telas de Carregamento Educativas (42 Cartões Curados)**: animações temáticas acompanhadas de insights sobre neurociência do cérebro leitor, ciência da aprendizagem, afetividade e autonomia na alfabetização, história da escrita na humanidade, neurodiversidade na dislexia e dicas práticas para família e escola.
 
 ---
 
