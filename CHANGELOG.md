@@ -2,6 +2,33 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.8.0] - 2026-12-06 (Programa v2.0 — Etapa 5 / Onda 4A — 16 Exercícios, IA Determinística INT8 & Gemma 3 Local)
+
+### Added & Improved
+- **Camada 1 — Inteligência Interna Determinística em Microssegundos (`AlphaKids.Domain.Adaptive`, < 12 KB RAM, < 0,04 ms CPU, 0 B/frame GC)**:
+  - `CognitiveMicroNetInt8`: micro-rede neural INT8 pura (`16→24→6`, **528 bytes** de pesos `sbyte[]` + 120 bytes de vieses = **648 bytes totais**, aritmética inteira pura sem ponto flutuante na inferência, **0 bytes alocados no GC**) classificando 6 estados cognitivos (*Fluxo Ideal*, *Fadiga Visual*, *Hesitação Auditiva*, *Chute Impulsivo*, *Pronto para Avançar*, *Precisa de Pausa*).
+  - `UtilityTutorBrain` (IAUS): curvas contínuas normalizadas com compensação multiplicativa e histerese anti-oscilação `0,08` (**0 B/frame no GC**) guiando autonomamente 7 ações empáticas da Lalá diretamente no `MiniGameBase` (sílabas coloridas automáticas, dica física 2-Bone IK, repetição pausada de áudio e desaceleração acolhedora).
+  - `PedagogicalHtnPlanner`: planejador HTN determinístico decompondo padrões disléxicos (*Espelhamento*, *Surdas/Sonoras*, *Ordem Silábica*, *Dígrafos*) e objetivos por bioma em micro-arcos de 3–4 passos integrados às sessões livres e ao Painel do Educador.
+  - `EloIrtCalibrator` (3PL-Logístico Elo/IRT, Pelánek 2016): calibração contínua de $\theta$ da criança e dificuldade $b$ por habilidade mirando a Zona de Desenvolvimento Proximal (`P ∈ [0,72; 0,85]`), persistida em **Schema v5 retrocompatível** (`JsonProfileRepository`).
+- **Expansão de Exercícios (10 → 16 Tipos) & 6 Novos Minijogos Culturais Brasileiros (`AlphaKids.Game/MiniGames`)**:
+  - **Fábrica de Sons da Capivara (`PhonemeBlend`)**: capivara engenheira animada, bolhas de síntese fonêmica clicáveis, sino *JUNTAR!* e cartas ilustradas 3D SDF.
+  - **Ponte das Sílabas (`SyllableCloze`)**: ponte de corda sobre riacho com tábua silábica faltante iluminada por `RC 2D`, sapinho que atravessa ao completar e tábuas táteis 3D SDF.
+  - **Memória da Floresta (`MemoryMatch`)**: pares palavra ↔ figura com sílabas coloridas, vislumbre inicial acolhedor (1,65 s), giro 3D suave e zero cronômetro punitivo.
+  - **Adivinha do Saci (`RiddleRead`)**: pergaminho folclórico ilustrado com gorro do Saci, **20 charadas rimadas brasileiras** (`RiddleAndLadderBank`), vaga-lumes `RC 2D`, botão sob demanda *Ouvir adivinha* e dicas fonológicas via IA.
+  - **Trem das Frases (`SentenceBuild`)**: locomotiva Maria-Fumaça com vagões numerados para ordenação sintática de frases culturais brasileiras.
+  - **Escada Mágica (`WordLadder`)**: **20 pares mínimos ortográficos letra a letra** (`PATO → GATO`), destacando o fonema/grafema em transformação.
+  - Integração das novas estações variadas no grafo de 35 fases das 5 ilhas (`IslandStageCatalog`) e em `Curriculum` / `ExerciseGenerator` / `DevAppServices` / `MiniGameHarnessScene`.
+- **Camada 2 — IA Generativa Leve Open-Source Offline (`src/AlphaKids.AI` — Google Gemma 3 270M/1B Local + OWASP LLM)**:
+  - Novo projeto `AlphaKids.AI` em C# puro (**0 dependências NuGet externas**, mantendo o executável único em **`42,96 MB`**) implementando `IGenerativePedagogyService` (`GemmaLocalPedagogyService`):
+    - `GemmaModelManifest`: validação obrigatória **SHA-256 em tempo constante**, cabeçalho binário GGUF v2/v3, bloqueio de symlinks (`CWE-59`) e portão de 8 GB RAM bloqueando modelos 1B (`AllowLocalLlm1B`).
+    - `PromptInjectionGuard` (OWASP LLM01) + `ChildSafetyOutputValidator` (OWASP LLM05): isolamento estrito `<data>...</data>` e portão determinístico de segurança infantil com fallback instantâneo para a Camada 1.
+    - `LocalLlamaProcessBackend`: runner local isolado opcional (`UseShellExecute = false`, `ArgumentList`, `--ctx-size 512`, `-n 96`, `--n-gpu-layers 0`, `BelowNormal`, timeout `2,5 s`, limite stdout `4 KB` e **auto-descarga após 90 s ocioso**).
+  - Novo bloco **Síntese Pedagógica Inteligente (Offline)** no `EducatorPanelScene` e no relatório HTML exportado (`HtmlReportExporter` com encoding anti-XSS sob CSP), além de telemetria `AI:INT8` / `AI:Gemma3` no HUD `--perf`.
+- **Auditoria AppSec (`SEC-28`–`SEC-31`), Inspeção Visual & Benchmark Empírico 4-Perfis (7,8 GB RAM + Intel UHD)**:
+  - Remediados e testados na mesma etapa: `SEC-28` (SHA-256 + GGUF + anti-symlink + gate 8 GB), `SEC-29` (OWASP LLM01/LLM05), `SEC-30` (isolamento sem shell + auto-unload 90 s), `SEC-31` (sanitização Schema v5 + anti-XSS HTML), calibração de quantização `M0Hidden = 64` no `CognitiveMicroNetInt8` e 4 correções visuais/glifo no Painel do Educador e novos minijogos após auditoria visual de 100% das telas.
+  - **225 / 225 testes aprovados** (`166 Domain + 15 Application + 44 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet, 0 blocos `unsafe`, 0 chamadas de rede, 0 menções a terceiros).
+  - Benchmark empírico (host real 7,8 GB RAM + Intel UHD): `PhonemeBlend Médio` = **`139,1 MB`** RAM média (`141,8 MB` pico) / `5,6%` CPU; `RiddleRead Médio` = **`137,6 MB`** / `4,8%` CPU; `Educator Médio` = **`133,2 MB`** / `3,3%` CPU; `Map3D Médio` = **`139,0 MB`** / `6,4%` CPU; executável único compactado = **`42,96 MB`** (+70 KB sobre `v1.6.0`!).
+
 ## [1.6.0] - 2026-12-06 (Programa v2.0 — Etapa 4 / Onda 3 — 3D Estilizado em iGPU)
 
 ### Added & Improved

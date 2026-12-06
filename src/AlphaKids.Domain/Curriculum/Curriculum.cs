@@ -34,7 +34,7 @@ public static class Curriculum
             // === World 1: Praia das Vogais (Unit 1 + Unit 2) ===
             new(S("PA.RIMA"), "Rimas", 1, ReadingLevel.PreSilabico, [], [ExerciseType.Rhyme]),
             new(S("PA.SILABAS"), "Contar sílabas", 1, ReadingLevel.PreSilabico, [], [ExerciseType.SyllableCount]),
-            new(S("PA.SOM_INICIAL"), "Som inicial", 1, ReadingLevel.PreSilabico, [S("PA.RIMA")], [ExerciseType.Rhyme]),
+            new(S("PA.SOM_INICIAL"), "Som inicial", 1, ReadingLevel.PreSilabico, [S("PA.RIMA")], [ExerciseType.Rhyme, ExerciseType.PhonemeBlend]),
             new(S("L.A"), "Vogal A", 1, ReadingLevel.PreSilabico, [], [ExerciseType.LetterSound, ExerciseType.LetterTrace]),
             new(S("L.E"), "Vogal E", 1, ReadingLevel.PreSilabico, [S("L.A")], [ExerciseType.LetterSound, ExerciseType.LetterTrace]),
             new(S("L.I"), "Vogal I", 1, ReadingLevel.PreSilabico, [S("L.E")], [ExerciseType.LetterSound, ExerciseType.LetterTrace]),
@@ -91,7 +91,7 @@ public static class Curriculum
                 2,
                 familyLevel,
                 [letterSkill],
-                [ExerciseType.SyllableHunt]));
+                [ExerciseType.SyllableHunt, ExerciseType.PhonemeBlend, ExerciseType.SyllableCloze]));
         }
 
         // === World 3: Arraial Junino (Unit 4: simple words & dyslexia discrimination) ===
@@ -100,67 +100,67 @@ public static class Curriculum
             new SkillDefinition(
                 S("W.CVCV"), "Palavras simples (2 sílabas)", 3, ReadingLevel.Alfabetico,
                 [S("S.M"), S("S.B"), S("S.P"), S("S.S")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableCloze, ExerciseType.MemoryMatch, ExerciseType.WordLadder]),
             new SkillDefinition(
                 S("W.CVCVCV"), "Palavras de 3 sílabas", 3, ReadingLevel.Alfabetico,
                 [S("W.CVCV")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableCloze, ExerciseType.MemoryMatch]),
             new SkillDefinition(
                 S("D.ESPELHADAS"), "Letras espelhadas (B/D/P/Q)", 3, ReadingLevel.Alfabetico,
                 [S("L.B"), S("L.D"), S("L.P")],
-                [ExerciseType.MirrorLetters]),
+                [ExerciseType.MirrorLetters, ExerciseType.WordLadder]),
             new SkillDefinition(
                 S("D.SURDAS_SONORAS"), "Sons parecidos (P/B, F/V, T/D)", 3, ReadingLevel.Alfabetico,
                 [S("W.CVCV")],
-                [ExerciseType.WordListen]),
+                [ExerciseType.WordListen, ExerciseType.PhonemeBlend, ExerciseType.WordLadder]),
 
             // === World 4: Rio dos Botos (Unit 5: digraphs & complex syllables) ===
             new SkillDefinition(
                 S("G.CH"), "Dígrafo CH", 4, ReadingLevel.Ortografico,
                 [S("W.CVCV")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.SyllableCloze]),
             new SkillDefinition(
                 S("G.LH"), "Dígrafo LH", 4, ReadingLevel.Ortografico,
                 [S("W.CVCV")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.SyllableCloze]),
             new SkillDefinition(
                 S("G.NH"), "Dígrafo NH", 4, ReadingLevel.Ortografico,
                 [S("W.CVCV")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.MemoryMatch]),
             new SkillDefinition(
                 S("G.RR"), "Dígrafo RR", 4, ReadingLevel.Ortografico,
                 [S("G.CH")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.SyllableCloze]),
             new SkillDefinition(
                 S("G.SS"), "Dígrafo SS", 4, ReadingLevel.Ortografico,
                 [S("G.CH")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.SyllableHunt, ExerciseType.SyllableCloze]),
             new SkillDefinition(
                 S("G.QU_GU"), "Sílabas QU e GU", 4, ReadingLevel.Ortografico,
                 [S("G.LH")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.MemoryMatch]),
             new SkillDefinition(
                 S("C.NASAL"), "Sílabas nasais (AN, EN, ÃO)", 4, ReadingLevel.Ortografico,
                 [S("W.CVCVCV")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.PhonemeBlend]),
             new SkillDefinition(
                 S("C.CVC"), "Sílabas com R, S e L no final", 4, ReadingLevel.Ortografico,
                 [S("C.NASAL")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.SyllableCloze]),
             new SkillDefinition(
                 S("C.CCV"), "Encontros consonantais (BR, PR, FL)", 4, ReadingLevel.Ortografico,
                 [S("C.CVC")],
-                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt]),
+                [ExerciseType.WordBuild, ExerciseType.WordListen, ExerciseType.WordRead, ExerciseType.SyllableHunt, ExerciseType.MemoryMatch]),
 
             // === World 5: Sítio do Folclore (Unit 6: sentences & comprehension) ===
             new SkillDefinition(
                 S("F.FRASE_SIMPLES"), "Frases simples", 5, ReadingLevel.Fluente,
                 [S("W.CVCVCV")],
-                [ExerciseType.SentenceRead]),
+                [ExerciseType.SentenceRead, ExerciseType.SentenceBuild, ExerciseType.RiddleRead]),
             new SkillDefinition(
                 S("F.COMPREENSAO"), "Compreensão de frases", 5, ReadingLevel.Fluente,
                 [S("F.FRASE_SIMPLES")],
-                [ExerciseType.SentenceRead]),
+                [ExerciseType.SentenceRead, ExerciseType.SentenceBuild, ExerciseType.RiddleRead]),
         ]);
 
         return list;

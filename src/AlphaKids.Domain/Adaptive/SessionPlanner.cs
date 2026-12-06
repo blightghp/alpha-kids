@@ -239,6 +239,10 @@ public static class SessionPlanner
     private static double GetPKnown(ChildProfile profile, SkillId id) =>
         profile.Skills.TryGetValue(id.Value, out var state) ? state.PKnown : KnowledgeTracer.InitialPKnown;
 
-    private static int GetDifficulty(ChildProfile profile, SkillId id) =>
-        profile.Skills.TryGetValue(id.Value, out var state) ? Math.Clamp(state.Difficulty, 1, 5) : 1;
+    private static int GetDifficulty(ChildProfile profile, SkillId id)
+    {
+        if (!profile.Skills.TryGetValue(id.Value, out var state))
+            return 1;
+        return EloIrtCalibrator.RecommendZpdDifficulty(profile.ChildTheta, state.EloDifficulty, state.Difficulty);
+    }
 }

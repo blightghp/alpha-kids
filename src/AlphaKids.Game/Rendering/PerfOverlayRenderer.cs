@@ -89,9 +89,11 @@ public sealed class PerfOverlayRenderer
         _line3 = string.Create(
             CultureInfo.InvariantCulture,
             $"GPU: {services.ActiveHardwareProfile.DetectedGpuLabel} | Diorama {feat.BackdropLayers}L ({services.BackdropCache.LastBakeMs:0.0}ms)");
+        var aiStatus = services.GenerativeAi.GetStatus();
+        var aiTag = aiStatus.LocalModelLoaded ? "AI:Gemma3" : "AI:INT8";
         _line4 = string.Create(
             CultureInfo.InvariantCulture,
-            $"VRAM {vramMb:0.0}MB | Heap {heapMb:0.0}MB | Tiles {services.IllustrationCache.CachedTileCount} | F3 oculta");
+            $"VRAM {vramMb:0.0}MB | Heap {heapMb:0.0}MB | Tiles {services.IllustrationCache.CachedTileCount} | {aiTag} | F3");
         _line5 = string.Create(
             CultureInfo.InvariantCulture,
             $"3D {sh3dTag} {taaTag} | {GraphicsQualityRuntime.Last3DTriangles} tris / {GraphicsQualityRuntime.Last3DDrawCalls} DC | Culled {GraphicsQualityRuntime.Last3DCulledObjects} | Oct {feat.MaxOceanOctaves} | UMA {GraphicsQualityRuntime.Last3DUmaRingUsedBytes / 1024.0:0.0}KB");

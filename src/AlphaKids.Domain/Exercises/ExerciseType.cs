@@ -26,4 +26,16 @@ public enum ExerciseType
     SentenceRead,
     /// <summary>Trace a letter following its strokes. Minigame: Areia Mágica.</summary>
     LetterTrace,
+    /// <summary>Blend onset/phoneme chunks to recognize a heard word. Minigame: Fábrica de Sons da Capivara.</summary>
+    PhonemeBlend,
+    /// <summary>Complete the missing syllable in an illustrated word. Minigame: Ponte das Sílabas.</summary>
+    SyllableCloze,
+    /// <summary>Match written word cards with illustrated picture cards. Minigame: Memória da Floresta.</summary>
+    MemoryMatch,
+    /// <summary>Read a rhyming Brazilian riddle and infer the matching answer. Minigame: Adivinha do Saci.</summary>
+    RiddleRead,
+    /// <summary>Arrange shuffled Brazilian words into a coherent sentence. Minigame: Trem das Frases.</summary>
+    SentenceBuild,
+    /// <summary>Transform a word into a minimal-pair target by swapping one letter. Minigame: Escada Mágica.</summary>
+    WordLadder,
 }

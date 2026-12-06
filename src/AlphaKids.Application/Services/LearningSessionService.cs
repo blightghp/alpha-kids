@@ -82,8 +82,16 @@ public sealed class LearningSessionService(
         private readonly HashSet<string> _unlockedStagesBefore;
         private readonly List<Exercise> _played = [];
         private readonly List<string> _skillsMastered = [];
+        private readonly PedagogicalArcPlan? _htnArc;
 
         private int _firstTryCorrect;
+        private int _errorStreak;
+        private int _correctStreak;
+        private int _consecutiveReveals;
+        private int _impulsiveCount;
+        private int _hesitationCount;
+        private int _hintCount;
+        private double _totalLatencySec;
         private bool _anyHintUsed;
         private SessionSummary? _completedSummary;
 
@@ -111,6 +119,11 @@ public sealed class LearningSessionService(
             Total = stageNode?.Kind is StageNodeKind.Bonus or StageNodeKind.Remediation
                 ? Math.Min(configured, 6)
                 : configured;
+
+            // Stage 5 Deterministic HTN Planner: build an ordered pedagogical micro-arc for free island sessions
+            _htnArc = stageNode is null
+                ? PedagogicalHtnPlanner.BuildArc(profile, worldId, profile.LastCognitiveState)
+                : null;
         }
 
         public int WorldId { get; }
@@ -124,19 +137,41 @@ public sealed class LearningSessionService(
             if (IsComplete)
                 return null;
 
-            var plan = SessionPlanner.PickNext(
-                _profile,
-                WorldId,
-                _played,
-                _rng,
-                _stageNode?.Skills,
-                _stageNode?.PreferredType);
-            var exercise = ExerciseGenerator.Generate(
-                plan.Skill,
-                plan.PreferredType,
-                plan.Difficulty,
-                _rng,
-                plan.FocusItem);
+            Exercise exercise;
+            if (_htnArc is not null && Answered < _htnArc.Steps.Count)
+            {
+                var step = _htnArc.Steps[Answered];
+                var skillDef = Curriculum.All.FirstOrDefault(s => s.Id == step.Skill);
+                if (skillDef is not null)
+                {
+                    _profile.Skills.TryGetValue(step.Skill.Value, out var st);
+                    var baseDiff = st?.Difficulty ?? 1;
+                    var eloDiff = EloIrtCalibrator.RecommendZpdDifficulty(_profile.ChildTheta, st?.EloDifficulty ?? 0.0, baseDiff);
+                    var finalDiff = Math.Clamp(eloDiff + step.DifficultyDelta, 1, 5);
+                    exercise = ExerciseGenerator.Generate(step.Skill, step.ExerciseType, finalDiff, _rng);
+                }
+                else
+                {
+                    var fallbackPlan = SessionPlanner.PickNext(_profile, WorldId, _played, _rng, null, null);
+                    exercise = ExerciseGenerator.Generate(fallbackPlan.Skill, fallbackPlan.PreferredType, fallbackPlan.Difficulty, _rng, fallbackPlan.FocusItem);
+                }
+            }
+            else
+            {
+                var plan = SessionPlanner.PickNext(
+                    _profile,
+                    WorldId,
+                    _played,
+                    _rng,
+                    _stageNode?.Skills,
+                    _stageNode?.PreferredType);
+                exercise = ExerciseGenerator.Generate(
+                    plan.Skill,
+                    plan.PreferredType,
+                    plan.Difficulty,
+                    _rng,
+                    plan.FocusItem);
+            }
 
             if (_profile.Settings.AlwaysShowSyllableColors && exercise.PromptSyllables.Count > 0)
                 exercise = exercise with { ShowSyllableColors = true };
@@ -152,9 +187,32 @@ public sealed class LearningSessionService(
 
             _played.Add(result.Exercise);
             if (result.FirstTryCorrect)
+            {
                 _firstTryCorrect++;
+                _correctStreak++;
+                _errorStreak = 0;
+                _consecutiveReveals = 0;
+            }
+            else
+            {
+                _errorStreak++;
+                _correctStreak = 0;
+                if (result.RevealedAnswer)
+                    _consecutiveReveals++;
+                else
+                    _consecutiveReveals = 0;
+            }
+
             if (result.HintUsed)
+            {
                 _anyHintUsed = true;
+                _hintCount++;
+            }
+
+            var sec = Math.Clamp(result.Duration.TotalSeconds, 0.1, 60.0);
+            _totalLatencySec += sec;
+            if (!result.FirstTryCorrect && sec < 1.1) _impulsiveCount++;
+            if (sec >= 9.0) _hesitationCount++;
 
             string skillKey = result.Exercise.Skill.Value;
             if (!_profile.Skills.TryGetValue(skillKey, out var state))
@@ -174,12 +232,42 @@ public sealed class LearningSessionService(
                 result.Exercise.Options.Count,
                 _clock.Now);
 
+            // Stage 5 Hybrid Elo/IRT continuous calibration targeting ZPD P ∈ [0.72, 0.85]
+            EloIrtCalibrator.Update(_profile, state, result.FirstTryCorrect, result.Exercise.Options.Count);
+
             if (newlyMastered && !_skillsMastered.Contains(skillKey, StringComparer.OrdinalIgnoreCase))
                 _skillsMastered.Add(skillKey);
 
             DifficultyController.Adjust(state);
             LeitnerScheduler.Record(_profile, skillKey, result.Exercise.Focus, result.FirstTryCorrect);
             ErrorPatternAnalyzer.Record(_profile, result, _clock.Now);
+
+            // Stage 5 Pure-Integer INT8 Cognitive Micro-Classifier (< 0.005 ms, 0 B GC)
+            var patterns = ErrorPatternAnalyzer.Analyze(_profile);
+            var n = Math.Max(1, _played.Count);
+            var mirrorRate = patterns.FirstOrDefault(p => p.Pattern == ErrorPatternAnalyzer.PatternMirror)?.Occurrences / (float)Math.Max(4, n);
+            var voicingRate = patterns.FirstOrDefault(p => p.Pattern == ErrorPatternAnalyzer.PatternVoicing)?.Occurrences / (float)Math.Max(4, n);
+            var orderRate = patterns.FirstOrDefault(p => p.Pattern == ErrorPatternAnalyzer.PatternSyllableOrder)?.Occurrences / (float)Math.Max(4, n);
+            var elapsedMinutes = (float)Math.Clamp((_clock.Now - _startedAt).TotalMinutes, 0.0, 20.0);
+            var features = new CognitiveFeatureVector(
+                RecentAccuracy: (float)_firstTryCorrect / n,
+                ErrorStreakNorm: Math.Clamp(_errorStreak / 4f, 0f, 1f),
+                ResponseLatencyNorm: Math.Clamp((float)(_totalLatencySec / n) / 14f, 0f, 1f),
+                HesitationRate: (float)_hesitationCount / n,
+                ImpulsiveTapRate: (float)_impulsiveCount / n,
+                HintRate: (float)_hintCount / n,
+                MirrorErrorRate: Math.Clamp(mirrorRate ?? 0f, 0f, 1f),
+                VoicingErrorRate: Math.Clamp(voicingRate ?? 0f, 0f, 1f),
+                SyllableOrderErrorRate: Math.Clamp(orderRate ?? 0f, 0f, 1f),
+                SkillPKnown: (float)state.PKnown,
+                EloAdvantageNorm: Math.Clamp((float)((_profile.ChildTheta - state.EloDifficulty + 3.0) / 6.0), 0f, 1f),
+                SessionProgress: (float)n / Math.Max(1, Total),
+                CorrectStreakNorm: Math.Clamp(_correctStreak / 5f, 0f, 1f),
+                ConsecutiveRevealsNorm: Math.Clamp(_consecutiveReveals / 2f, 0f, 1f),
+                VisualDensityLoad: Math.Clamp(result.Exercise.Options.Count / 8f, 0f, 1f),
+                SessionMinutesNorm: Math.Clamp(elapsedMinutes / 12f, 0f, 1f));
+
+            _profile.LastCognitiveState = CognitiveMicroNetInt8.Classify(in features).State;
         }
 
         public SessionSummary Complete()

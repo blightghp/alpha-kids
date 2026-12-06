@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AlphaKids.Infrastructure\AlphaKids.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\AlphaKids.AI\AlphaKids.AI.csproj" />
     <ProjectReference Include="..\..\src\AlphaKids.Application\AlphaKids.Application.csproj" />
     <ProjectReference Include="..\..\src\AlphaKids.Domain\AlphaKids.Domain.csproj" />
   </ItemGroup>

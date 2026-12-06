@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>AlphaKids.AI</RootNamespace>
+    <AssemblyName>AlphaKids.AI</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlphaKids.Domain\AlphaKids.Domain.csproj" />
+    <ProjectReference Include="..\AlphaKids.Application\AlphaKids.Application.csproj" />
+  </ItemGroup>
+
+</Project>

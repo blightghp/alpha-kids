@@ -125,7 +125,14 @@ public sealed record EducatorReport(
     IReadOnlyList<SkillReport> Skills,
     IReadOnlyList<ErrorPatternReport> ErrorPatterns,
     IReadOnlyList<string> Recommendations,
-    IReadOnlyList<SessionSummary> RecentSessions);
+    IReadOnlyList<SessionSummary> RecentSessions,
+    double ChildTheta = 0.0,
+    string ThetaBandLabel = "",
+    CognitiveState CognitiveState = CognitiveState.IdealFlow,
+    string CognitiveStateLabel = "",
+    string ActiveHtnArcSummary = "",
+    string GenerativeNarrative = "",
+    string AiEngineSummary = "");
 
 /// <summary>Manages first-access legal consent, age/guardian authorization, and intelligent intake triage.</summary>
 public interface IOnboardingService

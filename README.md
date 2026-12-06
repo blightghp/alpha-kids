@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-213%20Aprovados-1E6FD9?style=for-the-badge" alt="213 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-225%20Aprovados-1E6FD9?style=for-the-badge" alt="225 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,12 +40,12 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.6.0 (Etapa 4 / Onda 3 — 3D Estilizado em iGPU)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.8.0 (Etapa 5 / Onda 4A — 16 Jogos, IA INT8 & Gemma 3 Local)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.6.0-win-x64.exe`** (~42,9 MB) e dê duplo clique para jogar imediatamente!
-2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.6.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.8.0-win-x64.exe`** (~43,0 MB) e dê duplo clique para jogar imediatamente!
+2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.8.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
 
-*(Novidades v1.6.0 — Etapa 4: **Pipeline 3D Estilizado Nível Animação em iGPU** — **5 Ilhas Brasileiras Esculpidas** em 1 draw call por ilha via vértices compactos de 16 bytes + normais octaédricas, **Harmônicos Esféricos L2 (108 B/ilha)**, **Vento Botânico 100% em Vertex Shader (0,00 ms CPU)**, **Oceano Trocoide Gerstner** em 0–4 oitavas com lagoas turquesa, espuma costeira e fusão suave no horizonte, **Boto-cor-de-rosa 3D** animado por **Dual Quaternion Skinning + FABRIK**, **Jangada 3D** surfando as ondas físicas, **Baú do Tesouro 3D** em carvalho e ouro com tampa variacional Dojo + **18 moedas e gemas em física XPBD 3D**, culling **Frustum + Software Hi-Z 64×36** e **TAA Exclusivo do Passe 3D** em Alto/Ultra mantendo 100% da tipografia Lexend fora do TAA — rodando em **~137,6 MB de RAM privada** e **1,0 MB de VRAM** no perfil `Médio` em PCs de 8 GB sem placa dedicada!)*
+*(Novidades v1.8.0 — Etapa 5: **Expansão de 10 → 16 Modelos de Exercícios + IA Determinística em Microssegundos + Google Gemma 3 Local Offline** — 6 novos minijogos brasileiros [**Fábrica de Sons da Capivara**, **Ponte das Sílabas**, **Memória da Floresta**, **Adivinha do Saci**, **Trem das Frases** e **Escada Mágica**], **Micro-Rede Neural INT8 Pura (`16→24→6`, 648 B, 0 B GC, < 0,04 ms)**, **Utility AI (IAUS)** para empatia autônoma da Lalá, **Planejador HTN Determinístico**, **Calibração Híbrida BKT + Elo/IRT**, novo módulo **`AlphaKids.AI`** 100% offline para **Google Gemma 3 270M/1B local** blindado por **SHA-256 + OWASP LLM01/LLM05 + auto-descarga em 90 s**, e **Síntese Pedagógica Inteligente** no Painel do Educador & relatório HTML — rodando em **~133–141 MB de RAM privada** no perfil `Médio` em PCs de 8 GB sem placa dedicada!)*
 
 ---
 
@@ -123,9 +123,39 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
     </td>
   </tr>
   <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_fabrica_sons.png" alt="Fábrica de Sons da Capivara (PhonemeBlend)" />
+      <br /><sub><strong>Fábrica de Sons da Capivara (v1.8.0)</strong> — Síntese fonêmica com bolhas clicáveis, capivara engenheira e cartas 3D SDF</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_ponte_silabas.png" alt="Ponte das Sílabas (SyllableCloze)" />
+      <br /><sub><strong>Ponte das Sílabas (v1.8.0)</strong> — Sílaba faltante brilhante (RC 2D), sapinho atravessando o riacho e tábuas táteis</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_memoria.png" alt="Memória da Floresta (MemoryMatch)" />
+      <br /><sub><strong>Memória da Floresta (v1.8.0)</strong> — Pares palavra ↔ figura com sílabas coloridas, giro 3D suave e zero timer punitivo</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_adivinha.png" alt="Adivinha do Saci (RiddleRead)" />
+      <br /><sub><strong>Adivinha do Saci (v1.8.0)</strong> — 20 charadas rimadas brasileiras, pergaminho com vaga-lumes RC 2D e dicas via IA</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_trem_frases.png" alt="Trem das Frases (SentenceBuild)" />
+      <br /><sub><strong>Trem das Frases (v1.8.0)</strong> — Locomotiva Maria-Fumaça para ordenação sintática de frases culturais brasileiras</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/minigame_escada.png" alt="Escada Mágica (WordLadder)" />
+      <br /><sub><strong>Escada Mágica (v1.8.0)</strong> — 20 pares mínimos letra a letra (PATO → GATO) contra confusão visual/auditiva</sub>
+    </td>
+  </tr>
+  <tr>
     <td colspan="2" align="center">
-      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador" width="52%" />
-      <br /><sub><strong>Painel do Educador &amp; Relatório HTML</strong> — Domínio por habilidade e padrões de erro disléxicos</sub>
+      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador com Síntese Pedagógica Inteligente Offline" width="52%" />
+      <br /><sub><strong>Painel do Educador &amp; Síntese Inteligente (v1.8.0)</strong> — Perfil cognitivo INT8, calibração Elo/IRT, micro-arco HTN e relatório HTML</sub>
     </td>
   </tr>
 </table>
@@ -141,7 +171,7 @@ O Alpha Kids está evoluindo em **etapas grandes e em cascata (`1 → 2 → 3 �
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
-- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **27 remediações aplicadas e testadas** (Etapas 1 a 4).
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / OWASP LLM / LGPD Art. 14 com **31 remediações aplicadas e testadas** (Etapas 1 a 5).
 - **[Architecture Decision Records (ADRs 0001–0011)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---

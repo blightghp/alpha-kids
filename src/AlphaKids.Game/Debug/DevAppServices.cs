@@ -16,14 +16,14 @@ namespace AlphaKids.Game.Debug;
 /// </summary>
 public static class DevAppServices
 {
-    public static AppServices Create(Random random)
+    public static AppServices Create(Random random, IGenerativePedagogyService? generativeAi = null)
     {
         var profiles = new DevProfileService();
         return new AppServices(
             profiles,
             new DevPlacementService(random),
             new DevLearningService(random),
-            new DevReportService(),
+            new DevReportService(generativeAi),
             new DevOnboardingService(profiles));
     }
 
@@ -200,6 +200,127 @@ public static class DevAppServices
             ImageKey = "abacaxi",
             Focus = "A",
             TargetSequence = ["A"],
+        },
+        ExerciseType.PhonemeBlend => new Exercise
+        {
+            Type = ExerciseType.PhonemeBlend,
+            Skill = new SkillId("PA.SONS"),
+            Difficulty = difficulty,
+            Instruction = "Junte os sons da fábrica e descubra a palavra:",
+            PromptText = "MACACO",
+            PromptSyllables = ["MA", "CA", "CO"],
+            PromptSpeech = "ma... ca... co... macaco",
+            TargetSequence = ["MA", "CA", "CO"],
+            ShowSyllableColors = true,
+            Focus = "MACACO",
+            Options =
+            [
+                new("o1", "MACACO", true, "macaco", "macaco"),
+                new("o2", "TUCANO", false, "tucano", "tucano"),
+                new("o3", "BANANA", false, "banana", "banana"),
+            ],
+        },
+        ExerciseType.SyllableCloze => new Exercise
+        {
+            Type = ExerciseType.SyllableCloze,
+            Skill = new SkillId("S.B"),
+            Difficulty = difficulty,
+            Instruction = "Qual sílaba completa a ponte da palavra?",
+            PromptText = "BA - ___ - NA",
+            PromptSyllables = ["BA", "NA", "NA"],
+            PromptSpeech = "banana",
+            ImageKey = "banana",
+            TargetSequence = ["NA", "1"],
+            ShowSyllableColors = true,
+            Focus = "BANANA",
+            Options =
+            [
+                new("o1", "NA", true, "na"),
+                new("o2", "MA", false, "ma"),
+                new("o3", "LA", false, "la"),
+                new("o4", "PA", false, "pa"),
+            ],
+        },
+        ExerciseType.MemoryMatch => new Exercise
+        {
+            Type = ExerciseType.MemoryMatch,
+            Skill = new SkillId("W.CVCV"),
+            Difficulty = difficulty,
+            Instruction = "Encontre os pares: junte cada palavra com sua figura!",
+            PromptText = "GATO",
+            PromptSyllables = ["GA", "TO"],
+            PromptSpeech = "Vire duas cartas para encontrar cada palavra e sua figura!",
+            TargetSequence = ["GATO", "BOLA", "SAPO"],
+            ShowSyllableColors = true,
+            Focus = "GATO",
+            Options =
+            [
+                new("o1", "GATO", true, "gato", null),
+                new("o2", "BOLA", true, "bola", "bola"),
+                new("o3", "SAPO", true, "sapo", null),
+                new("o4", "GATO", true, "gato", "gato"),
+                new("o5", "BOLA", true, "bola", null),
+                new("o6", "SAPO", true, "sapo", "sapo"),
+            ],
+        },
+        ExerciseType.RiddleRead => new Exercise
+        {
+            Type = ExerciseType.RiddleRead,
+            Skill = new SkillId("F.COMPREENSAO"),
+            Difficulty = difficulty,
+            Instruction = "Leia a adivinha do Saci e descubra a resposta:",
+            PromptText = "Tem coroa de folhas verdes e é docinho por dentro.\nNasce no Brasil e dá um suco bem fresquinho!",
+            Question = "O QUE É, O QUE É?",
+            PromptSpeech = "Tem coroa de folhas verdes e é docinho por dentro. Nasce no Brasil e dá um suco bem fresquinho! O que é, o que é?",
+            ShowSyllableColors = true,
+            Focus = "ABACAXI",
+            Options =
+            [
+                new("o1", "ABACAXI", true, "abacaxi", "abacaxi"),
+                new("o2", "BANANA", false, "banana", "banana"),
+                new("o3", "CAJU", false, "caju", "caju"),
+            ],
+        },
+        ExerciseType.SentenceBuild => new Exercise
+        {
+            Type = ExerciseType.SentenceBuild,
+            Skill = new SkillId("F.FRASES"),
+            Difficulty = difficulty,
+            Instruction = "Coloque as palavras em ordem para formar a frase:",
+            PromptText = "O GATO BEBE LEITE.",
+            PromptSpeech = "o gato bebe leite",
+            ImageKey = "leite",
+            TargetSequence = ["O", "GATO", "BEBE", "LEITE."],
+            Focus = "LEITE",
+            Options =
+            [
+                new("o1", "BEBE", true, "bebe"),
+                new("o2", "O", true, "o"),
+                new("o3", "LEITE.", true, "leite"),
+                new("o4", "GATO", true, "gato"),
+            ],
+        },
+        ExerciseType.WordLadder => new Exercise
+        {
+            Type = ExerciseType.WordLadder,
+            Skill = new SkillId("D.SURDAS_SONORAS"),
+            Difficulty = difficulty,
+            Instruction = "Troque uma letra de PATO para formar GATO:",
+            PromptText = "PATO",
+            Question = "GATO",
+            PromptSyllables = ["GA", "TO"],
+            PromptSpeech = "Troque uma letra de pato para formar gato",
+            ImageKey = "gato",
+            TargetSequence = ["PATO", "GATO", "0", "G"],
+            ShowSyllableColors = true,
+            Focus = "GATO",
+            Options =
+            [
+                new("o1", "G", true, "gê"),
+                new("o2", "B", false, "bê"),
+                new("o3", "C", false, "cê"),
+                new("o4", "R", false, "érre"),
+            ],
         },
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
@@ -383,20 +504,44 @@ public static class DevAppServices
         }
     }
 
-    private sealed class DevReportService : IEducatorReportService
+    private sealed class DevReportService(IGenerativePedagogyService? generativeAi) : IEducatorReportService
     {
-        public EducatorReport Build(ChildProfile profile) => new(
-            profile.Name,
-            DateTimeOffset.Now,
-            profile.Level,
-            profile.PlacementLevel,
-            profile.SessionsCompleted,
-            0.78,
-            TimeSpan.FromMinutes(Math.Max(1, profile.SessionsCompleted * 8)),
-            [new("L.A", "Vogal A", 1, 0.96, true, 5, 1.0), new("S.B", "Família BA-BE-BI-BO-BU", 2, 0.62, false, 6, 0.67)],
-            [],
-            ["Continuar praticando sessões curtas de 10 minutos na Floresta Amazônica."],
-            profile.History);
+        public EducatorReport Build(ChildProfile profile)
+        {
+            var arc = PedagogicalHtnPlanner.BuildArc(profile, 2, profile.LastCognitiveState);
+            var thetaBand = EloIrtCalibrator.FormatThetaBand(profile.ChildTheta);
+            var cogLabel = new CognitiveClassification(profile.LastCognitiveState, 100, 0, 0, 0, 0, 0, 0).DisplayNamePtBr;
+            var narrative = generativeAi is not null
+                ? generativeAi.BuildEducatorNarrative(new EducatorNarrativeRequest(
+                    profile.Name, profile.Level, profile.ChildTheta, 0.78, profile.LastCognitiveState,
+                    null, arc.ExplanationPtBr, profile.SessionsCompleted)).Text
+                : $"{profile.Name} está na etapa {profile.Level.DisplayName()} ({thetaBand}), com 78% de acerto recente e perfil {cogLabel}.";
+            var aiSummary = generativeAi?.GetStatus().EngineSummary
+                ?? "Offline • Camada 1 Determinística ativa (INT8 + IAUS + HTN)";
+
+            return new EducatorReport(
+                profile.Name,
+                DateTimeOffset.Now,
+                profile.Level,
+                profile.PlacementLevel,
+                profile.SessionsCompleted,
+                0.78,
+                TimeSpan.FromMinutes(Math.Max(1, profile.SessionsCompleted * 8)),
+                [new("L.A", "Vogal A", 1, 0.96, true, 5, 1.0), new("S.B", "Família BA-BE-BI-BO-BU", 2, 0.62, false, 6, 0.67)],
+                [],
+                [
+                    "Continuar praticando sessões curtas de 8 a 12 minutos na Floresta Amazônica.",
+                    $"Micro-arco HTN ativo: {arc.ExplanationPtBr}",
+                ],
+                profile.History,
+                ChildTheta: profile.ChildTheta,
+                ThetaBandLabel: thetaBand,
+                CognitiveState: profile.LastCognitiveState,
+                CognitiveStateLabel: cogLabel,
+                ActiveHtnArcSummary: arc.ExplanationPtBr,
+                GenerativeNarrative: narrative,
+                AiEngineSummary: aiSummary);
+        }
 
         public string Export(ChildProfile profile) => Path.Combine(Path.GetTempPath(), $"relatorio_{profile.Name}.html");
     }

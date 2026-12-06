@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using AlphaKids.AI;
 using AlphaKids.Application;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
@@ -84,6 +85,7 @@ public sealed class GameApp(LaunchOptions options)
             var screenshotIndex = 0;
             var prevTimestamp = Stopwatch.GetTimestamp();
             var tickToMs = 1000.0 / Stopwatch.Frequency;
+            var idleCheckAccum = 0f;
 
             while (!Raylib.WindowShouldClose() && !services.ShouldExit)
             {
@@ -107,6 +109,12 @@ public sealed class GameApp(LaunchOptions options)
                 var alpha = options.IsScreenshotMode ? 1f : services.FixedClock.Alpha;
 
                 services.RefreshDynamicFeatures();
+                idleCheckAccum += rawDt;
+                if (idleCheckAccum >= 5f)
+                {
+                    idleCheckAccum = 0f;
+                    services.GenerativeAi.UnloadIfIdle(DateTimeOffset.Now);
+                }
                 services.FixedStepsThisFrame = Math.Max(1, fixedSteps);
                 services.InterpolationAlpha = alpha;
                 ParticleSystem.GlobalInterpolationAlpha = alpha;
@@ -160,6 +168,7 @@ public sealed class GameApp(LaunchOptions options)
             services.Scenes.Shutdown();
             services.Sfx.Dispose();
             services.Speech.Dispose();
+            services.GenerativeAi.Dispose();
             services.Taa3D.Dispose();
             services.Shaders3D.Dispose();
             services.Radiance2D.Dispose();
@@ -191,6 +200,9 @@ public sealed class GameApp(LaunchOptions options)
             ? new SilentSpeechService()
             : new WindowsSpeechService();
 
+        var initialProfile = HardwareTierAdvisor.Resolve(hardwareCaps, options.QualityOverride ?? GraphicsQualityTier.Auto);
+        var generativeAi = new GemmaLocalPedagogyService(initialProfile);
+
         AppServices? app = null;
         var usingDev = options.DevServices;
         if (!usingDev)
@@ -202,7 +214,8 @@ public sealed class GameApp(LaunchOptions options)
                     new HtmlReportExporter(),
                     new SystemClock(),
                     new SystemRandomSource(options.Seed),
-                    new JsonLegalConsentRepository());
+                    new JsonLegalConsentRepository(),
+                    generativeAi);
                 app.Profiles.ListProfiles(); // smoke check of persistence
             }
             catch (NotImplementedException)
@@ -213,7 +226,7 @@ public sealed class GameApp(LaunchOptions options)
 
         if (usingDev || app is null)
         {
-            app = DevAppServices.Create(random);
+            app = DevAppServices.Create(random, generativeAi);
             usingDev = true;
         }
 
@@ -226,6 +239,7 @@ public sealed class GameApp(LaunchOptions options)
             Options = options,
             Random = random,
             Hardware = hardwareCaps,
+            GenerativeAi = generativeAi,
             UsingDevServices = usingDev,
         };
     }

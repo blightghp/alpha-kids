@@ -13,7 +13,8 @@ public static class ApplicationFactory
         IReportExporter exporter,
         IClock clock,
         IRandomSource random,
-        ILegalConsentRepository? legalConsentRepository = null)
+        ILegalConsentRepository? legalConsentRepository = null,
+        IGenerativePedagogyService? generativeAi = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(exporter);
@@ -24,7 +25,7 @@ public static class ApplicationFactory
         var profiles = new ProfileService(repository, clock);
         var placement = new PlacementService(repository, clock, random);
         var learning = new LearningSessionService(repository, clock, random);
-        var reports = new EducatorReportService(exporter, clock);
+        var reports = new EducatorReportService(exporter, clock, generativeAi);
         var onboarding = new OnboardingService(consentRepo, repository, clock);
 
         return new AppServices(profiles, placement, learning, reports, onboarding);

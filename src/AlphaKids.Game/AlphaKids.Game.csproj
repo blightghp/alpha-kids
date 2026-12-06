@@ -7,13 +7,14 @@
     <AssemblyName>AlphaKids</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AlphaKids.ico</ApplicationIcon>
-    <Version>1.6.0</Version>
+    <Version>1.8.0</Version>
     <Company>Lexikognos Apoio A Educacao LTDA</Company>
     <Copyright>Copyright (c) 2026 Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AlphaKids.Application\AlphaKids.Application.csproj" />
+    <ProjectReference Include="..\AlphaKids.AI\AlphaKids.AI.csproj" />
     <ProjectReference Include="..\AlphaKids.Infrastructure\AlphaKids.Infrastructure.csproj" />
     <ProjectReference Include="..\AlphaKids.Domain\AlphaKids.Domain.csproj" />
   </ItemGroup>

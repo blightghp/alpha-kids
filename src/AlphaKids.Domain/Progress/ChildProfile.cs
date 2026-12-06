@@ -12,7 +12,7 @@ namespace AlphaKids.Domain.Progress;
 /// </summary>
 public sealed class ChildProfile
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -53,6 +53,12 @@ public sealed class ChildProfile
     /// <summary>Last visited stage ID per island ID so the avatar resumes right where the child left off.</summary>
     public Dictionary<int, string> LastStageByWorld { get; set; } = [];
 
+    /// <summary>Continuous Elo/IRT child skill ability index θ ∈ [-3, +3] (Schema v5, Pelánek 2016).</summary>
+    public double ChildTheta { get; set; }
+
+    /// <summary>Latest cognitive reading state classified by <see cref="CognitiveMicroNetInt8"/> (Schema v5).</summary>
+    public CognitiveState LastCognitiveState { get; set; } = CognitiveState.IdealFlow;
+
     public ProfileSettings Settings { get; set; } = new();
 }
 
@@ -78,6 +84,8 @@ public sealed class SkillState
     public int FirstTryCorrect { get; set; }
     /// <summary>Current difficulty 1..5 chosen by the difficulty controller.</summary>
     public int Difficulty { get; set; } = 1;
+    /// <summary>Empirical Elo/IRT item difficulty parameter b ∈ [-3, +3] (Schema v5).</summary>
+    public double EloDifficulty { get; set; }
     public bool Mastered { get; set; }
     public DateTimeOffset? MasteredAt { get; set; }
     /// <summary>Last answers (true = first-try correct), newest last, max 10.</summary>
@@ -228,4 +236,6 @@ public sealed class ProfileSettings
     public GraphicsFeatureOverrides GraphicsOverrides { get; set; } = new();
     /// <summary>User's preferred scenic Brazilian biome (synced from triage or switched in menu/settings).</summary>
     public WorldTheme? PreferredTheme { get; set; }
+    /// <summary>Enables optional local offline Google Gemma 3 270M narrative synthesis when a verified GGUF pack is installed (Schema v5, ADR-0008).</summary>
+    public bool LocalGenerativeAiEnabled { get; set; } = true;
 }

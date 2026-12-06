@@ -152,6 +152,36 @@ public sealed class HtmlReportExporter(string? outputDirectory = null) : IReport
         AppendKpiCard(sb, "Tempo total de prática", E(playTimeText), "Tempo acumulado");
         sb.AppendLine("    </section>");
 
+        // Stage 5 Intelligent Pedagogical Synthesis Section (100% Offline, HTML-Encoded)
+        if (!string.IsNullOrWhiteSpace(report.GenerativeNarrative) || !string.IsNullOrWhiteSpace(report.ActiveHtnArcSummary))
+        {
+            sb.AppendLine("    <section class=\"section\">");
+            sb.AppendLine("      <h2>Síntese Pedagógica Inteligente (Offline)</h2>");
+            if (!string.IsNullOrWhiteSpace(report.GenerativeNarrative))
+            {
+                sb.Append("      <p>").Append(E(report.GenerativeNarrative)).AppendLine("</p>");
+            }
+
+            sb.AppendLine("      <div class=\"examples-row\">");
+            if (!string.IsNullOrWhiteSpace(report.CognitiveStateLabel))
+                sb.Append("        <span class=\"pill pill-progress\">Perfil Cognitivo: ").Append(E(report.CognitiveStateLabel)).AppendLine("</span>");
+            if (!string.IsNullOrWhiteSpace(report.ThetaBandLabel))
+                sb.Append("        <span class=\"pill pill-mastered\">Calibração Elo/IRT: ").Append(E(report.ThetaBandLabel)).Append(" (&theta;=").Append(report.ChildTheta.ToString("0.00", Invariant)).AppendLine(")</span>");
+            sb.AppendLine("      </div>");
+
+            if (!string.IsNullOrWhiteSpace(report.ActiveHtnArcSummary))
+            {
+                sb.Append("      <p class=\"pattern-rec\"><strong>Micro-arco HTN sugerido:</strong> ").Append(E(report.ActiveHtnArcSummary)).AppendLine("</p>");
+            }
+
+            if (!string.IsNullOrWhiteSpace(report.AiEngineSummary))
+            {
+                sb.Append("      <p class=\"empty-state\">Motor pedagógico: ").Append(E(report.AiEngineSummary)).AppendLine("</p>");
+            }
+
+            sb.AppendLine("    </section>");
+        }
+
         // Error Patterns Section
         AppendErrorPatternsSection(sb, report.ErrorPatterns);
 

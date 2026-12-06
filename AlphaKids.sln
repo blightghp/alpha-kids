@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlphaKids.Domain.Tests", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlphaKids.Infrastructure.Tests", "tests\AlphaKids.Infrastructure.Tests\AlphaKids.Infrastructure.Tests.csproj", "{10C2B7EC-8635-4AF3-8D31-22B4C3E96B05}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlphaKids.AI", "src\AlphaKids.AI\AlphaKids.AI.csproj", "{9989B07D-9314-4099-99FB-4696604E253E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -113,6 +115,18 @@ Global
 		{10C2B7EC-8635-4AF3-8D31-22B4C3E96B05}.Release|x64.Build.0 = Release|Any CPU
 		{10C2B7EC-8635-4AF3-8D31-22B4C3E96B05}.Release|x86.ActiveCfg = Release|Any CPU
 		{10C2B7EC-8635-4AF3-8D31-22B4C3E96B05}.Release|x86.Build.0 = Release|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Debug|x64.Build.0 = Debug|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Debug|x86.Build.0 = Debug|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Release|x64.ActiveCfg = Release|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Release|x64.Build.0 = Release|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Release|x86.ActiveCfg = Release|Any CPU
+		{9989B07D-9314-4099-99FB-4696604E253E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -125,5 +139,6 @@ Global
 		{43E97F7A-5C44-42AA-AC55-9901F1291A79} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{501BB248-8511-4FFC-9E44-47CC21357B1D} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{10C2B7EC-8635-4AF3-8D31-22B4C3E96B05} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9989B07D-9314-4099-99FB-4696604E253E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

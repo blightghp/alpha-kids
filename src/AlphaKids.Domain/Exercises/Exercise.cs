@@ -37,6 +37,12 @@ public sealed record ExerciseOption(
 /// <item><term>SentenceRead</term><description>PromptText = sentence (e.g. "O GATO BEBE LEITE."), Question = comprehension question (spoken and shown),
 /// PromptSpeech = sentence (hint only). Options = 2–4 words (ImageKey when available), exactly 1 correct.</description></item>
 /// <item><term>LetterTrace</term><description>PromptText = letter to trace (A–Z), PromptSpeech = "a de abacaxi". TargetSequence = [letter]. Options empty.</description></item>
+/// <item><term>PhonemeBlend</term><description>TargetSequence = phoneme/onset-rime chunks (e.g. ["B","O","LA"]). PromptSpeech = word. Options = 3–4 pictured words (ImageKey always set), 1 correct.</description></item>
+/// <item><term>SyllableCloze</term><description>PromptText = masked word ("BA - ___ - NA"), PromptSyllables = syllables, TargetSequence = [missingSyllable, missingIndex]. Options = 3–4 syllables, 1 correct.</description></item>
+/// <item><term>MemoryMatch</term><description>TargetSequence = 3–4 target words. Options = 6–8 cards (for each word: 1 text-only card + 1 pictured card, IsCorrect = true).</description></item>
+/// <item><term>RiddleRead</term><description>PromptText = rhyming pt-BR riddle, Question = "QUEM SOU EU?" / "O QUE SOU EU?". Options = 3–4 pictured words, 1 correct.</description></item>
+/// <item><term>SentenceBuild</term><description>PromptText = full sentence, TargetSequence = ordered word tokens. Options = shuffled word tiles (IsCorrect = true for sentence words + 0–1 distractor).</description></item>
+/// <item><term>WordLadder</term><description>PromptText = start word ("PATO"), Question = target word ("GATO"), TargetSequence = [start, target, diffIndex, targetChar]. Options = 3–5 letters, 1 correct.</description></item>
 /// </list>
 /// </summary>
 public sealed record Exercise

@@ -339,18 +339,37 @@ public sealed class EducatorPanelScene(
         Shapes.DrawCard(box, Theme.Panel, Theme.Primary.WithAlpha(0.42f), 0.08f, 2.5f, shadow: true);
         Text.Draw("Recomendações Pedagógicas", box.X + 20f, box.Y + 16f, 20f, Theme.PrimaryDark, bold: true);
 
-        var y = box.Y + 54f;
+        // Stage 5: Intelligent Offline Synthesis Banner at top of Recommendations column
+        var y = box.Y + 52f;
+        if (!string.IsNullOrWhiteSpace(report.GenerativeNarrative))
+        {
+            var aiCard = new Rectangle(box.X + 18f, y, box.Width - 36f, 124f);
+            Shapes.DrawCard(aiCard, Theme.Primary.WithAlpha(0.09f), Theme.Primary.WithAlpha(0.55f), 0.14f, 2f, shadow: false);
+
+            var cogTag = string.IsNullOrWhiteSpace(report.CognitiveStateLabel) ? "Fluxo Ideal" : report.CognitiveStateLabel;
+            var thetaTag = $"Elo/IRT {report.ChildTheta:+0.00;-0.00;0.00}";
+            Text.Draw($"Síntese Inteligente (Offline)  •  {cogTag}  •  {thetaTag}", aiCard.X + 14f, aiCard.Y + 10f, 14.5f, Theme.PrimaryDark, bold: true);
+            Text.DrawWrapped(report.GenerativeNarrative, new Vector2(aiCard.X + 14f, aiCard.Y + 34f), aiCard.Width - 28f, 14.5f, Theme.Text, lineSpacing: 1.22f);
+
+            var engineLine = !string.IsNullOrWhiteSpace(report.AiEngineSummary)
+                ? report.AiEngineSummary
+                : "Offline • Camada 1 Determinística ativa (INT8 + IAUS + HTN)";
+            Text.Draw(engineLine, aiCard.X + 14f, aiCard.Y + aiCard.Height - 22f, 12.5f, Theme.TextSoft);
+            y += 134f;
+        }
+
         var recs = report.Recommendations.Count > 0
             ? report.Recommendations
             : ["Manter sessões curtas (8–12 minutos) com reforço positivo."];
 
-        foreach (var rec in recs.Take(4))
+        var maxRecs = !string.IsNullOrWhiteSpace(report.GenerativeNarrative) ? 2 : 4;
+        foreach (var rec in recs.Take(maxRecs))
         {
-            var row = new Rectangle(box.X + 18f, y, box.Width - 36f, 64f);
+            var row = new Rectangle(box.X + 18f, y, box.Width - 36f, 58f);
             Shapes.DrawCard(row, Theme.Background, Theme.Primary.WithAlpha(0.3f), 0.18f, 1.5f, shadow: false);
-            Raylib.DrawCircleV(new Vector2(row.X + 18f, row.Y + 32f), 6f, Theme.Primary);
-            Text.DrawWrapped(rec, new Vector2(row.X + 34f, row.Y + 12f), row.Width - 46f, 16f, Theme.Text, lineSpacing: 1.24f);
-            y += 72f;
+            Raylib.DrawCircleV(new Vector2(row.X + 18f, row.Y + 29f), 6f, Theme.Primary);
+            Text.DrawWrapped(rec, new Vector2(row.X + 34f, row.Y + 10f), row.Width - 46f, 15f, Theme.Text, lineSpacing: 1.20f);
+            y += 66f;
         }
 
         // Compact Recent Sessions footer section if space remains

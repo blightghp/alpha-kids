@@ -1,5 +1,7 @@
 using System.Numerics;
 using System.Reflection;
+using AlphaKids.Application.Abstractions;
+using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Exercises;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Animation;
@@ -81,16 +83,19 @@ public abstract class MiniGameBase : IMiniGame
     protected Color FeedbackColor { get; set; } = Theme.Primary;
 
     private float _elapsedPlaySeconds;
+    private float _nextTutorEvalSeconds = 7.5f;
+    private bool _aiForcedSyllableColors;
 
     public bool IsFinished { get; private set; }
     public ExerciseResult? Result { get; private set; }
 
-    /// <summary>True when syllables should be colour-coded (exercise setting, hint active, or educator setting).</summary>
+    /// <summary>True when syllables should be colour-coded (exercise setting, hint active, Utility AI intervention, or educator setting).</summary>
     protected bool ShowSyllableColors =>
-        Exercise.ShowSyllableColors || HintActive || Text.AlwaysColorSyllables;
+        Exercise.ShowSyllableColors || HintActive || _aiForcedSyllableColors || Text.AlwaysColorSyllables;
 
     /// <summary>When true, the speaker button speaks Instruction + PromptSpeech. Set false for reading-only exercises until hint.</summary>
-    protected virtual bool AutoSpeakPrompt => Exercise.Type is not (ExerciseType.WordRead or ExerciseType.SentenceRead);
+    protected virtual bool AutoSpeakPrompt =>
+        Exercise.Type is not (ExerciseType.WordRead or ExerciseType.SentenceRead or ExerciseType.RiddleRead or ExerciseType.MemoryMatch);
 
     public void Start(Exercise exercise, MiniGameContext context)
     {
@@ -98,6 +103,8 @@ public abstract class MiniGameBase : IMiniGame
         Context = context;
         Time = 0f;
         _elapsedPlaySeconds = 0f;
+        _nextTutorEvalSeconds = 7.5f;
+        _aiForcedSyllableColors = false;
         Errors = 0;
         HintActive = false;
         HintUsed = false;
@@ -128,7 +135,15 @@ public abstract class MiniGameBase : IMiniGame
     public void Update(float dt)
     {
         Time += dt;
-        if (!IsCompleting) _elapsedPlaySeconds += dt;
+        if (!IsCompleting)
+        {
+            _elapsedPlaySeconds += dt;
+            if (_elapsedPlaySeconds >= _nextTutorEvalSeconds)
+            {
+                _nextTutorEvalSeconds += 6.5f;
+                EvaluateAutonomousTutor(wrongText: null, isStallCheck: true);
+            }
+        }
         Timeline.Update(dt);
         Particles.Update(dt);
         AmbientFauna.Update(dt, Time);
@@ -258,7 +273,8 @@ public abstract class MiniGameBase : IMiniGame
 
         if (Errors == 1)
         {
-            var msg = TryAgainLines[Services.Random.Next(TryAgainLines.Length)];
+            var decision = EvaluateAutonomousTutor(responseText, isStallCheck: false);
+            var msg = BuildTutorSpeech(responseText, decision) ?? TryAgainLines[Services.Random.Next(TryAgainLines.Length)];
             FeedbackBanner = msg;
             FeedbackColor = Theme.Orange;
             if (AutoSpeakPrompt && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
@@ -272,13 +288,15 @@ public abstract class MiniGameBase : IMiniGame
         {
             HintActive = true;
             HintUsed = true;
-            FeedbackBanner = "Olha a dica! Vamos tentar juntos!";
+            var decision = EvaluateAutonomousTutor(responseText, isStallCheck: false);
+            var msg = BuildTutorSpeech(responseText, decision) ?? "Olha a dica! Vamos tentar juntos!";
+            FeedbackBanner = msg;
             FeedbackColor = Theme.Orange;
             Services.Sfx.Play(SfxId.Sparkle);
             if (!string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
-                Services.Speech.Speak($"Olha a dica! {Exercise.PromptSpeech}", interrupt: true);
+                Services.Speech.Speak($"{msg} {Exercise.PromptSpeech}", interrupt: true);
             else
-                Services.Speech.Speak("Olha a dica! Você consegue!", interrupt: true);
+                Services.Speech.Speak(msg, interrupt: true);
             return false;
         }
 
@@ -315,6 +333,82 @@ public abstract class MiniGameBase : IMiniGame
         Services.Speech.Speak(praise, interrupt: true);
 
         Timeline.After(1.35f, FinishNow);
+    }
+
+    private TutorDecision EvaluateAutonomousTutor(string? wrongText, bool isStallCheck)
+    {
+        var cogState = Services.CurrentProfile?.LastCognitiveState ?? CognitiveState.IdealFlow;
+        if (!isStallCheck && _elapsedPlaySeconds < 0.95f && Errors > 0)
+            cogState = CognitiveState.ImpulsiveGuessing;
+        else if (isStallCheck && _elapsedPlaySeconds >= 10f && Errors == 0)
+            cogState = CognitiveState.AuditoryHesitation;
+
+        var ctx = new TutorWorldContext(
+            CognitiveState: cogState,
+            ErrorsOnCurrentItem: Errors,
+            SecondsOnCurrentItem: _elapsedPlaySeconds,
+            HintAlreadyActive: HintActive,
+            SyllableColorsAlreadyOn: ShowSyllableColors,
+            ConsecutiveFirstTryCorrect: 0,
+            SessionMinutes: Math.Clamp(Time / 60f, 0f, 30f),
+            IsReadingExercise: !AutoSpeakPrompt);
+
+        var decision = Services.TutorBrain.Evaluate(in ctx);
+
+        if (decision.ShouldActivateSyllableColors && !ShowSyllableColors)
+        {
+            _aiForcedSyllableColors = true;
+            if (isStallCheck)
+            {
+                FeedbackBanner = decision.GentleBannerPtBr ?? "Ativei as sílabas coloridas pra ajudar!";
+                FeedbackColor = Theme.Primary;
+            }
+        }
+
+        if (decision.ShouldTriggerIkHint && !HintActive && (Errors >= 2 || (isStallCheck && _elapsedPlaySeconds >= 13f)))
+        {
+            HintActive = true;
+            HintUsed = true;
+            Services.Sfx.Play(SfxId.Sparkle);
+            FeedbackBanner = decision.GentleBannerPtBr ?? "Olha a dica da minha asinha!";
+            FeedbackColor = Theme.Orange;
+        }
+        else if (isStallCheck && decision.ShouldReplayAudio && !Services.Speech.IsSpeaking && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+        {
+            MascotMood = MascotMood.Talking;
+            FeedbackBanner = decision.GentleBannerPtBr ?? "Vou repetir bem devagarinho!";
+            FeedbackColor = Theme.Primary;
+            Services.Speech.Speak(Exercise.PromptSpeech, interrupt: false);
+        }
+
+        _ = wrongText;
+        return decision;
+    }
+
+    private string? BuildTutorSpeech(string wrongText, TutorDecision decision)
+    {
+        if (decision.Action == TutorAction.QuietFlowSupport && Errors < 2)
+            return null;
+
+        var profile = Services.CurrentProfile;
+        var cogState = profile?.LastCognitiveState ?? CognitiveState.IdealFlow;
+        if (_elapsedPlaySeconds < 0.95f && Errors > 0)
+            cogState = CognitiveState.ImpulsiveGuessing;
+
+        var pattern = profile is not null
+            ? ErrorPatternAnalyzer.Analyze(profile).FirstOrDefault()?.Pattern
+            : null;
+
+        var generated = Services.GenerativeAi.BuildTutorMicroFeedback(new TutorFeedbackRequest(
+            ChildName: profile?.Name ?? "amiguinho",
+            TargetWord: Exercise.Focus,
+            ChosenWrongText: wrongText,
+            ErrorPattern: pattern,
+            CognitiveState: cogState,
+            Action: decision.Action,
+            Difficulty: Exercise.Difficulty));
+
+        return generated.PassedSafetyGate ? generated.Text : decision.GentleBannerPtBr;
     }
 
     private void FinishNow()

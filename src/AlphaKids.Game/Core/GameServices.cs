@@ -1,5 +1,7 @@
+using AlphaKids.AI;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
@@ -89,6 +91,12 @@ public sealed class GameServices
     /// <summary>Stage 4 3D-Only Variance-Clipped TAA + 5-tap CAS pass (High/Ultra only; 0 B VRAM on Low/Medium; 2D text outside TAA).</summary>
     public Taa3DPass Taa3D { get; init; } = new();
 
+    /// <summary>Stage 5 Offline-Only Pedagogical Synthesis Service (Layer 1 deterministic pt-BR + optional SHA-256 verified Gemma 3 270M/1B).</summary>
+    public IGenerativePedagogyService GenerativeAi { get; init; } = new GemmaLocalPedagogyService();
+
+    /// <summary>Stage 5 Zero-Allocation Continuous Utility Tutor Brain (IAUS) driving empathetic Lalá interventions.</summary>
+    public UtilityTutorBrain TutorBrain { get; } = new();
+
     /// <summary>Number of fixed simulation steps executed in the current display frame.</summary>
     public int FixedStepsThisFrame { get; internal set; } = 1;
 
@@ -166,6 +174,7 @@ public sealed class GameServices
 
         var requestedTier = Options.QualityOverride ?? settings.GraphicsQuality;
         ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, requestedTier);
+        GenerativeAi.Configure(ActiveHardwareProfile, settings.LocalGenerativeAiEnabled);
         IllustrationCache.Configure(IsEcoMode && !Options.IsScreenshotMode);
         _lastAppliedPacerLevel = -1; // Force immediate EffectiveFeatures refresh
         RefreshDynamicFeatures();

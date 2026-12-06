@@ -8,10 +8,14 @@ using AlphaKids.Domain.Worlds;
 namespace AlphaKids.Application.Services;
 
 /// <summary>Builds and exports the pedagogical Painel do Educador report in pt-BR.</summary>
-public sealed class EducatorReportService(IReportExporter exporter, IClock clock) : IEducatorReportService
+public sealed class EducatorReportService(
+    IReportExporter exporter,
+    IClock clock,
+    IGenerativePedagogyService? generativeAi = null) : IEducatorReportService
 {
     private readonly IReportExporter _exporter = exporter ?? throw new ArgumentNullException(nameof(exporter));
     private readonly IClock _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly IGenerativePedagogyService? _generativeAi = generativeAi;
 
     public EducatorReport Build(ChildProfile profile)
     {
@@ -52,6 +56,27 @@ public sealed class EducatorReportService(IReportExporter exporter, IClock clock
         var recommendations = BuildRecommendations(profile, skillReports, detectedPatterns);
         var recentSessions = profile.History.TakeLast(10).ToList();
 
+        // Stage 5 Deterministic + Optional Local Generative AI summary
+        var unlocked = ReadingLevelEstimator.ComputeUnlockedWorlds(profile);
+        var focusWorld = unlocked.Count > 0 ? unlocked[^1] : 1;
+        var htnArc = PedagogicalHtnPlanner.BuildArc(profile, focusWorld, profile.LastCognitiveState);
+        var thetaBand = EloIrtCalibrator.FormatThetaBand(profile.ChildTheta);
+        var cogLabel = new CognitiveClassification(profile.LastCognitiveState, 100, 0, 0, 0, 0, 0, 0).DisplayNamePtBr;
+        var dominantPattern = detectedPatterns.Count > 0 ? detectedPatterns[0].Description : null;
+        var narrative = _generativeAi is not null
+            ? _generativeAi.BuildEducatorNarrative(new EducatorNarrativeRequest(
+                profile.Name,
+                profile.Level,
+                profile.ChildTheta,
+                recentAccuracy,
+                profile.LastCognitiveState,
+                dominantPattern,
+                htnArc.ExplanationPtBr,
+                profile.SessionsCompleted)).Text
+            : $"{profile.Name} está na etapa {profile.Level.DisplayName()} ({thetaBand}), com {(int)Math.Round(recentAccuracy * 100.0)}% de acerto recente e perfil cognitivo: {cogLabel}.";
+        var aiEngine = _generativeAi?.GetStatus().EngineSummary
+            ?? "Offline • Camada 1 Determinística ativa (INT8 + IAUS + HTN + Elo/IRT)";
+
         return new EducatorReport(
             profile.Name,
             _clock.Now,
@@ -63,7 +88,14 @@ public sealed class EducatorReportService(IReportExporter exporter, IClock clock
             skillReports,
             errorReports,
             recommendations,
-            recentSessions);
+            recentSessions,
+            ChildTheta: profile.ChildTheta,
+            ThetaBandLabel: thetaBand,
+            CognitiveState: profile.LastCognitiveState,
+            CognitiveStateLabel: cogLabel,
+            ActiveHtnArcSummary: htnArc.ExplanationPtBr,
+            GenerativeNarrative: narrative,
+            AiEngineSummary: aiEngine);
     }
 
     public string Export(ChildProfile profile)

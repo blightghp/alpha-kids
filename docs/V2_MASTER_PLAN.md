@@ -179,22 +179,29 @@ flowchart TB
 
 ---
 
-### ETAPA 5 — Onda 4 (Parte A): Expansão de Exercícios (10 → 16), IA Interna Determinística (Utility/HTN/INT8) & Google Gemma 3 Local *(v1.8.0 — Planejada)*
-**Cascata sobre Etapas 1, 2 e 3:** Consome Cartas 3D SDF, Mapa Espacial de Fases em Grafo, 2-Bone IK da Lalá e Motor de Voz 3-Perfis. Baseada na **Onda 4** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0008](adr/0008-local-open-weights-gemma-ai-pedagogy-and-guardrails.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
-- **6 Novos Modelos de Exercícios Variados (`AlphaKids.Domain` + `AlphaKids.Game/MiniGames`):**
-  1. `PhonemeBlend` (*Fábrica de Sons da Capivara*): síntese fonêmica / junção onset-rima.
-  2. `SyllableCloze` (*Ponte das Sílabas*): completar a sílaba faltante da palavra ilustrada.
-  3. `MemoryMatch` (*Memória da Floresta*): pares visuais-fonológicos usando o deck de cartas 3D SDF.
-  4. `RiddleRead` (*Adivinha do Saci*): charadas rimadas em pt-BR com leitura e inferência semântica.
-  5. `SentenceBuild` (*Trem das Frases*): ordenação sintática de palavras em frases culturais brasileiras.
-  6. `WordLadder` (*Escada Mágica*): transformação de pares mínimos letra a letra (`PATO → GATO → MATO`), altamente eficaz na dislexia ortográfica.
-- **Camada 1 de IA — Inteligência Interna Determinística em Microssegundos (< 12 KB RAM, < 0,04 ms CPU, 100% sempre ativa sem LLM!):**
-  - **`UtilityTutorBrain` (Utility AI — IAUS):** avalia curvas contínuas normalizadas com compensação multiplicativa e histerese anti-oscilação para guiar autonomamente a empatia da Lalá (encorajar em silêncio, apontar via 2-Bone IK, ativar sílabas coloridas, reduzir distratores, sugerir pausa ou desbloquear fase bônus).
-  - **`PedagogicalHtnPlanner` (HTN Determinístico):** decompõe objetivos pedagógicos em micro-arcos coerentes por fase da ilha (ex.: *Vencer B/D* → Traçado → Caça Visual → Par Mínimo → Leitura Contextual).
-  - **Motor Cognitivo Híbrido: Micro-Rede Neural INT8 Pura (`16→24→6`, ~550 bytes `sbyte[]`, aritmética inteira pura sem ponto flutuante, < 0,005 ms) + BKT + Elo/IRT Educacional (Pelánek 2016):** detecta precocemente 6 estados cognitivos (*Fluxo Ideal*, *Fadiga Visual*, *Hesitação Auditiva*, *Chute Impulsivo*, *Pronto para Avançar*, *Precisa de Pausa*) a cada clique com **0,0005 MB de RAM**!
-- **Camada 2 de IA — IA Generativa Leve Open-Source Sob Demanda (`AlphaKids.AI` — Google Gemma 3 270M Local):**
-  - Reservada **exclusivamente para síntese assíncrona de texto criativo inédito em pt-BR** (charadas, micro-histórias, micro-feedback afetivo, narrativa do relatório do educador): **Google Gemma 3 270M-it (Q4_K_M, ~175 MB em disco, ~260 MB RAM total com `ContextSize = 512`)** rodando em CPU (`GpuLayerCount = 0` em iGPU, `≤ 2 threads` em `BelowNormal`, **auto-descarga da RAM após 90 s ocioso**!). *(Gemma 3 1B só é liberado automaticamente em ≥ 12 GB RAM via `HardwareTierAdvisor`; sem o pacote GGUF, toda a Camada 1 determinística já entrega adaptação completa em ≤ 170 MB RAM!)*
-  - **Controles AppSec obrigatórios (OWASP LLM + LGPD):** verificação **SHA-256** antes de carregar `.gguf`, defesa contra *prompt injection* e **Validador Fonológico, Silábico e de Segurança Infantil em C# puro** com fallback determinístico instantâneo.
+### ETAPA 5 — Onda 4 (Parte A): Expansão de Exercícios (10 → 16), IA Interna Determinística (Utility/HTN/INT8) & Google Gemma 3 Local *(v1.8.0 — CONCLUÍDA E AUDITADA)*
+**Cascata sobre Etapas 1, 2, 3, 3.5 e 4:** Consome Cartas 3D SDF, Mapa Espacial de Fases em Grafo, 2-Bone IK da Lalá, Radiance Cascades 2D, Motor de Voz 3-Perfis e `HardwareTierAdvisor`. Baseada na **Onda 4** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0008](adr/0008-local-open-weights-gemma-ai-pedagogy-and-guardrails.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
+- **6 Novos Modelos de Exercícios Variados (`AlphaKids.Domain` + `AlphaKids.Game/MiniGames` — 10 → 16 tipos):**
+  1. `PhonemeBlend` (*Fábrica de Sons da Capivara*): síntese fonêmica / junção onset-rima com capivara engenheira animada, bolhas sonoras clicáveis e cartas ilustrativas 3D SDF.
+  2. `SyllableCloze` (*Ponte das Sílabas*): ponte pênsil sobre riacho com tábua silábica faltante brilhante, sapinho que atravessa ao completar e tábuas táteis 3D SDF.
+  3. `MemoryMatch` (*Memória da Floresta*): pares palavra ↔ figura com sílabas coloridas, vislumbre inicial acolhedor de 1,65 s (anti-sobrecarga de memória de trabalho) e giro 3D suave sem cronômetro punitivo.
+  4. `RiddleRead` (*Adivinha do Saci*): pergaminho folclórico ilustrado com gorro do Saci, 20 charadas rimadas culturais brasileiras (`RiddleAndLadderBank`), vaga-lumes `RC 2D`, botão opcional *Ouvir adivinha* e dicas fonológicas via IA.
+  5. `SentenceBuild` (*Trem das Frases*): locomotiva Maria-Fumaça puxando vagões numerados para ordenação sintática de frases brasileiras (com proteção que nunca apaga palavras corretas futuras).
+  6. `WordLadder` (*Escada Mágica*): 20 pares mínimos ortográficos letra a letra (`PATO → GATO`), iluminando a posição exata da troca e reforçando discriminação visual e surdas/sonoras.
+- **Camada 1 de IA — Inteligência Interna Determinística em Microssegundos (< 12 KB RAM, < 0,04 ms CPU, 0 B/frame GC, 100% sempre ativa sem LLM!):**
+  - **`CognitiveMicroNetInt8` (`16→24→6`, 528 B pesos `sbyte[]` + 120 B vieses = 648 B totais, CVPR 2018):** inferência 100% inteira (0 operações float na passagem, `M0Hidden = 64 / 16384` anti-saturação, **0 B alocados no GC**), classificando 6 estados cognitivos (*Fluxo Ideal*, *Fadiga Visual*, *Hesitação Auditiva*, *Chute Impulsivo*, *Pronto para Avançar*, *Precisa de Pausa*) integrados ao `LearningSessionService`.
+  - **`UtilityTutorBrain` (Utility AI — IAUS):** avalia 7 ações empáticas da Lalá com curvas contínuas, compensação multiplicativa e histerese `0,08` (**0 B/frame no GC**), acionando automaticamente sílabas coloridas, dica 2-Bone IK, repetição de áudio pausado ou calma diante de toques impulsivos diretamente no `MiniGameBase`.
+  - **`PedagogicalHtnPlanner` (HTN Determinístico):** decompõe padrões disléxicos (*Espelhamento*, *Surdas/Sonoras*, *Ordem Silábica*, *Dígrafos*) e metas por bioma em micro-arcos coerentes de 3–4 passos executados nas sessões livres e exibidos no Painel do Educador.
+  - **`EloIrtCalibrator` (BKT + 3PL-Logístico Elo/IRT, Pelánek 2016):** calibração contínua de $\theta$ da criança e dificuldade $b$ da habilidade mirando a Zona de Desenvolvimento Proximal (`P ∈ [0,72; 0,85]`), persistida em **Schema v5 retrocompatível** (`JsonProfileRepository`).
+- **Camada 2 de IA — IA Generativa Leve Open-Source Sob Demanda (`AlphaKids.AI` — Google Gemma 3 270M/1B Local):**
+  - Novo projeto puro C# `src/AlphaKids.AI` (**0 pacotes NuGet externos**, mantendo `AlphaKids.exe` portátil em **`42,96 MB`**!) implementando `IGenerativePedagogyService` (`GemmaLocalPedagogyService`):
+    - **`GemmaModelManifest` (`CWE-59`/`CWE-494`):** verificação obrigatória **SHA-256 em tempo constante**, validação de cabeçalho binário GGUF v2/v3, bloqueio de symlinks/reparse points, limites de tamanho e **portão de 8 GB RAM bloqueando 1B automaticamente** (`AllowLocalLlm1B`).
+    - **`PromptInjectionGuard` (OWASP LLM01):** sanitização estrita de nome da criança (`[A-Za-zÀ-ÿ ]`, máx. 18 chars) e confinamento de todos os campos dinâmicos dentro de tags `<data>...</data>` no formato `<start_of_turn>` do Gemma 3.
+    - **`ChildSafetyOutputValidator` (OWASP LLM05):** portão determinístico C# bloqueando vocabulário punitivo/violento/impróprio, vazamento de prompt, URLs, diagnósticos médicos e repetições degeneradas, com fallback instantâneo para a Camada 1 determinística.
+    - **`LocalLlamaProcessBackend` (`CWE-78`/`CWE-400`):** runner local isolado opcional (`UseShellExecute = false`, `ArgumentList`, `--ctx-size 512`, `-n 96`, `--n-gpu-layers 0`, `BelowNormal`, timeout `2,5 s`, limite stdout `4 KB` e **auto-descarga após 90 s ocioso**).
+  - Síntese Pedagógica Inteligente (Offline) integrada ao **`EducatorPanelScene`**, ao **`HtmlReportExporter`** (100% HTML-encoded sob CSP) e status `AI:INT8` / `AI:Gemma3` no HUD `--perf`.
+- **Validação Empírica & AppSec (`v1.8.0` — Host Real 7,8 GB RAM + Intel UHD):**
+  - **225 / 225 testes automatizados aprovados** (`166 Domain + 15 Application + 44 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet, 0 blocos `unsafe`, 0 chamadas de rede, 0 menções a terceiros), controles **`SEC-28`–`SEC-31`** remediados e verificados, e benchmark empírico em host real 7,8 GB + Intel UHD: `PhonemeBlend Médio` = **`139,1 MB`** RAM média (`141,8 MB` pico) / `5,6%` CPU; `RiddleRead Médio` = **`137,6 MB`** RAM / `4,8%` CPU; `Educator Médio` = **`133,2 MB`** RAM / `3,3%` CPU; `Map3D Médio` = **`139,0 MB`** RAM / `6,4%` CPU; binário único compactado = **`42,96 MB`** (+70 KB sobre `v1.6.0`!).
 
 ---
 

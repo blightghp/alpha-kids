@@ -28,7 +28,7 @@ public sealed class ExerciseGeneratorTests
     }
 
     [Fact]
-    public void Generate_AllTenExerciseTypes_AcrossAllDifficulties_ObeyTypeContracts()
+    public void Generate_AllSixteenExerciseTypes_AcrossAllDifficulties_ObeyTypeContracts()
     {
         var rng = new SeededDomainRandom(777);
         var sampleSkillForType = new Dictionary<ExerciseType, SkillId>
@@ -43,7 +43,15 @@ public sealed class ExerciseGeneratorTests
             [ExerciseType.WordRead] = new("W.CVCVCV"),
             [ExerciseType.SentenceRead] = new("F.COMPREENSAO"),
             [ExerciseType.LetterTrace] = new("L.A"),
+            [ExerciseType.PhonemeBlend] = new("PA.SONS"),
+            [ExerciseType.SyllableCloze] = new("S.B"),
+            [ExerciseType.MemoryMatch] = new("W.CVCV"),
+            [ExerciseType.RiddleRead] = new("F.COMPREENSAO"),
+            [ExerciseType.SentenceBuild] = new("F.FRASES"),
+            [ExerciseType.WordLadder] = new("D.SURDAS_SONORAS"),
         };
+
+        Assert.Equal(Enum.GetValues<ExerciseType>().Length, sampleSkillForType.Count);
 
         foreach (var (type, skill) in sampleSkillForType)
         {
@@ -306,6 +314,59 @@ public sealed class ExerciseGeneratorTests
                 Assert.Empty(ex.Options);
                 Assert.Single(ex.TargetSequence);
                 Assert.False(string.IsNullOrWhiteSpace(ex.PromptText));
+                break;
+
+            case ExerciseType.PhonemeBlend:
+                Assert.InRange(ex.Options.Count, 3, 4);
+                Assert.Single(ex.CorrectOptions);
+                Assert.NotEmpty(ex.TargetSequence);
+                Assert.False(string.IsNullOrWhiteSpace(ex.PromptSpeech));
+                Assert.All(ex.Options, o =>
+                {
+                    Assert.NotNull(o.ImageKey);
+                    Assert.True(ArtKeys.IsWordPicture(o.ImageKey));
+                });
+                break;
+
+            case ExerciseType.SyllableCloze:
+                Assert.InRange(ex.Options.Count, 3, 4);
+                Assert.Single(ex.CorrectOptions);
+                Assert.Equal(2, ex.TargetSequence.Count);
+                Assert.True(ex.PromptSyllables.Count >= 2);
+                Assert.Contains("___", ex.PromptText ?? string.Empty);
+                break;
+
+            case ExerciseType.MemoryMatch:
+                Assert.True(ex.Options.Count is 6 or 8);
+                Assert.Equal(ex.Options.Count / 2, ex.TargetSequence.Count);
+                Assert.Equal(ex.Options.Count / 2, ex.Options.Count(o => o.ImageKey is null));
+                Assert.Equal(ex.Options.Count / 2, ex.Options.Count(o => o.ImageKey is not null));
+                break;
+
+            case ExerciseType.RiddleRead:
+                Assert.InRange(ex.Options.Count, 3, 4);
+                Assert.Single(ex.CorrectOptions);
+                Assert.False(string.IsNullOrWhiteSpace(ex.PromptText));
+                Assert.False(string.IsNullOrWhiteSpace(ex.Question));
+                Assert.All(ex.Options, o =>
+                {
+                    Assert.NotNull(o.ImageKey);
+                    Assert.True(ArtKeys.IsWordPicture(o.ImageKey));
+                });
+                break;
+
+            case ExerciseType.SentenceBuild:
+                Assert.NotEmpty(ex.TargetSequence);
+                Assert.True(ex.Options.Count >= ex.TargetSequence.Count);
+                Assert.Equal(ex.TargetSequence.Count, ex.Options.Count(o => o.IsCorrect));
+                break;
+
+            case ExerciseType.WordLadder:
+                Assert.InRange(ex.Options.Count, 3, 5);
+                Assert.Single(ex.CorrectOptions);
+                Assert.Equal(4, ex.TargetSequence.Count);
+                Assert.False(string.IsNullOrWhiteSpace(ex.PromptText));
+                Assert.False(string.IsNullOrWhiteSpace(ex.Question));
                 break;
         }
     }

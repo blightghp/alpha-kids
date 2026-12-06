@@ -64,11 +64,11 @@ public sealed class MiniGameHarnessScene(GameServices services, ExerciseType ini
         var ex = DevAppServices.SampleExercise(_type, _difficulty);
         var theme = _type switch
         {
-            ExerciseType.LetterSound or ExerciseType.Rhyme or ExerciseType.LetterTrace => WorldTheme.Praia,
-            ExerciseType.SyllableHunt or ExerciseType.SyllableCount => WorldTheme.Floresta,
-            ExerciseType.WordBuild or ExerciseType.WordListen or ExerciseType.MirrorLetters => WorldTheme.Arraial,
+            ExerciseType.LetterSound or ExerciseType.Rhyme or ExerciseType.LetterTrace or ExerciseType.PhonemeBlend => WorldTheme.Praia,
+            ExerciseType.SyllableHunt or ExerciseType.SyllableCount or ExerciseType.SyllableCloze or ExerciseType.MemoryMatch => WorldTheme.Floresta,
+            ExerciseType.WordBuild or ExerciseType.WordListen or ExerciseType.MirrorLetters or ExerciseType.WordLadder => WorldTheme.Arraial,
             ExerciseType.WordRead => WorldTheme.Rio,
-            ExerciseType.SentenceRead => WorldTheme.Folclore,
+            ExerciseType.SentenceRead or ExerciseType.RiddleRead or ExerciseType.SentenceBuild => WorldTheme.Folclore,
             _ => WorldTheme.Praia,
         };
         _current = MiniGameRegistry.Create(_type);

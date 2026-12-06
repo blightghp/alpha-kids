@@ -217,6 +217,20 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         }
 
         profile.LastStageByWorld = sanitizedLast;
+        profile.ChildTheta = double.IsFinite(profile.ChildTheta)
+            ? Math.Clamp(profile.ChildTheta, Domain.Adaptive.EloIrtCalibrator.MinTheta, Domain.Adaptive.EloIrtCalibrator.MaxTheta)
+            : 0.0;
+        if (!Enum.IsDefined(profile.LastCognitiveState))
+            profile.LastCognitiveState = Domain.Adaptive.CognitiveState.IdealFlow;
+
+        foreach (var st in profile.Skills.Values)
+        {
+            if (st is null) continue;
+            st.EloDifficulty = double.IsFinite(st.EloDifficulty)
+                ? Math.Clamp(st.EloDifficulty, Domain.Adaptive.EloIrtCalibrator.MinTheta, Domain.Adaptive.EloIrtCalibrator.MaxTheta)
+                : 0.0;
+        }
+
         profile.Settings ??= new ProfileSettings();
         profile.Settings.GraphicsOverrides ??= new GraphicsFeatureOverrides();
 
