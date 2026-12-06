@@ -90,6 +90,10 @@ Executando o binário single-file publicado (`publish/win-x64/AlphaKids.exe`, ce
 | **Etapa 1 — Modo `Eco` automático** (`RenderScale 1.0×`, sem `MSAA 4×`, fontes 64/80 px) | **`208,2 MB`** *(inclui DLLs Windows/OpenGL)* | **`135,7 MB`** | **−113,8 MB de pico (−35,3%!)** |
 | **Etapa 2 (`v1.4.0`) — Livro Mágico `Eco`** (Shaders GLSL SDF + BCF1 Atlas + Retained Cache + SoA + CardDeckRenderer) | **`190,3 MB`** | **`118,3 MB`** | **Cache VRAM = `0,9 MB` • Heap C# = `6,4 MB` • `GC0 +0` • 98,7% cache hit rate (235 hits / 3 tiles)!** |
 | **Etapa 2 (`v1.4.0`) — Mapa 3D `Eco`** (Pipeline completo v1.4.0 em 720p `1.0×`) | **`201,9 MB`** | **`131,8 MB`** | **Mais leve que a Etapa 1 mesmo com shaders SDF + materiais BCF1 + caches GPU ativos!** |
+| **Etapa 3 (`v1.5.0`) — Mapa Panorâmico Arraial `Eco`** (15s contínuos: XPBD bandeirinhas + RC 2D fogueira `320×180` + Flow Field + IK) | **`217,4 MB`** | **`139,5 MB`** | **Abaixo do orçamento de 148 MB! `SDF:ON RC2D:ON` • `CacheVRAM 0,5 MB` • `Managed 6,6 MB` • `GC0 +0` • `EWMA 8,0 ms` (`125 FPS`)!** |
+| **Etapa 3 (`v1.5.0`) — Mapa Panorâmico Folclore `Eco`** (15s contínuos: RC 2D vaga-lumes + lanternas + Flow Field) | **`217,2 MB`** | **`136,7 MB`** | **Folga > 11 MB abaixo do teto de 148 MB; ~0,23 MB VRAM para lightmap 3-cascatas `320×180`!** |
+| **Etapa 3 (`v1.5.0`) — Mapa Panorâmico Praia `Eco`** (15s contínuos: Ponte Pênsil XPBD + Bézier LUT + Flow Field + IK) | **`218,7 MB`** | **`138,3 MB`** | **Ponte pênsil física 4-substeps + borboletas em Flow Field $O(1)$ sem alocações GC!** |
+| **Etapa 3 (`v1.5.0`) — Balões & Livro Mágico `Eco`** (15s contínuos: Cordas XPBD + RC 2D + 2-Bone IK Lalá + Flow Field) | **`215,8–218,2 MB`** | **`135,3–138,8 MB`** | **Binário single-file comprimido = `42,84 MB` (+30 KB sobre v1.4.0)!** |
 
 ---
 
@@ -101,7 +105,7 @@ Incluindo integralmente todas as técnicas dos 5 pilares de [STATE_OF_THE_ART_LO
 |---|---|---|---|---|---|---|---|
 | **Etapa 1 (v1.3.0 — Medido)** | ~1,8 ms | ~2,4 ms | Baixo | ~14 MB | **`135,7 MB` (medido)** | — | **60 FPS** |
 | **Etapa 2 (v1.4.0 — Medido: SoA + SDF + Atlas + Inercialização + EWMA)** | **~1,1 ms** *(−75%+ via Cache Atlas + SIMD SoA)* | ~3,5 ms *(SDF `fwidth`, 0 MSAA)* | **0 B/frame** *(testado)* | ~15 MB *(CacheVRAM `0,9 MB`)* | **`118,3–131,8 MB` (medido)** | — | **60 FPS** |
-| **Etapa 3 (Onda 2: Mapa de Fases em Grafo + IK/FABRIK + XPBD + Flow Fields + RC 2D)** | ~1,4 ms *(+0,17 ms IK/XPBD +0,02 ms Flow)* | ~4,6 ms *(RC 2D 3-cascatas `320×180` = ~1,1 ms; degradável)* | **0 B/frame** | ~23 MB *(+1,2 MB RC 2D)* | ~148 MB | — | **60 FPS** |
+| **Etapa 3 (v1.5.0 — Medido: Mapa de Fases em Grafo + IK/FABRIK + XPBD + Flow Fields + RC 2D)** | **~1,4 ms** *(+0,17 ms IK/XPBD +0,02 ms Flow)* | **~4,6 ms** *(RC 2D `320×180` ~0,23 MB VRAM; degradável)* | **0 B/frame** *(testado)* | ~16 MB *(CacheVRAM `0,5 MB` + RC2D `0,23 MB`)* | **`135,3–139,5 MB` (medido)** | — | **60 FPS** *(125 FPS no host Intel UHD!)* |
 | **Etapa 4 (Onda 3: 3D Octahedral + SH L2 + Vento GPU + DQS + UMA Ring + TAA 3D)** | ~1,6 ms *(5 draw calls ilha + 0,00 ms vento GPU + Hi-Z)* | **~5,7 ms** *(≤ 10k tris, SH L2 12 FMAs, 2 oitavas, +0,7 ms TAA 3D)* | **0 B/frame** | **~28 MB** *(+3,5 MB TAA 3D + 0,76 MB Ring)* | ~158 MB | — | **60 FPS** |
 | **Etapa 5 (Onda 4A: 16 Jogos + Utility/HTN + INT8 MLP + Gemma 3 270M)** | ~1,9 ms *(Utility+HTN+INT8 = 0,04 ms; Gemma `BelowNormal` ≤2 threads)* | ~5,7 ms | **0 B/frame** | ~28 MB | ~162 MB *(Core cognitivo < 12 KB!)* | **~460 MB** *(auto-unload 90 s)* | **60 FPS** |
 | **Etapa 6 (Onda 4B: `--perf` + Replay Q16.16 + Release v2.0)** | **≤ 2,5 ms** | **≤ 6,0 ms** *(folga > 10 ms p/ 16,67 ms)* | **0 B/frame** | **≤ 30 MB** | **≤ 170 MB** | **≤ 480 MB** | **60 FPS constantes** |

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
@@ -34,6 +35,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
     private readonly List<StrokeData> _strokes = [];
     private readonly List<Vector2> _activePointerTrail = [];
     private readonly List<SandGrain> _sandGrains = [];
+    private readonly SpatialHashGrid2D _checkpointGrid = new(cellSize: 48f, maxItems: 128);
 
     private char _letter = 'A';
     private string _letterDisplay = "A";
@@ -69,6 +71,8 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
             var checkpoints = LetterStrokes.SampleCheckpoints(rawStrokes[i], LetterBounds, stepPx: 40f);
             _strokes.Add(new StrokeData(worldPoly, checkpoints));
         }
+
+        RebuildActiveStrokeSpatialHash();
 
         // Precompute gentle deterministic sand grain dots for tactile Bahia beach feel
         var grainRng = new Random(_letter * 97 + 13);
@@ -133,14 +137,23 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
             if (_isDraggingStroke || (_nextCheckpoint > 0 && isMoving))
             {
-                // Forgiving capture: check next checkpoint, plus allow smooth fast-swipe to next+1
-                var distNext = Vector2.Distance(mouse, checkpoints[_nextCheckpoint]);
-                if (distNext <= activeRadius)
+                // O(1) pointer-free Spatial Hash lookup validating active checkpoint proximity (Pillar 4.2)
+                Span<int> hits = stackalloc int[12];
+                var hitCount = _checkpointGrid.QueryRadius(mouse.X, mouse.Y, activeRadius, hits);
+                var hitNext = false;
+                var hitNextPlusOne = false;
+                for (var h = 0; h < hitCount; h++)
+                {
+                    if (hits[h] == _nextCheckpoint) hitNext = true;
+                    else if (hits[h] == _nextCheckpoint + 1) hitNextPlusOne = true;
+                }
+
+                if (hitNext)
                 {
                     _isDraggingStroke = true;
                     AdvanceCheckpoint(stroke);
                 }
-                else if (isMoving &&
+                else if (isMoving && hitNextPlusOne &&
                          _nextCheckpoint + 1 < checkpoints.Count &&
                          Vector2.Distance(mouse, checkpoints[_nextCheckpoint + 1]) <= DragCaptureRadius * 0.92f)
                 {
@@ -171,6 +184,27 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         DrawKeywordCard();
         DrawBeachSandTray();
         DrawRightControls();
+    }
+
+    protected override Vector2? GetHintTargetPosition()
+    {
+        if (_currentStrokeIndex < _strokes.Count)
+        {
+            var cps = _strokes[_currentStrokeIndex].Checkpoints;
+            if (_nextCheckpoint < cps.Count)
+                return cps[_nextCheckpoint];
+        }
+
+        return null;
+    }
+
+    private void RebuildActiveStrokeSpatialHash()
+    {
+        _checkpointGrid.Clear();
+        if (_currentStrokeIndex >= _strokes.Count) return;
+        var cps = _strokes[_currentStrokeIndex].Checkpoints;
+        for (var i = 0; i < cps.Count; i++)
+            _checkpointGrid.Insert(i, cps[i].X, cps[i].Y);
     }
 
     protected override void ActivateHint()
@@ -218,6 +252,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         _activePointerTrail.Clear();
         _isDraggingStroke = false;
         _guideT = 0f;
+        RebuildActiveStrokeSpatialHash();
 
         if (_currentStrokeIndex < _strokes.Count)
         {

@@ -300,15 +300,30 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
         if (Widgets.Button(new Rectangle(480, y, 320, h), "Voltar ao Mapa", Theme.Primary, Color.White, fontSize: 28f))
         {
             Services.Sfx.Play(SfxId.Click);
-            int? newlyUnlocked = _summary.WorldsUnlocked.Count > 0 ? _summary.WorldsUnlocked[0] : null;
-            Services.Scenes.Go(new WorldMapScene(Services, newlyUnlocked));
+            if (_summary.WorldsUnlocked.Count > 0)
+            {
+                Services.Scenes.Go(new WorldMapScene(Services, _summary.WorldsUnlocked[0]));
+            }
+            else if (!string.IsNullOrWhiteSpace(_summary.StageId))
+            {
+                Services.Scenes.Go(new IslandMapScene(
+                    Services,
+                    _summary.WorldId,
+                    newlyCompletedStageId: _summary.StageId,
+                    newlyUnlockedStageIds: _summary.NewlyUnlockedStageIds));
+            }
+            else
+            {
+                Services.Scenes.Go(new IslandMapScene(Services, _summary.WorldId));
+            }
+
             return;
         }
 
         if (Widgets.Button(new Rectangle(840, y, 290, h), "Jogar de Novo", Theme.Green, Color.White, fontSize: 28f))
         {
             Services.Sfx.Play(SfxId.Sparkle);
-            Services.Scenes.Go(new SessionScene(Services, _summary.WorldId));
+            Services.Scenes.Go(new SessionScene(Services, _summary.WorldId, _summary.StageId));
         }
     }
 

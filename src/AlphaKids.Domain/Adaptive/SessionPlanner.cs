@@ -27,7 +27,9 @@ public static class SessionPlanner
         ChildProfile profile,
         int worldId,
         IReadOnlyList<Exercise> alreadyPlayedInSession,
-        IDomainRandom rng)
+        IDomainRandom rng,
+        IReadOnlyList<SkillId>? stageSkills = null,
+        ExerciseType? stagePreferredType = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(alreadyPlayedInSession);
@@ -37,13 +39,37 @@ public static class SessionPlanner
         if (worldSkills.Count == 0)
             worldSkills = Curriculum.Curriculum.ForWorld(1);
 
+        // When playing a curated island stage station, focus the adaptive frontier on that stage's skill set
+        IReadOnlyList<SkillDefinition> scopedSkills = worldSkills;
+        if (stageSkills is { Count: > 0 })
+        {
+            var allowed = new HashSet<string>(stageSkills.Select(s => s.Value), StringComparer.OrdinalIgnoreCase);
+            var filtered = worldSkills.Where(s => allowed.Contains(s.Id.Value)).ToList();
+            if (filtered.Count == 0)
+            {
+                // Allow cross-world remediation skills explicitly listed on a Remediation bridge station
+                foreach (var sid in stageSkills)
+                {
+                    if (Curriculum.Curriculum.TryGet(sid.Value) is { } def)
+                        filtered.Add(def);
+                }
+            }
+
+            if (filtered.Count > 0)
+                scopedSkills = filtered;
+        }
+
+        IReadOnlyList<ExerciseType>? effectivePreferred = stagePreferredType.HasValue
+            ? [stagePreferredType.Value]
+            : profile.PreferredExerciseTypes;
+
         Exercise? lastExercise = alreadyPlayedInSession.Count > 0
             ? alreadyPlayedInSession[^1]
             : null;
 
         // 1. Targeted remediation for flagged dyslexia error patterns (~20%, or first slot when flagged)
         var patterns = ErrorPatternAnalyzer.Analyze(profile);
-        if (patterns.Count > 0)
+        if (patterns.Count > 0 && stageSkills is null)
         {
             var topPattern = patterns[0];
             int remediationCount = alreadyPlayedInSession.Count(e =>
@@ -64,7 +90,7 @@ public static class SessionPlanner
 
                     ExerciseType? remType = topPattern.Pattern == ErrorPatternAnalyzer.PatternSyllableOrder
                         ? ExerciseType.WordBuild
-                        : PickVarietyType(remDef, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
+                        : PickVarietyType(remDef, lastExercise?.Type, effectivePreferred, rng);
 
                     string? remFocus = ExtractFocusFromExample(topPattern.Examples);
                     return new PlannedExercise(remDef.Id, remType, remDifficulty, remFocus, "remediation");
@@ -74,6 +100,12 @@ public static class SessionPlanner
 
         // 2. Spaced repetition review via Leitner due cards (~25%)
         var dueCards = LeitnerScheduler.GetDueCards(profile, worldId);
+        if (stageSkills is { Count: > 0 })
+        {
+            var allowed = new HashSet<string>(stageSkills.Select(s => s.Value), StringComparer.OrdinalIgnoreCase);
+            dueCards = dueCards.Where(c => allowed.Contains(c.SkillId)).ToList();
+        }
+
         if (dueCards.Count > 0 && rng.NextDouble() < SpacedReviewProbability)
         {
             var freshDue = dueCards
@@ -86,13 +118,13 @@ public static class SessionPlanner
             var cardDef = Curriculum.Curriculum.TryGet(card.SkillId);
             if (cardDef is not null)
             {
-                var type = PickVarietyType(cardDef, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
+                var type = PickVarietyType(cardDef, lastExercise?.Type, effectivePreferred, rng);
                 return new PlannedExercise(cardDef.Id, type, GetDifficulty(profile, cardDef.Id), card.Item, "review");
             }
         }
 
-        // 3. Learning frontier in the chosen world (unmastered skills with met prerequisites)
-        var unmastered = worldSkills
+        // 3. Learning frontier in the chosen world / stage (unmastered skills with met prerequisites)
+        var unmastered = scopedSkills
             .Where(s => !IsMastered(profile, s.Id))
             .ToList();
 
@@ -105,9 +137,9 @@ public static class SessionPlanner
             // Fallback if cross-world prereqs aren't all mastered yet (e.g. world unlocked via 80% rule)
             if (frontier.Count == 0)
             {
-                var worldSkillIds = new HashSet<string>(worldSkills.Select(s => s.Id.Value), StringComparer.OrdinalIgnoreCase);
+                var scopedSkillIds = new HashSet<string>(scopedSkills.Select(s => s.Id.Value), StringComparer.OrdinalIgnoreCase);
                 frontier = unmastered
-                    .Where(s => s.Prerequisites.All(p => !worldSkillIds.Contains(p.Value) || IsMastered(profile, p)))
+                    .Where(s => s.Prerequisites.All(p => !scopedSkillIds.Contains(p.Value) || IsMastered(profile, p)))
                     .ToList();
             }
 
@@ -115,14 +147,14 @@ public static class SessionPlanner
                 frontier = unmastered;
 
             var chosenSkill = PickFrontierSkill(profile, frontier, lastExercise?.Skill, rng);
-            var chosenType = PickVarietyType(chosenSkill, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
+            var chosenType = PickVarietyType(chosenSkill, lastExercise?.Type, effectivePreferred, rng);
             return new PlannedExercise(chosenSkill.Id, chosenType, GetDifficulty(profile, chosenSkill.Id), null, "frontier");
         }
 
-        // 4. All skills in this world are mastered → fluency / maintenance practice (lowest PKnown or due)
-        var pool = worldSkills
+        // 4. All skills in this world/stage are mastered → fluency / maintenance practice (lowest PKnown or due)
+        var pool = scopedSkills
             .OrderBy(s => GetPKnown(profile, s.Id))
-            .Take(Math.Min(4, worldSkills.Count))
+            .Take(Math.Min(4, scopedSkills.Count))
             .ToList();
 
         var variedPool = lastExercise is not null && pool.Count > 1
@@ -130,7 +162,7 @@ public static class SessionPlanner
             : pool;
 
         var reviewSkill = variedPool[rng.Next(0, variedPool.Count)];
-        var reviewType = PickVarietyType(reviewSkill, lastExercise?.Type, profile.PreferredExerciseTypes, rng);
+        var reviewType = PickVarietyType(reviewSkill, lastExercise?.Type, effectivePreferred, rng);
         return new PlannedExercise(reviewSkill.Id, reviewType, GetDifficulty(profile, reviewSkill.Id), null, "fluency");
     }
 

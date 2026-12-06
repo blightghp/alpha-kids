@@ -41,6 +41,9 @@ public sealed class GameServices
     /// <summary>Stage 2 Retained GPU Illustration Cache (-75 % CPU tessellation).</summary>
     public RetainedIllustrationCache IllustrationCache { get; init; } = new();
 
+    /// <summary>Stage 3 Economical 3-Cascade 2D Global Illumination renderer (320×180, ~0.23 MB VRAM).</summary>
+    public RadianceCascades2D Radiance2D { get; init; } = new();
+
     /// <summary>Number of fixed simulation steps executed in the current display frame.</summary>
     public int FixedStepsThisFrame { get; internal set; } = 1;
 

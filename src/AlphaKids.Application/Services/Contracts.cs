@@ -52,6 +52,9 @@ public interface ILearningSessionService
     /// <summary>Starts a session in the given world (1..5). The planner picks skills adaptively.</summary>
     ILearningSession Start(ChildProfile profile, int worldId);
 
+    /// <summary>Starts a stage-focused adaptive session for a specific station node inside an island graph (ADR-0007).</summary>
+    ILearningSession StartStage(ChildProfile profile, int worldId, string stageId);
+
     /// <summary>The world the child should play next (frontier of learning).</summary>
     int RecommendedWorld(ChildProfile profile);
 
@@ -64,6 +67,9 @@ public interface ILearningSessionService
 public interface ILearningSession
 {
     int WorldId { get; }
+
+    /// <summary>Optional island stage station ID being played (null for general island sessions).</summary>
+    string? StageId { get; }
 
     /// <summary>Total exercises planned for this session.</summary>
     int Total { get; }

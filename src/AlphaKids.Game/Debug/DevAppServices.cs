@@ -288,7 +288,10 @@ public static class DevAppServices
 
     private sealed class DevLearningService(Random rng) : ILearningSessionService
     {
-        public ILearningSession Start(ChildProfile profile, int worldId) => new Session(profile, worldId, rng);
+        public ILearningSession Start(ChildProfile profile, int worldId) => new Session(profile, worldId, null, rng);
+
+        public ILearningSession StartStage(ChildProfile profile, int worldId, string stageId) =>
+            new Session(profile, worldId, stageId, rng);
 
         public int RecommendedWorld(ChildProfile profile) =>
             profile.UnlockedWorlds.Count > 0 ? profile.UnlockedWorlds.Max() : 1;
@@ -299,18 +302,26 @@ public static class DevAppServices
         public double WorldProgress(ChildProfile profile, int worldId) =>
             worldId == 1 ? 0.65 : worldId == 2 ? 0.3 : 0.0;
 
-        private sealed class Session(ChildProfile profile, int worldId, Random rng) : ILearningSession
+        private sealed class Session(ChildProfile profile, int worldId, string? stageId, Random rng) : ILearningSession
         {
             private readonly DateTimeOffset _started = DateTimeOffset.Now;
             private readonly ExerciseType[] _all = Enum.GetValues<ExerciseType>();
+            private readonly HashSet<string> _unlockedStagesBefore = IslandStageCatalog.Get(worldId).GetUnlockedStageIds(profile);
             private int _correct;
 
             public int WorldId { get; } = worldId;
+            public string? StageId { get; } = stageId;
             public int Total => Math.Clamp(profile.Settings.SessionLength, 4, 12);
             public int Answered { get; private set; }
             public bool IsComplete => Answered >= Total;
 
-            public Exercise? Next() => IsComplete ? null : SampleExercise(_all[(Answered + rng.Next(_all.Length)) % _all.Length], 2);
+            public Exercise? Next()
+            {
+                if (IsComplete) return null;
+                var stage = IslandStageCatalog.FindStage(WorldId, StageId);
+                var type = stage?.PreferredType ?? _all[(Answered + rng.Next(_all.Length)) % _all.Length];
+                return SampleExercise(type, 2);
+            }
 
             public void Submit(ExerciseResult result)
             {
@@ -325,6 +336,25 @@ public static class DevAppServices
                 profile.SessionsCompleted++;
                 profile.LastPlayedAt = DateTimeOffset.Now;
 
+                List<string> newlyUnlockedStages = [];
+                if (!string.IsNullOrWhiteSpace(StageId))
+                {
+                    if (!profile.Stages.TryGetValue(StageId, out var rec))
+                    {
+                        rec = new StageProgressRecord { StageId = StageId, WorldId = WorldId };
+                        profile.Stages[StageId] = rec;
+                    }
+
+                    rec.BestStars = Math.Max(rec.BestStars, stars);
+                    rec.Completions++;
+                    rec.BestAccuracy = Math.Max(rec.BestAccuracy, Answered > 0 ? (double)_correct / Answered : 1.0);
+                    rec.CompletedAt = DateTimeOffset.Now;
+                    profile.LastStageByWorld[WorldId] = StageId;
+
+                    var after = IslandStageCatalog.Get(WorldId).GetUnlockedStageIds(profile);
+                    newlyUnlockedStages = after.Where(id => !_unlockedStagesBefore.Contains(id)).ToList();
+                }
+
                 var newStickers = new List<string>();
                 var nextSticker = StickerCatalog.All.FirstOrDefault(s => !profile.Stickers.Contains(s.Key));
                 if (nextSticker is not null)
@@ -338,12 +368,14 @@ public static class DevAppServices
                     StartedAt = _started,
                     EndedAt = DateTimeOffset.Now,
                     WorldId = WorldId,
+                    StageId = StageId,
                     Exercises = Answered,
                     FirstTryCorrect = _correct,
                     Stars = stars,
                     NewStickers = newStickers,
                     LevelBefore = profile.Level,
                     LevelAfter = profile.Level,
+                    NewlyUnlockedStageIds = newlyUnlockedStages,
                 };
                 profile.History.Add(summary);
                 return summary;

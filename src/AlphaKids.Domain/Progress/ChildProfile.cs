@@ -11,7 +11,7 @@ namespace AlphaKids.Domain.Progress;
 /// </summary>
 public sealed class ChildProfile
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -46,7 +46,25 @@ public sealed class ChildProfile
     public List<int> UnlockedWorlds { get; set; } = [1];
     public int SessionsCompleted { get; set; }
 
+    /// <summary>Per-stage star mastery inside each island's graph map (Schema v3, ADR-0007).</summary>
+    public Dictionary<string, StageProgressRecord> Stages { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Last visited stage ID per island ID so the avatar resumes right where the child left off.</summary>
+    public Dictionary<int, string> LastStageByWorld { get; set; } = [];
+
     public ProfileSettings Settings { get; set; } = new();
+}
+
+/// <summary>Persisted progress for one station node inside an island stage-progression map (Schema v3).</summary>
+public sealed class StageProgressRecord
+{
+    public string StageId { get; set; } = "";
+    public int WorldId { get; set; }
+    /// <summary>Highest star rating achieved on this stage (0..3).</summary>
+    public int BestStars { get; set; }
+    public int Completions { get; set; }
+    public double BestAccuracy { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
 }
 
 /// <summary>Knowledge-tracing state of one skill.</summary>
@@ -95,6 +113,8 @@ public sealed class SessionSummary
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset EndedAt { get; set; }
     public int WorldId { get; set; }
+    /// <summary>Optional stage node ID played inside the island's stage graph (null for free island session).</summary>
+    public string? StageId { get; set; }
     public int Exercises { get; set; }
     public int FirstTryCorrect { get; set; }
     public int Stars { get; set; }
@@ -103,6 +123,8 @@ public sealed class SessionSummary
     public ReadingLevel LevelBefore { get; set; }
     public ReadingLevel LevelAfter { get; set; }
     public List<int> WorldsUnlocked { get; set; } = [];
+    /// <summary>Stage IDs unlocked inside this island by completing this session.</summary>
+    public List<string> NewlyUnlockedStageIds { get; set; } = [];
 
     public bool LevelUp => LevelAfter > LevelBefore;
     public double Accuracy => Exercises == 0 ? 0 : (double)FirstTryCorrect / Exercises;

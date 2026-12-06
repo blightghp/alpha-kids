@@ -65,6 +65,7 @@ public abstract class MiniGameBase : IMiniGame
     protected GameServices Services => Context.Services;
     protected Timeline Timeline { get; } = new();
     protected ParticleSystem Particles { get; } = new();
+    protected AmbientFaunaLayer AmbientFauna { get; } = new();
 
     protected float Time { get; private set; }
     protected int Errors { get; private set; }
@@ -111,6 +112,15 @@ public abstract class MiniGameBase : IMiniGame
         MascotMood = MascotMood.Talking;
         FeedbackBanner = null;
 
+        // Dyslexia-safe Flow Field exclusion zones: fauna steers smoothly around instruction bar & central reading area!
+        Span<Rectangle> readingSafeZones =
+        [
+            new(90f, 70f, 1100f, 108f),   // Instruction bar
+            new(210f, 188f, 860f, 412f),  // Central play & reading card area
+            new(20f, 570f, 780f, 140f),   // Mascot & speech banner
+        ];
+        AmbientFauna.ConfigureForTheme(context.WorldTheme, readingSafeZones, seed: (int)exercise.Type * 31 + 17);
+
         OnStart();
         SpeakInitial();
     }
@@ -121,6 +131,7 @@ public abstract class MiniGameBase : IMiniGame
         if (!IsCompleting) _elapsedPlaySeconds += dt;
         Timeline.Update(dt);
         Particles.Update(dt);
+        AmbientFauna.Update(dt, Time);
 
         if (!IsCompleting && MascotMood == MascotMood.Talking && !Services.Speech.IsSpeaking)
             MascotMood = MascotMood.Idle;
@@ -131,10 +142,14 @@ public abstract class MiniGameBase : IMiniGame
     public void Draw()
     {
         DrawBackground();
+        AmbientFauna.Draw(Time);
         OnDraw();
         DrawMascotAndBanner();
         Particles.Draw();
     }
+
+    /// <summary>Optional screen-space position of the active hint target so Lalá points toward it via 2-Bone IK.</summary>
+    protected virtual Vector2? GetHintTargetPosition() => null;
 
     protected virtual void OnStart()
     {
@@ -316,8 +331,9 @@ public abstract class MiniGameBase : IMiniGame
 
     private void DrawMascotAndBanner()
     {
-        // Lalá sits warmly in the bottom-left corner
-        MascotRenderer.Draw(new Vector2(88, 632), 0.78f, MascotMood, Time);
+        // Lalá sits warmly in the bottom-left corner and points via 2-Bone IK when a hint is active!
+        var hintTarget = HintActive && !IsCompleting ? GetHintTargetPosition() : null;
+        MascotRenderer.Draw(new Vector2(88, 632), 0.78f, MascotMood, Time, flipX: false, pointTarget: hintTarget);
 
         if (!string.IsNullOrEmpty(FeedbackBanner))
         {

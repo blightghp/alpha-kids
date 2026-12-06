@@ -47,6 +47,11 @@ public static class DevSceneLauncher
             "create" => new CreateProfileScene(services),
             "placement" => CreateWithProfile(services, () => new PlacementScene(services)),
             "map" => CreateWithProfile(services, () => new WorldMapScene(services)),
+            "island_map" or "island_praia" => CreateWithProfile(services, () => new IslandMapScene(services, 1)),
+            "island_floresta" => CreateWithProfile(services, () => new IslandMapScene(services, 2)),
+            "island_arraial" => CreateWithProfile(services, () => new IslandMapScene(services, 3)),
+            "island_rio" => CreateWithProfile(services, () => new IslandMapScene(services, 4)),
+            "island_folclore" => CreateWithProfile(services, () => new IslandMapScene(services, 5)),
             "session" => CreateWithProfile(services, () =>
             {
                 var worldId = services.App.Learning.RecommendedWorld(services.CurrentProfile!);
@@ -79,8 +84,23 @@ public static class DevSceneLauncher
             profile.Level = ReadingLevel.SilabicoAlfabetico;
             profile.Stars = 12;
             profile.SessionsCompleted = 4;
-            profile.UnlockedWorlds = [1, 2, 3];
+            profile.UnlockedWorlds = [1, 2, 3, 4, 5];
             profile.Stickers = ["fig_arara_azul", "fig_tucano", "fig_caju", "fig_pipa", "fig_saci"];
+        }
+
+        // Seed sample stage mastery across islands for panoramic stage-map dev showcase & QA (when unseeded)
+        if (profile.Stages.Count == 0)
+        {
+            profile.Stages["p1_rimas"] = new StageProgressRecord { StageId = "p1_rimas", WorldId = 1, BestStars = 3, Completions = 2, BestAccuracy = 1.0 };
+            profile.Stages["p2_silabas"] = new StageProgressRecord { StageId = "p2_silabas", WorldId = 1, BestStars = 3, Completions = 1, BestAccuracy = 1.0 };
+            profile.Stages["p3_som_inicial"] = new StageProgressRecord { StageId = "p3_som_inicial", WorldId = 1, BestStars = 2, Completions = 1, BestAccuracy = 0.88 };
+            profile.Stages["p4_vogais_ae"] = new StageProgressRecord { StageId = "p4_vogais_ae", WorldId = 1, BestStars = 3, Completions = 1, BestAccuracy = 1.0 };
+            profile.Stages["p5_vogais_iou"] = new StageProgressRecord { StageId = "p5_vogais_iou", WorldId = 1, BestStars = 2, Completions = 1, BestAccuracy = 0.90 };
+            profile.Stages["a1_cvcv"] = new StageProgressRecord { StageId = "a1_cvcv", WorldId = 3, BestStars = 3, Completions = 1, BestAccuracy = 1.0 };
+            profile.Stages["a2_cvcvcv"] = new StageProgressRecord { StageId = "a2_cvcvcv", WorldId = 3, BestStars = 3, Completions = 1, BestAccuracy = 1.0 };
+            profile.Stages["a5_leitura"] = new StageProgressRecord { StageId = "a5_leitura", WorldId = 3, BestStars = 2, Completions = 1, BestAccuracy = 0.86 };
+            profile.Stages["s1_frases_curtas"] = new StageProgressRecord { StageId = "s1_frases_curtas", WorldId = 5, BestStars = 3, Completions = 1, BestAccuracy = 1.0 };
+            profile.Stages["s2_frases_vivas"] = new StageProgressRecord { StageId = "s2_frases_vivas", WorldId = 5, BestStars = 2, Completions = 1, BestAccuracy = 0.86 };
         }
 
         services.SelectProfile(profile);

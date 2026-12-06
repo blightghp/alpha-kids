@@ -2,6 +2,28 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.5.0] - 2026-12-05 (Programa v2.0 — Etapa 3 / Onda 2)
+
+### Added & Improved
+- **Mapa Panorâmico Interativo de Fases em Grafo (`IslandStageGraph` + `IslandMapScene` — ADR-0007)**:
+  - Arquitetura em dois níveis: **Mapa 3D do Arquipélago (`WorldMapScene`) → Mapa Panorâmico da Ilha (`IslandMapScene`) → Sessão da Etapa (`SessionScene`) → Resultado (`ResultScene`) → Retorno animado ao Mapa da Ilha** com hasteamento de bandeirinha e desbloqueio animado de novas trilhas.
+  - **35 fases curadas nas 5 ilhas brasileiras** (`7 Praia`, `8 Floresta`, `7 Arraial`, `7 Rio`, `6 Folclore`) modeladas como grafo acíclico dirigido $G_w = (V_w, E_w)$ com estações `Regular`, `Remediation` (pontes de reforço abertas automaticamente quando padrões de espelhamento/vozeamento/ordem silábica são detectados), `Bonus` (desvios dourados por estrelas) e `BossGate` (portão mestre que celebra o bioma e abre a próxima ilha).
+  - Navegação fluida por clique ou teclado (`←`/`→` + `Enter`) com roteamento BFS de menor caminho e caminhada/salto em velocidade linear constante sobre curvas Bézier LUT por comprimento de arco (`CubicBezierPath2D`).
+  - Persistência **Schema v3 retrocompatível** (`StageProgressRecord` com 0–3 estrelas, conclusões, acurácia e `LastStageByWorld`), com migração transparente de perfis v1/v2 e escopo adaptativo por estação no `SessionPlanner` e `LearningSessionService.StartStage`.
+- **Cinemática Inversa Analítica 2-Bone IK & Multi-Junta FABRIK (`InverseKinematics2D` / `FabrikChain2D`)**:
+  - Solvers $O(1)$ e iterativo (2–4 passadas) com **0 bytes/frame no GC**: a **Lalá** agora aponta fisicamente sua asa com centelha dourada na direção do alvo de dica ativo nos minijogos (`LivroMagico`, `Baloes`, `AreiaMagica`, via `MascotRenderer`), e os pés do avatar se apoiam organicamente nas trilhas do `IslandMapScene`.
+- **Física Determinística XPBD 2D (4 Sub-passos × 1 Iteração — `XpbdSolver2D`)**:
+  - Solver SoA zero-alloc com conformidade física $\tilde{\alpha} = \alpha / h^2$ alimentando as **bandeirinhas festivas do Arraial Junino**, as **pontes pênseis** entre ilhotas/margens e as **cordas elásticas dos balões** em `BaloesMiniGame`, reagindo ao vento e à passagem do cursor/avatar.
+- **Navegação $O(1)$ por *Flow Fields* & *Spatial Hashing* (`FlowField2D`, `SpatialHashGrid2D`, `Morton2D`, `AmbientFaunaLayer`)**:
+  - `FlowField2D` (`32×18`, ~6 KB fixos, 0 B/frame): fauna viva temática (borboletas, vaga-lumes, fagulhas juninas e libélulas) contorna automaticamente retângulos de leitura, cartões e painéis de texto, mantendo o ambiente vivo sem jamais obstruir letras para crianças com dislexia.
+  - `SpatialHashGrid2D` (`512` buckets, sem ponteiros, 0 B/frame) + `Morton2D`: consultas de proximidade em $O(1)$ nos checkpoints de traçado da `AreiaMagicaMiniGame`.
+- **Iluminação Global 2D Econômica (*Radiance Cascades 2D* — `RadianceCascades2D`)**:
+  - Lightmap de 3 cascatas hierárquicas em `320×180` (**~0,23 MB de VRAM**, 0 B/frame no GC, shader GLSL 330 com penumbra suave de oclusores) iluminando a fogueira do Arraial, vaga-lumes do Folclore, estações ativas/bônus e páginas mágicas do `LivroMagico`, com degradação automática para glow analítico via `AdaptiveFramePacer.AllowRadianceCascades` e status `RC2D:ON/FB` no HUD `--perf`.
+- **Qualidade, AppSec (`SEC-18`–`SEC-21`) & Benchmark Empírico (7,8 GB RAM + Intel UHD — Modo `Eco`)**:
+  - **4 novos controles AppSec remediados e testados** em [docs/APPSEC_AUDIT_REPORT.md](docs/APPSEC_AUDIT_REPORT.md): guarda `float.IsFinite` anti-NaN nos uniforms GLSL de `RadianceCascades2D` (`SEC-18`), limite de raio/células anti-DoS e deduplicação exata de células em `SpatialHashGrid2D.QueryRadius` (`SEC-19`), sanitização defensiva de chaves duplicadas case-insensitive e clamping de `Stages`/`LastStageByWorld` no `JsonProfileRepository` (`SEC-20`) e verificação atômica de capacidade em `XpbdSolver2D.BuildPinnedChain` (`SEC-21`).
+  - **184/184 testes automatizados aprovados** (`130 Domain + 15 Application + 39 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet).
+  - Benchmark contínuo 15s em modo `Eco` (7,8 GB RAM + Intel UHD): RAM privada **`135,3–139,5 MB`** (abaixo da meta de `148 MB`), `CacheVRAM 0,5 MB`, `Managed 6,6 MB`, `GC0 +0`, `EWMA 8,0 ms` (`125 FPS`), executável portátil compactado em **`42,84 MB`**.
+
 ## [1.4.0] - 2026-12-05 (Programa v2.0 — Etapa 2 / Onda 1)
 
 ### Added & Improved

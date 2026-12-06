@@ -430,4 +430,100 @@ public sealed class JsonProfileRepositoryTests : IDisposable
         Assert.False(reloaded.Settings.NarrationEnabled);
         Assert.Equal(GraphicsQualityTier.Eco, reloaded.Settings.GraphicsQuality);
     }
+
+    [Fact]
+    public void Load_MigratesV2ProfileToV3AndRoundTripsStageProgressRecords()
+    {
+        var id = Guid.NewGuid();
+        var profilesDir = Path.Combine(_tempRoot, "profiles");
+        Directory.CreateDirectory(profilesDir);
+
+        // Legacy v2 JSON without stages or lastStageByWorld
+        var v2Json = $$"""
+            {
+              "schemaVersion": 2,
+              "id": "{{id}}",
+              "name": "Caio",
+              "level": "Alfabetico",
+              "settings": {
+                "letterCase": "Upper",
+                "speechSpeed": "Normal",
+                "voicePersona": "LalaJovem",
+                "narrationEnabled": true,
+                "graphicsQuality": "Eco"
+              }
+            }
+            """;
+        File.WriteAllText(Path.Combine(profilesDir, $"{id:N}.json"), v2Json);
+
+        var loaded = _repo.Load(id);
+        Assert.NotNull(loaded);
+        Assert.Equal(3, ChildProfile.CurrentSchemaVersion);
+        Assert.Equal(3, loaded.SchemaVersion);
+        Assert.NotNull(loaded.Stages);
+        Assert.Empty(loaded.Stages);
+        Assert.NotNull(loaded.LastStageByWorld);
+        Assert.Empty(loaded.LastStageByWorld);
+
+        var completedAt = new DateTimeOffset(2026, 12, 5, 19, 30, 0, TimeSpan.FromHours(-3));
+        loaded.Stages["p1_rimas"] = new StageProgressRecord
+        {
+            StageId = "p1_rimas",
+            WorldId = 1,
+            BestStars = 3,
+            Completions = 2,
+            BestAccuracy = 1.0,
+            CompletedAt = completedAt,
+        };
+        loaded.LastStageByWorld[1] = "p1_rimas";
+        _repo.Save(loaded);
+
+        var reloaded = _repo.Load(id);
+        Assert.NotNull(reloaded);
+        Assert.Equal(3, reloaded.SchemaVersion);
+        Assert.True(reloaded.Stages.TryGetValue("p1_rimas", out var rec));
+        Assert.NotNull(rec);
+        Assert.Equal(3, rec!.BestStars);
+        Assert.Equal(2, rec.Completions);
+        Assert.Equal(1.0, rec.BestAccuracy, 4);
+        Assert.Equal(completedAt, rec.CompletedAt);
+        Assert.Equal("p1_rimas", reloaded.LastStageByWorld[1]);
+    }
+
+    [Fact]
+    public void Load_SanitizesCaseInsensitiveDuplicateStagesAndOutOfRangeValues()
+    {
+        var id = Guid.NewGuid();
+        var profilesDir = Path.Combine(_tempRoot, "profiles");
+        Directory.CreateDirectory(profilesDir);
+
+        var tamperedJson = $$"""
+            {
+              "schemaVersion": 3,
+              "id": "{{id}}",
+              "name": "Nina",
+              "stages": {
+                "p1_rimas": { "stageId": "p1_rimas", "worldId": 99, "bestStars": 12, "completions": -5, "bestAccuracy": 2.5 },
+                "P1_RIMAS": { "stageId": "P1_RIMAS", "worldId": 1, "bestStars": 2, "completions": 4, "bestAccuracy": 0.9 },
+                "   ": { "stageId": "", "worldId": 1, "bestStars": 3, "completions": 1, "bestAccuracy": 1.0 }
+              },
+              "lastStageByWorld": {
+                "1": "p1_rimas",
+                "99": "evil_world"
+              }
+            }
+            """;
+        File.WriteAllText(Path.Combine(profilesDir, $"{id:N}.json"), tamperedJson);
+
+        var loaded = _repo.Load(id);
+        Assert.NotNull(loaded);
+        Assert.Single(loaded.Stages);
+        Assert.True(loaded.Stages.TryGetValue("p1_rimas", out var rec));
+        Assert.NotNull(rec);
+        Assert.Equal(3, rec!.BestStars);
+        Assert.Equal(4, rec.Completions);
+        Assert.Equal(1.0, rec.BestAccuracy, 4);
+        Assert.Single(loaded.LastStageByWorld);
+        Assert.Equal("p1_rimas", loaded.LastStageByWorld[1]);
+    }
 }

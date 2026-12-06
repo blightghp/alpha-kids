@@ -253,7 +253,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
                 }
                 else if (_selectedWorldId == world.Id && !_lockedMessageActive)
                 {
-                    StartWorldSession(world.Id);
+                    OpenIslandStageMap(world.Id);
                     return;
                 }
                 else
@@ -322,19 +322,19 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             bold: false,
             lineSpacing: 1.25f);
 
-        // Big inviting "Jogar nesta Ilha!" CTA button
+        // Big inviting "Explorar esta Ilha!" CTA button opening the panoramic stage-progression map
         var playRect = new Rectangle(854, 594, 286, 82);
-        if (Widgets.Button(playRect, "Jogar nesta Ilha!", Theme.Green, Color.White, fontSize: 26f))
-            StartWorldSession(_selectedWorldId);
+        if (Widgets.Button(playRect, "Explorar Ilha!", Theme.Green, Color.White, fontSize: 26f))
+            OpenIslandStageMap(_selectedWorldId);
     }
 
-    private void StartWorldSession(int worldId)
+    private void OpenIslandStageMap(int worldId)
     {
         Services.Sfx.Play(SfxId.Sparkle);
         var world = WorldCatalog.Get(worldId);
         LoadingTransitionScene.Go(
             Services,
-            () => new SessionScene(Services, worldId),
+            () => new IslandMapScene(Services, worldId),
             world.Theme,
             $"Chegando em {world.Name}...",
             $"world_{world.Id}");

@@ -1,5 +1,6 @@
 using System.Numerics;
 using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
@@ -29,6 +30,8 @@ public sealed class BaloesMiniGame : MiniGameBase
     ];
 
     private readonly List<BalloonItem> _balloons = [];
+    private readonly XpbdSolver2D _stringSolver = new(maxParticles: 64, maxConstraints: 64);
+    private const int StringNodesPerBalloon = 6;
     private PoppedLetterEffect? _poppedLetter;
     private float _hintSparkleTimer;
 
@@ -81,6 +84,34 @@ public sealed class BaloesMiniGame : MiniGameBase
                 ease: Easing.OutBack,
                 delaySeconds: i * 0.065f);
         }
+
+        // Build XPBD 4-substep physical strings hanging below each floating balloon starting at its initial entry position (Pillar 3.3)
+        _stringSolver.Clear();
+        for (var i = 0; i < _balloons.Count; i++)
+        {
+            var b = _balloons[i];
+            var knot = new Vector2(b.BasePosition.X, b.BasePosition.Y + 150f + b.RadiusY + 6f);
+            b.XpbdStartIdx = _stringSolver.ParticleCount;
+            for (var s = 0; s < StringNodesPerBalloon; s++)
+            {
+                var invM = s == 0 ? 0f : 1f;
+                var curlX = s == 0 ? 0f : MathF.Sin(b.Phase + (s * 0.65f)) * 2.5f;
+                var idx = _stringSolver.AddParticle(knot.X + curlX, knot.Y + (s * 14f), invM);
+                if (s > 0 && idx > 0)
+                    _stringSolver.AddDistanceConstraint(idx - 1, idx, 14f, compliance: 0.00025f);
+            }
+        }
+    }
+
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var b in _balloons)
+        {
+            if (b.Option.IsCorrect && !b.IsPopped && !EliminatedOptionIds.Contains(b.Option.Id))
+                return b.CurrentPosition;
+        }
+
+        return null;
     }
 
     protected override void OnUpdate(float dt)
@@ -146,7 +177,16 @@ public sealed class BaloesMiniGame : MiniGameBase
 
             if (interactive && Input.ClickedInCircle(b.CurrentPosition, hitRadius))
                 HandleBalloonClick(b);
+
+            if (b.XpbdStartIdx >= 0 && !b.IsPopped)
+            {
+                var knot = b.CurrentPosition + new Vector2(0f, (b.RadiusY * b.Scale * b.HoverScale) + (6f * b.Scale));
+                _stringSolver.SetParticlePosition(b.XpbdStartIdx, knot.X, knot.Y);
+            }
         }
+
+        var breeze = new Vector2(28f + (MathF.Sin(Time * 2.1f) * 24f), 0f);
+        _stringSolver.Step(dt, new Vector2(0f, 380f), breeze, damping: 1.9f);
     }
 
     private void HandleBalloonClick(BalloonItem balloon)
@@ -268,8 +308,8 @@ public sealed class BaloesMiniGame : MiniGameBase
         var alpha = b.Alpha;
         var isHinted = (HintActive || RevealedAnswer) && b.Option.IsCorrect;
 
-        // Swaying wavy string below the balloon knot
-        DrawBalloonString(pos + new Vector2(0, ry + (6f * scale)), b.Phase, scale, alpha);
+        // Swaying physical XPBD string below the balloon knot (4 sub-steps × 1 iter)
+        DrawBalloonString(b, pos + new Vector2(0, ry + (6f * scale)), scale, alpha);
 
         // Pulsing golden halo for hint or reveal
         if (isHinted)
@@ -329,19 +369,31 @@ public sealed class BaloesMiniGame : MiniGameBase
             Text.DrawCentered(letter, textPos, fontSize, textColor, bold: true);
     }
 
-    private void DrawBalloonString(Vector2 top, float phase, float scale, float alpha)
+    private void DrawBalloonString(BalloonItem b, Vector2 top, float scale, float alpha)
     {
+        var stringCol = Theme.TextSoft.WithAlpha(0.75f * alpha);
+        if (b.XpbdStartIdx >= 0 && b.XpbdStartIdx + StringNodesPerBalloon <= _stringSolver.ParticleCount)
+        {
+            var prev = top;
+            for (var s = 1; s < StringNodesPerBalloon; s++)
+            {
+                var next = _stringSolver.GetPosition(b.XpbdStartIdx + s);
+                Raylib.DrawLineEx(prev, next, 2.5f * scale, stringCol);
+                prev = next;
+            }
+
+            return;
+        }
+
         const int segments = 7;
         var segLen = 11.5f * scale;
-        var prev = top;
-        var stringCol = Theme.TextSoft.WithAlpha(0.75f * alpha);
-
+        var pPrev = top;
         for (var i = 1; i <= segments; i++)
         {
-            var wave = MathF.Sin((Time * 3.1f) + phase + (i * 0.65f)) * (2.6f + (i * 1.1f)) * scale;
+            var wave = MathF.Sin((Time * 3.1f) + b.Phase + (i * 0.65f)) * (2.6f + (i * 1.1f)) * scale;
             var next = new Vector2(top.X + wave, top.Y + (i * segLen));
-            Raylib.DrawLineEx(prev, next, 2.5f, stringCol);
-            prev = next;
+            Raylib.DrawLineEx(pPrev, next, 2.5f, stringCol);
+            pPrev = next;
         }
     }
 
@@ -382,6 +434,7 @@ public sealed class BaloesMiniGame : MiniGameBase
         public bool IsHovered { get; set; }
         public bool IsPopped { get; set; }
         public bool IsFading { get; set; }
+        public int XpbdStartIdx { get; set; } = -1;
     }
 
     private sealed class PoppedLetterEffect

@@ -61,10 +61,12 @@ public sealed class GameApp(LaunchOptions options)
             services.Shaders.Load();
             services.BiomeAtlas.Initialize(ecoMode);
             services.IllustrationCache.Configure(ecoMode);
+            services.Radiance2D.Initialize();
 
             ShaderLibrary.Active = services.Shaders;
             SingleBiomeAtlasManager.Active = services.BiomeAtlas;
             RetainedIllustrationCache.Active = services.IllustrationCache;
+            RadianceCascades2D.Active = services.Radiance2D;
 
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
             services.SelectProfile(null);
@@ -147,6 +149,7 @@ public sealed class GameApp(LaunchOptions options)
             services.Scenes.Shutdown();
             services.Sfx.Dispose();
             services.Speech.Dispose();
+            services.Radiance2D.Dispose();
             services.IllustrationCache.Dispose();
             services.BiomeAtlas.Dispose();
             services.Shaders.Dispose();

@@ -162,6 +162,60 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         profile.History ??= [];
         profile.Stickers ??= [];
         profile.UnlockedWorlds ??= [1];
+        // Defensively sanitize StageProgressRecords: handle case-insensitive duplicates, nulls, NaNs, and cap entry count (SEC-20)
+        var sanitizedStages = new Dictionary<string, StageProgressRecord>(StringComparer.OrdinalIgnoreCase);
+        if (profile.Stages is not null)
+        {
+            const int maxStages = 256;
+            foreach (var (rawKey, rec) in profile.Stages)
+            {
+                if (sanitizedStages.Count >= maxStages)
+                    break;
+                if (string.IsNullOrWhiteSpace(rawKey) || rawKey.Length > 64 || rec is null)
+                    continue;
+
+                var key = rawKey.Trim();
+                var cleanStars = Math.Clamp(rec.BestStars, 0, 3);
+                var cleanCompletions = Math.Max(0, rec.Completions);
+                var cleanAccuracy = double.IsFinite(rec.BestAccuracy) ? Math.Clamp(rec.BestAccuracy, 0.0, 1.0) : 0.0;
+                var cleanWorld = Math.Clamp(rec.WorldId, 1, 5);
+
+                if (sanitizedStages.TryGetValue(key, out var existing))
+                {
+                    existing.BestStars = Math.Max(existing.BestStars, cleanStars);
+                    existing.Completions = Math.Max(existing.Completions, cleanCompletions);
+                    existing.BestAccuracy = Math.Max(existing.BestAccuracy, cleanAccuracy);
+                    if (rec.CompletedAt is not null && (existing.CompletedAt is null || rec.CompletedAt > existing.CompletedAt))
+                        existing.CompletedAt = rec.CompletedAt;
+                }
+                else
+                {
+                    sanitizedStages[key] = new StageProgressRecord
+                    {
+                        StageId = string.IsNullOrWhiteSpace(rec.StageId) ? key : rec.StageId.Trim(),
+                        WorldId = cleanWorld,
+                        BestStars = cleanStars,
+                        Completions = cleanCompletions,
+                        BestAccuracy = cleanAccuracy,
+                        CompletedAt = rec.CompletedAt,
+                    };
+                }
+            }
+        }
+
+        profile.Stages = sanitizedStages;
+
+        var sanitizedLast = new Dictionary<int, string>();
+        if (profile.LastStageByWorld is not null)
+        {
+            foreach (var (worldId, stageId) in profile.LastStageByWorld)
+            {
+                if (worldId is >= 1 and <= 5 && !string.IsNullOrWhiteSpace(stageId) && stageId.Length <= 64)
+                    sanitizedLast[worldId] = stageId.Trim();
+            }
+        }
+
+        profile.LastStageByWorld = sanitizedLast;
         profile.Settings ??= new ProfileSettings();
 
         if (!Enum.IsDefined(profile.Settings.VoicePersona))

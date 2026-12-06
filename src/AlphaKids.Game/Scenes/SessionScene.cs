@@ -14,11 +14,13 @@ namespace AlphaKids.Game.Scenes;
 /// Adaptive learning session scene hosting a sequence of minigames for a selected world.
 /// Keeps its top HUD strictly within y: 0..74 so <see cref="MiniGameBase.DrawInstructionBar"/> (y: 86+) never overlaps.
 /// </summary>
-public sealed class SessionScene(GameServices services, int worldId) : Scene(services)
+public sealed class SessionScene(GameServices services, int worldId, string? stageId = null) : Scene(services)
 {
     private readonly int _worldId = Math.Clamp(worldId, 1, 5);
+    private readonly string? _stageId = stageId;
 
     private World _world = WorldCatalog.Get(1);
+    private StageNode? _stageNode;
     private ILearningSession? _session;
     private IMiniGame? _currentMiniGame;
     private int _firstTryCount;
@@ -35,7 +37,10 @@ public sealed class SessionScene(GameServices services, int worldId) : Scene(ser
         }
 
         _world = WorldCatalog.Get(_worldId);
-        _session = Services.App.Learning.Start(profile, _worldId);
+        _stageNode = IslandStageCatalog.FindStage(_worldId, _stageId);
+        _session = _stageNode is not null
+            ? Services.App.Learning.StartStage(profile, _worldId, _stageNode.Id)
+            : Services.App.Learning.Start(profile, _worldId);
         _firstTryCount = 0;
         _confirmExit = false;
         _completed = false;
@@ -60,7 +65,10 @@ public sealed class SessionScene(GameServices services, int worldId) : Scene(ser
             {
                 Services.Sfx.Play(SfxId.Click);
                 Services.Speech.Stop();
-                Services.Scenes.Go(new WorldMapScene(Services));
+                if (_stageNode is not null)
+                    Services.Scenes.Go(new IslandMapScene(Services, _worldId));
+                else
+                    Services.Scenes.Go(new WorldMapScene(Services));
                 return;
             }
 
@@ -119,11 +127,12 @@ public sealed class SessionScene(GameServices services, int worldId) : Scene(ser
             _confirmExit = true;
         }
 
-        // World name pill
+        // World / Stage name pill
         var worldBadge = new Rectangle(86, 15, 272, 44);
         var accent = AccentForTheme(_world.Theme);
         Shapes.DrawCard(worldBadge, accent.WithAlpha(0.16f), accent.WithAlpha(0.55f), 0.45f, 1.5f, shadow: false);
-        Text.DrawInRect(_world.Name, worldBadge, 20f, accent.Darken(0.25f), bold: true);
+        var badgeLabel = _stageNode is not null ? _stageNode.Title : _world.Name;
+        Text.DrawInRect(badgeLabel, worldBadge, 18f, accent.Darken(0.25f), bold: true);
 
         // Progress bar centered
         var total = Math.Max(1, session.Total);

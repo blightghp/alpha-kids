@@ -51,7 +51,7 @@ public static class MascotRenderer
 
     private static readonly InertialMascotPose MainPose = new();
 
-    public static void Draw(Vector2 center, float scale, MascotMood mood, float time, bool flipX = false)
+    public static void Draw(Vector2 center, float scale, MascotMood mood, float time, bool flipX = false, Vector2? pointTarget = null)
     {
         if (!float.IsFinite(time)) time = 0f;
         var s = float.IsFinite(scale) ? MathF.Max(0.1f, scale) : 1f;
@@ -210,8 +210,8 @@ public static class MascotRenderer
         // 6. Head, crest, golden eye-rings, expressive eyes, hooked beak
         DrawHead(headPos, s, dir, headTilt, beakOpen, blinking, happyEyes, mood, time);
 
-        // 7. Near-side expressive wing (drawn over torso, animated per mood)
-        DrawFrontWing(bodyPos, headPos, s, dir, time, mood);
+        // 7. Near-side expressive wing (drawn over torso; solves 2-Bone IK toward hint target when pointing!)
+        DrawFrontWing(bodyPos, headPos, s, dir, time, mood, pointTarget);
 
         // 8. Mood overlays (speech puffs, thought '?', heart/star, orbiting celebration stars & confetti)
         DrawMoodEffects(center, headPos, bodyPos, s, dir, mood, time);
@@ -379,9 +379,32 @@ public static class MascotRenderer
         VectorArt.BezierCurve(Hp(16f, -0.5f), Hp(26f, -1.8f), Hp(33f, 4.0f), 1.8f * s, BeakShine, 8);
     }
 
-    private static void DrawFrontWing(Vector2 bodyPos, Vector2 headPos, float s, float dir, float time, MascotMood mood)
+    private static void DrawFrontWing(Vector2 bodyPos, Vector2 headPos, float s, float dir, float time, MascotMood mood, Vector2? pointTarget)
     {
         var shoulder = bodyPos + new Vector2(-14f * dir * s, -10f * s);
+
+        // Stage 3 (Pillar 3.2 / ADR-0010): Analytical 2-Bone IK aiming Lalá's wing physically toward the active hint!
+        if (pointTarget is { } target && float.IsFinite(target.X) && float.IsFinite(target.Y))
+        {
+            var upperLen = 28f * s;
+            var lowerLen = 30f * s;
+            var toTarget = target - shoulder;
+            var dist = toTarget.Length();
+            var aimDir = dist > 1e-4f ? toTarget / dist : new Vector2(dir, -0.4f);
+            var gentlePulse = MathF.Sin(time * 7f) * 3.5f * s;
+            var reachPoint = shoulder + (aimDir * MathF.Min(dist, (upperLen + lowerLen) * 0.92f + gentlePulse));
+
+            var ik = InverseKinematics2D.SolveTwoBone(shoulder, reachPoint, upperLen, lowerLen, bendClockwise: dir < 0f);
+            var lowerDeg = ik.LowerAngleRad * (180f / MathF.PI);
+
+            VectorArt.Capsule(ik.Root, ik.Elbow, 11.5f * s, CobaltDeep);
+            VectorArt.Capsule(ik.Root, ik.Elbow, 9.5f * s, CobaltMain);
+            VectorArt.Petal(ik.Elbow, lowerLen * 1.15f, 15f * s, lowerDeg, CobaltMain);
+            VectorArt.Petal(ik.Elbow, lowerLen * 0.85f, 10f * s, lowerDeg, CobaltBright);
+            // Friendly golden pointer sparkle at wingtip guiding the child's gaze toward the hint!
+            Shapes.DrawSparkle(ik.EndEffector + (aimDir * 10f * s), 9.5f * s, Theme.Yellow, time * 55f);
+            return;
+        }
 
         if (mood == MascotMood.Thinking)
         {

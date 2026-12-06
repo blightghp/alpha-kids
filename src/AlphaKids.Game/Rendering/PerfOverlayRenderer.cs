@@ -60,16 +60,17 @@ public sealed class PerfOverlayRenderer
         _prevGen0 = gen0;
 
         var heapMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
-        var vramMb = (services.BiomeAtlas.ResidentVramBytes + services.IllustrationCache.ResidentVramBytes) / (1024.0 * 1024.0);
+        var vramMb = (services.BiomeAtlas.ResidentVramBytes + services.IllustrationCache.ResidentVramBytes + services.Radiance2D.ResidentVramBytes) / (1024.0 * 1024.0);
         var tier = services.ActiveHardwareProfile.EffectiveTier;
-        var sdfTag = services.Shaders.IsSdfCardReady ? "SDF:ON" : "SDF:FALLBACK";
+        var sdfTag = services.Shaders.IsSdfCardReady ? "SDF:ON" : "SDF:FB";
+        var rcTag = services.Radiance2D.IsShaderReady && services.FramePacer.AllowRadianceCascades ? "RC2D:ON" : "RC2D:FB";
 
         _line1 = string.Create(
             CultureInfo.InvariantCulture,
             $"FPS {fps:0.0} | EWMA {pacer.EwmaMs:0.0}ms | P95 {pacer.P95Ms:0.0}ms | CPU {pacer.LastCpuMs:0.00}ms");
         _line2 = string.Create(
             CultureInfo.InvariantCulture,
-            $"Pacer L{pacer.QualityLevel} | {tier} ({VirtualScreen.RenderScale:0.00}x) | {sdfTag} | GC0 +{_gen0Delta}");
+            $"Pacer L{pacer.QualityLevel} | {tier} ({VirtualScreen.RenderScale:0.00}x) | {sdfTag} {rcTag} | GC0 +{_gen0Delta}");
         _line3 = string.Create(
             CultureInfo.InvariantCulture,
             $"Bioma {services.BiomeAtlas.ActiveBiome} ({services.BiomeAtlas.LastDecodeMs:0.0}ms) | Cache {services.IllustrationCache.CachedTileCount} tiles ({services.IllustrationCache.CacheHits} hits)");

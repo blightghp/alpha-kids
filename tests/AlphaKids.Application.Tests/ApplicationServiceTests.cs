@@ -340,6 +340,61 @@ public sealed class ApplicationServiceTests
         Assert.Equal("Clara", exporter.LastExported.ChildName);
     }
 
+    [Fact]
+    public void LearningSessionService_StartStage_TracksStageStarsUnlocksNextStageAndBossGateOpensNextWorld()
+    {
+        var repo = new FakeProfileRepository();
+        var clock = new FakeClock();
+        var services = CreateServices(repo, clock: clock, seed: 77);
+        var profile = services.Profiles.Create("Marina", "avatar_arara");
+
+        // 1. Start the entry stage of Ilha 1 (p1_rimas) and ace without hints -> 3 stars + unlocks p2_silabas
+        var stage1 = services.Learning.StartStage(profile, worldId: 1, stageId: "p1_rimas");
+        Assert.Equal("p1_rimas", stage1.StageId);
+        Assert.Equal(1, stage1.WorldId);
+
+        while (stage1.Next() is { } ex)
+        {
+            stage1.Submit(new ExerciseResult(ex, 0, false, false, [], TimeSpan.FromSeconds(2)));
+            clock.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        var summary1 = stage1.Complete();
+        Assert.Equal("p1_rimas", summary1.StageId);
+        Assert.Equal(3, summary1.Stars);
+        Assert.Contains("p2_silabas", summary1.NewlyUnlockedStageIds);
+        Assert.True(profile.Stages.TryGetValue("p1_rimas", out var rec1));
+        Assert.Equal(3, rec1!.BestStars);
+        Assert.Equal(1, rec1.Completions);
+        Assert.Equal("p1_rimas", profile.LastStageByWorld[1]);
+
+        // 2. Completing a Bonus stage uses concise 6-exercise length and awards 2 stars when a hint is used
+        profile.Settings.SessionLength = 10;
+        var bonus = services.Learning.StartStage(profile, worldId: 1, stageId: "p_bonus_estrelas");
+        Assert.Equal(6, bonus.Total);
+        bool first = true;
+        while (bonus.Next() is { } ex)
+        {
+            bonus.Submit(new ExerciseResult(ex, 0, first, false, [], TimeSpan.FromSeconds(2)));
+            first = false;
+        }
+
+        var bonusSummary = bonus.Complete();
+        Assert.Equal(2, bonusSummary.Stars); // 100% accuracy but hint used -> capped at 2 stars per §4.1
+
+        // 3. Completing Island 1 BossGate (p_boss_farol) unlocks Island 2 automatically
+        var boss = services.Learning.StartStage(profile, worldId: 1, stageId: "p_boss_farol");
+        while (boss.Next() is { } ex)
+        {
+            boss.Submit(new ExerciseResult(ex, 0, false, false, [], TimeSpan.FromSeconds(2)));
+        }
+
+        var bossSummary = boss.Complete();
+        Assert.Contains(2, profile.UnlockedWorlds);
+        Assert.Contains(2, bossSummary.WorldsUnlocked);
+        Assert.True(services.Learning.IsWorldUnlocked(profile, 2));
+    }
+
     private static AppServices CreateServices(
         FakeProfileRepository repo,
         FakeReportExporter? exporter = null,

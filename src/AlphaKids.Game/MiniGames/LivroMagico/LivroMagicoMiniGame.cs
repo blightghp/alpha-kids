@@ -113,12 +113,39 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         }
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var card in _cards)
+        {
+            if (card.Option.IsCorrect && !EliminatedOptionIds.Contains(card.Option.Id))
+                return GetCardCenter(card.Rect);
+        }
+
+        return null;
+    }
+
     protected override void OnDraw()
     {
         DrawInstructionBar();
         DrawDeskAndAmbientGlow();
         DrawOpenBook();
         DrawMagicMotes();
+        RenderBookRadiance2D();
+    }
+
+    private void RenderBookRadiance2D()
+    {
+        var rc = Services.Radiance2D;
+        rc.BeginFrame();
+
+        // Subtle enchanted warm glow radiating from the open storybook spine & hinted card
+        var pulse = 0.75f + (0.25f * MathF.Sin(Time * 2.4f));
+        rc.AddEmitter(new Vector2(640f, 340f), 260f, Theme.Hex(0xFFE58A), intensity: 0.42f * pulse, softness: 3.4f);
+
+        if (HintActive && GetHintTargetPosition() is { } hintPos)
+            rc.AddEmitter(hintPos, 175f, Theme.Yellow, intensity: 0.75f, softness: 2.5f);
+
+        rc.RenderAndComposite(Services.FramePacer.AllowRadianceCascades, ambientBoost: 0f, compositeAlpha: 0.34f);
     }
 
     protected override void OnRevealAnswer()
