@@ -7,6 +7,11 @@ namespace AlphaKids.Game.Core;
 /// All game code draws in a fixed virtual resolution of 1280×720. The frame is rendered into an internal
 /// render texture scaled by <see cref="RenderScale"/> (1.0× on 8 GB / integrated GPUs for rock-solid 60 FPS;
 /// 1.25×–1.5× on mid/high hardware) and letterboxed cleanly into the window.
+/// <para>
+/// Supports Stage 2 zero-reallocation dynamic viewport scaling (<see cref="Dynamic3DScale"/>) so
+/// <see cref="Domain.Simulation.AdaptiveFramePacer"/> can scale 3D passes smoothly without reallocating GPU
+/// framebuffers and while keeping 2D Lexend typography 100% sharp at native virtual resolution.
+/// </para>
 /// </summary>
 public static class VirtualScreen
 {
@@ -16,8 +21,20 @@ public static class VirtualScreen
     /// <summary>Active internal render scale (1.0f Eco/iGPU .. 1.5f High/dGPU).</summary>
     public static float RenderScale { get; private set; } = 1.0f;
 
+    /// <summary>Dynamic 3D viewport scale multiplier (0.85..1.0) driven by <see cref="Domain.Simulation.AdaptiveFramePacer"/>.</summary>
+    public static float Dynamic3DScale { get; private set; } = 1.0f;
+
+    /// <summary>Active main offscreen render target (tracked so <see cref="Rendering.RetainedIllustrationCache"/> can restore it cleanly).</summary>
+    internal static RenderTexture2D? ActiveHostTarget { get; set; }
+
+    /// <summary>Active scissor clip rectangle (in physical RT pixels) if <see cref="BeginClip"/> is currently open.</summary>
+    internal static Rectangle? ActiveScissorRect { get; private set; }
+
     internal static void SetRenderScale(float scale) =>
         RenderScale = Math.Clamp(scale, 1.0f, 1.5f);
+
+    internal static void SetDynamic3DScale(float multiplier) =>
+        Dynamic3DScale = Math.Clamp(multiplier, 0.85f, 1.0f);
 
     public static Vector2 Size => new(Width, Height);
     public static Vector2 Center => new(Width / 2f, Height / 2f);
@@ -49,10 +66,17 @@ public static class VirtualScreen
     /// <summary>Clips drawing to a virtual rectangle. Pair with <see cref="EndClip"/>.</summary>
     public static void BeginClip(Rectangle virtualRect)
     {
-        Raylib.BeginScissorMode(
-            (int)(virtualRect.X * RenderScale), (int)(virtualRect.Y * RenderScale),
-            (int)(virtualRect.Width * RenderScale), (int)(virtualRect.Height * RenderScale));
+        var sx = (int)(virtualRect.X * RenderScale);
+        var sy = (int)(virtualRect.Y * RenderScale);
+        var sw = (int)(virtualRect.Width * RenderScale);
+        var sh = (int)(virtualRect.Height * RenderScale);
+        ActiveScissorRect = new Rectangle(sx, sy, sw, sh);
+        Raylib.BeginScissorMode(sx, sy, sw, sh);
     }
 
-    public static void EndClip() => Raylib.EndScissorMode();
+    public static void EndClip()
+    {
+        ActiveScissorRect = null;
+        Raylib.EndScissorMode();
+    }
 }

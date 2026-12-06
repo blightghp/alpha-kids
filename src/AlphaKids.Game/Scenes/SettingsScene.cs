@@ -273,14 +273,27 @@ public sealed class SettingsScene(GameServices services) : Scene(services)
                     ? Theme.Panel
                     : Theme.Background;
             var border = selected ? accent : hover ? accent.WithAlpha(0.65f) : Theme.Gray.WithAlpha(0.6f);
-            var drawRect = new Rectangle(rect.X, rect.Y + liftY, rect.Width, rect.Height);
+            var (drawRect, _, _) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
+                CardId: $"voice_card_{v.Persona}",
+                Rect: new Rectangle(rect.X, rect.Y + (liftY * 0.3f), rect.Width, rect.Height),
+                Fill: fill,
+                Border: border,
+                Biome: null,
+                IsHovered: hover,
+                IsPressed: hover && Input.Down,
+                IsSelected: selected,
+                IsHinted: false,
+                IsEliminated: false,
+                IsCollectibleFoil: selected,
+                Alpha: 1f,
+                CornerRadiusPx: 14f,
+                BorderWidth: selected ? 3.5f : 2.2f,
+                Time: Time));
 
-            Shapes.DrawCard(drawRect, fill, border, 0.18f, selected ? 3.5f : 2f, shadow: selected || hover);
-
-            // Top colored voice bar
+            // Top colored voice accent pill inset cleanly inside the storybook frame
             Raylib.DrawRectangleRounded(
-                new Rectangle(drawRect.X + 4f, drawRect.Y + 4f, drawRect.Width - 8f, 8f),
-                0.5f,
+                new Rectangle(drawRect.X + 14f, drawRect.Y + 10f, drawRect.Width - 28f, 5.5f),
+                0.8f,
                 6,
                 settings.NarrationEnabled ? accent : Theme.Gray);
 

@@ -124,16 +124,31 @@ public sealed class IntakeTriageScene(
             var isSelected = opt.Id == currentSelected;
             var accent = Theme.Playful[i % Theme.Playful.Length];
 
-            var fill = isSelected ? accent.Lighten(0.76f) : hover ? Theme.Panel.Lighten(0.05f) : Theme.Panel;
-            Shapes.DrawCard(rect, fill, isSelected || hover ? accent : Theme.Gray.Lighten(0.15f), 0.18f, isSelected || hover ? 3.5f : 2f, shadow: true);
+            var fill = isSelected ? accent.Lighten(0.76f) : hover ? Color.White : Theme.Panel;
+            var (drawRect, _, _) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
+                CardId: $"triage_{q.Id}_{opt.Id}",
+                Rect: rect,
+                Fill: fill,
+                Border: isSelected || hover ? accent : Theme.Gray.Lighten(0.15f),
+                Biome: null,
+                IsHovered: hover,
+                IsPressed: hover && Input.Down,
+                IsSelected: isSelected,
+                IsHinted: false,
+                IsEliminated: false,
+                IsCollectibleFoil: isSelected,
+                Alpha: 1f,
+                CornerRadiusPx: 16f,
+                BorderWidth: isSelected || hover ? 3.5f : 2.2f,
+                Time: Time));
 
             // Letter badge (A, B, C, D, E)
-            var badgeCenter = new Vector2(rect.X + 46f, rect.Y + (rect.Height * 0.5f));
+            var badgeCenter = new Vector2(drawRect.X + 46f, drawRect.Y + (drawRect.Height * 0.5f));
             Raylib.DrawCircleV(badgeCenter, 24f, accent);
             Text.DrawCentered(((char)('A' + i)).ToString(), badgeCenter, 22f, Color.White, bold: true);
 
-            Text.Draw(opt.Label, new Vector2(rect.X + 88f, rect.Y + (cardH > 88 ? 16f : 11f)), cardH > 88 ? 22f : 20f, Theme.Text, bold: true);
-            Text.DrawWrapped(opt.Detail, new Vector2(rect.X + 88f, rect.Y + (cardH > 88 ? 48f : 40f)), rect.Width - 114f, 16f, Theme.TextSoft, lineSpacing: 1.2f);
+            Text.Draw(opt.Label, new Vector2(drawRect.X + 88f, drawRect.Y + (cardH > 88 ? 16f : 11f)), cardH > 88 ? 22f : 20f, Theme.Text, bold: true);
+            Text.DrawWrapped(opt.Detail, new Vector2(drawRect.X + 88f, drawRect.Y + (cardH > 88 ? 48f : 40f)), drawRect.Width - 114f, 16f, Theme.TextSoft, lineSpacing: 1.2f);
 
             if (Input.ClickedIn(rect))
             {

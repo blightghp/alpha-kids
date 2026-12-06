@@ -73,6 +73,8 @@ public sealed class LoadingTransitionScene : Scene
         _sparkleTimer = 0f;
 
         PickNextInsight();
+        // Pre-decode destination biome BCF1 Shared-Decoder atlas (< 8 ms) hidden seamlessly behind the animated loading screen!
+        Services.BiomeAtlas.EnsureBiomeLoaded(_theme, ecoMode: Services.IsEcoMode && !Services.Options.IsScreenshotMode);
         Timeline.Tween(0.55f, t => _cardAppear = t, Easing.OutBack, delaySeconds: 0.05f);
         Services.Sfx.Play(SfxId.Sparkle);
     }

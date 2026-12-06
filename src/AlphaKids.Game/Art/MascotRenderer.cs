@@ -1,4 +1,5 @@
 using System.Numerics;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Rendering;
 using Raylib_cs;
 
@@ -33,14 +34,31 @@ public static class MascotRenderer
     private static readonly Color FootColor = Theme.Hex(0x434B59);
     private static readonly Color[] CelebrationConfetti = [Theme.Yellow, Theme.Pink, Theme.Green, Theme.Orange, Theme.Purple];
 
+    // Stage 2 (Pillar 3.1 / ADR-0010): Critically damped spring inertialization channels for silky C1 mood transitions
+    private sealed class InertialMascotPose
+    {
+        public MascotMood LastMood = MascotMood.Idle;
+        public float LastTime = -1f;
+        public float PrevBobY;
+        public float PrevBodyTilt;
+        public float PrevHeadTilt;
+        public float PrevBeakOpen;
+        public InertialSpring1D BobY = new(0.16f);
+        public InertialSpring1D BodyTilt = new(0.15f);
+        public InertialSpring1D HeadTilt = new(0.14f);
+        public InertialSpring1D BeakOpen = new(0.10f);
+    }
+
+    private static readonly InertialMascotPose MainPose = new();
+
     public static void Draw(Vector2 center, float scale, MascotMood mood, float time, bool flipX = false)
     {
         var s = MathF.Max(0.1f, scale);
         var dir = flipX ? -1f : 1f;
 
-        // Mood-driven kinematics
+        // Mood-driven target kinematics
         var breathe = MathF.Sin(time * 2.8f);
-        var bobY = mood switch
+        var targetBobY = mood switch
         {
             MascotMood.Idle => breathe * 3.0f * s,
             MascotMood.Talking => MathF.Sin(time * 5.5f) * 3.2f * s,
@@ -51,7 +69,7 @@ public static class MascotRenderer
             _ => 0f,
         };
 
-        var bodyTilt = mood switch
+        var targetBodyTilt = mood switch
         {
             MascotMood.Happy => MathF.Sin(time * 5.2f) * 5.0f * dir,
             MascotMood.Thinking => -4.5f * dir,
@@ -60,7 +78,7 @@ public static class MascotRenderer
             _ => 0f,
         };
 
-        var headTilt = mood switch
+        var targetHeadTilt = mood switch
         {
             MascotMood.Idle => MathF.Sin(time * 1.4f) * 2.5f * dir,
             MascotMood.Talking => MathF.Sin(time * 6.5f) * 4.5f * dir,
@@ -71,7 +89,7 @@ public static class MascotRenderer
             _ => 0f,
         };
 
-        var beakOpen = mood switch
+        var targetBeakOpen = mood switch
         {
             MascotMood.Talking => 0.25f + (0.75f * MathF.Abs(MathF.Sin(time * 11.5f))),
             MascotMood.Happy => 0.45f + (0.20f * MathF.Sin(time * 5.2f)),
@@ -80,11 +98,69 @@ public static class MascotRenderer
             _ => 0f,
         };
 
+        // Critically damped spring inertialization across mood transitions (C1 continuity in O(1)!)
+        // When drawn multiple times on the exact same frame timestamp (e.g. GalleryScene showing all 6 moods),
+        // render target kinematics directly without cross-contaminating the main scene mascot state.
+        var pose = MainPose;
+        float bobY;
+        float bodyTilt;
+        float headTilt;
+        float beakOpen;
+
+        if (MathF.Abs(time - pose.LastTime) < 1e-5f && pose.LastTime >= 0f)
+        {
+            bobY = targetBobY;
+            bodyTilt = targetBodyTilt;
+            headTilt = targetHeadTilt;
+            beakOpen = Math.Clamp(targetBeakOpen, 0f, 1f);
+        }
+        else
+        {
+            var dt = pose.LastTime < 0f || time < pose.LastTime
+                ? 1f / 60f
+                : Math.Clamp(time - pose.LastTime, 0f, 1f / 20f);
+            if (pose.LastTime >= 0f && mood != pose.LastMood)
+            {
+                pose.BobY.TriggerTransition(pose.PrevBobY, 0f, targetBobY, 0f, 0.16f);
+                pose.BodyTilt.TriggerTransition(pose.PrevBodyTilt, 0f, targetBodyTilt, 0f, 0.15f);
+                pose.HeadTilt.TriggerTransition(pose.PrevHeadTilt, 0f, targetHeadTilt, 0f, 0.14f);
+                pose.BeakOpen.TriggerTransition(pose.PrevBeakOpen, 0f, targetBeakOpen, 0f, 0.09f);
+            }
+
+            if (dt > 0f)
+            {
+                pose.BobY.Advance(dt);
+                pose.BodyTilt.Advance(dt);
+                pose.HeadTilt.Advance(dt);
+                pose.BeakOpen.Advance(dt);
+            }
+
+            bobY = pose.BobY.Evaluate(targetBobY);
+            bodyTilt = pose.BodyTilt.Evaluate(targetBodyTilt);
+            headTilt = pose.HeadTilt.Evaluate(targetHeadTilt);
+            beakOpen = Math.Clamp(pose.BeakOpen.Evaluate(targetBeakOpen), 0f, 1f);
+
+            pose.LastMood = mood;
+            pose.LastTime = time;
+            pose.PrevBobY = bobY;
+            pose.PrevBodyTilt = bodyTilt;
+            pose.PrevHeadTilt = headTilt;
+            pose.PrevBeakOpen = beakOpen;
+        }
+
         var blinking = mood is MascotMood.Idle or MascotMood.Thinking && (time % 3.6f) > 3.44f;
         var happyEyes = mood is MascotMood.Happy or MascotMood.Celebrating;
 
         var jumpLift = MathF.Max(0f, -bobY / s);
         var bodyPos = center + new Vector2(0f, (10f * s) + bobY);
+
+        // Soft warm celebratory storybook halo behind Lalá when happy or celebrating
+        if (mood is MascotMood.Happy or MascotMood.Celebrating)
+        {
+            var haloPulse = 0.88f + (0.12f * MathF.Sin(time * 5.5f));
+            Raylib.DrawCircleV(bodyPos + new Vector2(0f, -14f * s), 68f * s * haloPulse, Theme.Yellow.WithAlpha(0.14f));
+            Raylib.DrawCircleV(bodyPos + new Vector2(0f, -14f * s), 48f * s * haloPulse, Theme.Yellow.WithAlpha(0.16f));
+        }
 
         // 1. Soft ground shadow (shrinks when jumping)
         var shadowScale = Math.Clamp(1f - (jumpLift * 0.015f), 0.62f, 1.05f);

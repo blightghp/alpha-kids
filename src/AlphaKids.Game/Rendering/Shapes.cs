@@ -14,6 +14,41 @@ public static class Shapes
         float borderThickness = 3f,
         bool shadow = true)
     {
+        var radiusPx = Math.Clamp(roundness * 0.5f * MathF.Min(rect.Width, rect.Height), 4f, 44f);
+        var borderCol = border ?? fill;
+        var bw = border.HasValue ? borderThickness : 0f;
+
+        if (ShaderLibrary.Active is { IsSdfCardReady: true } shaders && shaders.TryDrawSdfCard(
+            rect,
+            fill,
+            borderCol,
+            radiusPx,
+            bw,
+            shadow: shadow,
+            tilt: Vector2.Zero,
+            foilStrength: 0f,
+            foilColor: Color.White,
+            paperStrength: 0.45f,
+            glossStrength: 0.55f,
+            innerAccent: 0f,
+            shadowOffsetY: 5.5f,
+            shadowBlur: 10.5f,
+            shadowAlpha: 0.19f))
+        {
+            return;
+        }
+
+        DrawCardFallback(rect, fill, border, roundness, borderThickness, shadow);
+    }
+
+    internal static void DrawCardFallback(
+        Rectangle rect,
+        Color fill,
+        Color? border = null,
+        float roundness = 0.2f,
+        float borderThickness = 3f,
+        bool shadow = true)
+    {
         if (shadow)
         {
             var sh = new Rectangle(rect.X, rect.Y + 6, rect.Width, rect.Height);
@@ -126,9 +161,21 @@ public static class Shapes
         Raylib.DrawLineEx(b, c, 6f, color);
     }
 
-    /// <summary>Draws a fluffy cloud.</summary>
+    /// <summary>Draws a fluffy cloud using analytical 2D SDF polynomial <c>smin</c> when shaders are available.</summary>
     public static void DrawCloud(Vector2 center, float scale, Color color)
     {
+        if (ShaderLibrary.Active is { IsSdfOrganicReady: true } shaders
+            && shaders.TryDrawSdfOrganicCloud(
+                center,
+                138f * scale,
+                74f * scale,
+                color,
+                color.Darken(0.05f),
+                (float)Raylib.GetTime()))
+        {
+            return;
+        }
+
         Raylib.DrawCircleV(center + (new Vector2(-28, 6) * scale), 24 * scale, color);
         Raylib.DrawCircleV(center + (new Vector2(0, -6) * scale), 30 * scale, color);
         Raylib.DrawCircleV(center + (new Vector2(30, 6) * scale), 22 * scale, color);

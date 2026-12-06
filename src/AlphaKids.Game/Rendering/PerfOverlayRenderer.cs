@@ -1,0 +1,80 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Numerics;
+using AlphaKids.Game.Animation;
+using AlphaKids.Game.Core;
+using Raylib_cs;
+
+namespace AlphaKids.Game.Rendering;
+
+/// <summary>
+/// Non-intrusive live performance &amp; memory telemetry HUD toggled via <c>--perf</c> or <c>F3</c>
+/// (ADR-0009, Pillar 5.2). Refreshes formatted labels at 4 Hz so it adds virtually zero CPU/GC overhead.
+/// </summary>
+public sealed class PerfOverlayRenderer
+{
+    private double _lastRefreshTime = -1;
+    private string _line1 = "PERF: inicializando...";
+    private string _line2 = "";
+    private string _line3 = "";
+    private string _line4 = "";
+    private int _prevGen0;
+    private int _gen0Delta;
+
+    public void Draw(GameServices services)
+    {
+        if (!services.ShowPerfOverlay)
+            return;
+
+        var now = Raylib.GetTime();
+        if (now - _lastRefreshTime >= 0.25)
+        {
+            _lastRefreshTime = now;
+            RefreshLines(services);
+        }
+
+        var panel = new Rectangle(12f, 12f, 444f, 114f);
+        Raylib.DrawRectangleRounded(panel, 0.14f, 8, new Color(18, 22, 34, 218));
+        Raylib.DrawRectangleRoundedLinesEx(panel, 0.14f, 8, 1.8f, Theme.Yellow.WithAlpha(0.75f));
+
+        var pacer = services.FramePacer;
+        var statusColor = pacer.QualityLevel == 0
+            ? Theme.Green
+            : pacer.QualityLevel <= 2
+                ? Theme.Yellow
+                : Theme.Orange;
+
+        Raylib.DrawCircleV(new Vector2(28f, 30f), 6f, statusColor);
+        Text.Draw(_line1, 42f, 20f, 15f, Color.White, bold: true);
+        Text.Draw(_line2, 22f, 44f, 14f, Theme.Hex(0xDCE8FF), bold: false);
+        Text.Draw(_line3, 22f, 67f, 14f, Theme.Hex(0xB8F0D2), bold: false);
+        Text.Draw(_line4, 22f, 90f, 13.5f, Theme.Hex(0xFFE49E), bold: false);
+    }
+
+    private void RefreshLines(GameServices services)
+    {
+        var pacer = services.FramePacer;
+        var fps = pacer.EwmaMs > 0.01f ? MathF.Min(999f, 1000f / pacer.EwmaMs) : 60f;
+        var gen0 = GC.CollectionCount(0);
+        _gen0Delta = Math.Max(0, gen0 - _prevGen0);
+        _prevGen0 = gen0;
+
+        var heapMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
+        var vramMb = (services.BiomeAtlas.ResidentVramBytes + services.IllustrationCache.ResidentVramBytes) / (1024.0 * 1024.0);
+        var tier = services.ActiveHardwareProfile.EffectiveTier;
+        var sdfTag = services.Shaders.IsSdfCardReady ? "SDF:ON" : "SDF:FALLBACK";
+
+        _line1 = string.Create(
+            CultureInfo.InvariantCulture,
+            $"FPS {fps:0.0} | EWMA {pacer.EwmaMs:0.0}ms | P95 {pacer.P95Ms:0.0}ms | CPU {pacer.LastCpuMs:0.00}ms");
+        _line2 = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Pacer L{pacer.QualityLevel} | {tier} ({VirtualScreen.RenderScale:0.00}x) | {sdfTag} | GC0 +{_gen0Delta}");
+        _line3 = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Bioma {services.BiomeAtlas.ActiveBiome} ({services.BiomeAtlas.LastDecodeMs:0.0}ms) | Cache {services.IllustrationCache.CachedTileCount} tiles ({services.IllustrationCache.CacheHits} hits)");
+        _line4 = string.Create(
+            CultureInfo.InvariantCulture,
+            $"CacheVRAM {vramMb:0.0}MB | Managed {heapMb:0.0}MB | SoA {ParticleSystem.ActiveGlobalParticles} | F3 oculta");
+    }
+}

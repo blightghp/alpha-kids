@@ -99,11 +99,13 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
                 var praise = Exercise.Type == ExerciseType.WordRead
                     ? $"Que leitura linda! {spoken}!"
                     : $"Muito bem! {spoken}!";
+                CardDeckRenderer.TriggerPopBounce($"livro_{opt.Id}");
                 RecordCorrect(center, praise);
             }
             else
             {
                 card.ShakeTimer = 0.45f;
+                CardDeckRenderer.TriggerGentleWobble($"livro_{opt.Id}", 9f);
                 RecordWrong(opt.Text, opt.Id);
             }
 
@@ -448,66 +450,70 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
             var eliminated = EliminatedOptionIds.Contains(opt.Id);
             var isCorrectShown = opt.Id == _chosenCorrectId || opt.Id == _revealedId;
             var isHinted = HintActive && opt.IsCorrect && !isCorrectShown;
+            var isHovered = !IsCompleting && !eliminated && Input.IsHover(card.Rect);
+            var isPressed = isHovered && Input.Down;
 
-            var shake = card.ShakeTimer > 0f
-                ? MathF.Sin(card.ShakeTimer * 42f) * 7f * (card.ShakeTimer / 0.45f)
-                : 0f;
-            var lift = card.HoverT * -4f;
-            var scale = card.Scale * (1f + (card.HoverT * 0.04f) + (isCorrectShown ? 0.04f : 0f));
-
-            var center = GetCardCenter(card.Rect) + new Vector2(shake, lift);
+            var scale = card.Scale * (isCorrectShown ? 1.04f : 1f);
+            var baseCenter = GetCardCenter(card.Rect);
             var w = card.Rect.Width * scale;
             var h = card.Rect.Height * scale;
-            var rect = new Rectangle(center.X - (w / 2f), center.Y - (h / 2f), w, h);
+            var baseRect = new Rectangle(baseCenter.X - (w / 2f), baseCenter.Y - (h / 2f), w, h);
             var alpha = card.Alpha;
 
-            // Hint glow + orbiting golden stars on the right answer card
-            if (isHinted)
-            {
-                var pulse = Easing.SmoothPulse(Time, 5f);
-                var glow = new Rectangle(rect.X - 6f, rect.Y - 6f, rect.Width + 12f, rect.Height + 12f);
-                Raylib.DrawRectangleRounded(glow, 0.22f, 12, Theme.Yellow.WithAlpha(0.28f + (0.28f * pulse)));
-                Raylib.DrawRectangleRoundedLinesEx(glow, 0.22f, 12, 4f, Theme.Yellow.WithAlpha(0.85f));
-            }
-
-            // Card fill and border
+            // Card fill and biome-harmonized border
+            var biomeAccent = CardDeckRenderer.GetBiomeAccent(Context.WorldTheme);
             var fill = isCorrectShown
-                ? Theme.Green.Lighten(0.75f)
+                ? Theme.Green.Lighten(0.78f)
                 : isHinted
                     ? Theme.Hex(0xFFFBE6)
-                    : card.HoverT > 0.1f
+                    : isHovered
                         ? Color.White
                         : Theme.Panel;
             var border = isCorrectShown
                 ? Theme.Green
                 : isHinted
                     ? Theme.Orange
-                    : card.HoverT > 0.2f
-                        ? Theme.Primary
+                    : isHovered
+                        ? biomeAccent
                         : Theme.Hex(0xD8C6A2);
 
-            Shapes.DrawCard(
-                rect,
-                fill.WithAlpha(alpha),
-                border.WithAlpha(alpha),
-                0.18f,
-                (isCorrectShown || isHinted) ? 4f : 3f,
-                shadow: !eliminated);
+            var (rect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
+                CardId: $"livro_{opt.Id}",
+                Rect: baseRect,
+                Fill: fill,
+                Border: border,
+                Biome: Context.WorldTheme,
+                IsHovered: isHovered,
+                IsPressed: isPressed,
+                IsSelected: isCorrectShown,
+                IsHinted: isHinted,
+                IsEliminated: eliminated,
+                IsCollectibleFoil: isCorrectShown || isHinted,
+                Alpha: alpha,
+                CornerRadiusPx: 18f,
+                BorderWidth: (isCorrectShown || isHinted) ? 4f : 3f,
+                Time: Time));
+
+            var center = new Vector2(rect.X + (rect.Width * 0.5f), rect.Y + (rect.Height * 0.5f));
 
             // Card content — STRICT WordRead vs SentenceRead pedagogical rule
             if (Exercise.Type == ExerciseType.WordRead)
             {
-                // WordRead: ONLY picture (NO written word label under the picture!)
-                var iconSize = MathF.Min(rect.Width, rect.Height) * 0.72f;
-                if (!string.IsNullOrWhiteSpace(opt.ImageKey))
-                    IconLibrary.Draw(opt.ImageKey, center, iconSize, Time);
-                else
-                    Shapes.DrawStar(center, iconSize * 0.35f, Theme.Yellow.WithAlpha(alpha));
+                // WordRead: ONLY picture inside a storybook medallion (NO written word label!)
+                var medallionDiam = MathF.Min(rect.Width, rect.Height) * 0.80f;
+                CardDeckRenderer.DrawIllustratedMedallion(
+                    opt.ImageKey,
+                    center,
+                    medallionDiam,
+                    isCorrectShown ? Theme.Green : biomeAccent,
+                    parallax,
+                    Time,
+                    alpha);
             }
             else
             {
-                // SentenceRead: picture (if available) + crisp option text
-                DrawSentenceOptionContent(opt, rect, center, isCorrectShown, eliminated, alpha);
+                // SentenceRead: cached medallion picture (if available) + crisp native Lexend option text
+                DrawSentenceOptionContent(opt, rect, center, parallax, biomeAccent, isCorrectShown, eliminated, alpha);
             }
 
             // Soft parchment wash over eliminated cards so vector icons also dim cleanly
@@ -539,6 +545,8 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         ExerciseOption opt,
         Rectangle rect,
         Vector2 center,
+        Vector2 parallax,
+        Color biomeAccent,
         bool isCorrectShown,
         bool eliminated,
         float alpha)
@@ -558,21 +566,21 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
             return;
         }
 
-        // Wide horizontal card (2-option layout): icon left, text right
+        // Wide horizontal card (2-option layout): illustrated medallion left, crisp Lexend text right
         if (rect.Width > rect.Height * 1.6f)
         {
             var iconPos = new Vector2(rect.X + 76f, center.Y);
-            IconLibrary.Draw(opt.ImageKey, iconPos, 96f, Time);
+            CardDeckRenderer.DrawIllustratedMedallion(opt.ImageKey, iconPos, 102f, biomeAccent, parallax, Time, alpha);
             var textRect = new Rectangle(rect.X + 138f, rect.Y + 12f, rect.Width - 154f, rect.Height - 24f);
             var size = ChooseWordFontSize(label, textRect.Width - 10f, 32f, 20f);
             Text.DrawInRect(label, textRect, size, textColor, bold: true);
             return;
         }
 
-        // Grid card (3 or 4 options): icon upper half, text lower strip
+        // Grid card (3 or 4 options): medallion upper half, crisp Lexend text lower strip
         var iconCenter = new Vector2(center.X, rect.Y + (rect.Height * 0.39f));
-        var iconSize = MathF.Min(rect.Width * 0.48f, rect.Height * 0.50f);
-        IconLibrary.Draw(opt.ImageKey, iconCenter, iconSize, Time);
+        var medallionDiam = MathF.Min(rect.Width * 0.52f, rect.Height * 0.54f);
+        CardDeckRenderer.DrawIllustratedMedallion(opt.ImageKey, iconCenter, medallionDiam, biomeAccent, parallax, Time, alpha);
 
         var labelRect = new Rectangle(rect.X + 10f, rect.Y + (rect.Height * 0.67f), rect.Width - 20f, rect.Height * 0.30f);
         var labelSize = ChooseWordFontSize(label, labelRect.Width - 8f, 25f, 17f);

@@ -1,198 +1,235 @@
 using System.Numerics;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Rendering;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Animation;
 
-public enum ParticleShape
+public enum ParticleShape : byte
 {
-    Circle,
-    Star,
-    Confetti,
-    Sparkle,
-    Bubble,
+    Circle = 0,
+    Star = 1,
+    Confetti = 2,
+    Sparkle = 3,
+    Bubble = 4,
 }
 
-/// <summary>Cheerful 2D particle system for celebrations, balloon pops, sand sparkles and water splashes.</summary>
+/// <summary>
+/// Cheerful 2D particle system backed by <see cref="SoAVisualWorld"/> (DOD Structure-of-Arrays, SIMD vectorized
+/// integration, zero heap allocations per frame, fixed-timestep render interpolation, and automatic
+/// <see cref="AdaptiveFramePacer"/> particle-budget scaling — ADR-0009, Pillar 1.1).
+/// </summary>
 public sealed class ParticleSystem
 {
-    private readonly List<Particle> _particles = [];
+    private readonly SoAVisualWorld _world;
     private readonly Random _rng = new();
+    private float _alpha = 1f;
 
-    public int Count => _particles.Count;
+    /// <summary>Global particle budget multiplier driven by <see cref="AdaptiveFramePacer"/> (0.35..1.0).</summary>
+    internal static float GlobalBudgetMultiplier { get; set; } = 1.0f;
 
-    public void Clear() => _particles.Clear();
+    /// <summary>Current frame render interpolation alpha shared from <see cref="Core.GameApp"/>.</summary>
+    internal static float GlobalInterpolationAlpha { get; set; } = 1.0f;
 
-    /// <summary>Emits a celebratory burst of stars and confetti.</summary>
+    /// <summary>Count of active SoA particles rendered on the most recent frame (for --perf HUD).</summary>
+    internal static int ActiveGlobalParticles { get; set; }
+
+    public ParticleSystem(int capacity = 512)
+    {
+        _world = new SoAVisualWorld(capacity);
+    }
+
+    public int Count => _world.Count;
+
+    public void Clear() => _world.Clear();
+
+    /// <summary>Emits a celebratory burst of stars and confetti (scaled smoothly by frame-pacer budget).</summary>
     public void BurstCelebration(Vector2 origin, int count = 36)
     {
-        for (var i = 0; i < count; i++)
+        var effective = ScaleCount(count);
+        for (var i = 0; i < effective; i++)
         {
             var angle = (float)(_rng.NextDouble() * Math.PI * 2);
             var speed = 120f + ((float)_rng.NextDouble() * 340f);
             var shape = i % 3 == 0 ? ParticleShape.Star : ParticleShape.Confetti;
             var color = Theme.Playful[i % Theme.Playful.Length];
-            _particles.Add(new Particle
-            {
-                Position = origin,
-                Velocity = new Vector2(MathF.Cos(angle) * speed, (MathF.Sin(angle) * speed) - 160f),
-                Gravity = 360f,
-                Size = shape == ParticleShape.Star ? 10f + ((float)_rng.NextDouble() * 8f) : 7f + ((float)_rng.NextDouble() * 6f),
-                Rotation = (float)(_rng.NextDouble() * 360f),
-                Spin = ((float)_rng.NextDouble() - 0.5f) * 360f,
-                Life = 0.8f + ((float)_rng.NextDouble() * 0.7f),
-                MaxLife = 1.5f,
-                Color = color,
-                Shape = shape,
-            });
+            var size = shape == ParticleShape.Star
+                ? 10f + ((float)_rng.NextDouble() * 8f)
+                : 7f + ((float)_rng.NextDouble() * 6f);
+            var life = 0.8f + ((float)_rng.NextDouble() * 0.7f);
+
+            _world.Spawn(
+                origin.X,
+                origin.Y,
+                MathF.Cos(angle) * speed,
+                (MathF.Sin(angle) * speed) - 160f,
+                gravity: 360f,
+                drag: 0.45f,
+                size: size,
+                rotation: (float)(_rng.NextDouble() * 360f),
+                spin: ((float)_rng.NextDouble() - 0.5f) * 360f,
+                life: life,
+                colorRgba: Pack(color),
+                kind: (byte)shape,
+                phase: (float)(_rng.NextDouble() * Math.PI * 2));
         }
     }
 
     /// <summary>Emits sparkles around a target (hints, tracing, stickers).</summary>
     public void BurstSparkles(Vector2 origin, Color color, int count = 16, float spread = 140f)
     {
-        for (var i = 0; i < count; i++)
+        var effective = ScaleCount(count);
+        var packed = Pack(color);
+        for (var i = 0; i < effective; i++)
         {
             var angle = (float)(_rng.NextDouble() * Math.PI * 2);
             var speed = 40f + ((float)_rng.NextDouble() * spread);
             var life = 0.45f + ((float)_rng.NextDouble() * 0.45f);
-            _particles.Add(new Particle
-            {
-                Position = origin,
-                Velocity = new Vector2(MathF.Cos(angle) * speed, MathF.Sin(angle) * speed),
-                Gravity = 30f,
-                Size = 6f + ((float)_rng.NextDouble() * 8f),
-                Rotation = (float)(_rng.NextDouble() * 90f),
-                Spin = 120f,
-                Life = life,
-                MaxLife = life,
-                Color = color,
-                Shape = ParticleShape.Sparkle,
-            });
+            _world.Spawn(
+                origin.X,
+                origin.Y,
+                MathF.Cos(angle) * speed,
+                MathF.Sin(angle) * speed,
+                gravity: 30f,
+                drag: 1.15f,
+                size: 6f + ((float)_rng.NextDouble() * 8f),
+                rotation: (float)(_rng.NextDouble() * 90f),
+                spin: 120f,
+                life: life,
+                colorRgba: packed,
+                kind: (byte)ParticleShape.Sparkle);
         }
     }
 
     /// <summary>Emits floating bubbles or water droplets.</summary>
     public void BurstBubbles(Vector2 origin, Color color, int count = 14)
     {
-        for (var i = 0; i < count; i++)
+        var effective = ScaleCount(count);
+        var packed = Pack(color);
+        for (var i = 0; i < effective; i++)
         {
             var angle = (float)(_rng.NextDouble() * Math.PI * 2);
             var speed = 40f + ((float)_rng.NextDouble() * 140f);
             var life = 0.5f + ((float)_rng.NextDouble() * 0.6f);
-            _particles.Add(new Particle
-            {
-                Position = origin,
-                Velocity = new Vector2(MathF.Cos(angle) * speed, (MathF.Sin(angle) * speed) - 70f),
-                Gravity = -60f,
-                Size = 5f + ((float)_rng.NextDouble() * 9f),
-                Life = life,
-                MaxLife = life,
-                Color = color,
-                Shape = ParticleShape.Bubble,
-            });
+            _world.Spawn(
+                origin.X,
+                origin.Y,
+                MathF.Cos(angle) * speed,
+                (MathF.Sin(angle) * speed) - 70f,
+                gravity: -60f,
+                drag: 0.7f,
+                size: 5f + ((float)_rng.NextDouble() * 9f),
+                rotation: 0f,
+                spin: 0f,
+                life: life,
+                colorRgba: packed,
+                kind: (byte)ParticleShape.Bubble);
         }
     }
 
     /// <summary>Emits confetti raining from the top of the screen.</summary>
     public void RainConfetti(int count = 50)
     {
-        for (var i = 0; i < count; i++)
+        var effective = ScaleCount(count);
+        for (var i = 0; i < effective; i++)
         {
             var life = 1.6f + ((float)_rng.NextDouble() * 1.4f);
-            _particles.Add(new Particle
-            {
-                Position = new Vector2((float)(_rng.NextDouble() * 1280f), -20f - ((float)_rng.NextDouble() * 120f)),
-                Velocity = new Vector2(((float)_rng.NextDouble() - 0.5f) * 90f, 120f + ((float)_rng.NextDouble() * 160f)),
-                Gravity = 90f,
-                Size = 8f + ((float)_rng.NextDouble() * 7f),
-                Rotation = (float)(_rng.NextDouble() * 360f),
-                Spin = ((float)_rng.NextDouble() - 0.5f) * 320f,
-                Life = life,
-                MaxLife = life,
-                Color = Theme.Playful[i % Theme.Playful.Length],
-                Shape = i % 4 == 0 ? ParticleShape.Star : ParticleShape.Confetti,
-            });
+            var color = Theme.Playful[i % Theme.Playful.Length];
+            var shape = i % 4 == 0 ? ParticleShape.Star : ParticleShape.Confetti;
+            _world.Spawn(
+                (float)(_rng.NextDouble() * 1280f),
+                -20f - ((float)_rng.NextDouble() * 120f),
+                ((float)_rng.NextDouble() - 0.5f) * 90f,
+                120f + ((float)_rng.NextDouble() * 160f),
+                gravity: 90f,
+                drag: 0.25f,
+                size: 8f + ((float)_rng.NextDouble() * 7f),
+                rotation: (float)(_rng.NextDouble() * 360f),
+                spin: ((float)_rng.NextDouble() - 0.5f) * 320f,
+                life: life,
+                colorRgba: Pack(color),
+                kind: (byte)shape);
         }
     }
 
     public void Emit(Vector2 position, Vector2 velocity, Color color, float size, float life, ParticleShape shape = ParticleShape.Circle, float gravity = 150f)
     {
-        _particles.Add(new Particle
-        {
-            Position = position,
-            Velocity = velocity,
-            Gravity = gravity,
-            Size = size,
-            Life = life,
-            MaxLife = life,
-            Color = color,
-            Shape = shape,
-        });
+        _world.Spawn(
+            position.X,
+            position.Y,
+            velocity.X,
+            velocity.Y,
+            gravity: gravity,
+            drag: 0.35f,
+            size: size,
+            rotation: 0f,
+            spin: shape is ParticleShape.Sparkle or ParticleShape.Star ? 95f : 0f,
+            life: life,
+            colorRgba: Pack(color),
+            kind: (byte)shape);
     }
 
     public void Update(float dt)
     {
-        for (var i = _particles.Count - 1; i >= 0; i--)
-        {
-            var p = _particles[i];
-            p.Life -= dt;
-            if (p.Life <= 0f)
-            {
-                _particles.RemoveAt(i);
-                continue;
-            }
-
-            p.Velocity += new Vector2(0, p.Gravity * dt);
-            p.Position += p.Velocity * dt;
-            p.Rotation += p.Spin * dt;
-            _particles[i] = p;
-        }
+        _alpha = GlobalInterpolationAlpha;
+        _world.StepFixed(dt);
     }
 
     public void Draw()
     {
-        foreach (var p in _particles)
+        var count = _world.Count;
+        if (count == 0) return;
+
+        ActiveGlobalParticles += count;
+
+        var sizes = _world.Size;
+        var rots = _world.Rotation;
+        var lives = _world.Life;
+        var maxLives = _world.MaxLife;
+        var colors = _world.ColorRgba;
+        var kinds = _world.Kind;
+
+        for (var i = 0; i < count; i++)
         {
-            var alpha = Math.Clamp(p.Life / MathF.Max(0.01f, p.MaxLife), 0f, 1f);
-            var col = p.Color.WithAlpha(alpha);
-            switch (p.Shape)
+            var pos = _world.GetInterpolatedPosition(i, _alpha);
+            var alpha = Math.Clamp(lives[i] / MathF.Max(0.01f, maxLives[i]), 0f, 1f);
+            SoAVisualWorld.UnpackRgba(colors[i], out var r, out var g, out var b, out var a);
+            var col = new Color(r, g, b, (byte)MathF.Round(a * alpha));
+            var sz = sizes[i];
+            var rot = rots[i];
+
+            switch ((ParticleShape)kinds[i])
             {
                 case ParticleShape.Circle:
-                    Raylib.DrawCircleV(p.Position, p.Size * alpha, col);
+                    Raylib.DrawCircleV(pos, sz * (0.4f + (0.6f * alpha)), col);
                     break;
                 case ParticleShape.Star:
-                    Shapes.DrawStar(p.Position, p.Size, col, p.Rotation);
+                    Raylib.DrawCircleV(pos, sz * 1.15f, new Color(r, g, b, (byte)(a * alpha * 0.22f)));
+                    Shapes.DrawStar(pos, sz, col, rot);
                     break;
                 case ParticleShape.Sparkle:
-                    Shapes.DrawSparkle(p.Position, p.Size * (0.4f + (0.6f * alpha)), col, p.Rotation);
+                    var spSize = sz * (0.4f + (0.6f * alpha));
+                    Raylib.DrawCircleV(pos, spSize * 0.9f, new Color(r, g, b, (byte)(a * alpha * 0.22f)));
+                    Shapes.DrawSparkle(pos, spSize, col, rot);
                     break;
                 case ParticleShape.Bubble:
-                    Raylib.DrawCircleLinesV(p.Position, p.Size, col);
-                    Raylib.DrawCircleV(p.Position + new Vector2(-p.Size * 0.3f, -p.Size * 0.3f), p.Size * 0.25f, Color.White.WithAlpha(alpha * 0.8f));
+                    Raylib.DrawCircleV(pos, sz, new Color(r, g, b, (byte)(a * alpha * 0.16f)));
+                    Raylib.DrawCircleLinesV(pos, sz, col);
+                    Raylib.DrawCircleV(pos + new Vector2(-sz * 0.3f, -sz * 0.3f), sz * 0.26f, Color.White.WithAlpha(alpha * 0.82f));
                     break;
                 case ParticleShape.Confetti:
                     Raylib.DrawRectanglePro(
-                        new Rectangle(p.Position.X, p.Position.Y, p.Size * 1.4f, p.Size * 0.75f),
-                        new Vector2(p.Size * 0.7f, p.Size * 0.375f),
-                        p.Rotation,
+                        new Rectangle(pos.X, pos.Y, sz * 1.45f, sz * 0.72f),
+                        new Vector2(sz * 0.725f, sz * 0.36f),
+                        rot,
                         col);
                     break;
             }
         }
     }
 
-    private struct Particle
-    {
-        public Vector2 Position;
-        public Vector2 Velocity;
-        public float Gravity;
-        public float Size;
-        public float Rotation;
-        public float Spin;
-        public float Life;
-        public float MaxLife;
-        public Color Color;
-        public ParticleShape Shape;
-    }
+    private static int ScaleCount(int requested) =>
+        Math.Max(1, (int)MathF.Round(requested * Math.Clamp(GlobalBudgetMultiplier, 0.35f, 1.0f)));
+
+    private static uint Pack(Color c) => SoAVisualWorld.PackRgba(c.R, c.G, c.B, c.A);
 }

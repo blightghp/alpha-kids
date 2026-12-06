@@ -2,6 +2,25 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.4.0] - 2026-12-05 (Programa v2.0 — Etapa 2 / Onda 1)
+
+### Added & Improved
+- **Núcleo DOD *Zero-Allocation*, Passo Fixo & Telemetria Preditiva (`AlphaKids.Domain.Simulation`)**:
+  - `Fixed16`: aritmética de ponto fixo determinística **Q16.16** (`int32`) para trajetórias e reprodutibilidade bit-a-bit.
+  - `FixedTimestepClock`: acumulador de passo fixo ($h_{\text{fix}} = 1/60\text{ s}$) com teto anti-espiral de 3 sub-passos e interpolação visual $\alpha \in [0, 1)$.
+  - `SoAVisualWorld`: arena contígua *Structure of Arrays* (SoA) vetorizada via `Vector<float>` (SIMD) com remoção $O(1)$ *swap-and-pop* e **0 bytes/frame alocados no GC** (verificado por teste automatizado!), agora alimentando todo o `ParticleSystem`.
+  - `InertialSpring1D` / `InertialSpring2D`: inercialização por molas criticamente amortecidas em forma fechada ($C^1$ em $O(1)$) aplicada às transições de expressão da **Lalá (`MascotRenderer`)** e às cartas táteis.
+  - `AdaptiveFramePacer` + `PerfOverlayRenderer` (`--perf` / `F3`): controlador preditivo EWMA + P95 (0 B/frame no GC) com histerese em 4 degraus preventivos preservando 100% da tipografia Lexend, input e áudio.
+- **Motor Gráfico Smooth 2D (GLSL 330 SDF) & Materiais BCF1 *Single-Biome Residency***:
+  - `BiomeMaterialCodec` + `SingleBiomeAtlasManager`: pirâmides latentes compactas BCF1 (< 8 KB/bioma) com *Shared Decoder* `D=16` (`LeakyReLU(0.1)`, ZERO `exp()`, acelerado por SIMD `Vector4.Dot`) pré-decodificando apenas o bioma ativo durante a `LoadingTransitionScene` (descarga limpa do bioma anterior).
+  - `ShaderLibrary`: 3 shaders GLSL 330 analíticos com fallback seguro — **`SdfCard`** (1 quad = 2 triângulos com anti-aliasing `fwidth`, sombra difusa multi-camada, textura de papel aquarela BCF1, moldura interna e brilho foil 3D), **`SdfOrganic`** (`smin` polinomial para nuvens e silhuetas orgânicas) e **`StorybookSurface`** (lavagem pictórica aquarelada em `WorldBackgrounds`).
+  - `RetainedIllustrationCache`: cache retido em tiles GPU (`RenderTexture2D` LRU) para todos os 52 ícones de palavras, 24 figurinhas e 8 avatares via `IconLibrary`, reduzindo drasticamente retesselação por frame (98,7% cache hit rate medido; `CacheVRAM ≈ 0,9 MB`).
+- **Sistema Avançado de Cartas Táteis 3D (`CardDeckRenderer`)**:
+  - Cartas colecionáveis e de seleção com inclinação 3D guiada por `VariationalSpring2D`, brilho foil especular dinâmico, medalhões ilustrados com paralaxe 3D e tipografia Lexend nativa sempre nítida — integradas em `LivroMagicoMiniGame`, `StickerAlbumScene`, `SettingsScene`, `ProfileSelectScene` e `IntakeTriageScene`, além de upgrade SDF global em `Shapes.DrawCard` e `Widgets.Button`.
+- **Qualidade & Benchmark Empírico (7,8 GB RAM + Intel UHD — Modo `Eco`)**:
+  - **170/170 testes automatizados aprovados** (`119 Domain + 14 Application + 37 Infrastructure`, 0 warnings), incluindo testes estritos de **0 bytes alocados no GC**.
+  - RAM Privada medida em execução real `Eco`: **`118,3 MB`** (*Livro Mágico*) e **`131,8 MB`** (*Mapa 3D*), com executável portátil compactado em **`42,81 MB`**.
+
 ## [1.3.0] - 2026-12-05 (Programa v2.0 — Etapa 1)
 
 ### Added & Improved

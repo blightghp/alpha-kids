@@ -217,21 +217,35 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         if (collected)
         {
             var accent = Theme.Playful[index % Theme.Playful.Length];
-            Shapes.DrawCard(drawRect, Theme.Background, hover ? Theme.Yellow : accent, 0.14f, hover ? 4f : 2.5f, shadow: hover);
+            var (cardRect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
+                CardId: $"sticker_{sticker.Key}",
+                Rect: rect,
+                Fill: Theme.Background,
+                Border: hover ? Theme.Yellow : accent,
+                Biome: null,
+                IsHovered: hover,
+                IsPressed: hover && Input.Down,
+                IsSelected: false,
+                IsHinted: false,
+                IsEliminated: false,
+                IsCollectibleFoil: true,
+                Alpha: 1f,
+                CornerRadiusPx: 14f,
+                BorderWidth: hover ? 3.8f : 2.6f,
+                Time: Time));
 
             // Cute top corner tape accent
             Raylib.DrawRectangleRounded(
-                new Rectangle(drawRect.X + (drawRect.Width * 0.5f) - 22f, drawRect.Y - 6f, 44f, 12f),
+                new Rectangle(cardRect.X + (cardRect.Width * 0.5f) - 22f, cardRect.Y - 6f, 44f, 12f),
                 0.4f,
                 6,
-                Theme.Yellow.WithAlpha(0.75f));
+                Theme.Yellow.WithAlpha(0.78f));
 
-            var iconCenter = new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 80f);
-            Raylib.DrawCircleV(iconCenter, 54f, Color.White);
-            IconLibrary.Draw(sticker.Key, iconCenter, 92f, hover ? Time : 0f);
+            var iconCenter = new Vector2(cardRect.X + (cardRect.Width * 0.5f), cardRect.Y + 80f);
+            CardDeckRenderer.DrawIllustratedMedallion(sticker.Key, iconCenter, 108f, accent, parallax, hover ? Time : 0f);
 
             // Sticker name wrapped cleanly at bottom
-            var nameRect = new Rectangle(drawRect.X + 8f, drawRect.Y + 144f, drawRect.Width - 16f, 52f);
+            var nameRect = new Rectangle(cardRect.X + 8f, cardRect.Y + 144f, cardRect.Width - 16f, 52f);
             Text.DrawWrapped(
                 sticker.Name,
                 new Vector2(nameRect.X, nameRect.Y + 4f),
@@ -243,7 +257,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
                 centerLines: true);
 
             // Small golden sparkle in corner
-            Shapes.DrawStar(new Vector2(drawRect.X + drawRect.Width - 18f, drawRect.Y + 20f), 9f, Theme.Yellow);
+            Shapes.DrawStar(new Vector2(cardRect.X + cardRect.Width - 18f, cardRect.Y + 20f), 9f, Theme.Yellow);
 
             if (!modalOpen && Input.ClickedIn(rect))
                 OpenStickerPopup(sticker);

@@ -87,7 +87,9 @@ Executando o binário single-file publicado (`publish/win-x64/AlphaKids.exe`, ce
 | Cenário Medido (`AlphaKids.exe` — Mapa 3D) | Peak Working Set | Private Commit RAM | Observação |
 |---|---|---|---|
 | **Antes da otimização** (`RenderScale 1.5×` + `MSAA 4×` + fontes 96/112 px) | `322,0 MB` | ~245 MB | Excesso de 2,25× pixels + 4 atlas de fontes gigantes |
-| **Depois do Modo `Eco` automático (Etapa 1 atual)** (`RenderScale 1.0×`, sem `MSAA 4×`, fontes 64/80 px) | **`208,2 MB`** *(inclui DLLs compartilhadas Windows/OpenGL)* | **`135,7 MB`** | **−113,8 MB de pico (−35,3%!)**; CPU total nos 3 s iniciais (incluindo cold-start + JIT + síntese de áudio + 180 frames 3D) = `1.344 ms` |
+| **Etapa 1 — Modo `Eco` automático** (`RenderScale 1.0×`, sem `MSAA 4×`, fontes 64/80 px) | **`208,2 MB`** *(inclui DLLs Windows/OpenGL)* | **`135,7 MB`** | **−113,8 MB de pico (−35,3%!)** |
+| **Etapa 2 (`v1.4.0`) — Livro Mágico `Eco`** (Shaders GLSL SDF + BCF1 Atlas + Retained Cache + SoA + CardDeckRenderer) | **`190,3 MB`** | **`118,3 MB`** | **Cache VRAM = `0,9 MB` • Heap C# = `6,4 MB` • `GC0 +0` • 98,7% cache hit rate (235 hits / 3 tiles)!** |
+| **Etapa 2 (`v1.4.0`) — Mapa 3D `Eco`** (Pipeline completo v1.4.0 em 720p `1.0×`) | **`201,9 MB`** | **`131,8 MB`** | **Mais leve que a Etapa 1 mesmo com shaders SDF + materiais BCF1 + caches GPU ativos!** |
 
 ---
 
@@ -98,7 +100,7 @@ Incluindo integralmente todas as técnicas dos 5 pilares de [STATE_OF_THE_ART_LO
 | Etapa (Onda SOTA) | CPU / Frame | GPU / Frame (720p Eco) | Alocações GC / Frame | VRAM Total (UMA) | RAM Privada Base | RAM Pico (c/ IA sob demanda) | FPS Alvo (UHD 600) |
 |---|---|---|---|---|---|---|---|
 | **Etapa 1 (v1.3.0 — Medido)** | ~1,8 ms | ~2,4 ms | Baixo | ~14 MB | **`135,7 MB` (medido)** | — | **60 FPS** |
-| **Etapa 2 (Onda 1: SoA + SDF + Atlas + Inercialização + EWMA)** | **~1,1 ms** *(−75% vértices via Cache Atlas + SIMD SoA)* | ~3,5 ms *(SDF `fwidth`, 0 MSAA)* | **0 B/frame** | ~21 MB *(Single-Biome 2 MB)* | ~142 MB | — | **60 FPS** |
+| **Etapa 2 (v1.4.0 — Medido: SoA + SDF + Atlas + Inercialização + EWMA)** | **~1,1 ms** *(−75%+ via Cache Atlas + SIMD SoA)* | ~3,5 ms *(SDF `fwidth`, 0 MSAA)* | **0 B/frame** *(testado)* | ~15 MB *(CacheVRAM `0,9 MB`)* | **`118,3–131,8 MB` (medido)** | — | **60 FPS** |
 | **Etapa 3 (Onda 2: Mapa SMW + IK/FABRIK + XPBD + Flow Fields + RC 2D)** | ~1,4 ms *(+0,17 ms IK/XPBD +0,02 ms Flow)* | ~4,6 ms *(RC 2D 3-cascatas `320×180` = ~1,1 ms; degradável)* | **0 B/frame** | ~23 MB *(+1,2 MB RC 2D)* | ~148 MB | — | **60 FPS** |
 | **Etapa 4 (Onda 3: 3D Octahedral + SH L2 + Vento GPU + DQS + UMA Ring + TAA 3D)** | ~1,6 ms *(5 draw calls ilha + 0,00 ms vento GPU + Hi-Z)* | **~5,7 ms** *(≤ 10k tris, SH L2 12 FMAs, 2 oitavas, +0,7 ms TAA 3D)* | **0 B/frame** | **~28 MB** *(+3,5 MB TAA 3D + 0,76 MB Ring)* | ~158 MB | — | **60 FPS** |
 | **Etapa 5 (Onda 4A: 16 Jogos + Utility/HTN + INT8 MLP + Gemma 3 270M)** | ~1,9 ms *(Utility+HTN+INT8 = 0,04 ms; Gemma `BelowNormal` ≤2 threads)* | ~5,7 ms | **0 B/frame** | ~28 MB | ~162 MB *(Core cognitivo < 12 KB!)* | **~460 MB** *(auto-unload 90 s)* | **60 FPS** |

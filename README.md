@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-163%20Aprovados-1E6FD9?style=for-the-badge" alt="163 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-170%20Aprovados-1E6FD9?style=for-the-badge" alt="170 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,12 +40,12 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.3.0 (Etapa 1)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.4.0 (Etapa 2 / Onda 1)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.3.0-win-x64.exe`** e dê duplo clique para jogar imediatamente!
-2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.3.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.4.0-win-x64.exe`** (~42,8 MB) e dê duplo clique para jogar imediatamente!
+2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.4.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
 
-*(Motor de Voz Natural v2.0: utiliza nativamente as vozes Windows OneCore pt-BR com **3 personas jovens e fluidas** — **Lalá**, **Lucas** e **Bia** — além de opção rápida para **ligar/desligar a narração** a qualquer momento!)*
+*(Novidades v1.4.0 — Etapa 2: motor gráfico 2D Smooth em shaders GLSL 330 SDF com anti-aliasing analítico `fwidth`, materiais aquarela pré-decodificados BCF1 por bioma, sistema avançado de cartas táteis 3D com inclinação e brilho foil, cache retido de ilustrações GPU, motor de partículas DOD SoA zero-alloc com SIMD, inercialização da Lalá e controlador preditivo de frame pacing com HUD `--perf` / `F3` — rodando em **~118–132 MB de RAM privada** em PCs de 8 GB sem placa de vídeo dedicada!)*
 
 ---
 
@@ -74,12 +74,12 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/minigame_livro.png" alt="Minijogo Livro Mágico" />
-      <br /><sub><strong>Livro Mágico</strong> — Sílabas coloridas alternadas e compreensão de palavras e frases</sub>
+      <img src="docs/screenshots/minigame_livro.png" alt="Minijogo Livro Mágico com Cartas Táteis 3D SDF" />
+      <br /><sub><strong>Livro Mágico (v1.4.0)</strong> — Cartas táteis 3D SDF com medalhões em cache GPU e sílabas coloridas</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/minigame_trem.png" alt="Minijogo Trem das Sílabas" />
-      <br /><sub><strong>Trem das Sílabas</strong> — Construção fonológica na Maria-fumaça com clique ou arraste</sub>
+      <img src="docs/screenshots/sticker_album.png" alt="Álbum de Figurinhas Colecionáveis Foil" />
+      <br /><sub><strong>Álbum de Figurinhas (v1.4.0)</strong> — Cartas colecionáveis com brilho foil, molduras SDF e 24 curiosidades</sub>
     </td>
   </tr>
   <tr>

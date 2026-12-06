@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Numerics;
 using AlphaKids.Application;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Simulation;
+using AlphaKids.Game.Animation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Debug;
 using AlphaKids.Game.Rendering;
@@ -18,6 +21,7 @@ public sealed class GameApp(LaunchOptions options)
 {
     private RenderTexture2D _target;
     private float _pendingRenderScale;
+    private readonly PerfOverlayRenderer _perfOverlay = new();
 
     public void Run()
     {
@@ -38,49 +42,90 @@ public sealed class GameApp(LaunchOptions options)
         Raylib.InitAudioDevice();
 
         var hardwareCaps = HardwareProfileDetector.DetectAfterWindowInit();
-        var initialProfile = Domain.Progress.HardwareTierAdvisor.Resolve(hardwareCaps, Domain.Progress.GraphicsQualityTier.Auto);
+        var initialTier = options.QualityOverride ?? Domain.Progress.GraphicsQualityTier.Auto;
+        var initialProfile = Domain.Progress.HardwareTierAdvisor.Resolve(hardwareCaps, initialTier);
         var initialScale = options.IsScreenshotMode ? 1.5f : initialProfile.RenderScale;
+        var ecoMode = !options.IsScreenshotMode && initialProfile.EffectiveTier == GraphicsQualityTier.Eco;
         VirtualScreen.SetRenderScale(initialScale);
         _pendingRenderScale = initialScale;
 
         _target = CreateRenderTarget(initialScale);
 
-        Fonts.Load(ecoMode: !options.IsScreenshotMode && initialProfile.EffectiveTier == GraphicsQualityTier.Eco);
+        Fonts.Load(ecoMode: ecoMode);
         foreach (var (pos, frame) in options.Clicks) Input.Simulate(pos, frame);
 
         var services = CreateServices(hardwareCaps);
+        services.ShowPerfOverlay = options.ShowPerfHud;
+        services.Shaders.Load();
+        services.BiomeAtlas.Initialize(ecoMode);
+        services.IllustrationCache.Configure(ecoMode);
+
+        ShaderLibrary.Active = services.Shaders;
+        SingleBiomeAtlasManager.Active = services.BiomeAtlas;
+        RetainedIllustrationCache.Active = services.IllustrationCache;
+
         services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
         services.SelectProfile(null);
         services.Scenes.Go(CreateInitialScene(services));
 
         var screenshotIndex = 0;
+        var prevTimestamp = Stopwatch.GetTimestamp();
+        var tickToMs = 1000.0 / Stopwatch.Frequency;
+
         while (!Raylib.WindowShouldClose() && !services.ShouldExit)
         {
+            var frameStart = Stopwatch.GetTimestamp();
+            var frameElapsedMs = (float)((frameStart - prevTimestamp) * tickToMs);
+            prevTimestamp = frameStart;
+
             if (MathF.Abs(_pendingRenderScale - VirtualScreen.RenderScale) > 0.01f)
             {
                 Raylib.UnloadRenderTexture(_target);
                 VirtualScreen.SetRenderScale(_pendingRenderScale);
                 _target = CreateRenderTarget(_pendingRenderScale);
             }
-            var dt = options.IsScreenshotMode ? 1f / 60f : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
+
+            if (Raylib.IsKeyPressed(KeyboardKey.F3))
+                services.ShowPerfOverlay = !services.ShowPerfOverlay;
+
+            var rawDt = options.IsScreenshotMode ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
+            var fixedSteps = options.IsScreenshotMode ? 1 : services.FixedClock.Advance(rawDt);
+            var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
+            var alpha = options.IsScreenshotMode ? 1f : services.FixedClock.Alpha;
+
+            services.FixedStepsThisFrame = Math.Max(1, fixedSteps);
+            services.InterpolationAlpha = alpha;
+            ParticleSystem.GlobalInterpolationAlpha = alpha;
+            ParticleSystem.GlobalBudgetMultiplier = services.FramePacer.ParticleBudgetMultiplier;
+            ParticleSystem.ActiveGlobalParticles = 0;
+            VirtualScreen.SetDynamic3DScale(services.FramePacer.Render3DViewportMultiplier);
 
             var letterbox = ComputeLetterbox(out var windowToVirtual);
             Input.Update(letterbox, windowToVirtual);
             services.Sfx.Update();
-            services.Scenes.Update(dt);
+            services.Scenes.Update(simDt);
 
+            VirtualScreen.ActiveHostTarget = _target;
             Raylib.BeginTextureMode(_target);
             Raylib.ClearBackground(Theme.Background);
             Raylib.BeginMode2D(VirtualScreen.Camera2D);
             services.Scenes.Draw();
+            _perfOverlay.Draw(services);
             Raylib.EndMode2D();
             Raylib.EndTextureMode();
+            VirtualScreen.ActiveHostTarget = null;
+
+            var cpuEnd = Stopwatch.GetTimestamp();
+            var cpuWorkMs = (float)((cpuEnd - frameStart) * tickToMs);
 
             Raylib.BeginDrawing();
             Raylib.ClearBackground(new Color(20, 18, 32, 255));
             var src = new Rectangle(0, 0, _target.Texture.Width, -_target.Texture.Height);
             Raylib.DrawTexturePro(_target.Texture, src, letterbox, Vector2.Zero, 0, Color.White);
             Raylib.EndDrawing();
+
+            if (!options.IsScreenshotMode && Input.Frame > 2)
+                services.FramePacer.RecordFrame(frameElapsedMs, cpuWorkMs);
 
             if (options.IsScreenshotMode && Input.Frame >= options.ScreenshotFrames[screenshotIndex])
             {
@@ -95,6 +140,9 @@ public sealed class GameApp(LaunchOptions options)
         services.Scenes.Shutdown();
         services.Sfx.Dispose();
         services.Speech.Dispose();
+        services.IllustrationCache.Dispose();
+        services.BiomeAtlas.Dispose();
+        services.Shaders.Dispose();
         Fonts.Unload();
         Raylib.UnloadRenderTexture(_target);
         Raylib.CloseAudioDevice();

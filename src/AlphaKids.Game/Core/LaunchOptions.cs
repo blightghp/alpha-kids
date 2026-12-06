@@ -15,6 +15,8 @@ namespace AlphaKids.Game.Core;
 /// --hidden                                       hidden window (for automated screenshots)
 /// --dev-services                                 force in-memory demo services (no persistence)
 /// --seed 42                                      deterministic randomness
+/// --perf                                         show live Stage 2/6 performance &amp; memory telemetry HUD (F3 toggles)
+/// --quality eco|high|auto                        override graphics tier for deterministic QA benchmarking
 /// </code>
 /// In screenshot mode the game runs with a fixed timestep of 1/60 s.
 /// </summary>
@@ -29,6 +31,8 @@ public sealed class LaunchOptions
     public bool Hidden { get; private set; }
     public bool DevServices { get; private set; }
     public int? Seed { get; private set; }
+    public bool ShowPerfHud { get; private set; }
+    public Domain.Progress.GraphicsQualityTier? QualityOverride { get; private set; }
 
     public bool IsScreenshotMode => ScreenshotPath is not null && ScreenshotFrames.Count > 0;
 
@@ -103,6 +107,13 @@ public sealed class LaunchOptions
                 case "--seed":
                     if (int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed))
                         o.Seed = seed;
+                    break;
+                case "--perf":
+                    o.ShowPerfHud = true;
+                    break;
+                case "--quality":
+                    if (Enum.TryParse<Domain.Progress.GraphicsQualityTier>(Next(), ignoreCase: true, out var q))
+                        o.QualityOverride = q;
                     break;
             }
         }

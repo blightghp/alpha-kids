@@ -37,26 +37,73 @@ public static class Widgets
         var border = fill.Darken(0.18f);
         var roundness = rect.Height <= 42f ? 0.42f : 0.30f;
 
-        // Soft ambient drop shadow
-        Raylib.DrawRectangleRounded(
-            new Rectangle(faceRect.X, rect.Y + lipHeight + 4f, faceRect.Width, faceRect.Height),
-            roundness, 14, Theme.Shadow);
+        var radiusPx = Math.Clamp(roundness * 0.5f * MathF.Min(faceRect.Width, faceRect.Height), 8f, 30f);
+        var usedSdf = false;
+        if (ShaderLibrary.Active is { IsSdfCardReady: true } shaders)
+        {
+            // 3D bottom lip + soft ambient shadow rendered with crisp analytical fwidth AA
+            var lipRect = new Rectangle(faceRect.X, rect.Y + lipHeight, faceRect.Width, faceRect.Height);
+            shaders.TryDrawSdfCard(
+                lipRect,
+                lipColor,
+                lipColor.Darken(0.12f),
+                radiusPx,
+                1.5f,
+                shadow: true,
+                tilt: Vector2.Zero,
+                foilStrength: 0f,
+                foilColor: Color.White,
+                paperStrength: 0.15f,
+                glossStrength: 0f,
+                innerAccent: 0f,
+                shadowOffsetY: 4.5f,
+                shadowBlur: 9f,
+                shadowAlpha: 0.22f);
 
-        // Solid 3D bottom lip (tactile Duolingo-style depth)
-        Raylib.DrawRectangleRounded(
-            new Rectangle(faceRect.X, rect.Y + lipHeight, faceRect.Width, faceRect.Height),
-            roundness, 14, lipColor);
+            var hoverTilt = hover && !pressed
+                ? new Vector2(
+                    Math.Clamp((Input.Mouse.X - (faceRect.X + (faceRect.Width * 0.5f))) / MathF.Max(1f, faceRect.Width * 0.5f), -1f, 1f) * 0.55f,
+                    -0.25f)
+                : Vector2.Zero;
 
-        // Main vibrant button face
-        Raylib.DrawRectangleRounded(faceRect, roundness, 14, fill);
-        Raylib.DrawRectangleRoundedLinesEx(faceRect, roundness, 14, 2.2f, border);
+            usedSdf = shaders.TryDrawSdfCard(
+                faceRect,
+                fill,
+                border,
+                radiusPx,
+                2.2f,
+                shadow: false,
+                tilt: hoverTilt,
+                foilStrength: enabled && hover ? 0.34f : 0f,
+                foilColor: Color.White,
+                paperStrength: 0.18f,
+                glossStrength: enabled ? 1.15f : 0.2f,
+                innerAccent: 0f);
+        }
+
+        if (!usedSdf)
+        {
+            // Soft ambient drop shadow
+            Raylib.DrawRectangleRounded(
+                new Rectangle(faceRect.X, rect.Y + lipHeight + 4f, faceRect.Width, faceRect.Height),
+                roundness, 14, Theme.Shadow);
+
+            // Solid 3D bottom lip (tactile Duolingo-style depth)
+            Raylib.DrawRectangleRounded(
+                new Rectangle(faceRect.X, rect.Y + lipHeight, faceRect.Width, faceRect.Height),
+                roundness, 14, lipColor);
+
+            // Main vibrant button face
+            Raylib.DrawRectangleRounded(faceRect, roundness, 14, fill);
+            Raylib.DrawRectangleRoundedLinesEx(faceRect, roundness, 14, 2.2f, border);
+        }
 
         // Glossy top capsule highlight
         if (enabled)
         {
             Raylib.DrawRectangleRounded(
                 new Rectangle(faceRect.X + 12, faceRect.Y + 4, MathF.Max(0, faceRect.Width - 24), MathF.Min(11, faceRect.Height * 0.22f)),
-                0.6f, 8, Color.White.WithAlpha(0.26f));
+                0.6f, 8, Color.White.WithAlpha(0.24f));
         }
 
         var tc = textColor ?? (IsLight(fill) ? Theme.Text : Color.White);

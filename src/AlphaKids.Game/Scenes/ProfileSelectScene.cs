@@ -214,31 +214,35 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     {
         var hover = Input.IsHover(rect);
         var accent = Theme.Playful[index % Theme.Playful.Length];
-        var drawRect = hover
-            ? new Rectangle(rect.X - 4, rect.Y - 6, rect.Width + 8, rect.Height + 8)
-            : rect;
 
-        Shapes.DrawCard(
-            drawRect,
-            Theme.Panel,
-            hover ? accent : accent.WithAlpha(0.55f),
-            0.14f,
-            hover ? 4.5f : 3f,
-            shadow: true);
+        var (drawRect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
+            CardId: $"profile_{profile.Id}",
+            Rect: rect,
+            Fill: Theme.Panel,
+            Border: hover ? accent : accent.WithAlpha(0.55f),
+            Biome: null,
+            IsHovered: hover,
+            IsPressed: hover && Input.Down,
+            IsSelected: false,
+            IsHinted: false,
+            IsEliminated: false,
+            IsCollectibleFoil: hover,
+            Alpha: 1f,
+            CornerRadiusPx: 20f,
+            BorderWidth: hover ? 4.2f : 3f,
+            Time: Time));
 
         // Decorative colored header band
         Raylib.DrawRectangleRounded(
             new Rectangle(drawRect.X + 8, drawRect.Y + 8, drawRect.Width - 16, 128),
             0.18f,
             10,
-            accent.WithAlpha(0.16f));
+            accent.WithAlpha(0.15f));
 
-        // Avatar circle & icon
+        // Avatar medallion with 3D parallax & Retained GPU Illustration Cache
         var cx = drawRect.X + (drawRect.Width * 0.5f);
         var avatarCenter = new Vector2(cx, drawRect.Y + 86f);
-        Raylib.DrawCircleV(avatarCenter, 56f, Color.White);
-        Raylib.DrawCircleLinesV(avatarCenter, 56f, accent);
-        IconLibrary.Draw(profile.AvatarKey, avatarCenter, 92f, hover ? Time : 0f);
+        CardDeckRenderer.DrawIllustratedMedallion(profile.AvatarKey, avatarCenter, 114f, accent, parallax, hover ? Time : 0f);
 
         // Child Name
         Text.DrawCentered(profile.Name, cx, drawRect.Y + 174f, 30f, Theme.Text, bold: true);

@@ -49,6 +49,32 @@ public static class WorldBackgrounds
                 DrawPraia(time);
                 break;
         }
+
+        ApplyStorybookBiomeWash(theme);
+    }
+
+    private static void ApplyStorybookBiomeWash(WorldTheme theme)
+    {
+        var atlas = SingleBiomeAtlasManager.Active;
+        var shaders = ShaderLibrary.Active;
+        if (atlas is null || shaders is null || !shaders.IsStorybookSurfaceReady)
+            return;
+
+        // Strict Single-Biome Residency: ensures only the active biome atlas is resident in VRAM
+        var tex = atlas.EnsureBiomeLoaded(theme, ecoMode: VirtualScreen.RenderScale <= 1.05f);
+        if (tex.Id == 0) return;
+
+        var (tint, strength, vignette) = theme switch
+        {
+            WorldTheme.Praia => (Theme.Hex(0xFFF6DF), 0.11f, 0.28f),
+            WorldTheme.Floresta => (Theme.Hex(0xEFF9EC), 0.12f, 0.34f),
+            WorldTheme.Arraial => (Theme.Hex(0xFFF1DC), 0.12f, 0.32f),
+            WorldTheme.Rio => (Theme.Hex(0xFAF0F8), 0.11f, 0.30f),
+            WorldTheme.Folclore => (Theme.Hex(0x1E2647), 0.14f, 0.42f),
+            _ => (Theme.Hex(0xFFF6DF), 0.11f, 0.28f),
+        };
+
+        shaders.TryDrawStorybookWash(VirtualScreen.Bounds, tex, tint, strength, vignette);
     }
 
     // -------------------------------------------------------------------------

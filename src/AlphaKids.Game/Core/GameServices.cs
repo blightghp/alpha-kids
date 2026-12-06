@@ -1,6 +1,7 @@
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Rendering;
 
@@ -25,8 +26,33 @@ public sealed class GameServices
     public ResolvedHardwareProfile ActiveHardwareProfile { get; private set; } =
         HardwareTierAdvisor.Resolve(new HardwareCapabilities(8.0, Math.Max(1, Environment.ProcessorCount), ""), GraphicsQualityTier.Auto);
 
+    /// <summary>Stage 2 deterministic fixed-timestep accumulator (h_fix = 1/60 s).</summary>
+    public FixedTimestepClock FixedClock { get; init; } = new();
+
+    /// <summary>Stage 2 predictive EWMA + P95 frame pacer with 4-tier preventive scaling.</summary>
+    public AdaptiveFramePacer FramePacer { get; init; } = new();
+
+    /// <summary>Stage 2 GLSL 330 analytical SDF &amp; storybook shader library.</summary>
+    public ShaderLibrary Shaders { get; init; } = new();
+
+    /// <summary>Stage 2 strict Single-Biome Residency BCF1 pre-decoded GPU atlas manager.</summary>
+    public SingleBiomeAtlasManager BiomeAtlas { get; init; } = new();
+
+    /// <summary>Stage 2 Retained GPU Illustration Cache (-75 % CPU tessellation).</summary>
+    public RetainedIllustrationCache IllustrationCache { get; init; } = new();
+
+    /// <summary>Number of fixed simulation steps executed in the current display frame.</summary>
+    public int FixedStepsThisFrame { get; internal set; } = 1;
+
+    /// <summary>Render interpolation alpha in [0, 1) between previous and current fixed step.</summary>
+    public float InterpolationAlpha { get; internal set; } = 1f;
+
+    /// <summary>Toggles the live developer/QA performance telemetry HUD (--perf or F3).</summary>
+    public bool ShowPerfOverlay { get; set; }
+
     /// <summary>Notifies <see cref="GameApp"/> when the render scale should be rebuilt cleanly between frames.</summary>
     internal Action<float>? OnRenderScaleRequested { get; set; }
+
     /// <summary>True when running on in-memory demo services (nothing is persisted).</summary>
     public bool UsingDevServices { get; init; }
 
@@ -38,6 +64,9 @@ public sealed class GameServices
 
     /// <summary>The child currently playing (null on the profile selection screen).</summary>
     public ChildProfile? CurrentProfile { get; private set; }
+
+    /// <summary>True when running in Eco hardware mode (8 GB RAM / integrated GPU).</summary>
+    public bool IsEcoMode => ActiveHardwareProfile.EffectiveTier == GraphicsQualityTier.Eco;
 
     /// <summary>Selects the active child and applies their accessibility settings globally.</summary>
     public void SelectProfile(ChildProfile? profile)
@@ -58,7 +87,9 @@ public sealed class GameServices
         Sfx.EffectsVolume = settings.EffectsVolume;
         Sfx.MusicVolume = settings.MusicVolume;
 
-        ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, settings.GraphicsQuality);
+        var requestedTier = Options.QualityOverride ?? settings.GraphicsQuality;
+        ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, requestedTier);
+        IllustrationCache.Configure(IsEcoMode && !Options.IsScreenshotMode);
         if (!Options.IsScreenshotMode)
         {
             OnRenderScaleRequested?.Invoke(ActiveHardwareProfile.RenderScale);
