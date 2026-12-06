@@ -3,6 +3,7 @@ using System.Numerics;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
+using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
@@ -355,10 +356,18 @@ public sealed class SettingsScene(
                 6,
                 settings.NarrationEnabled ? accent : Theme.Gray);
 
-            var badgeCenter = new Vector2(drawRect.X + 28f, drawRect.Y + 32f);
-            Raylib.DrawCircleV(badgeCenter, 14f, settings.NarrationEnabled ? accent : Theme.Gray);
-            Text.DrawCentered(v.ShortName[..1], badgeCenter, 16f, Color.White, bold: true);
-            Text.Draw(v.ShortName, drawRect.X + 48f, drawRect.Y + 21f, 18.5f, Theme.Text, bold: true);
+            var badgeCenter = new Vector2(drawRect.X + 27f, drawRect.Y + 31f);
+            Raylib.DrawCircleV(badgeCenter, 16f, (settings.NarrationEnabled ? accent : Theme.Gray).WithAlpha(0.18f));
+            Raylib.DrawCircleLinesV(badgeCenter, 16f, settings.NarrationEnabled ? accent : Theme.Gray);
+            var guideMood = selected && Services.Speech.IsSpeaking ? MascotMood.Talking : selected ? MascotMood.Happy : MascotMood.Idle;
+            CompanionRenderer.DrawActiveGuide(
+                v.Persona,
+                badgeCenter + new Vector2(0f, 2f),
+                0.22f,
+                guideMood,
+                Time,
+                speechAmplitude: selected ? Services.Speech.CurrentSpeechAmplitude : 0f);
+            Text.Draw(v.ShortName, drawRect.X + 50f, drawRect.Y + 21f, 18.5f, Theme.Text, bold: true);
             if (selected)
             {
                 var ckCenter = new Vector2(drawRect.X + drawRect.Width - 20f, drawRect.Y + 30f);
@@ -366,7 +375,7 @@ public sealed class SettingsScene(
                 Shapes.DrawCheck(ckCenter, 11f, Color.White);
             }
 
-            Text.DrawWrapped(v.Tagline, new Vector2(drawRect.X + 12f, drawRect.Y + 50f), drawRect.Width - 24f, 12.5f, Theme.TextSoft, bold: selected, lineSpacing: 1.12f);
+            Text.DrawWrapped(v.Tagline, new Vector2(drawRect.X + 12f, drawRect.Y + 52f), drawRect.Width - 24f, 12.5f, Theme.TextSoft, bold: selected, lineSpacing: 1.10f);
 
             if (Input.ClickedIn(rect))
             {

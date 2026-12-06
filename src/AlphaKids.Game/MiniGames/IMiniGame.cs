@@ -62,6 +62,20 @@ public abstract class MiniGameBase : IMiniGame
         "Tudo bem errar, vamos tentar outra vez!",
     ];
 
+    private static readonly string[] LucasTryAgainLines =
+    [
+        "Opa, essa pista enganou a gente! Vamos olhar de perto de novo!",
+        "Quase lá, explorador! Vamos ouvir a pista outra vez!",
+        "Essa letra quis se esconder! Vamos tentar de novo juntos!",
+    ];
+
+    private static readonly string[] BiaTryAgainLines =
+    [
+        "Calma, toda história tem uma segunda chance! Vamos tentar de novo?",
+        "Que boa tentativa! Vamos ouvir esse som com carinho?",
+        "Tudo bem errar, cada tentativa faz a leitura florescer!",
+    ];
+
     protected Exercise Exercise { get; private set; } = null!;
     protected MiniGameContext Context { get; private set; } = null!;
     protected GameServices Services => Context.Services;
@@ -316,7 +330,13 @@ public abstract class MiniGameBase : IMiniGame
         if (Errors == 1)
         {
             var decision = EvaluateAutonomousTutor(responseText, isStallCheck: false);
-            var msg = BuildTutorSpeech(responseText, decision) ?? TryAgainLines[Services.Random.Next(TryAgainLines.Length)];
+            var pool = Services.Speech.Persona switch
+            {
+                Domain.Progress.VoicePersona.LucasJovem => LucasTryAgainLines,
+                Domain.Progress.VoicePersona.BiaSuave => BiaTryAgainLines,
+                _ => TryAgainLines,
+            };
+            var msg = BuildTutorSpeech(responseText, decision) ?? pool[Services.Random.Next(pool.Length)];
             FeedbackBanner = msg;
             FeedbackColor = Theme.Orange;
             if (AutoSpeakPrompt && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
@@ -480,9 +500,17 @@ public abstract class MiniGameBase : IMiniGame
 
     private void DrawMascotAndBanner()
     {
-        // Lalá sits warmly in the bottom-left corner and points via 2-Bone IK when a hint is active!
+        // Visible talking guide matches the active voice persona (Lalá / Lucas / Bia — Stage P-04 / A-14) with real lip-sync!
         var hintTarget = HintActive && !IsCompleting ? GetHintTargetPosition() : null;
-        MascotRenderer.Draw(new Vector2(88, 632), 0.78f, MascotMood, Time, flipX: false, pointTarget: hintTarget);
+        CompanionRenderer.DrawActiveGuide(
+            Services.Speech.Persona,
+            new Vector2(88, 632),
+            0.78f,
+            MascotMood,
+            Time,
+            flipX: false,
+            pointTarget: hintTarget,
+            speechAmplitude: Services.Speech.CurrentSpeechAmplitude);
 
         Services.ActiveMinigameBannerText = FeedbackBanner;
 

@@ -293,13 +293,19 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         var card = new Rectangle(116, 568, 1048, 134);
         Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), accent, 0.22f, 3.5f, shadow: true);
 
-        // Lalá standing warmly on the left edge of the bottom card
+        // Active talking guide (Lalá, Lucas, or Bia — matching chosen voice!) standing warmly on the left edge
         var mood = Services.Speech.IsSpeaking
             ? MascotMood.Talking
             : _lockedMessageActive
                 ? MascotMood.Encouraging
                 : MascotMood.Happy;
-        MascotRenderer.Draw(new Vector2(182, 636), 0.90f, mood, Time);
+        CompanionRenderer.DrawActiveGuide(
+            Services.Speech.Persona,
+            new Vector2(182, 636),
+            0.86f,
+            mood,
+            Time,
+            speechAmplitude: Services.Speech.CurrentSpeechAmplitude);
 
         // Replay voice speaker button (or re-enable narration if muted)
         if (Widgets.SpeakerButton(new Vector2(268, 636), 28, Services.Speech.IsSpeaking, Time, accent, muted: !Services.Speech.Enabled))

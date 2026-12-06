@@ -4,6 +4,18 @@ using Raylib_cs;
 namespace AlphaKids.Game.Core;
 
 /// <summary>
+/// Zero-allocation continuous movement &amp; action snapshot supporting Keyboard + Gamepad
+/// (prepared in Stage P-04 for smooth island camera navigation and future v4.0 2D platformer controls).
+/// </summary>
+public readonly record struct ContinuousInputState(
+    float MoveX,
+    float MoveY,
+    bool JumpPressed,
+    bool JumpHeld,
+    bool ActionPressed,
+    bool GamepadConnected);
+
+/// <summary>
 /// Pointer/keyboard input mapped to virtual coordinates. Mouse and touch are treated the same.
 /// Use <see cref="ClickedIn(Rectangle)"/> / <see cref="ConsumeClick"/> so one click is handled by only one widget.
 /// </summary>
@@ -28,6 +40,9 @@ public static class Input
     public static bool Released { get; private set; }
 
     public static float Wheel { get; private set; }
+
+    /// <summary>Current frame's continuous keyboard/gamepad input snapshot (zero allocations; v4.0 readiness hook).</summary>
+    public static ContinuousInputState Continuous { get; private set; }
 
     /// <summary>Frame counter since start (used by simulated input &amp; screenshots).</summary>
     public static int Frame { get; private set; }
@@ -113,6 +128,46 @@ public static class Input
         Mouse = mouse;
         MouseDelta = Mouse - _lastMouse;
         _lastMouse = Mouse;
+
+        // Continuous Keyboard + Gamepad snapshot (zero allocations; respects InteractionEnabled overlay isolation)
+        var moveX = 0f;
+        var moveY = 0f;
+        var jumpPressed = false;
+        var jumpHeld = false;
+        var actionPressed = false;
+        var padConnected = false;
+
+        if (InteractionEnabled)
+        {
+            if (Raylib.IsKeyDown(KeyboardKey.Right) || Raylib.IsKeyDown(KeyboardKey.D)) moveX += 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Left) || Raylib.IsKeyDown(KeyboardKey.A)) moveX -= 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Down) || Raylib.IsKeyDown(KeyboardKey.S)) moveY += 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.W)) moveY -= 1f;
+
+            jumpPressed = Raylib.IsKeyPressed(KeyboardKey.Space) || Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W);
+            jumpHeld = Raylib.IsKeyDown(KeyboardKey.Space) || Raylib.IsKeyDown(KeyboardKey.Up) || Raylib.IsKeyDown(KeyboardKey.W);
+            actionPressed = Raylib.IsKeyPressed(KeyboardKey.E) || Raylib.IsKeyPressed(KeyboardKey.Enter);
+
+            if (Raylib.IsGamepadAvailable(0))
+            {
+                padConnected = true;
+                var ax = Raylib.GetGamepadAxisMovement(0, GamepadAxis.LeftX);
+                var ay = Raylib.GetGamepadAxisMovement(0, GamepadAxis.LeftY);
+                if (MathF.Abs(ax) > 0.18f) moveX = Math.Clamp(moveX + ax, -1f, 1f);
+                if (MathF.Abs(ay) > 0.18f) moveY = Math.Clamp(moveY + ay, -1f, 1f);
+                if (Raylib.IsGamepadButtonPressed(0, GamepadButton.RightFaceDown)) jumpPressed = true;
+                if (Raylib.IsGamepadButtonDown(0, GamepadButton.RightFaceDown)) jumpHeld = true;
+                if (Raylib.IsGamepadButtonPressed(0, GamepadButton.RightFaceRight)) actionPressed = true;
+            }
+        }
+
+        Continuous = new ContinuousInputState(
+            Math.Clamp(moveX, -1f, 1f),
+            Math.Clamp(moveY, -1f, 1f),
+            jumpPressed,
+            jumpHeld,
+            actionPressed,
+            padConnected);
     }
 
     private readonly record struct SimulatedClick(Vector2 Position, int Frame);

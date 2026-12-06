@@ -200,9 +200,9 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         if (_logoAppear > 0.35f)
         {
             var subAlpha = Math.Clamp((_logoAppear - 0.35f) / 0.65f, 0f, 1f);
-            var ribbon = new Rectangle(424f, 316f, 432f, 42f);
+            var ribbon = new Rectangle(304f, 316f, 672f, 42f);
             Shapes.DrawCard(ribbon, Theme.Panel.WithAlpha(0.94f * subAlpha), Theme.Sea.WithAlpha(0.82f * subAlpha), 0.5f, 2.5f, shadow: feat.CastShadows);
-            Text.DrawDisplayCentered("Aprender a ler brincando", new Vector2(640f, 337f), 24f, Theme.PrimaryDark.WithAlpha(subAlpha), extraBold: false);
+            Text.DrawDisplayCentered("As Ilhas de Pindorama Sonora • Aprender a ler brincando", new Vector2(640f, 337f), 19f, Theme.PrimaryDark.WithAlpha(subAlpha), extraBold: false);
         }
 
         // 10. Living Brazilian Cast grounded on the Mirante Deck (interactive Lalá + Tico + Caju!)
@@ -536,15 +536,39 @@ public sealed class SplashScene(GameServices services) : Scene(services)
             _lalaCheerTimer = 2.2f;
             Services.Sfx.Play(SfxId.Sparkle);
             Particles.BurstCelebration(lalaPos + new Vector2(0f, -35f), 28);
-            Services.Speech.Speak("Oi! Eu sou a Lalá, a arara-azul! Vamos aprender a ler juntos?", interrupt: true);
+            Services.Speech.Speak("Oi! Eu sou a Lalá, a arara-azul! Vamos explorar Pindorama Sonora juntos?", interrupt: true);
         }
 
-        // Tico the Toucan perched cleanly on the right mirante deck + Caju the hopping Frog
-        var ticoPos = new Vector2(1078f, Easing.Lerp(652f, 560f, Math.Min(1f, cs)));
-        CastRenderer.DrawTicoTucano(ticoPos, 1.20f * Math.Min(1f, cs), Time, flipX: true);
+        // Bia (Contadora do Caderno-Semente) on left wing beside Lalá
+        var biaPos = new Vector2(114f, Easing.Lerp(664f, 578f, Math.Min(1f, cs)));
+        if (feat.CastShadows)
+            Raylib.DrawEllipseV(new Vector2(biaPos.X, 644f), 38f * Math.Min(1f, cs), 8.5f, new Color(26, 16, 10, 66));
+        CastRenderer.DrawBiaContadora(biaPos, 0.94f * Math.Min(1f, cs), Time, expression: Services.Speech.IsSpeaking && Services.Speech.Persona == VoicePersona.BiaSuave ? 4 : 0, speechAmplitude: Services.Speech.CurrentSpeechAmplitude, lookTarget: Input.Mouse);
+        if (!_showAboutModal && Input.ClickedInCircle(biaPos, 48f))
+        {
+            Services.Sfx.Play(SfxId.Sparkle);
+            Particles.BurstSparkles(biaPos + new Vector2(12f, -20f), Theme.Green, 14, 75f);
+            Services.Speech.Speak("Oi! Eu sou a Bia! Meu Caderno-Semente guarda histórias cheias de música!", interrupt: true);
+        }
 
-        var sapoPos = new Vector2(968f, Easing.Lerp(672f, 618f, Math.Min(1f, cs)));
-        CastRenderer.DrawCajuSapo(sapoPos, 0.88f * Math.Min(1f, cs), Time);
+        // Lucas (Menino Explorador — visible body of male voice!) on right mirante wing beside Tico Tucano
+        var lucasPos = new Vector2(1018f, Easing.Lerp(662f, 574f, Math.Min(1f, cs)));
+        if (feat.CastShadows)
+            Raylib.DrawEllipseV(new Vector2(lucasPos.X, 644f), 40f * Math.Min(1f, cs), 8.5f, new Color(26, 16, 10, 66));
+        CastRenderer.DrawLucasExplorador(lucasPos, 0.98f * Math.Min(1f, cs), Time, expression: Services.Speech.IsSpeaking && Services.Speech.Persona == VoicePersona.LucasJovem ? 4 : 0, speechAmplitude: Services.Speech.CurrentSpeechAmplitude, lookTarget: Input.Mouse);
+        if (!_showAboutModal && Input.ClickedInCircle(lucasPos, 50f))
+        {
+            Services.Sfx.Play(SfxId.Sparkle);
+            Particles.BurstSparkles(lucasPos + new Vector2(0f, -28f), Theme.Yellow, 14, 75f);
+            Services.Speech.Speak("E aí! Eu sou o Lucas! Cada letra é uma pista para nossa aventura!", interrupt: true);
+        }
+
+        // Tico Tucano (Anfitrião da Ilha 1) perched cleanly on far-right mirante deck + Caju Sapo
+        var ticoPos = new Vector2(1136f, Easing.Lerp(652f, 564f, Math.Min(1f, cs)));
+        CastRenderer.DrawTicoTucano(ticoPos, 1.08f * Math.Min(1f, cs), Time, flipX: true);
+
+        var sapoPos = new Vector2(928f, Easing.Lerp(672f, 622f, Math.Min(1f, cs)));
+        CastRenderer.DrawCajuSapo(sapoPos, 0.80f * Math.Min(1f, cs), Time);
     }
 
     private void DrawMenuButtons()

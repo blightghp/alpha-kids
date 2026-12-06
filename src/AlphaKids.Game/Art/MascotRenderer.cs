@@ -51,6 +51,12 @@ public static class MascotRenderer
 
     private static readonly InertialMascotPose MainPose = new();
 
+    /// <summary>
+    /// Live speech audio amplitude [0..1] fed every frame from <c>ISpeechService.CurrentSpeechAmplitude</c>
+    /// (Stage P-04 real lip-sync — zero heap allocations).
+    /// </summary>
+    public static float LiveSpeechAmplitude { get; set; }
+
     public static void Draw(Vector2 center, float scale, MascotMood mood, float time, bool flipX = false, Vector2? pointTarget = null)
     {
         if (!float.IsFinite(time)) time = 0f;
@@ -92,11 +98,13 @@ public static class MascotRenderer
 
         var targetBeakOpen = mood switch
         {
-            MascotMood.Talking => 0.25f + (0.75f * MathF.Abs(MathF.Sin(time * 11.5f))),
-            MascotMood.Happy => 0.45f + (0.20f * MathF.Sin(time * 5.2f)),
-            MascotMood.Celebrating => 0.72f + (0.22f * MathF.Abs(MathF.Sin(time * 9.0f))),
-            MascotMood.Encouraging => 0.28f,
-            _ => 0f,
+            MascotMood.Talking => LiveSpeechAmplitude > 0.04f
+                ? Math.Clamp(LiveSpeechAmplitude * 1.65f, 0.12f, 1.0f)
+                : 0.25f + (0.75f * MathF.Abs(MathF.Sin(time * 11.5f))),
+            MascotMood.Happy => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.45f + (0.20f * MathF.Sin(time * 5.2f))),
+            MascotMood.Celebrating => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.72f + (0.22f * MathF.Abs(MathF.Sin(time * 9.0f)))),
+            MascotMood.Encouraging => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.28f),
+            _ => LiveSpeechAmplitude > 0.04f ? Math.Clamp(LiveSpeechAmplitude * 1.55f, 0f, 0.95f) : 0f,
         };
 
         // Critically damped spring inertialization across mood transitions (C1 continuity in O(1)!)
@@ -180,9 +188,10 @@ public static class MascotRenderer
         // 4. Cute dark macaw feet
         DrawFeet(bodyPos, s, dir, jumpLift);
 
-        // 5. Sculpted cobalt-blue torso
-        var breathStretch = 1f + (breathe * 0.022f);
-        var bodyRx = 31f * s * (2f - breathStretch);
+        // 5. Sculpted cobalt-blue torso with volume-preserving squash & stretch (det(S) = sx * sy = 1)
+        var breathStretch = 1f + (breathe * 0.022f) + Math.Clamp(jumpLift * 0.006f, 0f, 0.10f);
+        var invBreath = 1f / breathStretch;
+        var bodyRx = 31f * s * invBreath;
         var bodyRy = 39f * s * breathStretch;
 
         // Deep cobalt outline / back contour
@@ -207,8 +216,8 @@ public static class MascotRenderer
             20f * s,
             CobaltMain);
 
-        // 6. Head, crest, golden eye-rings, expressive eyes, hooked beak
-        DrawHead(headPos, s, dir, headTilt, beakOpen, blinking, happyEyes, mood, time);
+        // 6. Head, crest, golden eye-rings, expressive eyes (with Gaze Tracking!), hooked beak
+        DrawHead(headPos, s, dir, headTilt, beakOpen, blinking, happyEyes, mood, time, pointTarget ?? Core.Input.Mouse);
 
         // 7. Near-side expressive wing (drawn over torso; solves 2-Bone IK toward hint target when pointing!)
         DrawFrontWing(bodyPos, headPos, s, dir, time, mood, pointTarget);
@@ -269,14 +278,21 @@ public static class MascotRenderer
         var leftFoot = bodyPos + new Vector2(-10f * dir * s, (42f * s) - liftOffset);
         var rightFoot = bodyPos + new Vector2(11f * dir * s, (42f * s) - liftOffset);
 
-        DrawOneFoot(leftFoot, s, dir);
-        DrawOneFoot(rightFoot, s, dir);
+        DrawOneFoot(leftFoot, s, dir, hasBrassCompass: false);
+        DrawOneFoot(rightFoot, s, dir, hasBrassCompass: true);
     }
 
-    private static void DrawOneFoot(Vector2 ankle, float s, float dir)
+    private static void DrawOneFoot(Vector2 ankle, float s, float dir, bool hasBrassCompass)
     {
         // Short feathered leg cuff
         VectorArt.Capsule(ankle + new Vector2(0f, -8f * s), ankle, 4.2f * s, CobaltDeep);
+        // Lore signature: Grandma's brass ankle compass pointing toward lost rhymes!
+        if (hasBrassCompass)
+        {
+            Raylib.DrawCircleV(ankle + new Vector2(1.5f * dir * s, -2.5f * s), 4.6f * s, Theme.Hex(0xB88224));
+            Raylib.DrawCircleV(ankle + new Vector2(1.5f * dir * s, -2.5f * s), 3.3f * s, Theme.Yellow);
+            Raylib.DrawCircleV(ankle + new Vector2(2.2f * dir * s, -3.2f * s), 1.3f * s, Theme.Red);
+        }
         // Three rounded bird toes
         VectorArt.Capsule(ankle, ankle + new Vector2(-7f * dir * s, 7f * s), 3.3f * s, FootColor);
         VectorArt.Capsule(ankle, ankle + new Vector2(2f * dir * s, 8.5f * s), 3.5f * s, FootColor);
@@ -294,17 +310,19 @@ public static class MascotRenderer
         bool blinking,
         bool happyEyes,
         MascotMood mood,
-        float time)
+        float time,
+        Vector2? lookTarget = null)
     {
         Vector2 Hp(float dx, float dy) =>
             headPos + VectorArt.Rot(new Vector2(dx * dir * s, dy * s), headTilt);
 
-        // Head crest feathers (3 buoyant hyacinth plumes)
-        var crestFlutter = MathF.Sin((time * 3.5f) + 0.5f) * 4f;
+        // Head crest feathers (3 buoyant hyacinth plumes that ruffle proudly like a feather duster on celebration!)
+        var excite = mood is MascotMood.Celebrating or MascotMood.Happy ? 1.8f : 1.0f;
+        var crestFlutter = MathF.Sin((time * (3.5f * excite)) + 0.5f) * (4f * excite);
         var crestBase = Hp(-4f, -21f);
-        VectorArt.Petal(crestBase, 24f * s, 10.5f * s, MirrorAngle(-128f + crestFlutter, dir) + headTilt, CobaltDeep);
-        VectorArt.Petal(crestBase + VectorArt.Rot(new Vector2(3f * dir * s, -1f * s), headTilt), 28f * s, 11.5f * s, MirrorAngle(-110f + (crestFlutter * 0.8f), dir) + headTilt, CobaltMain);
-        VectorArt.Petal(crestBase + VectorArt.Rot(new Vector2(6f * dir * s, 0f), headTilt), 21f * s, 9.5f * s, MirrorAngle(-90f + (crestFlutter * 0.6f), dir) + headTilt, CobaltBright);
+        VectorArt.Petal(crestBase, (24f + (excite * 2f)) * s, 10.5f * s, MirrorAngle(-128f + crestFlutter, dir) + headTilt, CobaltDeep);
+        VectorArt.Petal(crestBase + VectorArt.Rot(new Vector2(3f * dir * s, -1f * s), headTilt), (28f + (excite * 3f)) * s, 11.5f * s, MirrorAngle(-110f + (crestFlutter * 0.8f), dir) + headTilt, CobaltMain);
+        VectorArt.Petal(crestBase + VectorArt.Rot(new Vector2(6f * dir * s, 0f), headTilt), (21f + (excite * 2f)) * s, 9.5f * s, MirrorAngle(-90f + (crestFlutter * 0.6f), dir) + headTilt, CobaltBright);
 
         // Main rounded head silhouette
         VectorArt.RotatedEllipse(Hp(-1f, 0f), 29f * s, 26.5f * s, headTilt, CobaltDeep);
@@ -322,9 +340,19 @@ public static class MascotRenderer
         VectorArt.RotatedEllipse(nearEyePos, 11.2f * s, 10.4f * s, headTilt, GoldDeep);
         VectorArt.RotatedEllipse(nearEyePos, 10.2f * s, 9.5f * s, headTilt, GoldRing);
 
-        // Eye look direction per mood
+        // Eye look direction: smooth gaze tracking toward cursor / active hint target!
         var lookX = mood == MascotMood.Thinking ? 0.45f * dir : 0.35f * dir;
         var lookY = mood == MascotMood.Thinking ? -0.55f : -0.1f;
+        if (lookTarget is { } lt && mood != MascotMood.Thinking && float.IsFinite(lt.X) && float.IsFinite(lt.Y))
+        {
+            var delta = lt - nearEyePos;
+            var dist = delta.Length();
+            if (dist > 8f)
+            {
+                lookX = Math.Clamp(delta.X / MathF.Max(dist, 90f), -0.55f, 0.55f);
+                lookY = Math.Clamp(delta.Y / MathF.Max(dist, 90f), -0.45f, 0.45f);
+            }
+        }
 
         // Near eye
         VectorArt.CuteEye(nearEyePos, 7.2f * s, lookX, lookY, blinking, happyEyes, Theme.Hex(0x3B2A1E));
@@ -542,6 +570,92 @@ public static class MascotRenderer
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Stage P-04 Expressive Macaw Flight Renderer (A-09 / Doc 04 §5.1):
+    /// replaces stick-leg walking with 10-pose articulated wingbeats, smooth gliding, Lie-group banking tilt,
+    /// trailing hyacinth tail feathers, brass ankle compass, and dynamic altitude-scaled ground shadow!
+    /// </summary>
+    public static void DrawFlying(
+        Vector2 screenCenter,
+        Vector2 groundShadowPos,
+        float scale,
+        in LalaFlightPose pose,
+        float time,
+        bool isSpeaking = false)
+    {
+        var s = MathF.Max(0.15f, scale);
+        var dir = pose.FacingDir < 0f ? -1f : 1f;
+
+        // 1. Dynamic ground shadow strictly proportional to altitude h(s)
+        VectorArt.SoftShadow(
+            groundShadowPos,
+            34f * s * pose.ShadowScale,
+            10f * s * pose.ShadowScale,
+            pose.ShadowAlpha);
+
+        // When perched cleanly (or during crouch/touchdown squash), draw grounded macaw with volume-preserving squash!
+        if (pose.State is LalaFlightState.IdlePerched or LalaFlightState.AnticipationCrouch or LalaFlightState.TouchdownSquash)
+        {
+            var squashY = pose.ScaleY;
+            var perchedPos = screenCenter + new Vector2(0f, (1f - squashY) * 26f * s);
+            var mood = isSpeaking
+                ? MascotMood.Talking
+                : pose.State == LalaFlightState.TouchdownSquash
+                    ? MascotMood.Happy
+                    : MascotMood.Idle;
+            Draw(perchedPos, s * (0.5f * (pose.ScaleX + pose.ScaleY)), mood, time, flipX: dir < 0f);
+            return;
+        }
+
+        // 2. Airborne soaring macaw pose with 10-pose wingbeat cycle & Lie-group banking!
+        var bank = pose.BankAngleDeg;
+        var bodyTilt = (14f * dir) + (bank * 0.45f);
+        var bodyPos = screenCenter;
+        var wingNorm = pose.WingFlapNormalized;
+
+        // Far-side soaring wing (behind torso)
+        var farShoulder = bodyPos + VectorArt.Rot(new Vector2(12f * dir * s, -8f * s), bodyTilt);
+        var farWingDeg = MirrorAngle((-55f * wingNorm) - 18f, dir) + (bank * 0.35f);
+        var farWingLen = (pose.IsGliding ? 56f : 50f + (MathF.Abs(wingNorm) * 8f)) * s;
+        VectorArt.Petal(farShoulder, farWingLen, 19f * s, farWingDeg, CobaltDeep);
+        VectorArt.Petal(farShoulder + new Vector2(2f * dir * s, -2f * s), farWingLen * 0.82f, 14f * s, farWingDeg + (6f * dir), CobaltMain);
+
+        // Sweeping hyacinth tail feathers trailing behind velocity vector with secondary lag
+        var tailBase = bodyPos + VectorArt.Rot(new Vector2(-22f * dir * s, 10f * s), bodyTilt);
+        var tailAngle = MirrorAngle(152f + pose.TailLagDeg, dir);
+        VectorArt.Petal(tailBase, 68f * s, 17f * s, tailAngle + 5f, CobaltDeep);
+        VectorArt.Petal(tailBase, 78f * s, 19f * s, tailAngle, CobaltMain);
+        VectorArt.Petal(tailBase, 58f * s, 13f * s, tailAngle - 6f, CobaltBright);
+
+        // Tucked feet + glinting brass ankle compass
+        var tuckFoot = bodyPos + new Vector2(-6f * dir * s, 26f * s);
+        Raylib.DrawCircleV(tuckFoot, 4.5f * s, FootColor);
+        Raylib.DrawCircleV(tuckFoot + new Vector2(4f * dir * s, 2f * s), 3.6f * s, Theme.Yellow);
+
+        // Streamlined flying torso (tilted forward in flight)
+        var rx = 34f * s * pose.ScaleX;
+        var ry = 26f * s * pose.ScaleY;
+        VectorArt.RotatedEllipse(bodyPos + new Vector2(-2f * dir * s, 2f * s), rx * 1.05f, ry * 1.05f, bodyTilt, CobaltDeep);
+        VectorArt.RotatedEllipse(bodyPos, rx, ry, bodyTilt, CobaltMain);
+        VectorArt.RotatedEllipse(bodyPos + new Vector2(6f * dir * s, 2f * s), rx * 0.65f, ry * 0.65f, bodyTilt, CobaltBright);
+
+        // Head leaning forward enthusiastically into flight
+        var headPos = bodyPos + VectorArt.Rot(new Vector2(24f * dir * s, -20f * s), bodyTilt * 0.55f);
+        var beakOpen = isSpeaking ? Math.Clamp(MathF.Max(LiveSpeechAmplitude * 1.5f, 0.35f), 0f, 1f) : 0.25f;
+        DrawHead(headPos, s * 0.94f, dir, headTilt: bodyTilt * 0.4f, beakOpen, blinking: false, happyEyes: true, MascotMood.Happy, time);
+
+        // Near-side articulated primary wing (10-pose downstroke/pass/upstroke/glide with feathered tip flex!)
+        var nearShoulder = bodyPos + VectorArt.Rot(new Vector2(-4f * dir * s, -4f * s), bodyTilt);
+        var nearWingDeg = MirrorAngle((-62f * wingNorm) - 10f, dir) + (bank * 0.55f);
+        var nearWingLen = (pose.IsGliding ? 66f : 56f + (MathF.Abs(wingNorm) * 12f)) * s;
+        var tipFlex = wingNorm < 0f ? 14f * dir : -10f * dir;
+
+        VectorArt.Petal(nearShoulder, nearWingLen * 1.05f, 24f * s, nearWingDeg - (5f * dir), CobaltDeep);
+        VectorArt.Petal(nearShoulder, nearWingLen, 21f * s, nearWingDeg, CobaltMain);
+        VectorArt.Petal(nearShoulder + VectorArt.Rot(new Vector2(4f * dir * s, -2f * s), nearWingDeg), nearWingLen * 0.78f, 15f * s, nearWingDeg + tipFlex, CobaltBright);
+        VectorArt.Petal(nearShoulder + VectorArt.Rot(new Vector2(8f * dir * s, -2f * s), nearWingDeg), nearWingLen * 0.45f, 10f * s, nearWingDeg + (tipFlex * 1.2f), CobaltBelly.WithAlpha(0.7f));
     }
 
     private static float MirrorAngle(float deg, float dir) => dir >= 0f ? deg : 180f - deg;

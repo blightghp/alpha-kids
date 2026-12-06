@@ -57,6 +57,20 @@ public static class DevSceneLauncher
                 var worldId = services.App.Learning.RecommendedWorld(services.CurrentProfile!);
                 return new SessionScene(services, worldId);
             }),
+            "session_lucas" => CreateWithProfile(services, () =>
+            {
+                services.CurrentProfile!.Settings.VoicePersona = VoicePersona.LucasJovem;
+                services.ApplySettings(services.CurrentProfile.Settings);
+                services.Speech.Persona = VoicePersona.LucasJovem;
+                return new SessionScene(services, 1, "p1_rimas");
+            }),
+            "session_bia" => CreateWithProfile(services, () =>
+            {
+                services.CurrentProfile!.Settings.VoicePersona = VoicePersona.BiaSuave;
+                services.ApplySettings(services.CurrentProfile.Settings);
+                services.Speech.Persona = VoicePersona.BiaSuave;
+                return new SessionScene(services, 1, "p1_rimas");
+            }),
             "result" => CreateWithProfile(services, () => new ResultScene(services, CreateDemoSummary(services.CurrentProfile!))),
             "album" => CreateWithProfile(services, () => new StickerAlbumScene(services)),
             "educator" => CreateWithProfile(services, () => new EducatorPanelScene(services)),

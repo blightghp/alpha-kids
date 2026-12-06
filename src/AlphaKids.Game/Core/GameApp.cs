@@ -147,6 +147,7 @@ public sealed class GameApp(LaunchOptions options)
                 var letterbox = ComputeLetterbox(out var windowToVirtual);
                 Input.Update(letterbox, windowToVirtual);
                 services.ActiveMinigameBannerText = null;
+                Art.MascotRenderer.LiveSpeechAmplitude = services.Speech.CurrentSpeechAmplitude;
                 services.Sfx.Update(simDt, services.Speech.IsSpeaking);
                 services.Scenes.Update(simDt);
 

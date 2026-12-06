@@ -4,11 +4,32 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Planned (Polishing Roadmap `v2.4.0 → v3.0.0` + Expansão `v4.0 → v4.1`)
-- **P-04 (`v2.4.0`)**: Piloto completo da Ilha 1 (*Praia das Vogais*) sem painel flutuante, Lalá voando (Lie Groups + 10 poses + XPBD/FABRIK), Lucas como corpo visível da voz masculina, Tico Tucano anfitrião e 12 princípios de animação.
+### Planned (Polishing Roadmap `v2.5.0 → v3.0.0` + Expansão `v4.0 → v4.1`)
 - **P-05 (`v2.5.0`)**: Escala das Ilhas 2–5 sob *Pindorama Sonora*, elenco completo, música em 3 stems, dígrafos & 150 frases revisadas por psicopedagoga/AEE.
 - **P-06 (`v3.0.0`)**: Cobertura headless completa de cenas/minijogos, refatoração modular, contratos de encaixe da `v4.0` e User Testing v2.
 - **Expansão `v4.0` (6 fases-pilares) → `v4.1` (18 fases & 11 vilões)**: Fases extras de plataforma 2D e narrativa episódica *As Ilhas de Pindorama Sonora*.
+
+## [2.4.0] - 2026-12-06 (Etapa P-04 — Piloto Completo da Ilha 1 *Praia das Vogais* em Terreno 3D Toon, Lalá Voando, Lucas & Bia Visíveis, Tico Tucano & Lip-Sync Real)
+
+### Added & Improved
+- **Terreno 3D Toon da Ilha 1 — *Praia das Vogais* sem Painel Flutuante (`PraiaIslandTerrain3D`, `IslandMapScene`):**
+  - Eliminado completamente o painel translúcido flutuante na Ilha 1: península costeira esculpida em gouache-toon + ilhota do tesouro + oceano Gerstner animado preenchem toda a tela de ponta a ponta sob `RenderPassGraph` (`FSR 1.0 EASU+RCAS` em `Baixo`/`Médio` e `TAA 3D` em `Alto`/`Ultra`, mantendo placas e HUD em Lexend `1,0×` nativo).
+  - Cenário povoado com meshes CC0/MIT condicionados de `pindorama_meshes.akpak`: **Farol do A-E-I-O-U** (com **5 lentes coloridas individuais A-E-I-O-U** acendendo e orbitando conforme a criança domina cada etapa), **Barraquinha do Coco**, **Ponte da Restinga**, **Ilhota do Tesouro** com estrela giratória, **Jangada brasileira** ancorada na enseada, árvores tropicais, pedras e nuvens flutuantes, além de câmera panorâmica arrastável com o mouse.
+  - **Anfitrião Tico Tucano** pousado na rocha costeira de boas-vindas, interativo ao clique (animação cômica de espirro + estalo de castanhola no bico + partículas douradas + fala dedicada) e marcos físicos já posicionados no terreno para os 3 cenários da futura `v4.0` (*Orla das Jangadas*, *Dunas do Vento Cantante* e *Farol*).
+- **Lalá Voando em Todas as 5 Ilhas (`LalaFlightController`, `MascotRenderer.DrawFlying`):**
+  - Substituída a caminhada anterior por um **grafo de voo determinístico de 7 estados** (`IdlePerched → AnticipationCrouch (120 ms) → TakeoffBurst → WingbeatCycle (10 poses de asa) ↔ GlideBank → LandingFlare → TouchdownSquash (det(S)=1) → IdlePerched`).
+  - Curva Bézier quadrática com arco parabólico de altitude $h(s)=h_{\max}\sin(\pi s)$, inclinação de curva inspirada em grupos de Lie (`±32°`), sombra dinâmica no solo que encolhe e suaviza conforme a altura, movimento secundário de cauda/topete, rastro de faíscas douradas e corrente de ar interagindo com bandeirinhas/pontes XPBD.
+- **Corpo Visível de Lucas e Bia + 12 Princípios de Animação & Lip-Sync Real (`CompanionRenderer`, `MascotRenderer`, `CastRenderer`, `IMiniGame`, `WorldMapScene`, `SettingsScene`):**
+  - O guia falante exibido nos **16 minijogos**, no **Mapa do Arquipélago** e nos **cartões de voz das Configurações** agora acompanha automaticamente a voz ativa (**Lalá**, **Lucas Explorador** com chapéu do avô pulando na comemoração e lupa, ou **Bia** com seu *Caderno-Semente*), incluindo falas de incentivo próprias para cada personagem.
+  - Envelope de fala real (`Services.Speech.CurrentSpeechAmplitude → MascotRenderer.LiveSpeechAmplitude`) acoplado ao bico da Lalá e à boca de Lucas/Bia em tempo real, somado a *squash & stretch* com volume preservado (`det = 1`), acompanhamento do olhar (`gaze tracking`), piscadas estocásticas, respiração suave e a bússola de latão da vovó no tornozelo da Lalá.
+- **Repaginação *Pindorama Sonora* na Tela Principal & Gancho de Entrada Contínua v4.0 (`SplashScene`, `Input.Continuous`):**
+  - Tela inicial repaginada com a faixa *"As Ilhas de Pindorama Sonora • Aprender a ler brincando"* e elenco completo clicável no mirante de madeira (**Bia**, **Lalá**, **Caju Sapo**, **Lucas** e **Tico Tucano**) com sombras de contato e zero sobreposição nos botões.
+  - Novo estado zero-alloc `ContinuousInputState` (`Input.Continuous`: `MoveX`, `MoveY`, `JumpPressed`, `JumpHeld`, `ActionPressed`, `GamepadConnected`) cobrindo teclado (`Setas/WASD/Espaço/E/Enter`) e controle/gamepad enquanto respeita o isolamento de overlays.
+- **Verificação Empírica & Auditoria de Qualidade (`v2.4.0`):**
+  - **283 / 283 testes automatizados aprovados** (`186 Domain + 15 Application + 62 Infrastructure + 20 Game`, `0` avisos, `0` CVEs NuGet, `0` blocos `unsafe`).
+  - Telemetria `--perf` em host real Intel UHD (`Médio`): **`125 FPS` (`8,0 ms` P95)**, **`6,3 MB VRAM`** (`≤ 28 MB`), **`11,7 MB` Heap**, **`0` GC0**, **`FSR1:960x540(RCAS)`**, `10.791` triângulos / `65` draw calls.
+  - `--golden-replay --seed 42`: `deterministic=True` (`sha256=2831775962d7420eb1f3a1b224af105df054025263e621294ac0dafd6608c718`).
+  - Instalador oficial atualizado: **`AlphaKids-Setup-v2.4.0-win-x64.exe`** (**`38,43 MB`**, Inno Setup 6, `0` warnings, `SHA-256: 866d951b28754a729f23d58c85aa164b0f6aae74d85e3b13073dbaeb058691ce`).
 
 ## [2.3.0] - 2026-12-06 (Etapa P-03 — Fundação de Renderização RenderPassGraph + FSR 1.0, Pipeline de Meshes CC0/MIT `.akpak`, Shader Toon-Ink & Guia de Estilo Pindorama Sonora)
 

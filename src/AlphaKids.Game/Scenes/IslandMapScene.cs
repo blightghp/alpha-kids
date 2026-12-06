@@ -6,6 +6,7 @@ using AlphaKids.Game.Animation;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
+using AlphaKids.Game.Map3D;
 using AlphaKids.Game.Rendering;
 using AlphaKids.Game.UI;
 using Raylib_cs;
@@ -31,7 +32,6 @@ public sealed class IslandMapScene(
 {
     private static readonly Vector2 MapOrigin = new(64f, 108f);
     private static readonly Vector2 MapSize = new(1152f, 444f);
-    private const float AvatarWalkSpeedPx = 235f;
 
     private readonly int _worldId = Math.Clamp(worldId, 1, 5);
     private readonly string? _newlyCompletedStageId = newlyCompletedStageId;
@@ -50,14 +50,19 @@ public sealed class IslandMapScene(
     private HashSet<string> _unlockedIds = new(StringComparer.OrdinalIgnoreCase);
     private string _recommendedStageId = "";
 
-    // Avatar navigation state along curved Bézier graph edges
+    // Stage P-04 Pilot: Full 3D Toon terrain for Island 1 (Praia das Vogais — zero floating panel!) + Real Flying Lalá!
+    private PraiaIslandTerrain3D? _praiaTerrain3D;
+    private readonly LalaFlightController _lalaFlight = new();
+    private LalaFlightPose _lastFlightPose;
+    private bool _isDraggingCamera;
+    private float _ticoSneezeTimer;
+    private float _wingTrailTimer;
+
+    // Avatar navigation state along islands (Lalá flies across all 5 islands via LalaFlightController!)
     private string _currentStageId = "";
     private string _selectedStageId = "";
-    private readonly Queue<WalkSegment> _walkQueue = new();
-    private WalkSegment? _activeWalk;
     private Vector2 _avatarPos;
     private float _avatarFacingDir = 1f;
-    private InertialSpring1D _avatarLean = new(0.14f);
     private float _flagRaiseProgress = 1f;
     private float _unlockBridgeProgress = 1f;
     private string? _statusWhisper;
@@ -107,9 +112,25 @@ public sealed class IslandMapScene(
 
         var startNode = _map.TryGetNode(_currentStageId) ?? _map.StartNode;
         _avatarPos = GetNodeScreenPos(startNode);
-        _walkQueue.Clear();
-        _activeWalk = null;
-        _avatarLean.Reset();
+        _ticoSneezeTimer = 0f;
+        _isDraggingCamera = false;
+
+        // Stage P-04 Pilot: Initialize full 3D Toon terrain for Island 1 (Praia das Vogais)!
+        _praiaTerrain3D?.Dispose();
+        _praiaTerrain3D = _worldId == 1 ? new PraiaIslandTerrain3D() : null;
+        if (_praiaTerrain3D is not null)
+        {
+            var start3D = PraiaIslandTerrain3D.GetStationWorldPos(startNode.Id);
+            _lalaFlight.SnapPerched(start3D, facingDir: 1f);
+            _lastFlightPose = _lalaFlight.Update(0f, PraiaIslandTerrain3D.SampleTerrainHeight);
+            _praiaTerrain3D.Update(1f, start3D);
+        }
+        else
+        {
+            var start2D = new Vector3(_avatarPos.X, 0f, _avatarPos.Y);
+            _lalaFlight.SnapPerched(start2D, facingDir: 1f);
+            _lastFlightPose = _lalaFlight.Update(0f);
+        }
 
         BuildXpbdBiomeDecorations();
         ConfigureDyslexiaSafeFauna();
@@ -161,13 +182,19 @@ public sealed class IslandMapScene(
             if (!string.Equals(_currentStageId, sel.Id, StringComparison.OrdinalIgnoreCase))
                 EnqueueAvatarWalkTo(sel.Id);
 
-            Services.Speech.Speak($"Bem-vindo ao mapa de {_world.Name}! Toque em uma estação ou clique em Jogar Etapa para começar!", interrupt: true);
+            Services.Speech.Speak(
+                _worldId == 1
+                    ? "Bem-vindo à Praia das Vogais! O Tico Tucano está esperando você. Vamos acender o Farol do A, E, I, O, U!"
+                    : $"Bem-vindo ao mapa de {_world.Name}! Toque em uma estação ou clique em Jogar Etapa para começar!",
+                interrupt: true);
         }
     }
 
     public override void Exit()
     {
         Services.Speech.Stop();
+        _praiaTerrain3D?.Dispose();
+        _praiaTerrain3D = null;
     }
 
     protected override void OnUpdate(float dt)
@@ -180,17 +207,35 @@ public sealed class IslandMapScene(
             if (_whisperTimer <= 0f) _statusWhisper = null;
         }
 
+        if (_ticoSneezeTimer > 0f)
+            _ticoSneezeTimer = MathF.Max(0f, _ticoSneezeTimer - dt);
+
         if (Input.KeyPressed(KeyboardKey.Escape))
         {
             ReturnToArchipelago();
             return;
         }
 
+        // Optional panoramic mouse-drag camera pan on Island 1 3D terrain (strictly outside HUD bars!)
+        if (_praiaTerrain3D is not null)
+        {
+            var inMapBand = Input.Mouse.Y is > 82f and < 568f;
+            if (Input.Pressed && inMapBand)
+                _isDraggingCamera = true;
+            if (!Input.Down)
+                _isDraggingCamera = false;
+            if (_isDraggingCamera && Input.MouseDelta.LengthSquared() > 2f)
+                _praiaTerrain3D.ApplyDragPan(Input.MouseDelta);
+        }
+
         // Keyboard navigation across unlocked stages (Left / Right / Enter)
         HandleKeyboardSelection();
 
-        // Advance avatar walking smoothly along curved Bézier LUT segments
-        UpdateAvatarWalk(dt);
+        // Advance Lalá's real flight controller (10-pose wingbeats + Lie-group banking + dynamic shadow!)
+        UpdateLalaFlight(dt);
+
+        if (_praiaTerrain3D is not null)
+            _praiaTerrain3D.Update(dt, _lastFlightPose.WorldPosition);
 
         // Step XPBD physical ropes scaled by active GraphicsFeatureSet (2..4 sub-steps, or paused if toggled off)
         var feat = Services.EffectiveFeatures;
@@ -199,8 +244,8 @@ public sealed class IslandMapScene(
             var windX = 52f + (MathF.Sin(Time * 1.8f) * 34f) + (MathF.Cos(Time * 3.1f) * 14f);
             var windY = MathF.Sin(Time * 2.3f) * 10f;
             _xpbd.ApplyRadialPush(Input.Mouse, 64f, new Vector2(MathF.Sin(Time * 6f) * 28f, -18f));
-            if (_activeWalk is not null)
-                _xpbd.ApplyRadialPush(_avatarPos, 54f, new Vector2(_avatarFacingDir * 24f, 42f));
+            if (_lalaFlight.IsInFlight)
+                _xpbd.ApplyRadialPush(_avatarPos, 62f, new Vector2(_avatarFacingDir * 28f, 36f));
             _xpbd.Step(dt, new Vector2(0f, 340f), new Vector2(windX, windY), damping: 1.55f, subSteps: feat.XpbdSubSteps);
         }
 
@@ -212,29 +257,38 @@ public sealed class IslandMapScene(
     {
         if (_profile is null) return;
 
-        // 1. Scenic Brazilian biome backdrop + BCF1 watercolor storybook wash
-        WorldBackgrounds.Draw(_map.Theme, Time);
+        if (_praiaTerrain3D is not null)
+        {
+            // Stage P-04 Pilot: Full 3D Toon terrain filling the viewport edge-to-edge (ZERO floating panel!)
+            var litLenses = CountLitPraiaVowelLenses(_profile);
+            _praiaTerrain3D.Draw(_map, _unlockedIds, litLenses, Services.EffectiveFeatures);
 
-        // 2. Soft scenic island plateau framing the panoramic stage graph
-        DrawIslandPlateauScenery();
+            // Anfitrião Tico Tucano perched on the welcome rock greeting the child!
+            DrawPraiaHostTico();
 
-        // 3. Curved Bézier trails & XPBD swaying suspension bridges + Arraial bunting ropes
-        DrawStageEdgesAndBridges();
-        DrawXpbdFestiveRopes();
+            // Interactive wooden diegetic stage plaques & stars projected cleanly in 2D Lexend 1.0x native!
+            DrawStageNodes(_profile);
 
-        // 4. Interactive stage station pedestals, stars, flags & labels
-        DrawStageNodes(_profile);
+            // Expressive flying Lalá with 10-pose wingbeats, banking & dynamic ground shadow!
+            DrawFlyingLalaOnMap();
 
-        // 5. Walking / hopping animated avatar with 2-Bone IK foot placement
-        DrawAvatarOnTrail();
+            // Dyslexia-safe coastal butterflies avoiding HUD/reading areas
+            _fauna.Draw(Time);
+        }
+        else
+        {
+            // Legacy Islands 2–5 (scheduled for 3D terrain rollout in Stage P-05), already upgraded with flying Lalá!
+            WorldBackgrounds.Draw(_map.Theme, Time);
+            DrawIslandPlateauScenery();
+            DrawStageEdgesAndBridges();
+            DrawXpbdFestiveRopes();
+            DrawStageNodes(_profile);
+            DrawFlyingLalaOnMap();
+            _fauna.Draw(Time);
+            RenderStageRadiance2D();
+        }
 
-        // 6. Dyslexia-safe Flow Field living fauna (butterflies, fireflies, dragonflies)
-        _fauna.Draw(Time);
-
-        // 7. Economical 3-Cascade 2D Global Illumination (bonfire, fireflies, active/bonus stages)
-        RenderStageRadiance2D();
-
-        // 8. Top HUD bar & bottom tactile SDF Selected-Stage info card (rendered ABOVE lightmap for crisp Lexend!)
+        // Top HUD bar & bottom tactile SDF Selected-Stage info card (rendered ABOVE 3D/GI for razor-sharp Lexend!)
         DrawTopHud(_profile);
         DrawBottomStageCard(_profile);
 
@@ -321,85 +375,115 @@ public sealed class IslandMapScene(
 
     private void EnqueueAvatarWalkTo(string targetStageId)
     {
-        if (string.Equals(_currentStageId, targetStageId, StringComparison.OrdinalIgnoreCase) && _activeWalk is null)
+        if (string.Equals(_currentStageId, targetStageId, StringComparison.OrdinalIgnoreCase) && !_lalaFlight.IsInFlight)
             return;
 
-        var originId = _activeWalk?.ToId ?? _currentStageId;
-        var route = _map.FindShortestPath(originId, targetStageId, _unlockedIds);
-        if (route.Count < 2)
+        var dest = _map.TryGetNode(targetStageId);
+        if (dest is null) return;
+
+        _currentStageId = dest.Id;
+        Services.Sfx.Play(SfxId.Whoosh);
+
+        if (_praiaTerrain3D is not null)
         {
-            // Fallback direct snap if isolated
-            var dest = _map.TryGetNode(targetStageId);
-            if (dest is not null)
-            {
-                _currentStageId = dest.Id;
-                _avatarPos = GetNodeScreenPos(dest);
-            }
-
-            return;
+            var dest3D = PraiaIslandTerrain3D.GetStationWorldPos(dest.Id);
+            _lalaFlight.StartFlightTo(dest3D, cruiseSpeedUnitsPerSec: 5.2f, minAltitude: 1.35f, maxAltitude: 2.35f);
         }
-
-        _walkQueue.Clear();
-        for (var i = 0; i < route.Count - 1; i++)
+        else
         {
-            var a = route[i];
-            var b = route[i + 1];
-            var (edge, reversed) = _map.FindEdgeBetween(a, b);
-            if (edge is null || !_edgeCurves.TryGetValue((edge.FromId, edge.ToId), out var curve))
-                continue;
-
-            _walkQueue.Enqueue(new WalkSegment(a, b, curve, reversed));
+            var dest2D = GetNodeScreenPos(dest);
+            _lalaFlight.StartFlightTo(new Vector3(dest2D.X, 0f, dest2D.Y), cruiseSpeedUnitsPerSec: 360f, minAltitude: 52f, maxAltitude: 115f);
         }
-
-        if (_activeWalk is null && _walkQueue.Count > 0)
-            _activeWalk = _walkQueue.Dequeue();
     }
 
-    private void UpdateAvatarWalk(float dt)
+    private void UpdateLalaFlight(float dt)
     {
-        _avatarLean.Advance(dt);
-
-        if (_activeWalk is null)
+        if (_praiaTerrain3D is not null)
         {
-            if (_walkQueue.Count > 0)
-                _activeWalk = _walkQueue.Dequeue();
-            else
-                return;
+            _lastFlightPose = _lalaFlight.Update(dt, PraiaIslandTerrain3D.SampleTerrainHeight);
+            _avatarPos = _praiaTerrain3D.WorldToScreen(_lastFlightPose.WorldPosition);
+        }
+        else
+        {
+            _lastFlightPose = _lalaFlight.Update(dt);
+            _avatarPos = new Vector2(_lastFlightPose.WorldPosition.X, _lastFlightPose.WorldPosition.Z - _lastFlightPose.Altitude);
         }
 
-        var seg = _activeWalk;
-        seg.Distance += AvatarWalkSpeedPx * dt;
+        _avatarFacingDir = _lastFlightPose.FacingDir;
 
-        if (seg.Distance >= seg.Curve.TotalLength)
+        // Soft golden breeze sparkles trailing Lalá in mid-flight
+        if (_lalaFlight.IsInFlight)
         {
-            _currentStageId = seg.ToId;
-            var arrivedNode = _map.TryGetNode(_currentStageId);
-            if (arrivedNode is not null)
-                _avatarPos = GetNodeScreenPos(arrivedNode);
-
-            _avatarLean.Impulse(0.25f * _avatarFacingDir, -2.5f * _avatarFacingDir, 0.14f);
-            _activeWalk = _walkQueue.Count > 0 ? _walkQueue.Dequeue() : null;
-
-            if (_activeWalk is null)
+            _wingTrailTimer += dt;
+            if (_wingTrailTimer >= 0.09f)
             {
-                Services.Sfx.Play(SfxId.Pop);
-                Particles.BurstSparkles(_avatarPos, Theme.Yellow, 10, 75f);
+                _wingTrailTimer = 0f;
+                Particles.Emit(_avatarPos + new Vector2(-12f * _avatarFacingDir, 6f), new Vector2(-24f * _avatarFacingDir, 10f), Theme.Yellow.WithAlpha(0.85f), 4.5f, 0.45f, ParticleShape.Sparkle, gravity: 8f);
             }
-
-            return;
         }
 
-        var sampleDist = seg.Reversed ? seg.Curve.TotalLength - seg.Distance : seg.Distance;
-        seg.Curve.SampleByDistance(sampleDist, out var pos, out var tangent);
-        if (seg.Reversed) tangent = -tangent;
+        if (_lalaFlight.ArrivedThisTick)
+        {
+            Services.Sfx.Play(SfxId.Pop);
+            Particles.BurstSparkles(_avatarPos, Theme.Yellow, 14, 85f);
+        }
+    }
 
-        // Smooth parabolic hop arc per step along the trail
-        const float stepWavelength = 42f;
-        var hopArc = MathF.Abs(MathF.Sin(seg.Distance * MathF.PI / stepWavelength)) * 13f;
+    private int CountLitPraiaVowelLenses(ChildProfile profile)
+    {
+        var lit = 0;
+        string[] vowelStages = ["p1_rimas", "p2_silabas", "p3_som_inicial", "p4_vogais_ae", "p5_vogais_iou"];
+        foreach (var id in vowelStages)
+        {
+            if (_map.GetBestStars(profile, id) > 0)
+                lit++;
+        }
 
-        _avatarPos = new Vector2(pos.X, pos.Y - hopArc);
-        if (MathF.Abs(tangent.X) > 0.12f)
-            _avatarFacingDir = tangent.X >= 0f ? 1f : -1f;
+        return Math.Clamp(lit, 0, 5);
+    }
+
+    private void DrawPraiaHostTico()
+    {
+        if (_praiaTerrain3D is null) return;
+        var ticoPos = _praiaTerrain3D.GetTicoWelcomeScreenPos() + new Vector2(0f, -26f);
+        CastRenderer.DrawTicoTucano(ticoPos, 0.72f, Time, flipX: false, sneezing: _ticoSneezeTimer > 0f);
+
+        var tagRect = new Rectangle(ticoPos.X - 54f, ticoPos.Y + 34f, 108f, 22f);
+        Shapes.DrawCard(tagRect, Theme.Panel.WithAlpha(0.92f), Theme.Orange, 0.5f, 1.5f, shadow: false);
+        Text.DrawInRect("Tico Tucano", tagRect, 12.5f, Theme.Orange.Darken(0.25f), bold: true);
+
+        if (Input.ClickedInCircle(ticoPos, 46f) || Input.ClickedIn(tagRect))
+        {
+            _ticoSneezeTimer = 0.85f;
+            Services.Sfx.Play(SfxId.Pop);
+            Particles.BurstSparkles(ticoPos + new Vector2(22f, -10f), Theme.Yellow, 12, 80f);
+            _statusWhisper = "Tico Tucano: \"Atchim! Clac! Acenda as 5 lentes do Farol do A-E-I-O-U!\"";
+            _whisperTimer = 3.6f;
+            Services.Speech.Speak("O Tico Tucano espirrou! Atchim! Clac! Acenda as cinco lentes coloridas do Farol do A, E, I, O, U!", interrupt: true);
+        }
+    }
+
+    private void DrawFlyingLalaOnMap()
+    {
+        Vector2 shadowPos;
+        Vector2 birdPos;
+        float scale;
+
+        if (_praiaTerrain3D is not null)
+        {
+            var groundWorld = new Vector3(_lastFlightPose.WorldPosition.X, _lastFlightPose.GroundY + 0.04f, _lastFlightPose.WorldPosition.Z);
+            shadowPos = _praiaTerrain3D.WorldToScreen(groundWorld);
+            birdPos = _praiaTerrain3D.WorldToScreen(_lastFlightPose.WorldPosition + new Vector3(0f, 0.55f, 0f));
+            scale = 0.58f;
+        }
+        else
+        {
+            shadowPos = new Vector2(_lastFlightPose.WorldPosition.X, _lastFlightPose.WorldPosition.Z + 4f);
+            birdPos = new Vector2(_lastFlightPose.WorldPosition.X, _lastFlightPose.WorldPosition.Z - 42f - _lastFlightPose.Altitude);
+            scale = 0.56f;
+        }
+
+        MascotRenderer.DrawFlying(birdPos, shadowPos, scale, _lastFlightPose, Time, isSpeaking: Services.Speech.IsSpeaking);
     }
 
     private void DrawIslandPlateauScenery()
@@ -695,7 +779,7 @@ public sealed class IslandMapScene(
                     _whisperTimer = 3.0f;
                     Services.Speech.Speak(_statusWhisper, interrupt: true);
                 }
-                else if (isSelected && _activeWalk is null && string.Equals(_currentStageId, node.Id, StringComparison.OrdinalIgnoreCase))
+                else if (isSelected && !_lalaFlight.IsInFlight && string.Equals(_currentStageId, node.Id, StringComparison.OrdinalIgnoreCase))
                 {
                     LaunchSelectedStage();
                     return;
@@ -719,35 +803,6 @@ public sealed class IslandMapScene(
         Raylib.DrawTriangle(top, low, tip, Theme.Yellow);
         Raylib.DrawTriangle(top, tip, low, accent.Lighten(0.15f));
         Raylib.DrawCircleV(top, 3.2f, Theme.Yellow);
-    }
-
-    private void DrawAvatarOnTrail()
-    {
-        var walking = _activeWalk is not null;
-        var bob = walking ? 0f : MathF.Sin(Time * 3.4f) * 3.5f;
-        var drawCenter = _avatarPos + new Vector2(0f, -44f + bob);
-
-        // Analytical 2-Bone IK planting the avatar's feet gently onto the trail surface beneath!
-        var hipL = drawCenter + new Vector2(-8f, 22f);
-        var hipR = drawCenter + new Vector2(8f, 22f);
-        var stride = walking ? MathF.Sin(Time * 14f) * 10f : 0f;
-        var footL = _avatarPos + new Vector2(-9f + stride, 2f - MathF.Max(0f, stride * 0.45f));
-        var footR = _avatarPos + new Vector2(9f - stride, 2f - MathF.Max(0f, -stride * 0.45f));
-
-        var ikL = InverseKinematics2D.SolveTwoBone(hipL, footL, 14f, 14f, bendClockwise: _avatarFacingDir < 0f);
-        var ikR = InverseKinematics2D.SolveTwoBone(hipR, footR, 14f, 14f, bendClockwise: _avatarFacingDir < 0f);
-
-        Raylib.DrawLineEx(ikL.Root, ikL.Elbow, 4f, Theme.Hex(0x434B59));
-        Raylib.DrawLineEx(ikL.Elbow, ikL.EndEffector, 3.6f, Theme.Hex(0x434B59));
-        Raylib.DrawCircleV(ikL.EndEffector, 4.2f, Theme.Orange);
-
-        Raylib.DrawLineEx(ikR.Root, ikR.Elbow, 4f, Theme.Hex(0x434B59));
-        Raylib.DrawLineEx(ikR.Elbow, ikR.EndEffector, 3.6f, Theme.Hex(0x434B59));
-        Raylib.DrawCircleV(ikR.EndEffector, 4.2f, Theme.Orange);
-
-        // Cute floating avatar medallion with Lalá or chosen child avatar
-        var mood = walking ? MascotMood.Happy : Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Idle;
-        MascotRenderer.Draw(drawCenter + new Vector2(_avatarLean.Offset * 8f, 0f), 0.54f, mood, Time, flipX: _avatarFacingDir < 0f);
     }
 
     private void RenderStageRadiance2D()
@@ -894,8 +949,8 @@ public sealed class IslandMapScene(
 
         // Big inviting "Jogar Etapa!" CTA
         var playRect = new Rectangle(drawRect.X + drawRect.Width - 294f, drawRect.Y + 22f, 266f, 82f);
-        var ctaLabel = _activeWalk is not null ? "Caminhando..." : "Jogar Etapa!";
-        if (Widgets.Button(playRect, ctaLabel, Theme.Green, Color.White, fontSize: 27f, enabled: _activeWalk is null))
+        var ctaLabel = _lalaFlight.IsInFlight ? "Voando..." : "Jogar Etapa!";
+        if (Widgets.Button(playRect, ctaLabel, Theme.Green, Color.White, fontSize: 27f, enabled: !_lalaFlight.IsInFlight))
         {
             LaunchSelectedStage();
         }
@@ -928,22 +983,15 @@ public sealed class IslandMapScene(
         Services.Scenes.Go(new WorldMapScene(Services));
     }
 
-    private static Vector2 GetNodeScreenPos(StageNode node) =>
-        IslandStageMap.ToScreen(node.NormalizedPos, MapOrigin, MapSize);
+    private Vector2 GetNodeScreenPos(StageNode node) =>
+        _praiaTerrain3D is not null
+            ? _praiaTerrain3D.GetStationScreenPos(node.Id)
+            : IslandStageMap.ToScreen(node.NormalizedPos, MapOrigin, MapSize);
 
     private static void DrawMiniPadlock(Vector2 center, Color color)
     {
         Raylib.DrawRing(new Vector2(center.X, center.Y - 5f), 4.5f, 7f, 180f, 360f, 10, color);
         Raylib.DrawRectangleRounded(new Rectangle(center.X - 8.5f, center.Y - 4f, 17f, 14f), 0.25f, 4, color);
-    }
-
-    private sealed class WalkSegment(string fromId, string toId, CubicBezierPath2D curve, bool reversed)
-    {
-        public string FromId { get; } = fromId;
-        public string ToId { get; } = toId;
-        public CubicBezierPath2D Curve { get; } = curve;
-        public bool Reversed { get; } = reversed;
-        public float Distance { get; set; }
     }
 
     private enum XpbdRopeKind
