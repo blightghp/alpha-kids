@@ -26,6 +26,7 @@ public sealed class SingleBiomeAtlasManager : IDisposable
     private Texture2D _activeBiomeTex;
     private BiomeMaterialCluster? _activeBiome;
     private int _activeBiomeSize;
+    private bool _gpuInitialized;
     private bool _disposed;
 
     public static SingleBiomeAtlasManager? Active { get; internal set; }
@@ -61,6 +62,7 @@ public sealed class SingleBiomeAtlasManager : IDisposable
     public void Initialize(bool ecoMode)
     {
         if (_disposed) return;
+        _gpuInitialized = true;
 
         // Pre-build the lightweight CardsUI watercolor cotton paper atlas (~256 KB VRAM)
         if (_cardsPaperTex.Id == 0)
@@ -81,7 +83,7 @@ public sealed class SingleBiomeAtlasManager : IDisposable
     /// </summary>
     public Texture2D EnsureBiomeLoaded(WorldTheme theme, bool ecoMode)
     {
-        if (_disposed) return default;
+        if (_disposed || !_gpuInitialized) return default;
 
         var cluster = MapTheme(theme);
         var desiredSize = ecoMode ? EcoBiomeAtlasSize : HighBiomeAtlasSize;

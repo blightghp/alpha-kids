@@ -1,3 +1,4 @@
+using System.Numerics;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
@@ -27,6 +28,21 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
     private int[] _choices = [];
     private string _feedback = "Para continuar, responda:";
     private float _popProgress;
+
+    internal int CurrentAnswerForTest => _answer;
+    internal IReadOnlyList<int> CurrentChoicesForTest => _choices;
+    internal string CurrentFeedbackForTest => _feedback;
+    internal Vector2 GetChoiceCenterForTest(int index)
+    {
+        var r = GetChoiceRect(GetCardRect(), index);
+        return new Vector2(r.X + (r.Width * 0.5f), r.Y + (r.Height * 0.5f));
+    }
+
+    internal Vector2 GetCancelCenterForTest()
+    {
+        var r = GetCancelRect(GetCardRect());
+        return new Vector2(r.X + (r.Width * 0.5f), r.Y + (r.Height * 0.5f));
+    }
 
     public override void Enter()
     {

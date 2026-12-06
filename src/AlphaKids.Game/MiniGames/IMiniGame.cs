@@ -470,9 +470,13 @@ public abstract class MiniGameBase : IMiniGame
         if (_elapsedPlaySeconds < 0.95f && Errors > 0)
             cogState = CognitiveState.ImpulsiveGuessing;
 
-        var pattern = profile is not null
-            ? ErrorPatternAnalyzer.Analyze(profile).FirstOrDefault()?.Pattern
-            : null;
+        string? pattern = null;
+        if (profile is not null)
+        {
+            var patterns = ErrorPatternAnalyzer.Analyze(profile);
+            if (patterns.Count > 0)
+                pattern = patterns[0].Pattern;
+        }
 
         var generated = Services.GenerativeAi.BuildTutorMicroFeedback(new TutorFeedbackRequest(
             ChildName: profile?.Name ?? "amiguinho",

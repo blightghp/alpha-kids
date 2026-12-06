@@ -26,6 +26,8 @@ public static class Input
     private static readonly Queue<SimulatedClick> Simulated = new();
     private static SimulatedClick? _activeSim;
     private static int _simReleaseFrame = -1;
+    private static bool _headlessOverride;
+    private static KeyboardKey _headlessPressedKey = KeyboardKey.Null;
 
     public static Vector2 Mouse { get; private set; }
     public static Vector2 MouseDelta { get; private set; }
@@ -53,7 +55,12 @@ public static class Input
     /// </summary>
     internal static bool InteractionEnabled { get; set; } = true;
 
-    public static bool IsHover(Rectangle r) => InteractionEnabled && Raylib.CheckCollisionPointRec(Mouse, r);
+    public static bool IsHover(Rectangle r) =>
+        InteractionEnabled
+        && Mouse.X >= r.X
+        && Mouse.X <= r.X + r.Width
+        && Mouse.Y >= r.Y
+        && Mouse.Y <= r.Y + r.Height;
 
     public static bool IsHoverCircle(Vector2 center, float radius) =>
         InteractionEnabled && Vector2.Distance(Mouse, center) <= radius;
@@ -81,7 +88,51 @@ public static class Input
         return true;
     }
 
-    public static bool KeyPressed(KeyboardKey key) => InteractionEnabled && Raylib.IsKeyPressed(key);
+    public static bool KeyPressed(KeyboardKey key) =>
+        InteractionEnabled && (_headlessOverride ? (_headlessPressedKey == key && key != KeyboardKey.Null) : (bool)Raylib.IsKeyPressed(key));
+
+    /// <summary>
+    /// Feeds a synthetic input frame for headless SwiftHand state-machine tests in <c>AlphaKids.Game.Tests</c>
+    /// without invoking any native Raylib window or OpenGL API.
+    /// </summary>
+    internal static void SetHeadlessFrameForTest(
+        Vector2 mouse,
+        bool pressed = false,
+        bool down = false,
+        bool released = false,
+        KeyboardKey pressedKey = KeyboardKey.Null,
+        ContinuousInputState? continuous = null)
+    {
+        _headlessOverride = true;
+        Frame++;
+        _consumed = false;
+        MouseDelta = mouse - Mouse;
+        Mouse = mouse;
+        _lastMouse = mouse;
+        Pressed = pressed;
+        Down = down;
+        Released = released;
+        Wheel = 0f;
+        _headlessPressedKey = pressedKey;
+        Continuous = continuous ?? default;
+    }
+
+    /// <summary>Restores normal Raylib input polling after headless unit tests.</summary>
+    internal static void ResetHeadlessForTest()
+    {
+        _headlessOverride = false;
+        _headlessPressedKey = KeyboardKey.Null;
+        _consumed = false;
+        Pressed = false;
+        Down = false;
+        Released = false;
+        Wheel = 0f;
+        Mouse = Vector2.Zero;
+        MouseDelta = Vector2.Zero;
+        _lastMouse = Vector2.Zero;
+        Continuous = default;
+        InteractionEnabled = true;
+    }
 
     /// <summary>Force-consumes any pending click for the remainder of the frame (used on deferred scene transitions).</summary>
     internal static void SuppressRemainingClicksThisFrame() => _consumed = true;

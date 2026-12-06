@@ -14,14 +14,40 @@ public enum Render3DUpscaleMode
     Taa3DWithCas = 3,
 }
 
+/// <summary>Canonical ordered render passes enforced by <see cref="RenderPassGraph"/> (ADR-0015 &amp; ADR-0022).</summary>
+public enum RenderPassSlot
+{
+    Pass1_SkyBackdrop = 10,
+    Pass2_World3DOr25D = 20,
+    Pass3_RadianceCascades2D = 30,
+    /// <summary>
+    /// Optional classic animation film post-processing slot (<c>v4.0.0</c>, ADR-0022: subtle Film Grain, Vignette,
+    /// edge-only Chromatic Aberration). Structurally guaranteed to run STRICTLY BEFORE <see cref="Pass4_ZoneALexend1xNative"/>
+    /// and disabled on Low/Medium or when Dyslexia Visual Comfort mode is enabled. No-op (0 B VRAM) in <c>v3.0.0</c>.
+    /// </summary>
+    Pass3_5_OptionalWorldPostProcess = 35,
+    Pass4_ZoneALexend1xNative = 40,
+    Pass5_SubtitlesAndTelemetry = 50,
+}
+
+/// <summary>Read-only context handed to the optional <c>Pass 3.5</c> world post-process hook (ADR-0022).</summary>
+public readonly record struct WorldPostProcessContext(
+    GraphicsQualityTier EffectiveTier,
+    bool IsOrthographic25D,
+    bool DyslexiaComfortActive,
+    int TargetWidth,
+    int TargetHeight);
+
 /// <summary>
-/// Stage P-03 Lightweight 5-Pass RenderPassGraph (ADR-0015, Doc 02 §2.1):
+/// Stage P-03 / P-06 Lightweight RenderPassGraph (ADR-0015, ADR-0022, Doc 02 §2.1):
 /// <list type="number">
 ///   <item><b>Pass 1 — Sky &amp; Backdrop</b> (opaque atmospheric canvas)</item>
 ///   <item><b>Pass 2 — 3D / 2.5D World</b> (Perspective 3D OR Orthographic 2.5D ready for v4.0, routed with mutual
 ///         VRAM aliasing between <see cref="Fsr1Upscaler3DPass"/> on Low/Medium and <see cref="Taa3DPass"/> on High/Ultra)</item>
 ///   <item><b>Pass 3 — Radiance Cascades 2D</b> (optional soft 2D GI)</item>
-///   <item><b>Pass 4 — Calm 2D Zone A Reading &amp; UI</b> (strictly <c>1.0×</c> native, outside all upscalers/TAA)</item>
+///   <item><b>Pass 3.5 — Optional World Post-Process Hook</b> (v4.0 classic film grain/vignette/edge chromatic aberration;
+///         strictly before Pass 4 Zone A; no-op in v3.0 and disabled on Low/Medium or Dyslexia Comfort)</item>
+///   <item><b>Pass 4 — Calm 2D Zone A Reading &amp; UI</b> (strictly <c>1.0×</c> native, outside all upscalers/TAA/Pass 3.5)</item>
 ///   <item><b>Pass 5 — WCAG AAA Subtitles &amp; Telemetry HUD</b></item>
 /// </list>
 /// Zero per-frame heap allocations; provides unified telemetry for <see cref="PerfOverlayRenderer"/>.
@@ -30,12 +56,40 @@ public sealed class RenderPassGraph
 {
     public const int CanonicalPassCount = 5;
 
+    public static readonly RenderPassSlot[] CanonicalPassOrder =
+    [
+        RenderPassSlot.Pass1_SkyBackdrop,
+        RenderPassSlot.Pass2_World3DOr25D,
+        RenderPassSlot.Pass3_RadianceCascades2D,
+        RenderPassSlot.Pass3_5_OptionalWorldPostProcess,
+        RenderPassSlot.Pass4_ZoneALexend1xNative,
+        RenderPassSlot.Pass5_SubtitlesAndTelemetry,
+    ];
+
     public static RenderPassGraph? Active { get; internal set; }
 
     public Render3DUpscaleMode ActiveMode { get; private set; } = Render3DUpscaleMode.DirectNative;
     public int Active3DWidth { get; private set; } = VirtualScreen.Width;
     public int Active3DHeight { get; private set; } = VirtualScreen.Height;
     public bool LastPassWasOrthographic25D { get; private set; }
+    public GraphicsQualityTier ActiveTier { get; private set; } = GraphicsQualityTier.Medium;
+
+    /// <summary>Optional v4.0 <c>Pass 3.5</c> world post-process hook (ADR-0022). Null (0 B VRAM, 0 B GC) in v3.0.0.</summary>
+    public Action<WorldPostProcessContext>? OptionalWorldPostProcessHook { get; set; }
+
+    /// <summary>True when <c>Pass 3.5</c> is eligible for the active graphics tier (High/Ultra only) and comfort policy.</summary>
+    public bool CanExecuteWorldPostProcess(bool dyslexiaComfortActive = false, bool explicitOverrideEnabled = false) =>
+        OptionalWorldPostProcessHook is not null
+        && !dyslexiaComfortActive
+        && (ActiveTier >= GraphicsQualityTier.High || explicitOverrideEnabled);
+
+    /// <summary>True if the most recent world pass invoked the optional <c>Pass 3.5</c> hook before Pass 4.</summary>
+    public bool LastPassExecutedWorldPostProcess { get; private set; }
+
+    /// <summary>Always true: architectural invariant that Pass 4 (Zone A Lexend 1.0x) runs strictly after Pass 3.5.</summary>
+    public bool ZoneAIsolatedFromWorldPostProcess =>
+        Array.IndexOf(CanonicalPassOrder, RenderPassSlot.Pass3_5_OptionalWorldPostProcess)
+        < Array.IndexOf(CanonicalPassOrder, RenderPassSlot.Pass4_ZoneALexend1xNative);
 
     /// <summary>
     /// Configures mutual VRAM aliasing across the 3D upscaler/AA passes from the current <see cref="GraphicsFeatureSet"/>:
@@ -51,6 +105,8 @@ public sealed class RenderPassGraph
         ArgumentNullException.ThrowIfNull(features);
         ArgumentNullException.ThrowIfNull(fsr1);
         ArgumentNullException.ThrowIfNull(taa3D);
+
+        ActiveTier = features.EffectiveTier;
 
         if (features.Enable3DTaa)
         {
@@ -89,18 +145,21 @@ public sealed class RenderPassGraph
     }
 
     /// <summary>
-    /// Executes Pass 1 (optional 2D sky backdrop) + Pass 2 (3D or Orthographic 2.5D world) through the active
-    /// upscaler/AA strategy while guaranteeing 2D Zone A typography remains outside the pass.
+    /// Executes Pass 1 (optional 2D sky backdrop) + Pass 2 (3D or Orthographic 2.5D world) + optional Pass 3.5
+    /// (world-only post-process hook) through the active upscaler/AA strategy while guaranteeing 2D Zone A
+    /// typography (Pass 4) remains strictly outside all world passes.
     /// </summary>
     public void ExecuteWorld3DPass(
         Camera3D camera,
         Action draw3D,
         Action? drawSkyBackdrop2D = null,
         Fsr1Upscaler3DPass? fsr1 = null,
-        Taa3DPass? taa3D = null)
+        Taa3DPass? taa3D = null,
+        bool dyslexiaComfortActive = false)
     {
         ArgumentNullException.ThrowIfNull(draw3D);
         LastPassWasOrthographic25D = camera.Projection == CameraProjection.Orthographic;
+        LastPassExecutedWorldPostProcess = false;
 
         var resolvedTaa = taa3D ?? Taa3DPass.Active;
         var resolvedFsr = fsr1 ?? Fsr1Upscaler3DPass.Active;
@@ -108,17 +167,41 @@ public sealed class RenderPassGraph
         if (ActiveMode == Render3DUpscaleMode.Taa3DWithCas && resolvedTaa is { IsActive: true })
         {
             resolvedTaa.Execute3DPass(camera, draw3D, drawSkyBackdrop2D);
-            return;
         }
-
-        if (ActiveMode is Render3DUpscaleMode.Fsr1EasuOnly or Render3DUpscaleMode.Fsr1EasuRcas && resolvedFsr is { IsActive: true })
+        else if (ActiveMode is Render3DUpscaleMode.Fsr1EasuOnly or Render3DUpscaleMode.Fsr1EasuRcas && resolvedFsr is { IsActive: true })
         {
             resolvedFsr.Execute3DPass(camera, draw3D, drawSkyBackdrop2D);
-            return;
+        }
+        else
+        {
+            drawSkyBackdrop2D?.Invoke();
+            VirtualScreen.Draw3D(camera, draw3D);
         }
 
-        drawSkyBackdrop2D?.Invoke();
-        VirtualScreen.Draw3D(camera, draw3D);
+        // Pass 3.5: Optional classic film post-process (ADR-0022) — strictly BEFORE Pass 4 (Zone A Lexend 1.0x!)
+        ExecuteOptionalWorldPostProcessPass(dyslexiaComfortActive);
+    }
+
+    /// <summary>
+    /// Executes optional <c>Pass 3.5</c> strictly on world content (never Zone A reading text).
+    /// Safe zero-allocation no-op in <c>v3.0.0</c> or when <paramref name="dyslexiaComfortActive"/> is true.
+    /// </summary>
+    public bool ExecuteOptionalWorldPostProcessPass(bool dyslexiaComfortActive = false, bool explicitOverrideEnabled = false)
+    {
+        if (!CanExecuteWorldPostProcess(dyslexiaComfortActive, explicitOverrideEnabled))
+        {
+            LastPassExecutedWorldPostProcess = false;
+            return false;
+        }
+
+        OptionalWorldPostProcessHook?.Invoke(new WorldPostProcessContext(
+            EffectiveTier: ActiveTier,
+            IsOrthographic25D: LastPassWasOrthographic25D,
+            DyslexiaComfortActive: dyslexiaComfortActive,
+            TargetWidth: VirtualScreen.Width,
+            TargetHeight: VirtualScreen.Height));
+        LastPassExecutedWorldPostProcess = true;
+        return true;
     }
 
     /// <summary>

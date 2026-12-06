@@ -18,7 +18,7 @@ namespace AlphaKids.Game.Scenes;
 /// popping effort stars, collectible Brazilian sticker reveal with spoken fact, level-up banner,
 /// and gentle healthy-break encouragement.
 /// </summary>
-public sealed class ResultScene(GameServices services, SessionSummary summary) : Scene(services)
+public sealed class ResultScene(GameServices services, SessionSummary summary) : Scene(services), IDisposable
 {
     private readonly SessionSummary _summary = summary;
     private readonly TreasureChest3D _chest = new(cameraShiftX: 1.85f);
@@ -75,8 +75,10 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
     public override void Exit()
     {
         Services.Speech.Stop();
-        _chest.Dispose();
+        Dispose();
     }
+
+    public void Dispose() => _chest.Dispose();
 
     protected override void OnUpdate(float dt)
     {

@@ -125,9 +125,8 @@ public sealed class GameApp(LaunchOptions options)
                     services.ShowPerfOverlay = !services.ShowPerfOverlay;
 
                 var rawDt = options.IsScreenshotMode ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
-                var fixedSteps = options.IsScreenshotMode ? 1 : services.FixedClock.Advance(rawDt);
+                var (fixedSteps, alpha) = StepFixedClock(services.FixedClock, rawDt, options.IsScreenshotMode);
                 var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
-                var alpha = options.IsScreenshotMode ? 1f : services.FixedClock.Alpha;
 
                 services.RefreshDynamicFeatures();
                 idleCheckAccum += rawDt;
@@ -149,13 +148,15 @@ public sealed class GameApp(LaunchOptions options)
                 services.ActiveMinigameBannerText = null;
                 Art.MascotRenderer.LiveSpeechAmplitude = services.Speech.CurrentSpeechAmplitude;
                 services.Sfx.Update(simDt, services.Speech.IsSpeaking);
+                for (var s = 0; s < fixedSteps; s++)
+                    services.Scenes.FixedUpdate(services.FixedClock.FixedStep);
                 services.Scenes.Update(simDt);
 
                 VirtualScreen.ActiveHostTarget = _target;
                 Raylib.BeginTextureMode(_target);
                 Raylib.ClearBackground(Theme.Background);
                 Raylib.BeginMode2D(VirtualScreen.Camera2D);
-                services.Scenes.Draw();
+                services.Scenes.Draw(alpha);
                 _subtitleOverlay.UpdateAndDraw(services, simDt);
                 _perfOverlay.Draw(services);
                 Raylib.EndMode2D();
@@ -210,6 +211,24 @@ public sealed class GameApp(LaunchOptions options)
             Raylib.CloseAudioDevice();
             Raylib.CloseWindow();
         }
+    }
+
+    /// <summary>
+    /// Deterministic fixed-step clock bridge separating <c>FixedUpdate(1/60 s)</c> from interpolated <c>Draw(alpha)</c>
+    /// with <c>alpha ∈ [0, 1)</c> (Stage P-06 / v4.0 Semi-Implicit Euler readiness; testable headlessly in CI).
+    /// </summary>
+    internal static (int FixedSteps, float Alpha) StepFixedClock(
+        FixedTimestepClock clock,
+        float rawDt,
+        bool screenshotMode = false)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (screenshotMode)
+            return (1, 0f);
+
+        var steps = clock.Advance(rawDt);
+        var alpha = Math.Clamp(clock.Alpha, 0f, MathF.BitDecrement(1f));
+        return (steps, alpha);
     }
 
     private static RenderTexture2D CreateRenderTarget(float scale)
