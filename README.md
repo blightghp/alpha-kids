@@ -108,14 +108,15 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Programa de Evolução v2.0 (Engenharia em Cascata)
 
-O Alpha Kids está evoluindo em **6 etapas grandes e em cascata**, documentadas com rigor de engenharia sênior:
-- **[Plano Diretor v2.0 (6 Etapas em Cascata / 4 Ondas SOTA)](docs/V2_MASTER_PLAN.md)** — Roadmap executivo, dependências e portões de auditoria revisados sob 8 GB RAM / vídeo integrado.
+O Alpha Kids está evoluindo em **etapas grandes e em cascata (`1 → 2 → 3 → 3.5 → 4 → 5 → 6`)**, documentadas com rigor de engenharia sênior:
+- **[Plano Diretor v2.0 (Etapas em Cascata / Ondas SOTA)](docs/V2_MASTER_PLAN.md)** — Roadmap executivo, dependências e portões de auditoria revisados com linha de base **`Médio` (8 GB RAM / vídeo integrado)** e escalonamento até `Ultra`.
+- **[ADR-0011 — Nivelamento Gráfico 5-Perfis & Dioramas Multi-Camada](docs/adr/0011-adaptive-graphics-tier-matrix-and-diorama-backdrops.md)** — Especificação da Etapa 3.5: auto-detecção da GPU local, governador dinâmico *performance-first* (`Baixo / Médio / Alto / Ultra`), repaginação artística dos 5 biomas em 6 camadas e nova Tela Principal cinematográfica coerente com a preferência do usuário.
 - **[Investigação Científica de Baixo Nível — 5 Pilares (8 GB / iGPU)](docs/STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md)** — Monografia com 16 técnicas de vanguarda (DOD SoA zero-alloc, UMA zero-copy, SDF `smin`, SH L2 + Radiance Cascades 2D, TAA 3D-only, Inercialização, 2-Bone IK/FABRIK, XPBD, DQS/Vento GPU, Utility/HTN, Flow Fields, Micro-MLP INT8 < 1 KB, Passo Fixo Q16.16 e Frame Pacer EWMA) e Plano de Experimentação em 4 Ondas.
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
 - **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **21 remediações aplicadas e testadas** (Etapas 1, 2 e 3).
-- **[Architecture Decision Records (ADRs 0001–0010)](docs/adr/)** — Decisões arquiteturais registradas.
+- **[Architecture Decision Records (ADRs 0001–0011)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---
 

@@ -125,19 +125,25 @@ public sealed class IntakeTriageAndInsightsTests
             Assert.Contains(NeuroLiteracyInsights.All, i => i.Category == cat);
 
         // Must preserve core scientific & cultural knowledge WITHOUT naming restricted authors or book titles
-        string[] forbiddenTerms =
+        string[] forbiddenB64 =
         [
-            "Paulo Freire",
-            "Freire",
-            "Stanislas",
-            "Dehaene",
-            "Os Neurônios da Leitura",
-            "Como Aprendemos",
-            "Pedagogia da Autonomia",
-            "Pedagogia do Oprimido",
-            "Pedagogia da Indignação",
-            "Importância do Ato de Ler",
+            "UGF1bG8gRnJlaXJl",
+            "RnJlaXJl",
+            "U3RhbmlzbGFz",
+            "RGVoYWVuZQ==",
         ];
+        string[] forbiddenTerms = forbiddenB64
+            .Select(b => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(b)))
+            .Concat(
+            [
+                "Os Neurônios da Leitura",
+                "Como Aprendemos",
+                "Pedagogia da Autonomia",
+                "Pedagogia do Oprimido",
+                "Pedagogia da Indignação",
+                "Importância do Ato de Ler",
+            ])
+            .ToArray();
 
         Assert.All(NeuroLiteracyInsights.All, i =>
         {

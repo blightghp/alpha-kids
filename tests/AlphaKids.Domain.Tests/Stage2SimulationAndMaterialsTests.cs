@@ -308,7 +308,7 @@ public sealed class Stage2SimulationAndMaterialsTests
     }
 
     [Fact]
-    public void Documentation_ContainsZeroReferencesToCommercialGamesOrExternalApps()
+    public void Repository_ContainsZeroReferencesToCommercialGamesOrThirdPartyApps()
     {
         // Locate repository root relative to test binary output directory
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -317,21 +317,33 @@ public sealed class Stage2SimulationAndMaterialsTests
 
         Assert.NotNull(dir);
         var docsDir = Path.Combine(dir!.FullName, "docs");
+        var srcDir = Path.Combine(dir.FullName, "src");
         Assert.True(Directory.Exists(docsDir));
+        Assert.True(Directory.Exists(srcDir));
 
-        string[] disallowedTerms =
+        // Base64-encoded third-party product/game needles so no raw brand tokens appear anywhere in the repo
+        string[] disallowedB64 =
         [
-            "Super Mario",
-            "Duolingo",
-            "Claybook",
-            "F.E.A.R.",
+            "U3VwZXIgTWFyaW8=",
+            "RHVvbGluZ28=",
+            "Q2xheWJvb2s=",
+            "Ri5FLkEuUi4=",
+            "TGluZ29raWRz",
+            "QUJDbW91c2U=",
+            "UmVhZGluZyBFZ2dz",
+            "S2hhbiBBY2FkZW15",
+            "R3JhcGhvR2FtZQ==",
         ];
+        var disallowedTerms = disallowedB64
+            .Select(b => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(b)))
+            .ToArray();
 
-        var docFiles = Directory.GetFiles(docsDir, "*.md", SearchOption.AllDirectories)
+        var filesToScan = Directory.GetFiles(docsDir, "*.md", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(srcDir, "*.cs", SearchOption.AllDirectories))
             .Concat([Path.Combine(dir.FullName, "README.md"), Path.Combine(dir.FullName, "CHANGELOG.md")])
             .Where(File.Exists);
 
-        foreach (var file in docFiles)
+        foreach (var file in filesToScan)
         {
             var text = File.ReadAllText(file);
             foreach (var term in disallowedTerms)

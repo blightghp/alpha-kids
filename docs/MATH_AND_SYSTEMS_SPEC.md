@@ -231,6 +231,47 @@ gerando luz indireta 2D sem ruído (fogueira, vaga-lumes, brilho mágico) em < 1
 
 ---
 
+## 4B. Etapa 3.5 — Nivelamento Gráfico 5-Perfis (*Performance-First*), Auto-Detecção GPU & Dioramas Retidos (`ADR-0011`)
+
+### 4B.1 Classificação Determinística da GPU Local & Resolução de Perfil
+Seja o vetor de telemetria de hardware $\mathbf{h} = (R_{\text{RAM}},\; C_{\text{cores}},\; g_{\text{renderer}},\; g_{\text{vendor}})$. O classificador determinístico $Q_{\text{gpu}}(\mathbf{h}) \in \{0:\text{Low},\; 1:\text{Medium},\; 2:\text{High},\; 3:\text{Ultra}\}$ aplica composição mínima segura (*conservative RAM cap*):
+
+$$
+Q_{\text{auto}}(\mathbf{h}) = \min\!\Big(Q_{\text{gpu}}(g_{\text{renderer}}, g_{\text{vendor}}),\; Q_{\text{ram}}(R_{\text{RAM}})\Big), \qquad
+Q_{\text{ram}}(R) = \begin{cases}
+0\;(\text{Low}), & R < 7.0\text{ GB} \\
+1\;(\text{Medium}), & 7.0 \le R < 11.5\text{ GB} \\
+2\;(\text{High}), & 11.5 \le R < 15.0\text{ GB} \\
+3\;(\text{Ultra}), & R \ge 15.0\text{ GB}
+\end{cases}
+$$
+
+garantindo que qualquer PC de **8 GB RAM com vídeo integrado básico** inicie exatamente na linha de base **`Medium`**.
+
+### 4B.2 Governador Dinâmico *Performance-First* sobre EWMA + P95
+Sobre o vetor de recursos ativos $\mathbf{F}(q) \in \{0,1\}^K \times \mathbb{R}_+$ definido pelo perfil base $q$ e pelo nível de proteção dinâmico $d \in \{0..4\}$:
+
+$$
+d_{k+1} = \begin{cases}
+\min(4,\; d_k + 1), & \text{se } (\hat{T}_k > 13.8\text{ ms} \lor T_{\text{P95},k} > 16.2\text{ ms}) \text{ por } 18\text{ frames} \\
+\max(0,\; d_k - 1), & \text{se } (\hat{T}_k < 10.2\text{ ms} \land T_{\text{P95},k} < 12.5\text{ ms}) \text{ por } 240\text{ frames} \\
+d_k, & \text{caso contrário}
+\end{cases}
+$$
+
+A projeção $\mathbf{F}_{\text{efetivo}} = \mathcal{P}(\mathbf{F}(q), d_k)$ desativa recursos estritamente em ordem crescente de impacto pedagógico (*micro-atmosfera* $\to$ *reflexos* $\to$ *RC 2D* $\to$ *escala 3D*), mantendo a invariante $\text{LexendScale} \equiv 1.0$ para todos os valores de $(q, d_k)$.
+
+### 4B.3 Composição Retida Multi-Camada de Dioramas (`RetainedBackdropCache`)
+As $L_{\text{est}}$ camadas estáticas de alta complexidade artística de um bioma $b$ (perspectiva atmosférica $C_{\text{atmo}}(z) = \text{lerp}(C_{\text{local}}, C_{\text{horiz}}, 1 - e^{-\kappa z})$, arquitetura cultural e sombreamento de terreno) são cozidas **uma única vez** em uma textura residente única por bioma:
+
+$$
+I_{\text{frame}}(\mathbf{x}, t) = \underbrace{B_b^{\text{retido}}(\mathbf{x})}_{\text{1 draw call (~0,1 ms)}} \oplus \sum_{\ell \in \mathcal{L}_{\text{din}}(q, d_k)} M_{b,\ell}(\mathbf{x} - \mathbf{p}_\ell \cdot \Delta_{\text{cam}},\; t) \oplus L_{\text{RC2D}}(\mathbf{x}, t)
+$$
+
+onde o custo de memória de $B_b^{\text{retido}}$ é $4 \cdot W_q H_q$ bytes (`3,68 MB` em `Medium 1280×720`, liberado imediatamente na troca de bioma sob *Single-Biome Residency*), permitindo fundos densos com sombras projetadas e reflexos mantendo **≤ 4,8 ms GPU** em GPUs integradas básicas.
+
+---
+
 ## 5. Etapa 4 — Geometria Compacta, SH L2, Vento GPU/DQS, UMA Ring Buffer, TAA 3D & Oceano Gerstner
 
 ### 5.1 Vértices Compactos de 16 Bytes (*Octahedral Normals* & *Smallest-Three Quaternions*)
