@@ -6,20 +6,20 @@
 
   <p>
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Download-Windows%20x64%20(.exe%20%2F%20.zip)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar para Windows x64" />
+      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-225%20Aprovados-1E6FD9?style=for-the-badge" alt="225 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-231%20Aprovados-1E6FD9?style=for-the-badge" alt="231 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
   </p>
 
   <p>
-    <a href="#download-rápido-windows">Baixar Executável</a> •
+    <a href="#download-rápido-windows">Baixar Instalador</a> •
     <a href="#galeria-do-jogo">Galeria</a> •
     <a href="#pedagogia-e-neurociência">Pedagogia & Neurociência</a> •
     <a href="#motor-adaptativo-inteligente">Motor Adaptativo</a> •
@@ -40,12 +40,17 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.8.0 (Etapa 5 / Onda 4A — 16 Jogos, IA INT8 & Gemma 3 Local)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Instalador Oficial v2.0.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.0.0 (Programa v2.0 Completo — Instalador Windows x64)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.8.0-win-x64.exe`** (~43,0 MB) e dê duplo clique para jogar imediatamente!
-2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.8.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.0.0-win-x64.exe`** (~38,1 MB):
+   - Instala automaticamente em **`Arquivos de Programas\Alpha Kids`** com desinstalador nativo integrado;
+   - Cria ícone no **Menu Iniciar** e pergunta ao final (caixa de checagem) se deseja criar **ícone na Área de Trabalho**;
+   - Detecta versões já instaladas permitindo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** mantendo todos os perfis salvos;
+   - Na desinstalação, permite escolher entre **remover apenas o software** (mantendo progresso) ou **desinstalar tudo** (incluindo pasta oculta de perfis, registros e temporários);
+   - Avisa discretamente quando houver conexão com a internet e uma nova versão disponível para baixar (zero coleta de dados pessoais!).
+2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.0.0-SHA256.txt`**.
 
-*(Novidades v1.8.0 — Etapa 5: **Expansão de 10 → 16 Modelos de Exercícios + IA Determinística em Microssegundos + Google Gemma 3 Local Offline** — 6 novos minijogos brasileiros [**Fábrica de Sons da Capivara**, **Ponte das Sílabas**, **Memória da Floresta**, **Adivinha do Saci**, **Trem das Frases** e **Escada Mágica**], **Micro-Rede Neural INT8 Pura (`16→24→6`, 648 B, 0 B GC, < 0,04 ms)**, **Utility AI (IAUS)** para empatia autônoma da Lalá, **Planejador HTN Determinístico**, **Calibração Híbrida BKT + Elo/IRT**, novo módulo **`AlphaKids.AI`** 100% offline para **Google Gemma 3 270M/1B local** blindado por **SHA-256 + OWASP LLM01/LLM05 + auto-descarga em 90 s**, e **Síntese Pedagógica Inteligente** no Painel do Educador & relatório HTML — rodando em **~133–141 MB de RAM privada** no perfil `Médio` em PCs de 8 GB sem placa dedicada!)*
+*(Novidades **v2.0.0 — Release Final Programa v2.0**: **Instalador & Desinstalador Oficial para Windows**, armazenamento em **pasta oculta `%USERPROFILE%\.alphakids` + Registro `HKCU\Software\Lexikognos\AlphaKids` + `%TEMP%\AlphaKids`**, **Checagem Online Privada de Atualizações**, **Aba `Sistema & IA`** no Painel do Educador com **Gerenciador Local SHA-256 (Gemma 3 / Vozes ONNX)** e **Replay Determinístico "Golden Frame" Q16.16**, auditoria **WCAG AAA / BDA**, **16 modelos de exercícios**, **IA Determinística INT8 (< 12 KB, 0 B GC)**, **3D Estilizado em iGPU** e **5 Dioramas em 4 perfis gráficos** — rodando liso em **~138–141 MB de RAM privada** no perfil `Médio` em PCs de 8 GB sem placa de vídeo dedicada!)*
 
 ---
 
@@ -153,9 +158,13 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador com Síntese Pedagógica Inteligente Offline" width="52%" />
-      <br /><sub><strong>Painel do Educador &amp; Síntese Inteligente (v1.8.0)</strong> — Perfil cognitivo INT8, calibração Elo/IRT, micro-arco HTN e relatório HTML</sub>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador com Síntese Pedagógica Inteligente Offline" />
+      <br /><sub><strong>Painel do Educador &amp; Síntese Inteligente (v2.0.0)</strong> — Perfil cognitivo INT8, calibração Elo/IRT, micro-arco HTN e relatório HTML</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/educator_system.png" alt="Painel do Educador — Aba Sistema & IA (Gerenciador Local SHA-256 e Golden Frame)" />
+      <br /><sub><strong>Gerenciador Local, Atualizações &amp; Golden Frame (v2.0.0)</strong> — Pacotes Gemma 3 / ONNX (SHA-256), pasta oculta, Registro Windows e teste Q16.16</sub>
     </td>
   </tr>
 </table>
@@ -171,7 +180,7 @@ O Alpha Kids está evoluindo em **etapas grandes e em cascata (`1 → 2 → 3 �
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
-- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / OWASP LLM / LGPD Art. 14 com **31 remediações aplicadas e testadas** (Etapas 1 a 5).
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / OWASP LLM / LGPD Art. 14 com **35 remediações aplicadas e testadas** (Etapas 1 a 6).
 - **[Architecture Decision Records (ADRs 0001–0011)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---

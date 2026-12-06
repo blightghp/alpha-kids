@@ -205,12 +205,20 @@ flowchart TB
 
 ---
 
-### ETAPA 6 — Onda 4 (Parte B): Telemetria `--perf`, Replay Determinístico, Validação 8 GB/iGPU, Gerenciador Local & Release v2.0.0 *(v2.0.0 — Planejada)*
-- **Telemetria & Verificação Determinística (`--perf` + Replay *"Golden Frame"*):**
-  - Profiler visual e CLI (`--perf`) validando todas as metas em **Benchmark A (8 GB RAM + Intel UHD 600 / sem GPU dedicada)**: **CPU ≤ 2,5 ms/frame**, **GPU ≤ 6,0 ms/frame (720p `1.0×` Eco)**, **0 bytes/frame alocados no GC hot-path**, **VRAM ≤ 30 MB**, **RAM base ≤ 170 MB / pico c/ Gemma 270M ≤ 480 MB**, **60 FPS constantes sem queda de quadros**.
-  - Suíte automatizada de **Replay Determinístico *"Golden Frame"*** (semente fixa + Q16.16 + eventos de passo fixo) garantindo reprodutibilidade exata de sessões escolares entre CPUs distintas.
-- Gerenciador opcional na Área do Educador (protegido por `ParentalGateOverlay` + manifesto SHA-256) para instalar/verificar localmente pacotes avançados (Gemma 3 270M GGUF e vozes neurais Piper/Sherpa-ONNX pt-BR), mantendo o app 100% jogável offline sem downloads obrigatórios.
-- Auditoria final de acessibilidade (BDA Style Guide, WCAG AAA de contraste, tipografia Lexend 100% fora do passe TAA, zero timers punitivos), QA end-to-end em todos os 16 minijogos e 5 mapas de ilha, build final e publicação **v2.0.0**.
+### ETAPA 6 — Onda 4 (Parte B): Replay *"Golden Frame"*, Gerenciador Local, Instalador/Desinstalador Windows, Checagem Online Segura & Release Final `v2.0.0` *(v2.0.0 — CONCLUÍDA E AUDITADA)*
+- **Telemetria & Verificação Determinística (`--perf` + `--golden-replay` — `DeterministicReplayRunner`):**
+  - Motor determinístico [DeterministicReplay.cs](../src/AlphaKids.Domain/Simulation/DeterministicReplay.cs) executando passo fixo Q16.16 (`Fixed16`), `SoAVisualWorld`, `CognitiveMicroNetInt8`, `UtilityTutorBrain`, `EloIrtCalibrator` e todos os 16 tipos de exercício sob semente fixa, produzindo digest criptográfico **SHA-256 idêntico bit a bit** (`--golden-replay --seed 42` -> `2831775962d7420eb1f3a1b224af105df054025263e621294ac0dafd6608c718`, `deterministic=True`) também acionável ao vivo no Painel do Educador.
+- **Gerenciador Local Opcional sob Controle Parental (`EducatorPanelScene` → Aba `Sistema & IA`):**
+  - Exibe status criptográfico **SHA-256** dos pacotes locais opcionais (**Google Gemma 3 270M-it**, **Gemma 3 1B-it** com trava `< 12 GB RAM`, e slot **Voz Neural pt-BR ONNX**), chave liga/desliga `LocalGenerativeAiEnabled`, botão de reverificação SHA-256 e acesso seguro à pasta de modelos — mantendo 100% do jogo funcional offline sem downloads obrigatórios.
+- **Instalador & Desinstalador Oficial para Windows (`installer/AlphaKids.iss` + `scripts/build-installer.ps1`):**
+  - Compilado com Inno Setup 6 (`LZMA2 ultra64`, **0 warnings**, **`38,09 MB`**): instala binários em **`Arquivos de Programas\Alpha Kids`**, gera o desinstalador oficial ao lado do executável + entrada nativa em Aplicativos do Windows, cria ícone no **Menu Iniciar**, pergunta na **tela de conclusão** via caixa de checagem se deseja criar **ícone na Área de Trabalho**, detecta versões já instaladas oferecendo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** (preservando 100% dos perfis!), e na desinstalação oferece escolha clara entre **Desinstalar apenas o software** (mantendo perfis) ou **Desinstalar tudo** (removendo também pasta oculta, registros e temporários).
+- **Armazenamento Oculto, Registro do Windows & Temporários (`UserDataPaths` + `WindowsUserRegistryStore`):**
+  - Perfis e consentimento salvos na pasta oculta **`%USERPROFILE%\.alphakids`** (com atributo `Hidden` e migração transparente sem perda de dados a partir de `%LOCALAPPDATA%\AlphaKids`), preferências não-PII espelhadas no Registro **`HKCU\Software\Lexikognos\AlphaKids`** (LGPD Art. 14) e arquivos transitórios isolados em **`%TEMP%\AlphaKids`**.
+- **Checagem Online Privada de Atualizações (`GitHubUpdateCheckService`):**
+  - Quando há internet, consulta de forma assíncrona, somente leitura e **zero PII** a API fixada do GitHub Releases (`HTTPS`, `AllowAutoRedirect = false`, limite `64 KB`, timeout `4 s`, validação anti-open-redirect `CWE-601`), exibindo aviso discreto na Tela Principal e na aba `Sistema & IA` para o usuário baixar o novo instalador oficial.
+- **Auditoria Final de Acessibilidade (BDA / WCAG AAA), AppSec (`SEC-32`–`SEC-35`) & Validação Empírica (`v2.0.0`):**
+  - `AccessibilityContrastAudit` validando WCAG AAA (`>= 7,0:1`) em texto principal sobre creme suave (`#FBF5E6`/`#FFFDF7`, sem branco puro `#FFFFFF`) e elevando `Theme.SyllableB` de `#D93B3B` (`4,45:1`) para **`#C62828` (`~5,5:1` WCAG AA+)**; tipografia Lexend 100% fora do passe TAA; zero timers punitivos nos 16 minijogos.
+  - **231 / 231 testes aprovados** (`168 Domain + 15 Application + 48 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet, 0 blocos `unsafe`, 0 menções a terceiros); benchmark real 7,8 GB RAM + Intel UHD: `Splash Auto/Médio` = **`138,3–140,7 MB`** RAM privada média (`4,6–5,3%` CPU), `Map3D Médio` = **`138,5 MB`** (`4,5%` CPU), `Educator Sistema & IA Médio` = **`137,6 MB`** (`5,3%` CPU), instalador final **`AlphaKids-Setup-v2.0.0-win-x64.exe` = `38,09 MB`**.
 
 ---
 

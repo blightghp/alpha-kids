@@ -33,6 +33,8 @@ public sealed class LaunchOptions
     public bool DevServices { get; private set; }
     public int? Seed { get; private set; }
     public bool ShowPerfHud { get; private set; }
+    public bool GoldenReplay { get; private set; }
+    public string? SimulatedUpdateVersion { get; private set; }
     public Domain.Progress.GraphicsQualityTier? QualityOverride { get; private set; }
     public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
 
@@ -111,6 +113,14 @@ public sealed class LaunchOptions
                     break;
                 case "--perf":
                     o.ShowPerfHud = true;
+                    break;
+                case "--golden-replay":
+                    o.GoldenReplay = true;
+                    break;
+                case "--simulate-update":
+                    var ver = Next().Trim();
+                    if (ver.Length is >= 3 and <= 24)
+                        o.SimulatedUpdateVersion = ver;
                     break;
                 case "--quality":
                     if (TryParseQualityTier(Next(), out var q))

@@ -66,6 +66,22 @@ public static class GemmaModelManifest
 
     public static string GetDefaultModelsDirectory()
     {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrWhiteSpace(home))
+        {
+            var hiddenModels = Path.Combine(home, ".alphakids", DefaultSubfolder);
+            var legacyBase = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var legacyModels = string.IsNullOrWhiteSpace(legacyBase)
+                ? string.Empty
+                : Path.Combine(legacyBase, "AlphaKids", DefaultSubfolder);
+
+            // Prefer hidden user-profile models folder; fall back to legacy folder if user already placed GGUF there
+            if (!Directory.Exists(hiddenModels) && !string.IsNullOrWhiteSpace(legacyModels) && Directory.Exists(legacyModels))
+                return legacyModels;
+
+            return hiddenModels;
+        }
+
         var baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(baseDir))
             baseDir = AppContext.BaseDirectory;

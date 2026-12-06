@@ -2,6 +2,32 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [2.0.0] - 2026-12-06 (Programa v2.0 — Etapa 6 / Onda 4B — Instalador Windows, Golden Frame, Gerenciador Local & Update Check)
+
+### Added & Improved
+- **Instalador & Desinstalador Oficial para Windows (`installer/AlphaKids.iss` + `scripts/build-installer.ps1`)**:
+  - Instalador profissional nativo em Português do Brasil (**`AlphaKids-Setup-v2.0.0-win-x64.exe`**, **`38,09 MB`** em compressão `LZMA2 ultra64`, **0 warnings**):
+    - Instala o executável e recursos em **`Arquivos de Programas\Alpha Kids`** (`{autopf}\Alpha Kids`) de qualquer Windows x64;
+    - Gera o **desinstalador oficial** ao lado do executável + entrada nativa em *Aplicativos Instalados* do Windows (`HKLM\SOFTWARE\Lexikognos\AlphaKids` e chave `Uninstall`);
+    - Cria atalhos no **Menu Iniciar** (*Alpha Kids* e *Desinstalar Alpha Kids*);
+    - Pergunta na **tela de conclusão** por caixa de checagem se o usuário deseja **criar ícone na Área de Trabalho** (e se deseja iniciar o Alpha Kids);
+    - **Detecção Inteligente de Instalação Existente**: ao ser executado em um PC que já possui o Alpha Kids, oferece **Reparar a instalação atual** ou **Instalar novamente**; se for uma versão mais nova, oferece **Atualizar e substituir a versão atual** preservando todos os perfis das crianças;
+    - **Desinstalador com Escolha Clara**: diálogo dedicado perguntando entre **Desinstalar apenas o software** (mantendo perfis, progresso e configurações) ou **Desinstalar tudo** (removendo o programa, a pasta oculta `.alphakids`, registros do Windows e temporários).
+- **Armazenamento Oculto, Registro do Windows & Temporários (`UserDataPaths` + `WindowsUserRegistryStore`)**:
+  - Perfis de crianças e aceite legal salvos na pasta oculta **`%USERPROFILE%\.alphakids`** (com atributo `Hidden` e migração transparente anti-symlink de perfis legados `%LOCALAPPDATA%\AlphaKids`);
+  - Preferências não-PII e metadados espelhados em **`HKCU\Software\Lexikognos\AlphaKids`** (100% conforme LGPD Art. 14 — zero nomes infantis no Registro);
+  - Arquivos transitórios isolados e limpos automaticamente em **`%TEMP%\AlphaKids`**.
+- **Verificador Online Privado de Atualizações (`GitHubUpdateCheckService` + Banner na Tela Principal & Educador)**:
+  - Quando há acesso à internet, faz uma única checagem assíncrona somente leitura ao endpoint fixado `https://api.github.com/repos/blightghp/alpha-kids/releases/latest` (**zero PII**, `AllowAutoRedirect = false`, limite `64 KB`, timeout `4 s`, validação anti-open-redirect `CWE-601`).
+  - Exibe aviso discreto *"Nova versão vX.Y.Z! [Baixar instalador]"* na barra superior da Tela Principal e na nova aba `Sistema & IA` do Painel do Educador, abrindo exclusivamente a página oficial de Releases do GitHub — operando 100% silenciosamente quando offline.
+- **Gerenciador Local de Pacotes & Replay Determinístico *"Golden Frame"* (`EducatorPanelScene` → Aba `Sistema & IA` + `DeterministicReplayRunner`)**:
+  - Nova aba **`Sistema & IA`** protegida por `ParentalGateOverlay`: verifica criptograficamente via **SHA-256** pacotes opcionais locais (**Google Gemma 3 270M**, **Gemma 3 1B** com portão `< 12 GB RAM` e slot **Voz Neural pt-BR ONNX**), alterna `LocalGenerativeAiEnabled`, abre com segurança a pasta de modelos, exibe caminhos do armazenamento Windows e checa atualizações sob demanda.
+  - **`DeterministicReplayRunner` (`--golden-replay --seed 42`)**: valida reprodutibilidade bit-a-bit (SHA-256) do motor Q16.16 (`Fixed16`), `SoAVisualWorld`, `CognitiveMicroNetInt8`, `UtilityTutorBrain`, `EloIrtCalibrator` e 16 tipos de exercícios.
+- **Auditoria Final WCAG AAA / BDA, AppSec (`SEC-32`–`SEC-35`) & Benchmarks Empíricos (7,8 GB RAM + Intel UHD)**:
+  - `AccessibilityContrastAudit`: validado contraste **WCAG AAA (`> 12,5:1`)** em texto principal sobre creme suave (`#FBF5E6`/`#FFFDF7`) e corrigida `Theme.SyllableB` (`#D93B3B` `4,45:1` → **`#C62828` `~5,5:1` WCAG AA+**).
+  - **231 / 231 testes aprovados** (`168 Domain + 15 Application + 48 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet, 0 blocos `unsafe`, 0 menções a terceiros).
+  - Benchmark empírico (host real 7,8 GB RAM + Intel UHD): `Splash Auto/Médio` = **`138,3–140,7 MB`** RAM privada média (`4,6–5,3%` CPU), `Map3D Médio` = **`138,5 MB`** (`4,5%` CPU), `Educator Sistema & IA Médio` = **`137,6 MB`** (`5,3%` CPU); instalador oficial = **`38,09 MB`**.
+
 ## [1.8.0] - 2026-12-06 (Programa v2.0 — Etapa 5 / Onda 4A — 16 Exercícios, IA Determinística INT8 & Gemma 3 Local)
 
 ### Added & Improved

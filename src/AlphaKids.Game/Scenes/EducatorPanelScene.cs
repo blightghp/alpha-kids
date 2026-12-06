@@ -1,13 +1,18 @@
 using System.Diagnostics;
 using System.Numerics;
+using AlphaKids.AI;
+using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
 using AlphaKids.Game.UI;
+using AlphaKids.Infrastructure.Persistence;
+using AlphaKids.Infrastructure.Updates;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Scenes;
@@ -21,16 +26,19 @@ namespace AlphaKids.Game.Scenes;
 public sealed class EducatorPanelScene(
     GameServices services,
     ChildProfile? explicitProfile = null,
-    bool returnToProfiles = false) : Scene(services)
+    bool returnToProfiles = false,
+    bool startOnSystemTab = false) : Scene(services)
 {
     private enum Tab
     {
         Resumo,
         Habilidades,
+        SistemaIa,
     }
 
     private readonly ChildProfile? _explicitProfile = explicitProfile;
     private readonly bool _returnToProfiles = returnToProfiles;
+    private readonly bool _startOnSystemTab = startOnSystemTab;
 
     private ChildProfile? _profile;
     private EducatorReport? _report;
@@ -41,6 +49,12 @@ public sealed class EducatorPanelScene(
     private string? _exportedPath;
     private string? _exportStatusNote;
     private bool _confirmRetakePlacement;
+    private ModelValidationResult? _gemma270Status;
+    private ModelValidationResult? _gemma1BStatus;
+    private GoldenFrameReport? _goldenReport;
+    private bool _goldenVerified;
+    private bool _checkingUpdateNow;
+    private string? _systemNotice;
 
     public override void Enter()
     {
@@ -53,13 +67,15 @@ public sealed class EducatorPanelScene(
 
         Services.Speech.Stop();
         _report = Services.App.Reports.Build(_profile);
-        _activeTab = Tab.Resumo;
+        _activeTab = _startOnSystemTab ? Tab.SistemaIa : Tab.Resumo;
         _worldFilter = 0;
         _skillScrollY = 0f;
         _errorScrollY = 0f;
         _exportedPath = null;
         _exportStatusNote = null;
         _confirmRetakePlacement = false;
+        _systemNotice = null;
+        RefreshLocalPackageStatus();
     }
 
     protected override void OnUpdate(float dt)
@@ -111,8 +127,10 @@ public sealed class EducatorPanelScene(
 
         if (_activeTab == Tab.Resumo)
             DrawSummaryTab(_report, contentTop);
-        else
+        else if (_activeTab == Tab.Habilidades)
             DrawSkillsTab(_report, contentTop);
+        else
+            DrawSystemAndPackagesTab(contentTop);
 
         if (_confirmRetakePlacement)
             DrawRetakeConfirmModal();
@@ -150,10 +168,10 @@ public sealed class EducatorPanelScene(
         Text.Draw($"Painel do Educador — {report.ChildName}", 92, 16, 26f, Theme.PrimaryDark, bold: true);
         Text.Draw($"Relatório pedagógico • {report.GeneratedAt:dd/MM/yyyy HH:mm}", 92, 50, 15f, Theme.TextSoft);
 
-        // Tabs: Resumo | Habilidades
+        // Tabs: Resumo | Habilidades | Sistema & IA
         var resumoCol = _activeTab == Tab.Resumo ? Theme.Primary : Theme.Background;
         var resumoText = _activeTab == Tab.Resumo ? Color.White : Theme.Text;
-        if (Widgets.Button(new Rectangle(546, 17, 134, 50), "Resumo", resumoCol, resumoText, fontSize: 19f, enabled: !_confirmRetakePlacement))
+        if (Widgets.Button(new Rectangle(466, 17, 114, 50), "Resumo", resumoCol, resumoText, fontSize: 17.5f, enabled: !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Click);
             _activeTab = Tab.Resumo;
@@ -161,14 +179,23 @@ public sealed class EducatorPanelScene(
 
         var habCol = _activeTab == Tab.Habilidades ? Theme.Primary : Theme.Background;
         var habText = _activeTab == Tab.Habilidades ? Color.White : Theme.Text;
-        if (Widgets.Button(new Rectangle(688, 17, 158, 50), "Habilidades", habCol, habText, fontSize: 19f, enabled: !_confirmRetakePlacement))
+        if (Widgets.Button(new Rectangle(588, 17, 138, 50), "Habilidades", habCol, habText, fontSize: 17.5f, enabled: !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Click);
             _activeTab = Tab.Habilidades;
         }
 
+        var sysCol = _activeTab == Tab.SistemaIa ? Theme.Primary : Theme.Background;
+        var sysText = _activeTab == Tab.SistemaIa ? Color.White : Theme.Text;
+        if (Widgets.Button(new Rectangle(734, 17, 146, 50), "Sistema & IA", sysCol, sysText, fontSize: 17.5f, enabled: !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            _activeTab = Tab.SistemaIa;
+            RefreshLocalPackageStatus();
+        }
+
         // Export HTML Report button
-        if (Widgets.Button(new Rectangle(862, 17, 200, 50), "Exportar HTML", Theme.Green, Color.White, fontSize: 18f, enabled: !_confirmRetakePlacement))
+        if (Widgets.Button(new Rectangle(894, 17, 180, 50), "Exportar HTML", Theme.Green, Color.White, fontSize: 17f, enabled: !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Sparkle);
             try
@@ -184,7 +211,7 @@ public sealed class EducatorPanelScene(
         }
 
         // Retake initial placement button
-        if (Widgets.Button(new Rectangle(1072, 17, 190, 50), "Refazer Avaliação", Theme.Orange, Color.White, fontSize: 17f, enabled: !_confirmRetakePlacement))
+        if (Widgets.Button(new Rectangle(1084, 17, 178, 50), "Refazer Avaliação", Theme.Orange, Color.White, fontSize: 16.5f, enabled: !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Click);
             _confirmRetakePlacement = true;
@@ -540,6 +567,248 @@ public sealed class EducatorPanelScene(
             Raylib.DrawRectangleRounded(new Rectangle(sbX + 12f, thumbY, 12f, thumbH), 0.5f, 6, Theme.Primary);
         }
     }
+
+    private void DrawSystemAndPackagesTab(float topY)
+    {
+        if (_profile is null) return;
+
+        const float marginX = 24f;
+        const float colGap = 20f;
+        var colW = (VirtualScreen.Width - (marginX * 2f) - colGap) * 0.5f;
+        var colH = VirtualScreen.Height - topY - 46f;
+
+        // Left Column: Local Package Manager (SHA-256 Verified Offline Gemma 3 & ONNX Voice Packs)
+        var leftBox = new Rectangle(marginX, topY, colW, colH);
+        Shapes.DrawCard(leftBox, Theme.Panel, Theme.Primary.WithAlpha(0.45f), 0.06f, 2.5f, shadow: true);
+        Text.Draw("Gerenciador de Pacotes Locais (SHA-256 • Offline)", leftBox.X + 20f, leftBox.Y + 16f, 19f, Theme.PrimaryDark, bold: true);
+        Text.Draw("O Alpha Kids funciona 100% offline sem downloads obrigatórios.", leftBox.X + 20f, leftBox.Y + 42f, 14f, Theme.TextSoft);
+
+        var aiEnabled = _profile.Settings.LocalGenerativeAiEnabled;
+        var toggleRect = new Rectangle(leftBox.X + 20f, leftBox.Y + 72f, 290f, 44f);
+        if (Widgets.Button(
+            toggleRect,
+            aiEnabled ? "Gemma 3 Local: ATIVADO" : "Gemma 3 Local: DESATIVADO",
+            aiEnabled ? Theme.Green : Theme.Gray,
+            Color.White,
+            fontSize: 15.5f,
+            enabled: !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            _profile.Settings.LocalGenerativeAiEnabled = !aiEnabled;
+            Services.ApplySettings(_profile.Settings);
+            Services.SaveProfile();
+            RefreshLocalPackageStatus();
+            _report = Services.App.Reports.Build(_profile);
+        }
+
+        if (Widgets.Button(new Rectangle(leftBox.X + 322f, leftBox.Y + 72f, 134f, 44f), "Reverificar", Theme.Primary, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Sparkle);
+            RefreshLocalPackageStatus();
+            _systemNotice = "Verificação criptográfica SHA-256 concluída.";
+        }
+
+        if (Widgets.Button(new Rectangle(leftBox.X + 466f, leftBox.Y + 72f, 120f, 44f), "Abrir Pasta", Theme.Orange, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+        {
+            TryOpenModelsFolder();
+        }
+
+        var hw = Services.ActiveHardwareProfile;
+        var cardY = leftBox.Y + 132f;
+        DrawPackageCard(
+            new Rectangle(leftBox.X + 20f, cardY, leftBox.Width - 40f, 118f),
+            "Google Gemma 3 270M-it (Q4_K_M • Padrão 8 GB RAM)",
+            "Arquivo esperado: gemma-3-270m-it-q4_k_m.gguf (~175 MB • CPU)",
+            _gemma270Status?.IsValid == true
+                ? "Verificado SHA-256 • Pronto para síntese offline (auto-descarga 90 s)"
+                : "Opcional ausente — Camada 1 Determinística (INT8 + IAUS + HTN) ativa!",
+            _gemma270Status?.IsValid == true ? Theme.Green : Theme.Primary);
+
+        cardY += 130f;
+        DrawPackageCard(
+            new Rectangle(leftBox.X + 20f, cardY, leftBox.Width - 40f, 118f),
+            "Google Gemma 3 1B-it (Q4_K_M • Exige >= 12 GB RAM)",
+            "Arquivo esperado: gemma-3-1b-it-q4_k_m.gguf (~780 MB)",
+            !hw.AllowLocalLlm1B
+                ? "Bloqueado automaticamente neste PC (< 12 GB RAM) para proteger 60 FPS"
+                : (_gemma1BStatus?.IsValid == true
+                    ? "Verificado SHA-256 • Liberado neste hardware"
+                    : "Permitido neste hardware • Pacote opcional não instalado"),
+            !hw.AllowLocalLlm1B ? Theme.Orange : (_gemma1BStatus?.IsValid == true ? Theme.Green : Theme.Purple));
+
+        cardY += 130f;
+        var voiceClean = Services.Speech.VoiceName.Trim('(', ')', ' ');
+        DrawPackageCard(
+            new Rectangle(leftBox.X + 20f, cardY, leftBox.Width - 40f, 112f),
+            "Pacote Opcional de Voz Neural pt-BR (ONNX)",
+            $"Motor ativo atual: {Services.Speech.EngineName} • {voiceClean}",
+            "Slot pronto para pacotes ONNX assinados por SHA-256 (0 MB extra no instalador)",
+            Theme.Sea);
+
+        // Right Column: Updates + Hidden User Data & Registry + Golden Frame Determinism Check
+        var rightBox = new Rectangle(marginX + colW + colGap, topY, colW, colH);
+        Shapes.DrawCard(rightBox, Theme.Panel, Theme.Sea.WithAlpha(0.50f), 0.06f, 2.5f, shadow: true);
+        Text.Draw("Atualizações, Armazenamento & Auditoria Determinística", rightBox.X + 20f, rightBox.Y + 16f, 19f, Theme.PrimaryDark, bold: true);
+
+        // Block 1: Privacy-Safe Online Update Check
+        var updBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 54f, rightBox.Width - 40f, 146f);
+        var upd = Services.UpdateChecker.LatestResult;
+        var updCol = upd.Status == UpdateCheckStatus.UpdateAvailable ? Theme.Green : Theme.Primary;
+        Shapes.DrawCard(updBox, updCol.WithAlpha(0.08f), updCol.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
+        Text.Draw($"Versão instalada: Alpha Kids v{Services.AppVersion}", updBox.X + 16f, updBox.Y + 12f, 17f, Theme.Text, bold: true);
+
+        var updLine = _checkingUpdateNow
+            ? "Consultando GitHub Releases (somente leitura, sem envio de dados)..."
+            : upd.Status switch
+            {
+                UpdateCheckStatus.UpdateAvailable => $"Nova versão v{upd.LatestVersion} disponível para download do instalador!",
+                UpdateCheckStatus.UpToDate => $"Você já está na versão mais recente (v{upd.LatestVersion ?? Services.AppVersion}).",
+                UpdateCheckStatus.OfflineOrUnavailable => "Sem conexão à internet no momento — operando 100% offline.",
+                _ => "Checagem sob demanda (envia zero dados pessoais; HTTPS fixado).",
+            };
+        Text.DrawWrapped(updLine, new Vector2(updBox.X + 16f, updBox.Y + 40f), updBox.Width - 32f, 14.5f, Theme.Text, lineSpacing: 1.22f);
+
+        if (Widgets.Button(new Rectangle(updBox.X + 16f, updBox.Y + 94f, 196f, 40f), "Verificar Atualização", Theme.Primary, Color.White, fontSize: 15f, enabled: !_checkingUpdateNow && !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            TriggerManualUpdateCheck();
+        }
+
+        if (upd.Status == UpdateCheckStatus.UpdateAvailable
+            && Widgets.Button(new Rectangle(updBox.X + 224f, updBox.Y + 94f, 210f, 40f), "Baixar Novo Instalador", Theme.Green, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Sparkle);
+            TryOpenVerifiedUrl(upd.DownloadPageUrl);
+        }
+
+        // Block 2: Hidden User Data Folder, Windows Registry & Program Files Info
+        var regSnap = Services.RegistryStore.ReadSnapshot();
+        var storeBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 214f, rightBox.Width - 40f, 142f);
+        Shapes.DrawCard(storeBox, Theme.Background, Theme.Gray.WithAlpha(0.55f), 0.14f, 1.8f, shadow: false);
+        Text.Draw("Armazenamento Windows & Privacidade (LGPD)", storeBox.X + 16f, storeBox.Y + 12f, 16.5f, Theme.PrimaryDark, bold: true);
+        Text.Draw($"Pasta oculta de perfis: {ShortenPath(regSnap.DataDirectory, 46)}", storeBox.X + 16f, storeBox.Y + 42f, 14f, Theme.Text);
+        Text.Draw($"Temporários Windows: {ShortenPath(regSnap.TempDirectory, 48)}", storeBox.X + 16f, storeBox.Y + 66f, 14f, Theme.Text);
+        Text.Draw($"Registro (HKCU): Software\\Lexikognos\\AlphaKids (sem PII)", storeBox.X + 16f, storeBox.Y + 90f, 14f, Theme.TextSoft);
+        var instText = string.IsNullOrWhiteSpace(regSnap.InstalledDirectory)
+            ? "Instalação padrão: Arquivos de Programas\\Alpha Kids"
+            : $"Instalação ativa: {ShortenPath(regSnap.InstalledDirectory, 46)}";
+        Text.Draw(instText, storeBox.X + 16f, storeBox.Y + 114f, 13.5f, Theme.TextSoft);
+
+        // Block 3: Golden Frame Q16.16 Deterministic Replay Verification
+        var goldenBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 370f, rightBox.Width - 40f, 154f);
+        Shapes.DrawCard(goldenBox, Theme.Purple.WithAlpha(0.08f), Theme.Purple.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
+        Text.Draw("Replay Determinístico 'Golden Frame' (Q16.16 + INT8)", goldenBox.X + 16f, goldenBox.Y + 12f, 16.5f, Theme.PrimaryDark, bold: true);
+
+        if (_goldenReport is { } gr)
+        {
+            var badge = _goldenVerified ? "100% DETERMINÍSTICO (2x IDÊNTICO)" : "DIVERGÊNCIA DETECTADA";
+            Text.Draw(badge, goldenBox.X + 16f, goldenBox.Y + 40f, 14.5f, _goldenVerified ? Theme.GreenDark : Theme.Red, bold: true);
+            Text.Draw($"SHA-256: {gr.FinalChecksumHex[..28]}... ({gr.TotalFrames} quadros, {gr.ExercisesExecuted} jogos)", goldenBox.X + 16f, goldenBox.Y + 64f, 13.5f, Theme.Text);
+        }
+        else
+        {
+            Text.DrawWrapped(
+                "Verifica reprodutibilidade exata bit a bit do motor Q16.16, SoA, INT8 e 16 tipos de exercícios.",
+                new Vector2(goldenBox.X + 16f, goldenBox.Y + 40f),
+                goldenBox.Width - 32f,
+                14f,
+                Theme.Text,
+                lineSpacing: 1.2f);
+        }
+
+        if (Widgets.Button(new Rectangle(goldenBox.X + 16f, goldenBox.Y + 98f, 250f, 42f), "Executar Teste Golden Frame", Theme.Purple, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Sparkle);
+            var run1 = DeterministicReplayRunner.RunCanonical(seed: 42);
+            var run2 = DeterministicReplayRunner.RunCanonical(seed: 42);
+            _goldenReport = run1;
+            _goldenVerified = string.Equals(run1.FinalChecksumHex, run2.FinalChecksumHex, StringComparison.Ordinal);
+            _systemNotice = _goldenVerified ? "Golden Frame verificado com sucesso (SHA-256 idêntico)!" : "Falha na verificação Golden Frame.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(_systemNotice))
+            Text.Draw(_systemNotice, rightBox.X + 20f, rightBox.Y + rightBox.Height - 24f, 13.5f, Theme.GreenDark, bold: true);
+    }
+
+    private static void DrawPackageCard(Rectangle rect, string title, string sub, string status, Color accent)
+    {
+        Shapes.DrawCard(rect, Theme.Background, accent.WithAlpha(0.5f), 0.14f, 2f, shadow: false);
+        Raylib.DrawRectangleRounded(new Rectangle(rect.X, rect.Y + 12f, 6f, rect.Height - 24f), 0.5f, 4, accent);
+        Text.Draw(title, rect.X + 18f, rect.Y + 12f, 16f, Theme.Text, bold: true);
+        Text.Draw(sub, rect.X + 18f, rect.Y + 38f, 13.5f, Theme.TextSoft);
+        Text.DrawWrapped(status, new Vector2(rect.X + 18f, rect.Y + 64f), rect.Width - 30f, 14f, accent.Darken(0.22f), lineSpacing: 1.2f);
+    }
+
+    private void RefreshLocalPackageStatus()
+    {
+        var modelsDir = UserDataPaths.GetModelsDirectory(Services.UserDataRoot);
+        var hw = Services.ActiveHardwareProfile;
+        _gemma270Status = GemmaModelManifest.ValidateModelFile(
+            Path.Combine(modelsDir, GemmaModelManifest.Gemma3_270M.FileName),
+            GemmaModelManifest.Gemma3_270M,
+            hw);
+        _gemma1BStatus = GemmaModelManifest.ValidateModelFile(
+            Path.Combine(modelsDir, GemmaModelManifest.Gemma3_1B.FileName),
+            GemmaModelManifest.Gemma3_1B,
+            hw);
+    }
+
+    private void TriggerManualUpdateCheck()
+    {
+        if (_checkingUpdateNow) return;
+        _checkingUpdateNow = true;
+        _systemNotice = null;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Services.UpdateChecker.CheckForUpdatesAsync(Services.AppVersion).ConfigureAwait(false);
+            }
+            finally
+            {
+                _checkingUpdateNow = false;
+            }
+        });
+    }
+
+    private void TryOpenModelsFolder()
+    {
+        Services.Sfx.Play(SfxId.Click);
+        try
+        {
+            var modelsDir = UserDataPaths.GetModelsDirectory(Services.UserDataRoot);
+            Directory.CreateDirectory(modelsDir);
+            if (GemmaModelManifest.ContainsReparsePoint(modelsDir))
+            {
+                _systemNotice = "Pasta de modelos bloqueada por política anti-symlink.";
+                return;
+            }
+
+            var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            psi.ArgumentList.Add(Path.GetFullPath(modelsDir));
+            Process.Start(psi)?.Dispose();
+        }
+        catch
+        {
+            _systemNotice = "Não foi possível abrir o Explorer.";
+        }
+    }
+
+    private static void TryOpenVerifiedUrl(string? rawUrl)
+    {
+        try
+        {
+            var safeUrl = GitHubUpdateCheckService.ValidateSafeDownloadUrl(rawUrl);
+            Process.Start(new ProcessStartInfo(safeUrl) { UseShellExecute = true })?.Dispose();
+        }
+        catch
+        {
+            // Ignore browser launch failures gracefully.
+        }
+    }
+
+    private static string ShortenPath(string path, int maxLen) =>
+        path.Length <= maxLen ? path : "..." + path[^(maxLen - 3)..];
 
     private static readonly Rectangle RetakeCancelRect = new(380, 412, 236, 64);
     private static readonly Rectangle RetakeConfirmRect = new(664, 412, 236, 64);

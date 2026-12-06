@@ -166,6 +166,49 @@ public interface IGenerativePedagogyService : IDisposable
     void UnloadNow();
 }
 
+/// <summary>Snapshot of non-PII user settings &amp; paths mirrored to the Windows Registry (HKCU\Software\Lexikognos\AlphaKids).</summary>
+public sealed record UserRegistrySnapshot(
+    string DataDirectory,
+    string TempDirectory,
+    string? InstalledDirectory,
+    string? InstalledVersion,
+    Guid? LastProfileId,
+    DateTimeOffset? LastUpdateCheckUtc,
+    string? LastSeenRemoteVersion);
+
+/// <summary>Persists non-PII application settings, paths, and update metadata in the OS Registry (HKCU).</summary>
+public interface IUserRegistryStore
+{
+    void SyncPreferences(Guid? lastProfileId, ProfileSettings settings, string appVersion, string dataRoot);
+    void RecordUpdateCheck(DateTimeOffset checkedAtUtc, string? latestVersion);
+    UserRegistrySnapshot ReadSnapshot();
+}
+
+/// <summary>Outcome of a privacy-preserving, read-only online release version check.</summary>
+public enum UpdateCheckStatus
+{
+    NotChecked = 0,
+    UpToDate = 1,
+    UpdateAvailable = 2,
+    OfflineOrUnavailable = 3,
+}
+
+/// <summary>Validated metadata returned by <see cref="IUpdateCheckService"/> (zero PII sent, HTTPS pinned to GitHub Releases).</summary>
+public sealed record UpdateCheckResult(
+    UpdateCheckStatus Status,
+    string CurrentVersion,
+    string? LatestVersion = null,
+    string? DownloadPageUrl = null,
+    string? ReleaseNotesSummary = null,
+    DateTimeOffset? CheckedAtUtc = null);
+
+/// <summary>Optional non-blocking online update checker alerting the user when a newer installer is published.</summary>
+public interface IUpdateCheckService : IDisposable
+{
+    UpdateCheckResult LatestResult { get; }
+    Task<UpdateCheckResult> CheckForUpdatesAsync(string currentVersion, CancellationToken ct = default);
+}
+
 public sealed class SystemClock : IClock
 {
     public DateTimeOffset Now => DateTimeOffset.Now;

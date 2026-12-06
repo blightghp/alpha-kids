@@ -9,7 +9,8 @@ using AlphaKids.Domain.Worlds;
 namespace AlphaKids.Infrastructure.Persistence;
 
 /// <summary>
-/// Stores each profile as JSON in <c>%LOCALAPPDATA%/AlphaKids/profiles/{id}.json</c>.
+/// Stores each profile as JSON in the hidden user folder <c>%USERPROFILE%\.alphakids\profiles\{id}.json</c>
+/// (with automatic transparent migration from legacy <c>%LOCALAPPDATA%\AlphaKids</c>).
 /// Writes atomically via a temporary file in the same directory and quarantines corrupted
 /// files as <c>*.corrupt.{timestamp}</c> instead of crashing.
 /// </summary>
@@ -29,8 +30,9 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         Converters = { new GraphicsQualityTierJsonConverter(), new JsonStringEnumConverter() },
     };
 
-    public string RootDirectory { get; } = rootDirectory
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlphaKids");
+    public string RootDirectory { get; } = rootDirectory is not null
+        ? rootDirectory
+        : UserDataPaths.EnsureHiddenUserDataRoot();
 
     private string ProfilesDirectory => Path.Combine(RootDirectory, "profiles");
 

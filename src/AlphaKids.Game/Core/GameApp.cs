@@ -13,6 +13,7 @@ using AlphaKids.Game.Rendering;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Reports;
 using AlphaKids.Infrastructure.Speech;
+using AlphaKids.Infrastructure.Updates;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Core;
@@ -58,6 +59,12 @@ public sealed class GameApp(LaunchOptions options)
         var services = CreateServices(hardwareCaps);
         try
         {
+            if (!options.Hidden && !options.IsScreenshotMode && !options.DevServices)
+            {
+                UserDataPaths.EnsureTempDirectory();
+                TriggerBackgroundUpdateCheck(services);
+            }
+
             services.ShowPerfOverlay = options.ShowPerfHud;
             services.Shaders.Load();
             services.BiomeAtlas.Initialize(ecoMode);
@@ -169,6 +176,9 @@ public sealed class GameApp(LaunchOptions options)
             services.Sfx.Dispose();
             services.Speech.Dispose();
             services.GenerativeAi.Dispose();
+            services.UpdateChecker.Dispose();
+            if (!options.Hidden && !options.IsScreenshotMode && !options.DevServices)
+                UserDataPaths.CleanupTransientTempFiles();
             services.Taa3D.Dispose();
             services.Shaders3D.Dispose();
             services.Radiance2D.Dispose();
@@ -201,7 +211,13 @@ public sealed class GameApp(LaunchOptions options)
             : new WindowsSpeechService();
 
         var initialProfile = HardwareTierAdvisor.Resolve(hardwareCaps, options.QualityOverride ?? GraphicsQualityTier.Auto);
-        var generativeAi = new GemmaLocalPedagogyService(initialProfile);
+        var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
+        var generativeAi = new GemmaLocalPedagogyService(initialProfile, UserDataPaths.GetModelsDirectory(dataRoot));
+        var registryStore = new WindowsUserRegistryStore();
+        var appVer = typeof(GameApp).Assembly.GetName().Version is { } av ? $"{av.Major}.{av.Minor}.{Math.Max(0, av.Build)}" : "2.0.0";
+        IUpdateCheckService updateChecker = options.SimulatedUpdateVersion is { } simVer
+            ? new SimulatedUpdateCheckService(appVer, simVer)
+            : new GitHubUpdateCheckService(appVer, registryStore);
 
         AppServices? app = null;
         var usingDev = options.DevServices;
@@ -210,11 +226,11 @@ public sealed class GameApp(LaunchOptions options)
             try
             {
                 app = ApplicationFactory.Create(
-                    new JsonProfileRepository(),
+                    new JsonProfileRepository(dataRoot),
                     new HtmlReportExporter(),
                     new SystemClock(),
                     new SystemRandomSource(options.Seed),
-                    new JsonLegalConsentRepository(),
+                    new JsonLegalConsentRepository(dataRoot),
                     generativeAi);
                 app.Profiles.ListProfiles(); // smoke check of persistence
             }
@@ -240,6 +256,9 @@ public sealed class GameApp(LaunchOptions options)
             Random = random,
             Hardware = hardwareCaps,
             GenerativeAi = generativeAi,
+            RegistryStore = registryStore,
+            UpdateChecker = updateChecker,
+            UserDataRoot = dataRoot,
             UsingDevServices = usingDev,
         };
     }
@@ -286,6 +305,52 @@ public sealed class GameApp(LaunchOptions options)
 
     private static string InsertSuffix(string path, string suffix) =>
         Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + suffix + Path.GetExtension(path));
+
+    private static void TriggerBackgroundUpdateCheck(GameServices services)
+    {
+        var snap = services.RegistryStore.ReadSnapshot();
+        // Rate-limit automatic checks to once every 6 hours (on-demand check in Educator Panel always allowed)
+        if (snap.LastUpdateCheckUtc is { } last && (DateTimeOffset.UtcNow - last) < TimeSpan.FromHours(6))
+        {
+            if (!string.IsNullOrWhiteSpace(snap.LastSeenRemoteVersion)
+                && GitHubUpdateCheckService.TryParseSemVer(snap.LastSeenRemoteVersion, out var cachedRemote)
+                && GitHubUpdateCheckService.TryParseSemVer(services.AppVersion, out var localVer)
+                && cachedRemote > localVer)
+            {
+                _ = services.UpdateChecker.CheckForUpdatesAsync(services.AppVersion);
+            }
+
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await services.UpdateChecker.CheckForUpdatesAsync(services.AppVersion).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Completely silent on offline/restricted networks.
+            }
+        });
+    }
+
+    private sealed class SimulatedUpdateCheckService(string currentVersion, string simulatedRemote) : IUpdateCheckService
+    {
+        public UpdateCheckResult LatestResult { get; } = new(
+            UpdateCheckStatus.UpdateAvailable,
+            currentVersion,
+            GitHubUpdateCheckService.NormalizeVersionString(simulatedRemote),
+            GitHubUpdateCheckService.CanonicalReleasesPageUrl,
+            $"Alpha Kids v{GitHubUpdateCheckService.NormalizeVersionString(simulatedRemote)}",
+            DateTimeOffset.UtcNow);
+
+        public Task<UpdateCheckResult> CheckForUpdatesAsync(string cur, CancellationToken ct = default) =>
+            Task.FromResult(LatestResult);
+
+        public void Dispose() { }
+    }
 
     private static void TrySetWindowIcon()
     {

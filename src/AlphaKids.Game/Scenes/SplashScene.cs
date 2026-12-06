@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Numerics;
+using AlphaKids.Application.Abstractions;
 using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
@@ -9,6 +11,7 @@ using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
 using AlphaKids.Game.UI;
+using AlphaKids.Infrastructure.Updates;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Scenes;
@@ -445,11 +448,28 @@ public sealed class SplashScene(GameServices services) : Scene(services)
             ConfigureLivingDiorama(next);
         }
 
-        // Compact live Graphics Tier indicator badge next to Biome Switcher (opens Settings -> Graphics on click if profile exists)
+        // Compact live Graphics Tier indicator badge next to Biome Switcher
         var tierShort = HardwareTierAdvisor.GetTierShortName(feat.EffectiveTier);
         var tierBadge = new Rectangle(256f, 24f, 166f, 38f);
         Shapes.DrawCard(tierBadge, Theme.Panel.WithAlpha(0.92f), Theme.Primary.WithAlpha(0.55f), 0.45f, 1.8f, shadow: false);
         Text.DrawInRect($"Gráficos: {tierShort}", tierBadge, 14f, Theme.PrimaryDark, bold: true);
+
+        // Non-intrusive Update Available banner (strictly shown ONLY when online check confirms a newer stable version!)
+        var update = Services.UpdateChecker.LatestResult;
+        if (update.Status == UpdateCheckStatus.UpdateAvailable && !string.IsNullOrWhiteSpace(update.LatestVersion))
+        {
+            var updRect = new Rectangle(438f, 21f, 404f, 44f);
+            var pulse = 0.88f + (0.12f * MathF.Sin(Time * 3.8f));
+            Shapes.DrawCard(updRect, Theme.Hex(0xE8FAF0).WithAlpha(0.98f), Theme.Green.WithAlpha(pulse), 0.45f, 2.5f, shadow: true);
+            Text.Draw($"Nova versão v{update.LatestVersion}!", updRect.X + 16f, updRect.Y + 13f, 15.5f, Theme.Hex(0x14532D), bold: true);
+
+            var dlRect = new Rectangle(updRect.X + updRect.Width - 158f, updRect.Y + 6f, 148f, 32f);
+            if (Widgets.Button(dlRect, "Baixar instalador", Theme.Green, Color.White, fontSize: 13.5f))
+            {
+                Services.Sfx.Play(SfxId.Sparkle);
+                TryOpenVerifiedReleaseUrl(update.DownloadPageUrl);
+            }
+        }
 
         // Top-Right: Voice Persona, Music & Narration Speaker quick controls
         var voiceDesc = VoicePersonaCatalog.Get(Services.Speech.Persona);
@@ -625,6 +645,20 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         }
 
         Input.ConsumeClick();
+    }
+
+    private static void TryOpenVerifiedReleaseUrl(string? rawUrl)
+    {
+        try
+        {
+            // AppSec (SEC-32 / CWE-601): strictly pinned to official HTTPS GitHub Releases URL
+            var safeUrl = GitHubUpdateCheckService.ValidateSafeDownloadUrl(rawUrl);
+            Process.Start(new ProcessStartInfo(safeUrl) { UseShellExecute = true })?.Dispose();
+        }
+        catch
+        {
+            // Ignore browser launch errors gracefully.
+        }
     }
 
     private static string GetThemeShortLabel(WorldTheme theme) => theme switch

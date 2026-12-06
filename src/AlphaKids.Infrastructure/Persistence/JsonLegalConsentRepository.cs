@@ -8,8 +8,8 @@ using AlphaKids.Domain.Legal;
 namespace AlphaKids.Infrastructure.Persistence;
 
 /// <summary>
-/// Persists the global legal agreement acceptance in <c>%LOCALAPPDATA%/AlphaKids/legal_consent.json</c>
-/// using atomic writes and corrupted-file quarantine.
+/// Persists the global legal agreement acceptance in <c>%USERPROFILE%\.alphakids\legal_consent.json</c>
+/// (with transparent legacy migration from <c>%LOCALAPPDATA%\AlphaKids</c>), atomic writes, and corrupted-file quarantine.
 /// </summary>
 public sealed class JsonLegalConsentRepository(string? rootDirectory = null) : ILegalConsentRepository
 {
@@ -25,8 +25,9 @@ public sealed class JsonLegalConsentRepository(string? rootDirectory = null) : I
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public string RootDirectory { get; } = rootDirectory
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlphaKids");
+    public string RootDirectory { get; } = rootDirectory is not null
+        ? rootDirectory
+        : UserDataPaths.EnsureHiddenUserDataRoot();
 
     private string FilePath => Path.Combine(RootDirectory, "legal_consent.json");
 

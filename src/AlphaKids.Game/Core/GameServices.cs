@@ -1,3 +1,4 @@
+using System.Reflection;
 using AlphaKids.AI;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
@@ -7,6 +8,8 @@ using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Infrastructure.Persistence;
+using AlphaKids.Infrastructure.Updates;
 
 namespace AlphaKids.Game.Core;
 
@@ -97,6 +100,18 @@ public sealed class GameServices
     /// <summary>Stage 5 Zero-Allocation Continuous Utility Tutor Brain (IAUS) driving empathetic Lalá interventions.</summary>
     public UtilityTutorBrain TutorBrain { get; } = new();
 
+    /// <summary>Stage 6 Windows Registry non-PII user preference &amp; installation metadata store.</summary>
+    public IUserRegistryStore RegistryStore { get; init; } = new WindowsUserRegistryStore();
+
+    /// <summary>Stage 6 Privacy-preserving, read-only online release update checker.</summary>
+    public IUpdateCheckService UpdateChecker { get; init; } = new GitHubUpdateCheckService("2.0.0");
+
+    /// <summary>Canonical semantic version of the running Alpha Kids binary.</summary>
+    public string AppVersion { get; } = ReadAppVersion();
+
+    /// <summary>Hidden user data directory inside the user's OS profile (<c>%USERPROFILE%\.alphakids</c>).</summary>
+    public string UserDataRoot { get; init; } = UserDataPaths.GetDefaultHiddenDataRoot();
+
     /// <summary>Number of fixed simulation steps executed in the current display frame.</summary>
     public int FixedStepsThisFrame { get; internal set; } = 1;
 
@@ -183,6 +198,11 @@ public sealed class GameServices
         {
             OnRenderScaleRequested?.Invoke(ActiveHardwareProfile.RenderScale);
         }
+
+        if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+        {
+            RegistryStore.SyncPreferences(CurrentProfile?.Id, settings, AppVersion, UserDataRoot);
+        }
     }
 
     /// <summary>
@@ -244,6 +264,17 @@ public sealed class GameServices
     /// <summary>Persists the current profile (if any).</summary>
     public void SaveProfile()
     {
-        if (CurrentProfile is not null) App.Profiles.Save(CurrentProfile);
+        if (CurrentProfile is not null)
+        {
+            App.Profiles.Save(CurrentProfile);
+            if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+                RegistryStore.SyncPreferences(CurrentProfile.Id, CurrentProfile.Settings, AppVersion, UserDataRoot);
+        }
+    }
+
+    private static string ReadAppVersion()
+    {
+        var v = typeof(GameServices).Assembly.GetName().Version;
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.0.0";
     }
 }

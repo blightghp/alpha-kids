@@ -30,9 +30,9 @@ public static class Theme
     public static readonly Color Wood = Hex(0x9C6B3C);
     public static readonly Color Gray = Hex(0xB8B2A7);
 
-    /// <summary>Alternating syllable colours (PEDAGOGY §6).</summary>
+    /// <summary>Alternating syllable colours (PEDAGOGY §6 — WCAG AA &gt;= 4.5:1 on cream panels).</summary>
     public static readonly Color SyllableA = Hex(0x1E6FD9);
-    public static readonly Color SyllableB = Hex(0xD93B3B);
+    public static readonly Color SyllableB = Hex(0xC62828);
 
     /// <summary>Feedback colours.</summary>
     public static readonly Color Correct = Hex(0x3DBE6B);

@@ -60,6 +60,7 @@ public static class DevSceneLauncher
             "result" => CreateWithProfile(services, () => new ResultScene(services, CreateDemoSummary(services.CurrentProfile!))),
             "album" => CreateWithProfile(services, () => new StickerAlbumScene(services)),
             "educator" => CreateWithProfile(services, () => new EducatorPanelScene(services)),
+            "educator_system" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSystemTab: true)),
             "settings" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 0)),
             "settings_graphics" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 1)),
             _ => null,
