@@ -29,8 +29,14 @@ public interface ISoundEffects : IDisposable
     /// <summary>Currently active Brazilian biome music theme.</summary>
     WorldTheme ActiveMusicTheme { get; }
 
+    /// <summary>Active vertical 3-stem intensity tier (Stage P-05 / v4.0).</summary>
+    MusicIntensityTier ActiveMusicIntensity { get; }
+
     /// <summary>Requests a smooth crossfade transition to the Brazilian atmospheric theme for <paramref name="theme"/>.</summary>
     void SetMusicTheme(WorldTheme theme);
+
+    /// <summary>Adjusts vertical stem layering (Stem 1 Base → Stem 2 Harmony → Stem 3 Full Celebration).</summary>
+    void SetMusicIntensity(MusicIntensityTier intensity);
 
     void Play(SfxId sfx);
 

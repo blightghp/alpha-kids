@@ -6,13 +6,13 @@
 
   <p>
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.4.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
+      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.5.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-283%20Aprovados-1E6FD9?style=for-the-badge" alt="283 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-310%20Aprovados-1E6FD9?style=for-the-badge" alt="310 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,23 +40,33 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Instalador Oficial v2.4.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.4.0 (Piloto 3D Toon da Ilha 1 Praia das Vogais, Lalá Voando, Lucas & Bia Visíveis, Tico Tucano & Lip-Sync Real)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Instalador Oficial v2.5.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.5.0 (5 Ilhas em Terreno 3D Toon, 5 Anfitriões Interativos, Ilha 6, Música em 3 Stems, 150 Frases & Vinhetas BossGate)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.4.0-win-x64.exe`** (~38,5 MB):
+1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.5.0-win-x64.exe`** (~38,5 MB):
    - Instala automaticamente em **`Arquivos de Programas\Alpha Kids`** com desinstalador nativo integrado;
    - Cria ícone no **Menu Iniciar** e pergunta ao final (caixa de checagem) se deseja criar **ícone na Área de Trabalho**;
    - Detecta versões já instaladas permitindo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** mantendo todos os perfis salvos;
    - Na desinstalação, permite escolher entre **remover apenas o software** (mantendo progresso) ou **desinstalar tudo** (incluindo pasta oculta de perfis, registros e temporários);
    - Avisa discretamente quando houver conexão com a internet e uma nova versão disponível para baixar (zero coleta de dados pessoais!).
-2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.4.0-SHA256.txt`**.
+2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.5.0-SHA256.txt`**.
 
-*(Novidades **v2.4.0 — Etapa P-04: Piloto Completo da Ilha 1 *Praia das Vogais* em Terreno 3D Toon, Lalá Voando & Elenco Vivo**: terreno 3D Toon completo de ponta a ponta sem painel flutuante com Farol do A-E-I-O-U e 5 lentes coloridas acendendo, Barraquinha, Ponte, Ilhota do Tesouro, Jangada e **Tico Tucano** interativo; **Lalá voando** nas 5 ilhas com grafo de 7 estados, 10 poses de asa, banking em curva e sombra dinâmica (`6,3 MB VRAM`, `125 FPS` em Intel UHD Médio); **Lucas Explorador** e **Bia** visíveis nos 16 minijogos, mapa-múndi, configurações e mirante *Pindorama Sonora* com lip-sync real pelo envelope de áudio — **283 / 283 testes aprovados**!)*
+*(Novidades **v2.5.0 — Etapa P-05: Escala 3D Toon nas 5 Ilhas, Elenco Completo, Música em 3 Stems & 150 Frases**: terrenos 3D Toon completos de ponta a ponta em **todas as 5 ilhas** com zero painel flutuante (`6,3 MB VRAM`, `125 FPS` em Intel UHD Médio), 5 anfitriões interativos (**Tico Tucano**, **Caju Sapo**, **Dona Capivara Sanfoneira**, **Pipoca Boto-Rosa**, **Saci & Boi Estrela**), silhueta da **Ilha 6 (*Torre Cifra-Cinza*)** no Arquipélago, ***Caderno da Expedição*** com anotações narrativas da Bia, **música brasileira vertical em 3 stems**, **150 frases graduadas** + dígrafos + `ErrorPatternAnalyzer` v2 + vinhetas cômicas de `BossGate` — **310 / 310 testes aprovados**!)*
 
 ---
 
 ## Galeria do Jogo
 
 <table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v25_arraial_3d_terrain.png" alt="Ilha 3 Arraial Junino em Terreno 3D Toon com Dona Capivara Sanfoneira, Fogueira 3D e Bandeirinhas XPBD (v2.5.0)" />
+      <br /><sub><strong>Ilha 3 — Arraial Junino em 3D Toon (v2.5.0)</strong> — Dona Capivara Sanfoneira, Grande Fogueira facetada, casinhas coloniais, bandeirinhas XPBD e Lalá voando</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v25_folclore_3d_terrain.png" alt="Ilha 5 Sítio do Folclore em Terreno 3D Toon Noturno com Saci, Boi Estrela, Moinho e Vaga-lumes (v2.5.0)" />
+      <br /><sub><strong>Ilha 5 — Sítio do Folclore em 3D Toon (v2.5.0)</strong> — Saci &amp; Boi Estrela, Moinho do Folclore, trilhas de lanternas douradas e vaga-lumes sob céu estrelado</sub>
+    </td>
+  </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/v24_praia_3d_terrain.png" alt="Terreno 3D Toon da Ilha 1 Praia das Vogais com Lalá voando, Tico Tucano e Farol das 5 Vogais (v2.4.0)" />

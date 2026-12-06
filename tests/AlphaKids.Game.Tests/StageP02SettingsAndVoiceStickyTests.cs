@@ -96,7 +96,9 @@ public sealed class StageP02SettingsAndVoiceStickyTests
         public float MusicVolume { get; set; } = 0.35f;
         public bool MusicEnabled { get; set; } = true;
         public WorldTheme ActiveMusicTheme { get; private set; } = WorldTheme.Praia;
+        public MusicIntensityTier ActiveMusicIntensity { get; private set; } = MusicIntensityTier.Stem3Full;
         public void SetMusicTheme(WorldTheme theme) => ActiveMusicTheme = theme;
+        public void SetMusicIntensity(MusicIntensityTier intensity) => ActiveMusicIntensity = intensity;
         public void Play(SfxId sfx) { }
         public void Update(float dt = 1f / 60f, bool voiceActive = false) { }
         public void Dispose() { }

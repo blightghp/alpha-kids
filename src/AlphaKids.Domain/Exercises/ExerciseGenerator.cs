@@ -911,13 +911,14 @@ public static class ExerciseGenerator
 
         Shuffle(rawOptions, rng);
 
+        var presentation = ExercisePresentationProfile.Resolve(skill, difficulty);
         var options = rawOptions
             .Select((o, idx) => new ExerciseOption(
                 $"o{idx + 1}",
                 o.Text,
                 o.IsCorrect,
                 o.Text.ToLowerInvariant(),
-                o.ImageKey))
+                presentation.FadeSentenceOptionPictures ? null : o.ImageKey))
             .ToList();
 
         return new Exercise
@@ -930,7 +931,8 @@ public static class ExerciseGenerator
             PromptText = entry.Sentence,
             Question = entry.Question,
             PromptSpeech = entry.Sentence.ToLowerInvariant(),
-            ShowSyllableColors = difficulty <= 2,
+            ShowSyllableColors = presentation.ShowSyllableColors,
+            Presentation = presentation,
             Options = options,
             Focus = entry.CorrectAnswer,
         };

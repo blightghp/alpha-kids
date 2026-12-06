@@ -71,6 +71,8 @@ public static class DevSceneLauncher
                 services.Speech.Persona = VoicePersona.BiaSuave;
                 return new SessionScene(services, 1, "p1_rimas");
             }),
+            "boss_praia" => CreateWithProfile(services, () => new SessionScene(services, 1, "p_boss_farol")),
+            "boss_arraial" => CreateWithProfile(services, () => new SessionScene(services, 3, "a_boss_fogueira")),
             "result" => CreateWithProfile(services, () => new ResultScene(services, CreateDemoSummary(services.CurrentProfile!))),
             "album" => CreateWithProfile(services, () => new StickerAlbumScene(services)),
             "educator" => CreateWithProfile(services, () => new EducatorPanelScene(services)),

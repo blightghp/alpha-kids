@@ -1,6 +1,7 @@
 using System.Numerics;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Worlds;
+using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.MiniGames;
@@ -26,6 +27,8 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     private int _firstTryCount;
     private bool _confirmExit;
     private bool _completed;
+    private BossLoreVignette? _bossVignette;
+    private bool _showBossIntro;
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.MinigameSafe;
 
@@ -47,8 +50,19 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         _firstTryCount = 0;
         _confirmExit = false;
         _completed = false;
+        _bossVignette = _stageNode?.Kind == StageNodeKind.BossGate ? BossLoreCatalog.GetForWorld(_worldId) : null;
+        _showBossIntro = _bossVignette is not null;
 
-        LoadNextExercise();
+        if (_showBossIntro && _bossVignette is not null)
+        {
+            Services.Sfx.SetMusicIntensity(MusicIntensityTier.Stem3Full);
+            Services.Sfx.Play(SfxId.Drum);
+            Services.Speech.Speak(_bossVignette.IntroSpeech, interrupt: true);
+        }
+        else
+        {
+            LoadNextExercise();
+        }
     }
 
     public override void Exit()
@@ -59,6 +73,28 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     protected override void OnUpdate(float dt)
     {
         if (_completed || _session is null) return;
+
+        // Stage P-05: Comedic zero-violence BossGate villain intro vignette
+        if (_showBossIntro && _bossVignette is not null)
+        {
+            if (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space) || Input.ClickedIn(BossStartRect))
+            {
+                Services.Sfx.Play(SfxId.Sparkle);
+                _showBossIntro = false;
+                LoadNextExercise();
+                return;
+            }
+
+            if (Input.KeyPressed(KeyboardKey.Escape))
+            {
+                _confirmExit = true;
+                _showBossIntro = false;
+                return;
+            }
+
+            Input.ConsumeClick();
+            return;
+        }
 
         if (_confirmExit)
         {
@@ -108,6 +144,15 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
     protected override void OnDraw()
     {
+        if (_showBossIntro && _bossVignette is not null)
+        {
+            WorldBackgrounds.Draw(_world.Theme, Time);
+            if (_session is not null)
+                DrawSessionHud(_session);
+            DrawBossIntroModal(_bossVignette);
+            return;
+        }
+
         _currentMiniGame?.Draw();
 
         if (_session is not null)
@@ -184,6 +229,50 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
     private static readonly Rectangle ExitContinueRect = new(406, 404, 224, 66);
     private static readonly Rectangle ExitMapRect = new(650, 404, 224, 66);
+    private static readonly Rectangle BossStartRect = new(480, 490, 320, 74);
+
+    private void DrawBossIntroModal(BossLoreVignette vignette)
+    {
+        Widgets.DimBackdrop(0.42f);
+
+        var accent = Theme.Hex(vignette.AccentColorHex);
+        var card = new Rectangle(240, 128, 800, 466);
+        Shapes.DrawCard(card, Theme.Panel, accent, 0.10f, 4.5f, shadow: true);
+
+        var badge = new Rectangle(card.X + 260, card.Y + 20, 280, 34);
+        Shapes.DrawCard(badge, accent.WithAlpha(0.18f), accent, 0.5f, 2f, shadow: false);
+        Text.DrawInRect("PORTÃO MESTRE • DESAFIO", badge, 15f, accent.Darken(0.24f), bold: true);
+
+        // Comedic cartoon villain portrait + friendly active companion guide ready to help!
+        var villainCenter = new Vector2(card.X + 148f, card.Y + 214f);
+        Raylib.DrawCircleV(villainCenter, 82f, accent.WithAlpha(0.14f));
+        Raylib.DrawCircleLinesV(villainCenter, 82f, accent.WithAlpha(0.55f));
+        CastRenderer.DrawBossVillainPortrait(vignette.VillainKey, villainCenter, 1.38f, Time);
+
+        Text.Draw(vignette.VillainName, card.X + 266f, card.Y + 84f, 34f, accent.Darken(0.22f), bold: true);
+        Text.Draw(vignette.VillainTitle, card.X + 266f, card.Y + 126f, 17f, Theme.TextSoft, bold: true);
+
+        var storyBox = new Rectangle(card.X + 266f, card.Y + 162f, 496f, 168f);
+        Shapes.DrawCard(storyBox, Theme.Background, accent.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
+        Text.DrawWrapped(
+            vignette.IntroBanner,
+            new Vector2(storyBox.X + 20f, storyBox.Y + 20f),
+            storyBox.Width - 40f,
+            22f,
+            Theme.Text,
+            bold: true,
+            lineSpacing: 1.32f);
+
+        CompanionRenderer.DrawActiveGuide(
+            Services.Speech.Persona,
+            new Vector2(card.X + 148f, card.Y + 382f),
+            0.76f,
+            Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Encouraging,
+            Time,
+            speechAmplitude: Services.Speech.CurrentSpeechAmplitude);
+
+        Widgets.Button(BossStartRect, "Vamos Lá!", Theme.Green, Color.White, fontSize: 30f);
+    }
 
     private void DrawExitConfirmModal()
     {

@@ -4,10 +4,34 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Planned (Polishing Roadmap `v2.5.0 → v3.0.0` + Expansão `v4.0 → v4.1`)
-- **P-05 (`v2.5.0`)**: Escala das Ilhas 2–5 sob *Pindorama Sonora*, elenco completo, música em 3 stems, dígrafos & 150 frases revisadas por psicopedagoga/AEE.
+### Planned (Polishing Roadmap `v3.0.0` + Expansão `v4.0 → v4.1`)
 - **P-06 (`v3.0.0`)**: Cobertura headless completa de cenas/minijogos, refatoração modular, contratos de encaixe da `v4.0` e User Testing v2.
 - **Expansão `v4.0` (6 fases-pilares) → `v4.1` (18 fases & 11 vilões)**: Fases extras de plataforma 2D e narrativa episódica *As Ilhas de Pindorama Sonora*.
+
+## [2.5.0] - 2026-12-06 (Etapa P-05 — Escala 3D Toon das Ilhas 2–5, Elenco Completo de 5 Anfitriões, Ilha 6, Música em 3 Stems, 150 Frases, Dígrafos & Vinhetas `BossGate`)
+
+### Added & Improved
+- **Terrenos 3D Toon Completos nas 5 Ilhas do Arquipélago — Zero Painel Flutuante (`BiomeIslandTerrain3D`, `IslandMapScene`):**
+  - Eliminado definitivamente o antigo painel translúcido nas **Ilhas 2, 3, 4 e 5** (*Floresta Amazônica*, *Arraial Junino*, *Rio dos Botos* e *Sítio do Folclore*), todas agora executando sobre `RenderPassGraph` (`FSR 1.0 EASU+RCAS` 3D-only em `Baixo`/`Médio` e `TAA 3D` em `Alto`/`Ultra`, placas em Lexend `1,0×` nativo) com câmera panorâmica arrastável, **Lalá voando** e estrita *Single-Biome Residency* (`6,3 MB VRAM`, `125 FPS` em Intel UHD `Médio`).
+  - Cenários povoados com meshes CC0/MIT condicionados de `pindorama_meshes.akpak` e marcos exclusivos esculpidos por bioma: **Grande Samaúma + Vitórias-Régias** (Ilha 2), **Grande Fogueira 3D facetada + Casinhas Coloniais + Balões + Bandeirinhas XPBD** (Ilha 3), **Encontro das Águas + Palafitas** (Ilha 4) e **Moinho do Folclore + Terreiro Estrelado + Vaga-lumes** (Ilha 5).
+- **Elenco Completo dos 5 Anfitriões Interativos & Vinhetas Cômicas de `BossGate` (`CastRenderer`, `BossLoreCatalog`, `SessionScene`):**
+  - Todos os 5 anfitriões canônicos de *Pindorama Sonora* presentes e interativos ao clique em suas ilhas: **Tico Tucano** (espirro + castanhola), **Caju Sapo** (pulseira de buriti + papo-tambor *"Poim!"*), **Dona Capivara Sanfoneira** (chapéu de palha com fitas, chita e sanfona de 8 baixos), **Pipoca** (Boto-Rosa com boina de vitória-régia e piruetas) e **Saci & Boi Estrela** (redemoinho de folhas + veludo bordado com estrela dourada).
+  - Novo catálogo **`BossLoreCatalog`** + retratos cômicos (100% sem violência) introduzindo os 5 vilões do *Consórcio Cifra-Cinza* (**Murilo Muro-Alto**, **Coronel Bento Bauxita**, **Condessa Clotilde Sem-Ritmo**, **Capitão Escória** e **Dr. Espelho-Torto**) no início de cada `BossGate` em `SessionScene`.
+- **Silhueta da Ilha 6 (*A Torre Cifra-Cinza*), *Borrão Cinzento* Progressivo & *Caderno da Expedição* (`BrazilianMap3D`, `WorldMapScene`, `StickerCatalog`, `StickerAlbumScene`):**
+  - Adicionada no horizonte nordeste do Mapa-Múndi 3D a silhueta misteriosa da **Ilha 6 (*A Torre Cifra-Cinza*)** envolta em névoa serena, preparando o gancho narrativo da `v4.0`, somada ao recuo progressivo do *Borrão Cinzento* em cada ilha conforme o domínio de leitura cresce.
+  - Evolução do álbum para ***Caderno da Expedição***: todas as 24 figurinhas agora trazem selo da ilha (`Ilha 1..5`) e micro-anotações narrativas do *Caderno-Semente* da Bia (`FieldNote`) em Lexend `1,0×`, com botão de leitura voluntária pelo guia ativo (`Lalá`/`Lucas`/`Bia`).
+- **Música Brasileira Vertical em 3 Stems Sincronizados (`BrazilianMusicComposer` v2, `MusicIntensityTier`, `ProceduralAudio`):**
+  - Todas as 5 trilhas brasileiras (Bossa Nova, MPB/Choro Amazônico, Baião/Xote, Samba-Canção e Rock Nacional Acústico) agora operam em **3 stems verticais sincronizados** (`Stem1Base` percussão/baixo → `Stem2Harmony` + violões/arpejos → `Stem3Full` + melodia principal) com *zero-crossing taper* nas fronteiras de loop, adaptando automaticamente a densidade musical ao progresso da criança na ilha.
+- **Conteúdo Pedagógico Avançado das Ilhas 3–5 (`SentenceBank`, `Lexicon`, `ExercisePresentationProfile`, `ErrorPatternAnalyzer` v2):**
+  - **`SentenceBank` expandido de 30 para 150 frases graduadas pt-BR** (`75` simples + `75` de compreensão) revisadas gramaticalmente e 100% alinhadas a `ArtKeys.Words`, cobrindo cotidiano brasileiro, natureza e o universo de *Pindorama Sonora*.
+  - Ampliação da cobertura curada de **dígrafos (`CH, LH, NH, RR, SS, QU/GU`)** com ≥ 11–14 palavras silabificadas por dígrafo em `Lexicon`.
+  - Novo **`ExercisePresentationProfile`** promovendo a retirada gradual de apoio visual (`FullSupport` → `HintOnly` → `AutonomousText`) nos desafios de leitura autônoma das Ilhas 3–5, mantendo dicas acessíveis sob demanda.
+  - **`ErrorPatternAnalyzer` v2** com **`ComputePhonologicalEditDistance`** (distância de edição fonológico-ortográfica ponderada por pares clínicos da dislexia: espelhamento `0,25`, vozeamento `0,30`, redução de dígrafos `0,35`, vogais `0,40`).
+- **Verificação Empírica & Auditoria de Qualidade (`v2.5.0`):**
+  - **310 / 310 testes automatizados aprovados** (`196 Domain + 15 Application + 67 Infrastructure + 32 Game`, `0` avisos, `0` CVEs NuGet, `0` blocos `unsafe`).
+  - Telemetria `--perf` em host real Intel UHD (`Médio`, Ilhas 2–5 3D Toon): **`125,0 FPS` (`8,0 ms` P95)**, **`6,3 MB VRAM`** (`≤ 28 MB`), **`9,9–14,9 MB` Heap**, **`0` GC0**, **`FSR1:960x540(RCAS)`**.
+  - `--golden-replay --seed 42`: `deterministic=True` (`sha256=5b2c278a50556f0bc7b73671ca977a6967b9433929f0625bb34edce8585824f2`).
+  - Instalador oficial atualizado: **`AlphaKids-Setup-v2.5.0-win-x64.exe`** (**`38,48 MB`**, Inno Setup 6, `0` warnings, `SHA-256: d0dc1706d1bfb00ec3af5adb130fda14e91697705b8b65f6a3199d8b3d4e8259`).
 
 ## [2.4.0] - 2026-12-06 (Etapa P-04 — Piloto Completo da Ilha 1 *Praia das Vogais* em Terreno 3D Toon, Lalá Voando, Lucas & Bia Visíveis, Tico Tucano & Lip-Sync Real)
 

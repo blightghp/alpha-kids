@@ -44,8 +44,8 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         var count = CountCollected(_profile);
         Services.Speech.Speak(
             count == 0
-                ? "Este é o seu álbum de figurinhas do Brasil! Complete desafios nas ilhas para colecionar!"
-                : $"Olhe o seu álbum! Você já tem {count} de {StickerCatalog.All.Count} figurinhas! Toque em uma figurinha para ouvir uma curiosidade!",
+                ? "Este é o seu Caderno da Expedição de Pindorama Sonora! Complete desafios nas ilhas para colecionar!"
+                : $"Olhe o seu Caderno da Expedição! Você já tem {count} de {StickerCatalog.All.Count} figurinhas! Toque em uma figurinha para ler e ouvir!",
             interrupt: true);
     }
 
@@ -80,7 +80,10 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
                 {
                     Services.Sfx.Play(SfxId.Click);
                     if (!Services.Speech.Enabled) Services.ToggleNarration();
-                    Services.Speech.Speak($"{sticker.Name}. {sticker.Fact}", interrupt: true);
+                    var fullText = string.IsNullOrWhiteSpace(sticker.FieldNote)
+                        ? $"{sticker.Name}. {sticker.Fact}"
+                        : $"{sticker.Name}. {sticker.Fact} {sticker.FieldNote}";
+                    Services.Speech.Speak(fullText, interrupt: true);
                     return;
                 }
 
@@ -139,7 +142,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
             return;
         }
 
-        Text.Draw("Álbum de Figurinhas", 104, 28, 36f, Theme.PrimaryDark, bold: true);
+        Text.Draw("Caderno da Expedição", 104, 28, 34f, Theme.PrimaryDark, bold: true);
 
         // Collection progress bar pill
         var collected = CountCollected(profile);
@@ -353,23 +356,49 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         Raylib.DrawCircleLinesV(iconCenter, 92f, Theme.Orange);
         IconLibrary.Draw(sticker.Key, iconCenter, 152f, Time);
 
-        // Name & Fact
-        Text.Draw(sticker.Name, card.X + 306f, card.Y + 52f, 36f, Theme.PrimaryDark, bold: true);
+        // Name + Island expedition badge + Fact + Bia's Caderno-Semente narrative note (voluntary reading!)
+        Text.Draw(sticker.Name, card.X + 306f, card.Y + 34f, 34f, Theme.PrimaryDark, bold: true);
+        var islTag = new Rectangle(card.X + 306f, card.Y + 76f, 210f, 26f);
+        Shapes.DrawCard(islTag, Theme.Green.WithAlpha(0.16f), Theme.Green.WithAlpha(0.55f), 0.5f, 1.5f, shadow: false);
+        Text.DrawInRect($"Ilha {sticker.IslandNumber} • Pindorama Sonora", islTag, 13f, Theme.GreenDark, bold: true);
 
-        var factBox = new Rectangle(card.X + 302f, card.Y + 108f, card.Width - 336f, 198f);
-        Shapes.DrawCard(factBox, Theme.Background, Theme.Primary.WithAlpha(0.35f), 0.16f, 2f, shadow: false);
+        var factBox = new Rectangle(card.X + 302f, card.Y + 112f, card.Width - 336f, 224f);
+        Shapes.DrawCard(factBox, Theme.Background, Theme.Primary.WithAlpha(0.35f), 0.14f, 2f, shadow: false);
         Text.DrawWrapped(
             sticker.Fact,
-            new Vector2(factBox.X + 20f, factBox.Y + 20f),
-            factBox.Width - 40f,
-            23f,
+            new Vector2(factBox.X + 18f, factBox.Y + 14f),
+            factBox.Width - 36f,
+            20f,
             Theme.Text,
-            bold: false,
-            lineSpacing: 1.38f);
+            bold: true,
+            lineSpacing: 1.28f);
 
-        // Lalá + Speaker replay button + Close button (clicks handled in OnUpdate)
+        if (!string.IsNullOrWhiteSpace(sticker.FieldNote))
+        {
+            Raylib.DrawLineEx(
+                new Vector2(factBox.X + 18f, factBox.Y + 112f),
+                new Vector2(factBox.X + factBox.Width - 18f, factBox.Y + 112f),
+                1.5f,
+                Theme.Green.WithAlpha(0.35f));
+            Text.DrawWrapped(
+                sticker.FieldNote,
+                new Vector2(factBox.X + 18f, factBox.Y + 124f),
+                factBox.Width - 36f,
+                16.5f,
+                Theme.GreenDark,
+                bold: false,
+                lineSpacing: 1.26f);
+        }
+
+        // Active companion guide (Lalá/Lucas/Bia) + Speaker replay button + Close button (clicks handled in OnUpdate)
         var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
-        MascotRenderer.Draw(new Vector2(card.X + 108f, card.Y + 390f), 0.86f, mood, Time);
+        CompanionRenderer.DrawActiveGuide(
+            Services.Speech.Persona,
+            new Vector2(card.X + 108f, card.Y + 390f),
+            0.82f,
+            mood,
+            Time,
+            speechAmplitude: Services.Speech.CurrentSpeechAmplitude);
         Widgets.SpeakerButton(new Vector2(card.X + 214f, card.Y + 390f), 32f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled);
         Widgets.Button(new Rectangle(card.X + 390f, card.Y + 356f, 240f, 68f), "Fechar", Theme.Green, Color.White, fontSize: 28f);
     }

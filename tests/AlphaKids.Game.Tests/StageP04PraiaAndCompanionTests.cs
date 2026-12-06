@@ -102,8 +102,10 @@ public sealed class StageP04PraiaAndCompanionTests
         public float MusicVolume { get; set; } = 0.55f;
         public bool MusicEnabled { get; set; }
         public WorldTheme ActiveMusicTheme { get; private set; } = WorldTheme.Praia;
+        public MusicIntensityTier ActiveMusicIntensity { get; private set; } = MusicIntensityTier.Stem3Full;
         public void Play(Audio.SfxId id) { }
         public void SetMusicTheme(WorldTheme theme) => ActiveMusicTheme = theme;
+        public void SetMusicIntensity(MusicIntensityTier intensity) => ActiveMusicIntensity = intensity;
         public void Update(float dt, bool speechActive) { }
         public void Dispose() { }
     }
