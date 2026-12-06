@@ -248,4 +248,96 @@ public sealed class Stage2SimulationAndMaterialsTests
         sw.Stop();
         Assert.True(sw.Elapsed.TotalMilliseconds < 20.0, $"Expected snappy Eco BCF1 decode, got {sw.Elapsed.TotalMilliseconds:0.1} ms");
     }
+
+    [Fact]
+    public void Stage2_AppSec_Fixed16_SaturatesInsteadOfOverflowingOrWrapping()
+    {
+        // SEC-12: extreme values must saturate cleanly without OverflowException or silent sign flip
+        var huge = Fixed16.FromInt(50_000);
+        Assert.Equal(int.MaxValue, huge.Raw);
+
+        var negHuge = Fixed16.FromInt(-50_000);
+        Assert.Equal(int.MinValue, negHuge.Raw);
+
+        var sumOverflow = huge + Fixed16.FromInt(100);
+        Assert.Equal(int.MaxValue, sumOverflow.Raw);
+
+        var subUnderflow = negHuge - Fixed16.FromInt(100);
+        Assert.Equal(int.MinValue, subUnderflow.Raw);
+
+        var prodOverflow = Fixed16.FromInt(20_000) * Fixed16.FromInt(20_000);
+        Assert.Equal(int.MaxValue, prodOverflow.Raw);
+    }
+
+    [Fact]
+    public void Stage2_AppSec_SoAVisualWorld_And_InertialSpring_RejectNonFiniteInputsAndOutOfBounds()
+    {
+        // SEC-15: NaN / Infinity must never poison SoA lanes or spring state
+        var world = new SoAVisualWorld(32);
+        var col = SoAVisualWorld.PackRgba(255, 255, 255, 255);
+
+        Assert.False(world.Spawn(float.NaN, 0f, 0f, 0f, 0f, 0f, 5f, 0f, 0f, 1f, col, 0));
+        Assert.False(world.Spawn(0f, float.PositiveInfinity, 0f, 0f, 0f, 0f, 5f, 0f, 0f, 1f, col, 0));
+        Assert.False(world.Spawn(0f, 0f, 0f, 0f, 0f, 0f, 5f, 0f, 0f, float.NaN, col, 0));
+        Assert.False(world.Spawn(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, col, 0));
+        Assert.Equal(0, world.Count);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => world.GetInterpolatedPosition(0, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => world.GetInterpolatedPosition(-1, 0.5f));
+
+        var spring = new InertialSpring1D(0.14f);
+        spring.TriggerTransition(float.NaN, 0f, 1f, 0f);
+        Assert.True(float.IsFinite(spring.Offset));
+        Assert.True(spring.IsSettled);
+
+        spring.Impulse(float.PositiveInfinity, 0f);
+        Assert.True(float.IsFinite(spring.Offset));
+    }
+
+    [Fact]
+    public void Stage2_AppSec_BiomeMaterialCodec_RejectsExcessiveTileDimensions()
+    {
+        // SEC-16: CWE-400 upper dimension bound (MaxTileDimension = 2048)
+        var codec = BiomeMaterialCodec.CreateForCluster(BiomeMaterialCluster.Praia);
+        var tinyBuf = new byte[16];
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => codec.DecodeTileRgba(0, 64, tinyBuf));
+        Assert.Throws<ArgumentOutOfRangeException>(() => codec.DecodeTileRgba(64, -1, tinyBuf));
+        Assert.Throws<ArgumentOutOfRangeException>(() => codec.DecodeTileRgba(BiomeMaterialCodec.MaxTileDimension + 1, 64, tinyBuf));
+        Assert.Throws<ArgumentOutOfRangeException>(() => codec.DecodeTileRgba(64, BiomeMaterialCodec.MaxTileDimension + 1, tinyBuf));
+    }
+
+    [Fact]
+    public void Documentation_ContainsZeroReferencesToCommercialGamesOrExternalApps()
+    {
+        // Locate repository root relative to test binary output directory
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AlphaKids.sln")))
+            dir = dir.Parent;
+
+        Assert.NotNull(dir);
+        var docsDir = Path.Combine(dir!.FullName, "docs");
+        Assert.True(Directory.Exists(docsDir));
+
+        string[] disallowedTerms =
+        [
+            "Super Mario",
+            "Duolingo",
+            "Claybook",
+            "F.E.A.R.",
+        ];
+
+        var docFiles = Directory.GetFiles(docsDir, "*.md", SearchOption.AllDirectories)
+            .Concat([Path.Combine(dir.FullName, "README.md"), Path.Combine(dir.FullName, "CHANGELOG.md")])
+            .Where(File.Exists);
+
+        foreach (var file in docFiles)
+        {
+            var text = File.ReadAllText(file);
+            foreach (var term in disallowedTerms)
+            {
+                Assert.DoesNotContain(term, text, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
 }

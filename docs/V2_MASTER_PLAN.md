@@ -18,7 +18,7 @@ O Alpha Kids v1.2 entregou uma base funcional completa em Clean Architecture com
 | **2. Conteúdo Científico-Pedagógico** | Cartões mencionavam nomes de autores/obras específicos | Conhecimento neurocientífico e pedagógico **100% preservado**, sem citações nominais a autores restritos, validado por teste automatizado | **Etapa 1** |
 | **3. Núcleo Matemático-Físico Desacoplado** | Animações baseadas em senoides isoladas por cena | **Motor Variacional (Dojo) + Tokens Desacoplados (OrbiSim) + Curvas Bézier por Comprimento de Arco** reutilizável por 2D, Cartas, Mapa de Fases e 3D | **Etapa 1** |
 | **4. Gráficos 2D Smooth, Memória DOD & Cartas *(Onda 1)*** | Primitivas geométricas chapadas; OOP com alocações; retesselação de ícones por frame | **Loop de Passo Fixo Determinístico + `SoAVisualWorld` Zero-Alloc (SIMD) + Shaders SDF 2D (`smin`/`fwidth`) + Atlas Pré-Decodificado por Bioma (*Single-Biome Residency*) + Cache Retido GPU + Inercialização Criticamente Amortecida + `AdaptiveFramePacer` (EWMA) + Cartas Táteis 3D** | **Etapa 2** |
-| **5. Ilhas SMW, Cinemática IK, XPBD & Luz 2D *(Onda 2)*** | Clicar na ilha inicia sessão linear sem noção espacial de fases | **Mapa de Fases *Super Mario World* (Bézier LUT) + 2-Bone IK & FABRIK (Lalá apontando dicas!) + XPBD 4-Substeps (bandeirinhas/balões/pontes) + *Flow Fields* $O(1)$ & *Spatial Hashing* (fauna desviando das letras!) + *Radiance Cascades 2D* leve (3 cascatas)** | **Etapa 3** |
+| **5. Ilhas & Mapa Espacial de Fases em Grafo *(Onda 2)*** | Clicar na ilha inicia sessão linear sem noção espacial de fases | **Mapa Panorâmico Interativo de Fases e Trilhas em Grafo** (estações sequenciais e ramificadas conectadas por trilhas sinuosas Bézier, avatar caminhando/saltando entre etapas, bandeirinhas hasteáveis, desvios de remediação, fases bônus secretas e portão mestre) + **2-Bone IK & FABRIK** + **XPBD 4-Substeps** + ***Flow Fields* $O(1)$ & *Spatial Hashing*** + ***Radiance Cascades 2D*** leve | **Etapa 3** |
 | **6. Refinamento 3D Estilizado em iGPU *(Onda 3)*** | Primitivas cruas (`DrawCube`/`DrawSphere`) sem iluminação, culling ou água shader | **Malhas Esculpidas com Vértices Compactos 16 B (*Octahedral Normals*) + Harmônicos Esféricos L2 (108 B/ilha) + Vento Botânico em Vertex Shader (0 ms CPU) + *Dual Quaternion Skinning* + Culling Frustum/Cone/Hi-Z + Anel Triplo UMA + TAA *Variance-Clipped* só no passe 3D + Oceano Gerstner** | **Etapa 4** |
 | **7. 16 Exercícios + IA Determinística INT8 + Gemma 3 *(Onda 4)*** | 10 minijogos; motor puramente baseado em regras estáticas | **16 sistemas de exercícios (+6) + *Utility AI* (IAUS) & *HTN* Pedagógico (< 0,03 ms) + Micro-Rede Neural INT8 Pura (< 1 KB `sbyte[]`, < 0,005 ms) + BKT-Elo/IRT + Google Gemma 3 270M Local sob demanda (auto-descarga 90 s, SHA-256)** | **Etapa 5** |
 | **8. Telemetria, Determinismo & Release v2.0 *(Onda 4)*** | Sem profiler, sem replay determinístico nem gerenciador de pacotes | **Budget ≤ 6,0 ms GPU / ≤ 2,5 ms CPU / ≤ 30 MB VRAM / 0 B GC hot-path (Intel UHD 600), Profiler `--perf`, Replay *"Golden Frame"* (Q16.16), Gerenciador Local (Gemma/Piper) + Auditoria BDA/WCAG AAA e Release v2.0.0** | **Etapa 6** |
@@ -31,7 +31,7 @@ O Alpha Kids v1.2 entregou uma base funcional completa em Clean Architecture com
 flowchart TB
   E1["ETAPA 1 (v1.3.0) — CONCLUÍDA & AUDITADA<br/>• Master Plan, SOTA Low-Spec Research (5 Pilares), Math Spec, AppSec & ADRs 0004–0010<br/>• Motor de Voz Natural 3-Perfis (OneCore+SSML+DSP) + Narração ON/OFF<br/>• HardwareTierAdvisor + Eco 1.0x (-114 MB RAM medidos) + Saneamento Pedagógico<br/>• Núcleo Matemático-Físico (Dojo Variational + OrbiSim Tokens + Bézier LUT)"]
   E2["ETAPA 2 (v1.4.0 — Onda 1) — CONCLUÍDA & AUDITADA<br/>• Fixed-Timestep Accumulator + Q16.16/IEEE-754 + SoAVisualWorld Zero-Alloc (SIMD)<br/>• SDF 2D (smin + fwidth AA) + Single-Biome Atlas (BCF1) + Retained Cache (-75% CPU)<br/>• Inercialização Criticamente Amortecida + AdaptiveFramePacer (EWMA + --perf HUD)<br/>• Sistema Avançado de Cartas Táteis 3D (CardDeckRenderer) & Rework de Ilustrações"]
-  E3["ETAPA 3 (v1.5.0 — Onda 2) — Aguardando Sinal Verde<br/>• Domínio: Grafo de Fases e Etapas por Ilha (IslandStageMap) + IslandMapScene SMW<br/>• 2-Bone IK + FABRIK (Lalá apontando dicas, pés no terreno)<br/>• XPBD 4-Substeps (bandeirinhas, balões, pontes) + Flow Fields O(1) & Spatial Hash<br/>• Radiance Cascades 2D leve (3 cascatas 320x180, fogueira/vaga-lumes)"]
+  E3["ETAPA 3 (v1.5.0 — Onda 2) — Aguardando Sinal Verde<br/>• Domínio: Grafo de Fases e Trilhas por Ilha (IslandStageMap) + IslandMapScene<br/>• Mapa Panorâmico de Estações/Trilhas Bézier, Bandeiras, Desvios Bônus & Avatar<br/>• 2-Bone IK + FABRIK (Lalá apontando dicas, pés no terreno)<br/>• XPBD 4-Substeps (bandeirinhas, balões, pontes) + Flow Fields O(1) & RC 2D"]
   E4["ETAPA 4 (v1.6.0 — Onda 3) — Planejada<br/>• Malhas 3D Esculpidas com Vértices Compactos 16 B (Octahedral Normals)<br/>• Shader 3D PBR-Toon + Harmônicos Esféricos L2 (108 B/ilha) + Oceano Gerstner<br/>• Vento Botânico 100% Vertex Shader (0 ms CPU) + Dual Quaternion Skinning + XPBD Baú<br/>• Culling Frustum/Cone/Hi-Z + Anel Triplo UMA + TAA Variance-Clipped só no 3D"]
   E5["ETAPA 5 (v1.8.0 — Onda 4) — Planejada<br/>• +6 Novos Sistemas de Exercícios (10 → 16 Minijogos)<br/>• Utility AI (IAUS) + HTN Pedagógico (< 0,03 ms) + Micro-MLP INT8 Puro (< 1 KB)<br/>• Motor Híbrido BKT + Elo/IRT (Pelánek) + Detecção Precoce de Fadiga Disléxica<br/>• Google Gemma 3 270M Local (Q4_K_M, auto-descarga 90s, SHA-256, Guardrails)"]
   E6["ETAPA 6 (v2.0.0 — Onda 4) — Planejada<br/>• Profiler --perf (EWMA/P95/0 B GC) + Replay Determinístico Golden Frame<br/>• Validação 60 FPS iGPU (≤ 6 ms GPU, ≤ 2,5 ms CPU, ≤ 30 MB VRAM, ≤ 170 MB RAM)<br/>• Gerenciador Local (Gemma/Piper SHA-256) + Auditoria BDA/WCAG AAA & Release v2.0.0"]
@@ -80,7 +80,7 @@ flowchart TB
   - Nova tela `SettingsScene` com **botão grande Narração Ligada/Desligada**, **3 cartões de voz interativos com prévia ao clicar**, velocidades recalibradas (`Suave 0.96×`, `Natural 1.15×`, `Dinâmica 1.32×`), além de **controle rápido de Narração ON/OFF** na barra superior do Menu, Mapa e Sessão!
 - **Entregáveis do Núcleo Matemático-Físico (`AlphaKids.Game/Engine/Physics`):**
   - `VariationalSpring1D`, `VariationalSpring2D`, `VariationalBody3D` (integrador variacional de Dojo com conservação de energia, quatérnios unitários e parâmetro de suavidade de contato $\kappa$).
-  - `CubicBezierPath2D` com tabela LUT de comprimento de arco ($s \mapsto u$) e tangentes suaves (base para o mapa Super Mario World da Etapa 3 e traçados orgânicos da Etapa 2).
+  - `CubicBezierPath2D` com tabela LUT de comprimento de arco ($s \mapsto u$) e tangentes suaves (base para o mapa espacial interativo de fases e trilhas da Etapa 3 e traçados orgânicos da Etapa 2).
   - `DynamicsWorld` e `EntityDynamicsToken` (arquitetura desacoplada inspirada no OrbiSim: estado físico separado da camada visual).
 - **Portão de Auditoria (Gate E1):**
   - `dotnet build -c Release` com 0 warnings (`TreatWarningsAsErrors=true`)
@@ -109,24 +109,28 @@ flowchart TB
 
 ---
 
-### ETAPA 3 — Onda 2: Ilhas Vivas Estilo "Super Mario World", Cinemática IK/FABRIK, XPBD, Flow Fields & Radiance Cascades 2D *(v1.5.0 — Planejada)*
-**Cascata sobre Etapas 1 e 2:** Consome `CubicBezierPath2D` (LUT), `SoAVisualWorld`, shaders SDF 2D, Inercialização e `CardDeckRenderer`. Baseada na **Onda 2** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0007](adr/0007-island-stage-progression-map-smw-architecture.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
-- **Domínio (`IslandStageMap`, `StageNode`, `StageProgress`):**
-  - Cada uma das 5 ilhas decomposta em **6 a 10 fases encadeadas** em grafo acíclico dirigido $G_w = (V_w, E_w)$ cobrindo habilidades específicas (fases regulares, pontes de remediação fonológica, fases bônus secretas de estrelas e **Portão Mestre da Ilha**).
-  - Persistência de estrelas por fase (0–3 estrelas) e última fase visitada por ilha (Schema v3 retrocompatível).
-- **Experiência (`IslandMapScene`):**
-  - Transição fluida do Arquipélago 3D para o mapa ilustrado interativo da ilha selecionada, com trilhas Bézier texturizadas por bioma (pegadas na areia, passarelas amazônicas, paralelepípedos festivos, pontes sobre o rio, trilha iluminada por vaga-lumes).
-  - **Avatar animado (Lalá / personagem escolhido)** caminhando em velocidade constante (LUT) e saltando entre nós via física variacional de pulo (Dojo) + inercialização $C^1$, hasteando bandeirinhas e revelando pontes/atalhos!
+### ETAPA 3 — Onda 2: Ilhas Vivas com Mapa Espacial Interativo de Fases em Grafo, Cinemática IK/FABRIK, XPBD, *Flow Fields* & *Radiance Cascades 2D* *(v1.5.0 — Planejada)*
+**Cascata sobre Etapas 1 e 2:** Consome `CubicBezierPath2D` (LUT), `SoAVisualWorld`, shaders SDF 2D, Inercialização e `CardDeckRenderer`. Baseada na **Onda 2** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0007](adr/0007-island-stage-progression-map-architecture.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
+- **Conceito do Mapa Espacial Interativo de Fases em Grafo (`IslandStageMap`, `StageNode`, `StageProgress`):**
+  - Ao entrar em qualquer uma das 5 ilhas do arquipélago, a criança visualiza um **mapa panorâmico ilustrado interativo** onde a jornada de alfabetização da ilha é representada fisicamente como um **grafo acíclico dirigido $G_w = (V_w, E_w)$ de 6 a 10 estações de fase** conectadas por trilhas sinuosas e ramificações visíveis:
+    - **Estações Regulares (`Regular`):** avançam pela sequência fonológica do bioma com medalhões de 0 a 3 estrelas e bandeirinhas coloridas que se erguem ao vencer cada etapa;
+    - **Pontes de Remediação (`Remediation`):** desvios opcionais que se abrem suavemente quando o motor adaptativo identifica padrões recorrentes de confusão (espelhamento `b/d/p/q`, pares surda/sonora), oferecendo reforço focado sem punição;
+    - **Fases Bônus Secretas (`Bonus`):** caminhos alternativos com brilho dourado desbloqueados por conquistas de estrelas;
+    - **Portão Mestre da Ilha (`BossGate`):** estação integradora final que celebra o domínio do bioma e libera a próxima ilha do arquipélago.
+  - Persistência de estrelas por estação (0–3 estrelas) e última estação visitada por ilha (Schema v3 retrocompatível).
+- **Experiência Animada (`IslandMapScene`):**
+  - Transição fluida do Arquipélago 3D para o mapa panorâmico ilustrado da ilha selecionada, com trilhas Bézier vestidas pela identidade do bioma (pegadas na areia da praia, passarelas de madeira amazônica, paralelepípedos festivos, pontes pênseis sobre o rio, trilha iluminada por vaga-lumes).
+  - **Avatar animado (Lalá / personagem escolhido)** caminhando em velocidade constante (LUT) e saltando entre estações via física variacional de pulo (Dojo) + inercialização $C^1$, hasteando bandeirinhas coloridas ao concluir etapas e revelando novas conexões ao vivo com animação de construção de ponte/pedrinhas e faíscas douradas!
 - **Cinemática Inversa Analítica (2-Bone IK) & FABRIK Multi-Cadeia (< 0,02 ms CPU):**
   - **Lalá apontando dicas em tempo real:** quando o andaime pedagógico ativa uma dica em qualquer minijogo, o braço/asa da Lalá resolve 2-Bone IK para apontar fisicamente para a carta ou sílaba correta na tela!
-  - Pés do avatar ajustados aos declives das trilhas SMW e cadeia FABRIK de 5 vértebras para a cauda/espinha flexível da fauna brasileira.
+  - Pés do avatar ajustados aos declives das trilhas sinuosas da ilha e cadeia FABRIK de 5 vértebras para a cauda/espinha flexível da fauna brasileira.
 - **Simulação Física de Restrições XPBD (4 Sub-Passos × 1 Iteração, < 0,15 ms CPU, ~32 KB SoA):**
-  - Cordas de bandeirinhas juninas ondulando ao vento e reagindo ao cursor, barbantes elásticos reais nos *Balões da Lalá*, frutas penduradas no *Pomar* e pontes pênseis balançando quando o avatar atravessa no mapa SMW!
+  - Cordas de bandeirinhas juninas ondulando ao vento e reagindo ao cursor, barbantes elásticos reais nos *Balões da Lalá*, frutas penduradas no *Pomar* e pontes pênseis balançando quando o avatar atravessa as trilhas entre estações!
 - **Percepção Espacial *Flow Fields* $O(1)$ (`32×18`, ~4,6 KB) & *Spatial Hashing* + Códigos de Morton:**
   - **Fauna Viva que Respeita a Dislexia:** áreas com cartas e palavras recebem alto custo no *Flow Field*, fazendo borboletas, vaga-lumes e peixes desviarem organicamente ao redor do texto em $O(1)$ — zero obstrução da leitura!
   - Validação de traçado da *Areia Mágica* em $O(1)$ constante via *Spatial Hashing* sem ponteiros.
 - **Iluminação Global 2D Econômica — *Radiance Cascades 2D* (3 Cascatas a `320×180`, ~1,2 MB VRAM, < 1,2 ms GPU):**
-  - Luz indireta mágica sem ruído nas cenas noturnas/especiais (*Fogueira do Arraial*, *Vaga-lumes do Sítio do Folclore*, brilho do *Livro Mágico* e estrelas recém-desbloqueadas no mapa SMW), colorindo suavemente folhas, cartas e a Lalá — com fallback automático para glow analítico no Nível 2 do `AdaptiveFramePacer`!
+  - Luz indireta mágica sem ruído nas cenas noturnas/especiais (*Fogueira do Arraial*, *Vaga-lumes do Sítio do Folclore*, brilho do *Livro Mágico* e estações recém-desbloqueadas no mapa panorâmico da ilha), colorindo suavemente folhas, cartas e a Lalá — com fallback automático para glow analítico no Nível 2 do `AdaptiveFramePacer`!
 
 ---
 
@@ -149,7 +153,7 @@ flowchart TB
 ---
 
 ### ETAPA 5 — Onda 4 (Parte A): Expansão de Exercícios (10 → 16), IA Interna Determinística (Utility/HTN/INT8) & Google Gemma 3 Local *(v1.8.0 — Planejada)*
-**Cascata sobre Etapas 1, 2 e 3:** Consome Cartas 3D SDF, Mapa SMW, 2-Bone IK da Lalá e Motor de Voz 3-Perfis. Baseada na **Onda 4** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0008](adr/0008-local-open-weights-gemma-ai-pedagogy-and-guardrails.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
+**Cascata sobre Etapas 1, 2 e 3:** Consome Cartas 3D SDF, Mapa Espacial de Fases em Grafo, 2-Bone IK da Lalá e Motor de Voz 3-Perfis. Baseada na **Onda 4** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0008](adr/0008-local-open-weights-gemma-ai-pedagogy-and-guardrails.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
 - **6 Novos Modelos de Exercícios Variados (`AlphaKids.Domain` + `AlphaKids.Game/MiniGames`):**
   1. `PhonemeBlend` (*Fábrica de Sons da Capivara*): síntese fonêmica / junção onset-rima.
   2. `SyllableCloze` (*Ponte das Sílabas*): completar a sílaba faltante da palavra ilustrada.

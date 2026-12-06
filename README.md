@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-170%20Aprovados-1E6FD9?style=for-the-badge" alt="170 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-174%20Aprovados-1E6FD9?style=for-the-badge" alt="174 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -104,7 +104,7 @@ O Alpha Kids está evoluindo em **6 etapas grandes e em cascata**, documentadas 
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
-- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com 10 remediações aplicadas e testadas.
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **17 remediações aplicadas e testadas** (Etapas 1 e 2).
 - **[Architecture Decision Records (ADRs 0001–0010)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---

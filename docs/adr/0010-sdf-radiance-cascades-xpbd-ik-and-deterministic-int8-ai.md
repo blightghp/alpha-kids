@@ -20,7 +20,7 @@ Incorporar aos pilares gráficos, cinemáticos e cognitivos das Etapas 2 a 6:
    - Em cenas 3D, aplicar deslocamento sub-pixel **Halton(2, 3)** + acumulação temporal em espaço **YCoCg** recortada pela elipse de variância $3\times 3$ ($\gamma = 1.0$) + nitidez leve (5-tap CAS) **exclusivamente no render target 3D** (~3,5 MB VRAM).
    - **Regra Inegociável de Acessibilidade para Dislexia:** toda tipografia Lexend, cartas e UI 2D são sempre compostas **após** o passe temporal, em resolução nativa `1.0×` nítida — **zero borrão temporal em letras**.
 4. **Animação Procedural, Cinemática e Física de Restrições (Etapas 2, 3 e 4):**
-   - **Inercialização por Molas Criticamente Amortecidas (Etapa 2):** transições instantâneas $C^1$ em $O(1)$ para expressões da Lalá, avatar SMW e cartas, avaliando sempre apenas 1 estado ativo.
+   - **Inercialização por Molas Criticamente Amortecidas (Etapa 2):** transições instantâneas $C^1$ em $O(1)$ para expressões da Lalá, avatar percorrendo as trilhas das ilhas e cartas, avaliando sempre apenas 1 estado ativo.
    - **2-Bone IK Analítico + FABRIK Multi-Cadeia (Etapa 3):** Lalá aponta fisicamente para a sílaba/carta de dica em tempo real; pés do avatar acompanham curvas do mapa; espinha do boto-cor-de-rosa flexiona naturalmente no salto.
    - **XPBD com Compliance $\alpha$ e 4 Sub-Passos × 1 Iteração (Etapas 3 e 4):** unifica simulação estável de bandeirinhas juninas, barbantes de balões, pontes elásticas e pilhas de estrelas/moedas do Baú 3D em < 0,15 ms CPU (~32 KB SoA).
    - **Dual Quaternion Skinning (8 floats/osso) + Vento Botânico 100% em Vertex Shader (Etapa 4):** deformação sem colapso de volume para fauna 3D e vegetação orgânica animada em GPU com **0,00 ms de CPU**.

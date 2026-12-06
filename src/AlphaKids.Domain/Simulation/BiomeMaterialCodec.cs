@@ -33,6 +33,7 @@ public sealed class BiomeMaterialCodec
     public const int HiddenWidth = 16; // D_h = 16 per ADR-0005 & AMD 2608.27888v1 §4
     public const int OutputChannels = 4; // RGB storybook albedo/grain + A micro-roughness/AO
     public const float LeakySlope = 0.1f;
+    public const int MaxTileDimension = 2048; // CWE-400 upper bound preventing runaway allocation/CPU stall
 
     // Compact BCF1 pyramid dimensions (4 levels: 32x32, 16x16, 8x8, 4x4 x 4 RGBA8 bytes = 5,440 bytes/biome!)
     private const int L0Size = 32;
@@ -146,6 +147,8 @@ public sealed class BiomeMaterialCodec
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(width, 0);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(height, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(width, MaxTileDimension);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(height, MaxTileDimension);
         var required = checked(width * height * 4);
         if (destinationRgba.Length < required)
             throw new ArgumentException($"Destination buffer must hold at least {required} bytes.", nameof(destinationRgba));

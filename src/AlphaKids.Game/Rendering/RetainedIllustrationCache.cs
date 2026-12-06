@@ -60,7 +60,7 @@ public sealed class RetainedIllustrationCache : IDisposable
         float tiltDeg = 0f,
         bool animateMicroMotion = true)
     {
-        if (_disposed || _isBaking || size <= 1f)
+        if (_disposed || _isBaking || size <= 1f || string.IsNullOrEmpty(normalizedKey) || normalizedKey.Length > 96)
             return false;
 
         if (!_tiles.TryGetValue(normalizedKey, out var tile))
@@ -128,6 +128,7 @@ public sealed class RetainedIllustrationCache : IDisposable
 
         _isBaking = true;
         var savedScissor = Core.VirtualScreen.ActiveScissorRect;
+        var enteredTileTarget = false;
         try
         {
             // Temporarily pause scissor (if open), host 2D camera & target cleanly
@@ -137,6 +138,7 @@ public sealed class RetainedIllustrationCache : IDisposable
             Raylib.EndTextureMode();
 
             Raylib.BeginTextureMode(rt);
+            enteredTileTarget = true;
             Raylib.ClearBackground(new Color(0, 0, 0, 0));
 
             // Logical icon fits with 1.22x safety margin inside the supersampled tile
@@ -146,17 +148,17 @@ public sealed class RetainedIllustrationCache : IDisposable
             // Subtle warm storybook backing glow behind baked illustrations for smoother cohesion
             Raylib.DrawCircleV(tileCenter + new Vector2(0f, logicalSize * 0.08f), logicalSize * 0.44f, new Color(255, 248, 232, 28));
             bakeAction(tileCenter, logicalSize);
+        }
+        finally
+        {
+            if (enteredTileTarget)
+                Raylib.EndTextureMode();
 
-            Raylib.EndTextureMode();
-
-            // Resume host virtual screen & scissor seamlessly
+            // Always restore host virtual screen & scissor even if bakeAction fails (SEC-13)
             Raylib.BeginTextureMode(hostTarget.Value);
             Raylib.BeginMode2D(Core.VirtualScreen.Camera2D);
             if (savedScissor is { } sc)
                 Raylib.BeginScissorMode((int)sc.X, (int)sc.Y, (int)sc.Width, (int)sc.Height);
-        }
-        finally
-        {
             _isBaking = false;
         }
 

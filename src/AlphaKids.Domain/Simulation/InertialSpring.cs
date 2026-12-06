@@ -41,6 +41,14 @@ public struct InertialSpring1D
         float newVelocity,
         float halfLifeSeconds = 0.14f)
     {
+        if (!float.IsFinite(oldValue) || !float.IsFinite(oldVelocity)
+            || !float.IsFinite(newValue) || !float.IsFinite(newVelocity)
+            || !float.IsFinite(halfLifeSeconds))
+        {
+            Reset();
+            return;
+        }
+
         _offset = oldValue - newValue;
         _velocity = oldVelocity - newVelocity;
         _omega = ComputeOmega(halfLifeSeconds);
@@ -49,6 +57,9 @@ public struct InertialSpring1D
     /// <summary>Adds an instantaneous offset/velocity impulse (e.g., gentle bounce or tap feedback).</summary>
     public void Impulse(float deltaOffset, float deltaVelocity, float halfLifeSeconds = 0.14f)
     {
+        if (!float.IsFinite(deltaOffset) || !float.IsFinite(deltaVelocity) || !float.IsFinite(halfLifeSeconds))
+            return;
+
         _offset += deltaOffset;
         _velocity += deltaVelocity;
         _omega = ComputeOmega(halfLifeSeconds);

@@ -61,9 +61,8 @@ public sealed class LaunchOptions
                         o.SceneName = scene;
                     break;
                 case "--screenshot":
-                    var shot = Next().Trim();
-                    if (shot.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-                        o.ScreenshotPath = shot;
+                    if (TryValidateSafeScreenshotPath(Next(), out var safeShot))
+                        o.ScreenshotPath = safeShot;
                     break;
                 case "--frames":
                     foreach (var token in Next().Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -120,5 +119,71 @@ public sealed class LaunchOptions
 
         o.ScreenshotFrames.Sort();
         return o;
+    }
+
+    private static readonly HashSet<string> ReservedWindowsNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    /// <summary>
+    /// Validates CLI screenshot output path against UNC/NTLM leakage, Windows device prefixes,
+    /// reserved device filenames, control chars, and symlinks (SEC-11 / CWE-22 / CWE-40 / CWE-59).
+    /// </summary>
+    internal static bool TryValidateSafeScreenshotPath(string raw, out string safePath)
+    {
+        safePath = "";
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        var trimmed = raw.Trim();
+        if (trimmed.Length > 240 || !trimmed.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // Block UNC network shares (\\server\share — prevents SMB/NTLM hash leak on Windows) and device paths (\\?\, \\.\)
+        if (trimmed.StartsWith(@"\\", StringComparison.Ordinal) || trimmed.StartsWith("//", StringComparison.Ordinal))
+            return false;
+
+        foreach (var ch in trimmed)
+        {
+            if (char.IsControl(ch)) return false;
+        }
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(trimmed);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (full.StartsWith(@"\\", StringComparison.Ordinal))
+            return false;
+
+        var baseName = Path.GetFileNameWithoutExtension(full);
+        if (string.IsNullOrWhiteSpace(baseName) || ReservedWindowsNames.Contains(baseName))
+            return false;
+
+        // Reject existing symlink / reparse point target or parent directory
+        try
+        {
+            if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+                return false;
+
+            var dir = Path.GetDirectoryName(full);
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir) &&
+                (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
+                return false;
+        }
+        catch
+        {
+            return false;
+        }
+
+        safePath = full;
+        return true;
     }
 }

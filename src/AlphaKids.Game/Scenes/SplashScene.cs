@@ -12,7 +12,7 @@ using Raylib_cs;
 namespace AlphaKids.Game.Scenes;
 
 /// <summary>
-/// Living Brazilian tropical Title Menu (Duolingo-inspired visual polish):
+/// Living Brazilian tropical Title Menu with tactile storybook visual polish:
 /// Features the animated 3D sticker hero logo ALPHA KIDS, gliding sailboat, leaping pink dolphin,
 /// fluttering Morpho butterflies, floating ABC tiles, and the interactive Brazilian cast
 /// (Lalá the hyacinth macaw, Tico the toucan, and Caju the tree frog).
@@ -184,7 +184,7 @@ public sealed class SplashScene(GameServices services) : Scene(services)
             CastRenderer.DrawCajuSapo(sapoPos, 0.92f * Math.Min(1f, cs), Time);
         }
 
-        // 6. Central Duolingo-style tactile Menu Controls
+        // 6. Central 3D tactile Menu Controls
         if (_menuAppear > 0.15f)
             DrawMenuButtons();
 

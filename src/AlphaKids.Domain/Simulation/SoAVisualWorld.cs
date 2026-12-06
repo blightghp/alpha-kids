@@ -102,7 +102,13 @@ public sealed class SoAVisualWorld
         byte kind,
         float phase = 0f)
     {
-        if (Count >= Capacity || life <= 0f)
+        if (Count >= Capacity
+            || !float.IsFinite(x) || !float.IsFinite(y)
+            || !float.IsFinite(vx) || !float.IsFinite(vy)
+            || !float.IsFinite(gravity) || !float.IsFinite(drag)
+            || !float.IsFinite(size) || !float.IsFinite(rotation)
+            || !float.IsFinite(spin) || !float.IsFinite(life)
+            || !float.IsFinite(phase) || life <= 0f || size <= 0f)
             return false;
 
         var i = Count++;
@@ -214,7 +220,10 @@ public sealed class SoAVisualWorld
     /// <summary>Returns the visually interpolated position between previous and current fixed step.</summary>
     public Vector2 GetInterpolatedPosition(int index, float alpha)
     {
-        var t = Math.Clamp(alpha, 0f, 1f);
+        if ((uint)index >= (uint)Count)
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"Index must be in [0, {Count}).");
+
+        var t = float.IsFinite(alpha) ? Math.Clamp(alpha, 0f, 1f) : 1f;
         var x = _prevPosX[index] + ((_posX[index] - _prevPosX[index]) * t);
         var y = _prevPosY[index] + ((_posY[index] - _prevPosY[index]) * t);
         return new Vector2(x, y);

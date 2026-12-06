@@ -55,98 +55,106 @@ public sealed class GameApp(LaunchOptions options)
         foreach (var (pos, frame) in options.Clicks) Input.Simulate(pos, frame);
 
         var services = CreateServices(hardwareCaps);
-        services.ShowPerfOverlay = options.ShowPerfHud;
-        services.Shaders.Load();
-        services.BiomeAtlas.Initialize(ecoMode);
-        services.IllustrationCache.Configure(ecoMode);
-
-        ShaderLibrary.Active = services.Shaders;
-        SingleBiomeAtlasManager.Active = services.BiomeAtlas;
-        RetainedIllustrationCache.Active = services.IllustrationCache;
-
-        services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
-        services.SelectProfile(null);
-        services.Scenes.Go(CreateInitialScene(services));
-
-        var screenshotIndex = 0;
-        var prevTimestamp = Stopwatch.GetTimestamp();
-        var tickToMs = 1000.0 / Stopwatch.Frequency;
-
-        while (!Raylib.WindowShouldClose() && !services.ShouldExit)
+        try
         {
-            var frameStart = Stopwatch.GetTimestamp();
-            var frameElapsedMs = (float)((frameStart - prevTimestamp) * tickToMs);
-            prevTimestamp = frameStart;
+            services.ShowPerfOverlay = options.ShowPerfHud;
+            services.Shaders.Load();
+            services.BiomeAtlas.Initialize(ecoMode);
+            services.IllustrationCache.Configure(ecoMode);
 
-            if (MathF.Abs(_pendingRenderScale - VirtualScreen.RenderScale) > 0.01f)
+            ShaderLibrary.Active = services.Shaders;
+            SingleBiomeAtlasManager.Active = services.BiomeAtlas;
+            RetainedIllustrationCache.Active = services.IllustrationCache;
+
+            services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
+            services.SelectProfile(null);
+            services.Scenes.Go(CreateInitialScene(services));
+
+            var screenshotIndex = 0;
+            var prevTimestamp = Stopwatch.GetTimestamp();
+            var tickToMs = 1000.0 / Stopwatch.Frequency;
+
+            while (!Raylib.WindowShouldClose() && !services.ShouldExit)
             {
-                Raylib.UnloadRenderTexture(_target);
-                VirtualScreen.SetRenderScale(_pendingRenderScale);
-                _target = CreateRenderTarget(_pendingRenderScale);
-            }
+                var frameStart = Stopwatch.GetTimestamp();
+                var frameElapsedMs = (float)((frameStart - prevTimestamp) * tickToMs);
+                prevTimestamp = frameStart;
 
-            if (Raylib.IsKeyPressed(KeyboardKey.F3))
-                services.ShowPerfOverlay = !services.ShowPerfOverlay;
+                if (MathF.Abs(_pendingRenderScale - VirtualScreen.RenderScale) > 0.01f)
+                {
+                    Raylib.UnloadRenderTexture(_target);
+                    VirtualScreen.SetRenderScale(_pendingRenderScale);
+                    _target = CreateRenderTarget(_pendingRenderScale);
+                }
 
-            var rawDt = options.IsScreenshotMode ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
-            var fixedSteps = options.IsScreenshotMode ? 1 : services.FixedClock.Advance(rawDt);
-            var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
-            var alpha = options.IsScreenshotMode ? 1f : services.FixedClock.Alpha;
+                if (Raylib.IsKeyPressed(KeyboardKey.F3))
+                    services.ShowPerfOverlay = !services.ShowPerfOverlay;
 
-            services.FixedStepsThisFrame = Math.Max(1, fixedSteps);
-            services.InterpolationAlpha = alpha;
-            ParticleSystem.GlobalInterpolationAlpha = alpha;
-            ParticleSystem.GlobalBudgetMultiplier = services.FramePacer.ParticleBudgetMultiplier;
-            ParticleSystem.ActiveGlobalParticles = 0;
-            VirtualScreen.SetDynamic3DScale(services.FramePacer.Render3DViewportMultiplier);
+                var rawDt = options.IsScreenshotMode ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
+                var fixedSteps = options.IsScreenshotMode ? 1 : services.FixedClock.Advance(rawDt);
+                var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
+                var alpha = options.IsScreenshotMode ? 1f : services.FixedClock.Alpha;
 
-            var letterbox = ComputeLetterbox(out var windowToVirtual);
-            Input.Update(letterbox, windowToVirtual);
-            services.Sfx.Update();
-            services.Scenes.Update(simDt);
+                services.FixedStepsThisFrame = Math.Max(1, fixedSteps);
+                services.InterpolationAlpha = alpha;
+                ParticleSystem.GlobalInterpolationAlpha = alpha;
+                ParticleSystem.GlobalBudgetMultiplier = services.FramePacer.ParticleBudgetMultiplier;
+                ParticleSystem.ActiveGlobalParticles = 0;
+                VirtualScreen.SetDynamic3DScale(services.FramePacer.Render3DViewportMultiplier);
 
-            VirtualScreen.ActiveHostTarget = _target;
-            Raylib.BeginTextureMode(_target);
-            Raylib.ClearBackground(Theme.Background);
-            Raylib.BeginMode2D(VirtualScreen.Camera2D);
-            services.Scenes.Draw();
-            _perfOverlay.Draw(services);
-            Raylib.EndMode2D();
-            Raylib.EndTextureMode();
-            VirtualScreen.ActiveHostTarget = null;
+                var letterbox = ComputeLetterbox(out var windowToVirtual);
+                Input.Update(letterbox, windowToVirtual);
+                services.Sfx.Update();
+                services.Scenes.Update(simDt);
 
-            var cpuEnd = Stopwatch.GetTimestamp();
-            var cpuWorkMs = (float)((cpuEnd - frameStart) * tickToMs);
+                VirtualScreen.ActiveHostTarget = _target;
+                Raylib.BeginTextureMode(_target);
+                Raylib.ClearBackground(Theme.Background);
+                Raylib.BeginMode2D(VirtualScreen.Camera2D);
+                services.Scenes.Draw();
+                _perfOverlay.Draw(services);
+                Raylib.EndMode2D();
+                Raylib.EndTextureMode();
+                VirtualScreen.ActiveHostTarget = null;
 
-            Raylib.BeginDrawing();
-            Raylib.ClearBackground(new Color(20, 18, 32, 255));
-            var src = new Rectangle(0, 0, _target.Texture.Width, -_target.Texture.Height);
-            Raylib.DrawTexturePro(_target.Texture, src, letterbox, Vector2.Zero, 0, Color.White);
-            Raylib.EndDrawing();
+                var cpuEnd = Stopwatch.GetTimestamp();
+                var cpuWorkMs = (float)((cpuEnd - frameStart) * tickToMs);
 
-            if (!options.IsScreenshotMode && Input.Frame > 2)
-                services.FramePacer.RecordFrame(frameElapsedMs, cpuWorkMs);
+                Raylib.BeginDrawing();
+                Raylib.ClearBackground(new Color(20, 18, 32, 255));
+                var src = new Rectangle(0, 0, _target.Texture.Width, -_target.Texture.Height);
+                Raylib.DrawTexturePro(_target.Texture, src, letterbox, Vector2.Zero, 0, Color.White);
+                Raylib.EndDrawing();
 
-            if (options.IsScreenshotMode && Input.Frame >= options.ScreenshotFrames[screenshotIndex])
-            {
-                SaveScreenshot(options.ScreenshotFrames.Count == 1
-                    ? options.ScreenshotPath!
-                    : InsertSuffix(options.ScreenshotPath!, $"_{options.ScreenshotFrames[screenshotIndex]}"));
-                screenshotIndex++;
-                if (screenshotIndex >= options.ScreenshotFrames.Count) break;
+                if (!options.IsScreenshotMode && Input.Frame > 2)
+                    services.FramePacer.RecordFrame(frameElapsedMs, cpuWorkMs);
+
+                if (options.IsScreenshotMode && Input.Frame >= options.ScreenshotFrames[screenshotIndex])
+                {
+                    SaveScreenshot(options.ScreenshotFrames.Count == 1
+                        ? options.ScreenshotPath!
+                        : InsertSuffix(options.ScreenshotPath!, $"_{options.ScreenshotFrames[screenshotIndex]}"));
+                    screenshotIndex++;
+                    if (screenshotIndex >= options.ScreenshotFrames.Count) break;
+                }
             }
         }
-
-        services.Scenes.Shutdown();
-        services.Sfx.Dispose();
-        services.Speech.Dispose();
-        services.IllustrationCache.Dispose();
-        services.BiomeAtlas.Dispose();
-        services.Shaders.Dispose();
-        Fonts.Unload();
-        Raylib.UnloadRenderTexture(_target);
-        Raylib.CloseAudioDevice();
-        Raylib.CloseWindow();
+        finally
+        {
+            // Deterministic native resource teardown under all exit paths (SEC-17 / CWE-404)
+            VirtualScreen.ActiveHostTarget = null;
+            CardDeckRenderer.Clear();
+            services.Scenes.Shutdown();
+            services.Sfx.Dispose();
+            services.Speech.Dispose();
+            services.IllustrationCache.Dispose();
+            services.BiomeAtlas.Dispose();
+            services.Shaders.Dispose();
+            Fonts.Unload();
+            Raylib.UnloadRenderTexture(_target);
+            Raylib.CloseAudioDevice();
+            Raylib.CloseWindow();
+        }
     }
 
     private static RenderTexture2D CreateRenderTarget(float scale)
@@ -234,11 +242,14 @@ public sealed class GameApp(LaunchOptions options)
 
     private void SaveScreenshot(string path)
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!LaunchOptions.TryValidateSafeScreenshotPath(path, out var safePath))
+            return;
+
+        var dir = Path.GetDirectoryName(safePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var image = Raylib.LoadImageFromTexture(_target.Texture);
         Raylib.ImageFlipVertical(ref image);
-        Raylib.ExportImage(image, path);
+        Raylib.ExportImage(image, safePath);
         Raylib.UnloadImage(image);
     }
 

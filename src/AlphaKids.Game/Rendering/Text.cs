@@ -74,7 +74,7 @@ public static class Text
         Raylib.DrawTextEx(font, text, new Vector2(center.X - (m.X * 0.5f), center.Y - (m.Y * 0.5f)), size, spacing, color);
     }
 
-    /// <summary>Draws a single rotated 3D sticker letter with thick crisp outline + drop extrusion (Duolingo-grade title art).</summary>
+    /// <summary>Draws a single rotated 3D sticker letter with thick crisp outline and drop extrusion (storybook title art).</summary>
     public static void DrawStickerGlyph(
         string glyph,
         Vector2 center,

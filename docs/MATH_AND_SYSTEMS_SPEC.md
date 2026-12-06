@@ -88,7 +88,7 @@ $$
 $$
 
 - **$\kappa$ alto ($\kappa \in [0.05, 0.25]$):** toque elástico e macio (cartas quicando, balões flutuando, tampa do baú abrindo com charme).
-- **$\kappa$ baixo ($\kappa \to 10^{-4}$):** contato preciso e firme (pés da Lalá aterrissando sobre cada nó de fase do mapa Super Mario World sem penetrar o solo).
+- **$\kappa$ baixo ($\kappa \to 10^{-4}$):** contato preciso e firme (pés da Lalá aterrissando sobre cada estação do mapa espacial de fases da ilha sem penetrar o solo).
 
 ### 2.3 Separação Dinâmica–Visão (OrbiSim, `arXiv:2605.16395v2`, Eqs. 1–3)
 Cada objeto animado $i$ possui:
@@ -98,7 +98,7 @@ Cada objeto animado $i$ possui:
 
 O passo físico $\hat{x}_t = f_{\text{dyn}}(x_{t-1}, a_{t-1}, \bar{x}, \bar{x}_w)$ executa em sub-passos determinísticos independentes da camada gráfica, que apenas consome poses interpoladas para desenhar.
 
-### 2.4 Curvas Bézier Cúbicas Parametrizadas por Comprimento de Arco (Base da Etapa 3 — Mapa SMW)
+### 2.4 Curvas Bézier Cúbicas Parametrizadas por Comprimento de Arco (Base da Etapa 3 — Mapa Espacial de Fases)
 Uma trilha entre duas fases é uma curva Bézier cúbica:
 
 $$
@@ -188,13 +188,13 @@ A mesma avaliação de $d(\mathbf{p})$ fornece contorno, sombra difusa gaussiana
 
 ---
 
-## 4. Etapa 3 — Grafo SMW, Cinemática IK/FABRIK, Física XPBD, *Flow Fields* & *Radiance Cascades 2D*
+## 4. Etapa 3 — Mapa Espacial de Fases em Grafo, Cinemática IK/FABRIK, Física XPBD, *Flow Fields* & *Radiance Cascades 2D*
 
-### 4.1 Grafo de Fases Estilo "Super Mario World"
-Cada ilha $w$ é modelada como um grafo acíclico dirigido $G_w = (V_w, E_w)$:
-- Cada nó $v \in V_w$ define: posição 2D normalizada, tipo (`Regular`, `Remediation`, `Bonus`, `BossGate`), lista de `SkillId`, `ExerciseType` preferencial e critério de estrelas ($1\star \ge 60\%$, $2\star \ge 80\%$, $3\star \ge 95\%$ sem dicas).
-- Cada aresta $e = (u, v) \in E_w$ armazena uma `CubicBezierPath2D` com LUT de comprimento de arco e estado visual (`Locked`, `Unlocking(t)`, `Open`).
-- O caminhar do avatar de $u$ até $v$ calcula a menor rota em $G_w$ (BFS), avança $s(t) = s_0 + v_{\text{walk}} t$ sobre cada aresta e soma arco de pulo variacional $\Delta y = A_{\text{hop}} |\sin(\pi s / \lambda_{\text{step}})|$.
+### 4.1 Mapa Panorâmico Interativo de Fases e Trilhas em Grafo Acíclico Dirigido
+Cada ilha $w$ desdobra-se em um **mapa espacial panorâmico interativo** onde o progresso de leitura da criança é visualizado diretamente no terreno ilustrado como um grafo acíclico dirigido $G_w = (V_w, E_w)$ com nós sequenciais, ramificações de remediação e caminhos bônus desbloqueáveis:
+- Cada estação/nó $v \in V_w$ define: posição 2D normalizada no terreno, tipo (`Regular` para a trilha principal, `Remediation` para pontes de reforço fonológico, `Bonus` para desvios secretos de estrelas e `BossGate` para o portão integrador da ilha), lista de `SkillId`, `ExerciseType` preferencial, bandeirinha de conclusão animada e critério de estrelas ($1\star \ge 60\%$, $2\star \ge 80\%$, $3\star \ge 95\%$ sem dicas).
+- Cada trilha/aresta $e = (u, v) \in E_w$ armazena uma `CubicBezierPath2D` com tabela LUT de comprimento de arco, estilização visual do bioma (pegadas na areia, passarelas de madeira, paralelepípedos, pontes pênseis, trilha luminosa) e estado visual (`Locked`, `Unlocking(t)` com construção animada da ponte/pedras, `Open`).
+- O caminhar do avatar de $u$ até $v$ calcula a menor rota em $G_w$ (BFS), avança $s(t) = s_0 + v_{\text{walk}} t$ em velocidade linear constante sobre cada aresta e soma arco de pulo variacional $\Delta y = A_{\text{hop}} |\sin(\pi s / \lambda_{\text{step}})|$, inclinando-se suavemente na tangente da curva.
 
 ### 4.2 Cinemática Inversa Analítica (2-Bone IK) e FABRIK Multi-Cadeia (Aristidou & Lasenby, 2011)
 - **2-Bone IK Analítico:** para segmentos $(L_1, L_2)$ e distância ao alvo $D = \text{clamp}(\|\mathbf{t} - \mathbf{p}_0\|, |L_1 - L_2| + \epsilon, L_1 + L_2 - \epsilon)$, os ângulos articulares são resolvidos em $O(1)$ pela Lei dos Cossenos:

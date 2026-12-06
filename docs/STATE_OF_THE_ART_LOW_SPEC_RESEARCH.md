@@ -28,7 +28,7 @@ Com operações vetorizadas SIMD (`Vector<float>` de 128/256 bits), cada instru�
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
 Implementar um **`SoAVisualWorld` próprio e enxuto (< 500 linhas em C# puro)** para todas as entidades dinâmicas do jogo:
-- Partículas de celebração, estrelas cintilantes, vaga-lumes do Sítio do Folclore, borboletas Morpho, bolhas da Lagoa, balões flutuantes, cartas táteis e nós animados do mapa *Super Mario World*.
+- Partículas de celebração, estrelas cintilantes, vaga-lumes do Sítio do Folclore, borboletas Morpho, bolhas da Lagoa, balões flutuantes, cartas táteis e estações animadas do mapa espacial de fases em grafo das ilhas.
 - Em vez de centenas de objetos `Particle` ou `Card` no heap, 6 arrays paralelos pré-alocados (`PosX`, `PosY`, `VelX`, `VelY`, `Phase`, `ColorPacked`) processam **512 elementos animados em < 0,04 ms via SIMD**, com 0 bytes de GC!
 
 ### 4. Custo Computacional Estimado
@@ -136,7 +136,7 @@ E a **sombra suave analítica + brilho interno + contorno colorido** derivam **d
 - **Zero Explosão de Triângulos:** Uma carta colecionável com bordas arredondadas, sombra difusa, moldura dupla, chanfro especular e aura brilhante é desenhada com **apenas 2 triângulos (1 quad)** em vez de > 120 triângulos imediatos!
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
-- **Cartas Táteis e UI Smooth (Etapa 2):** Todo botão, carta de seleção, balão de fala da Lalá, medalhão de figurinha e caminho orgânico do mapa *Super Mario World* renderizado via **shader SDF unificado** — com contornos aveludados, sombras quentes difusas de livro ilustrado e textura sutil de papel aquarela!
+- **Cartas Táteis e UI Smooth (Etapa 2):** Todo botão, carta de seleção, balão de fala da Lalá, medalhão de figurinha e trilha orgânica sinuosa do mapa panorâmico de fases renderizado via **shader SDF unificado** — com contornos aveludados, sombras quentes difusas de livro ilustrado e textura sutil de papel aquarela!
 - **Ilustrações Orgânicas Suaves:** Substituir polígonos angulosos por primitivas SDF combinadas (`smin` para folhas tropicais, nuvens fofinhas, gotas d'água, corpo da arara/sapo/boto) assadas 1× no **Atlas GPU de Ilustrações**!
 
 ### 4. Custo Computacional Estimado
@@ -148,7 +148,7 @@ E a **sombra suave analítica + brilho interno + contorno colorido** derivam **d
 ### 5. Referências Técnicas
 - Quilez, I. (2008–2024). *2D/3D Distance Functions & Polynomial Smooth Minimum*. Technical Articles / SIGGRAPH Courses.
 - Green, C. (2007). *Improved Alpha-Tested Magnification for Vector Textures and Special Effects*. SIGGRAPH 2007.
-- Aaltonen, S. (2018). *GPU-Based Clay Simulation and Ray-Tracing Tech in Claybook*. GDC 2018.
+- Aaltonen, S. (2018). *GPU-Based Real-Time Signed Distance Field Sculpting and Ambient Occlusion*. GDC 2018 Technical Session.
 
 ---
 
@@ -177,7 +177,7 @@ Obter iluminação indireta quente e envolvente sem *ray tracing* de hardware co
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
 - **Arquipélago 3D (Etapa 4):** Cada uma das 5 ilhas tem sua própria assinatura **SH L2 brasileira** (Praia: sol quente + rebote turquesa da água; Floresta: copa verde filtrada; Arraial: calor alaranjado da fogueira; Rio dos Botos: pôr-do-sol rosa-dourado; Sítio do Folclore: luar índigo + brilho dourado de vaga-lumes) — dando acabamento de filme de animação com custo quase zero!
-- **Cenas Mágicas 2D & Mapa SMW (Etapas 2–3):** Usar **Radiance Cascades 2D leve (3 cascatas)** nas cenas noturnas/mágicas (*Fogueira do Arraial*, *Vaga-lumes do Sítio do Folclore*, brilho mágico da palavra no *Livro Mágico* e estrelas recém-desbloqueadas no mapa de fases), fazendo a luz da fogueira e das letras colorir suavemente as folhas, cartas e a Lalá em tempo real!
+- **Cenas Mágicas 2D & Mapa Espacial de Fases (Etapas 2–3):** Usar **Radiance Cascades 2D leve (3 cascatas)** nas cenas noturnas/mágicas (*Fogueira do Arraial*, *Vaga-lumes do Sítio do Folclore*, brilho mágico da palavra no *Livro Mágico* e estações/estrelas recém-desbloqueadas no mapa panorâmico de fases), fazendo a luz da fogueira e das letras colorir suavemente as folhas, cartas e a Lalá em tempo real!
 
 ### 4. Custo Computacional Estimado
 - **Memória (RAM/VRAM):** **Baixo** (SH L2 = 108 bytes; RC 2D 3-cascatas a `320×180` = ~1,2 MB VRAM).
@@ -246,7 +246,7 @@ Unificada ao nosso `VariationalSpring` (Etapa 1), garante continuidade $C^1$ (se
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
 - **Expressividade da Lalá e do Elenco Brasileiro:** Quando a criança acerta, erra ou clica na Lalá, ela transita instantaneamente de *Idle → Talking → Celebrating → Encouraging* com inercialização orgânica das asas, crista, cabeça e olhos — zero "estalo" robótico!
-- **Cartas e Avatar SMW:** Transição suave de *andar → pular → comemorar* no mapa de fases e retorno elástico instantâneo das cartas de seleção ao soltar o mouse.
+- **Cartas e Avatar nas Trilhas da Ilha:** Transição suave de *andar → pular → comemorar* ao percorrer as estações conectadas por trilhas Bézier e retorno elástico instantâneo das cartas de seleção ao soltar o mouse.
 
 ### 4. Custo Computacional Estimado
 - **Memória (RAM):** **Baixo** (16 bytes de offset/velocidade por canal animado).
@@ -277,7 +277,7 @@ Em vez de gravar dezenas de animações pré-fabricadas para cada inclinação d
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
 - **Lalá Apontando para a Dica:** Quando o sistema de andaimes (*scaffolding*) ativa uma dica em qualquer minijogo, o braço/asa da Lalá resolve 2-Bone IK em tempo real para **apontar fisicamente para a carta ou sílaba correta** na tela!
-- **Avatar SMW e Terreno 3D:** Os pés do personagem pousam exatamente sobre as curvas e declives das trilhas da ilha; a espinha do **Boto-cor-de-rosa** usa uma cadeia FABRIK de 5 vértebras seguindo a curva parabólica do salto sobre o rio!
+- **Avatar nas Trilhas e Terreno 3D:** Os pés do personagem pousam exatamente sobre as curvas e declives das trilhas sinuosas de cada ilha; a espinha do **Boto-cor-de-rosa** usa uma cadeia FABRIK de 5 vértebras seguindo a curva parabólica do salto sobre o rio!
 
 ### 4. Custo Computacional Estimado
 - **Memória (RAM):** **Baixo** (< 512 bytes por cadeia cinemática).
@@ -375,7 +375,7 @@ Usando **4 sub-passos pequenos ($h = \Delta t / 4$) com apenas 1 iteração por 
 - **Microssegundos de CPU, Zero RAM Pesada:** Avalia 12 ações de tutoria + plano HTN de sessão em **< 30 microssegundos**, rodando em 100% determinismo e ocupando **< 4 KB de memória**.
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
-- **Tutoria Empática Autônoma da Lalá (`UtilityTutorBrain`):** Avalia em tempo real: latência de resposta, sequência de acertos, hesitação auditiva, histórico de espelhamento e minutos jogados. Decide organicamente quando: (a) encorajar em silêncio com sorriso; (b) aproximar-se e apontar via IK para a primeira sílaba; (c) reduzir distratores visuais; (d) propor uma pausa carinhosa; ou (e) abrir uma fase bônus surpresa no mapa *Super Mario World*!
+- **Tutoria Empática Autônoma da Lalá (`UtilityTutorBrain`):** Avalia em tempo real: latência de resposta, sequência de acertos, hesitação auditiva, histórico de espelhamento e minutos jogados. Decide organicamente quando: (a) encorajar em silêncio com sorriso; (b) aproximar-se e apontar via IK para a primeira sílaba; (c) reduzir distratores visuais; (d) propor uma pausa carinhosa; ou (e) revelar um desvio secreto / fase bônus de estrelas no mapa panorâmico de fases da ilha!
 - **Arcos Pedagógicos HTN por Fase (`PedagogicalHtnPlanner`):** Em vez de escolher exercícios soltos, monta mini-arcos coerentes dentro de cada fase da ilha (ex.: *Objetivo "Vencer B/D"* $\to$ 1º Traçado tátil na Areia $\to$ 2º Caça Visual na Lagoa $\to$ 3º Escuta de Par Mínimo $\to$ 4º Palavra no Livro Mágico)!
 
 ### 4. Custo Computacional Estimado
@@ -388,7 +388,7 @@ Usando **4 sub-passos pequenos ($h = \Delta t / 4$) com apenas 1 iteração por 
 - Mark, D., & Dill, K. (2010). *Improving AI Decision Modeling Through Utility Theory*. GDC 2010.
 - Mark, D., & Lewis, M. (2015). *Building a Better Centaur: AI at Massive Scale (IAUS)*. GDC 2015.
 - Humphreys, T. (2013). *Exploring HTN Planners through Example*. Game AI Pro, Ch. 12.
-- Orkin, J. (2006). *Three States and a Plan: The AI of F.E.A.R. (GOAP)*. GDC 2006.
+- Orkin, J. (2006). *Goal-Oriented Action Planning (GOAP): Three States and a Plan*. GDC 2006 AI Summit.
 
 ---
 
@@ -482,7 +482,7 @@ Para lógica crítica que exige reprodutibilidade bit-a-bit entre diferentes arq
 - **Interpolação Suave em Qualquer Taxa:** Mesmo que a simulação rode em 60 Hz fixos (ou 30 Hz em modo ultra-econômico), a interpolação $\alpha$ mantém o movimento fluido na tela sem custo extra de física.
 
 ### 3. Ideia Criativa de Aplicação no Alpha Kids
-- **Replay Pedagógico & Testes "Golden Frame" 100% Determinísticos:** Com semente + registro de cliques em passo fixo, qualquer sessão problemática reportada por uma escola pode ser reproduzida **exatamente quadro a quadro** para diagnóstico e QA automatizado, além de garantir que o salto do avatar no mapa SMW e as cartas nunca variem de comportamento entre um Celeron e um PC gamer!
+- **Replay Pedagógico & Testes "Golden Frame" 100% Determinísticos:** Com semente + registro de cliques em passo fixo, qualquer sessão problemática reportada por uma escola pode ser reproduzida **exatamente quadro a quadro** para diagnóstico e QA automatizado, além de garantir que o salto do avatar entre estações no mapa de fases e as cartas nunca variem de comportamento entre um Celeron e um PC gamer!
 
 ### 4. Custo Computacional Estimado
 - **Memória (RAM):** **Baixo** (1 cópia `PrevPose` nos arrays SoA — ~32 KB).
@@ -540,6 +540,6 @@ Ordenamos a adoção das 16 técnicas em **4 Ondas de Experimentação** integra
 | Onda | Etapa Alvo | Técnicas Adotadas | Custo de Impl. & RAM | Impacto Visual / Comportamental Imediato |
 |---|---|---|---|---|
 | **Onda 1 — Fundação Silenciosa & Smooth 2D** *(Maior ROI imediato!)* | **Etapa 2** (`v1.4.0`) | 1. **Fixed-Timestep Accumulator + Interpolação** (§5.1)<br/>2. **SoA Visual World Zero-Alloc** (§1.1)<br/>3. **SDF Analítico 2D + `smin` + Anti-Aliasing `fwidth`** (§2.1)<br/>4. **Atlas Pré-Decodificado por Bioma + Cache Retido de Ilustrações** (§1.2)<br/>5. **Inercialização por Molas Criticamente Amortecidas** (§3.1)<br/>6. **Adaptive Frame Pacer (EWMA + Viewport Dinâmico)** (§5.2) | **Baixo** (< 6 MB VRAM extra, 0 B/frame GC) | **Salto gigantesco imediato:** todo o jogo fica sedoso, artístico (cartas 3D SDF suaves, ilustrações em atlas −75% CPU, transições fluidas da Lalá, 60 FPS travados em Intel UHD 600!). |
-| **Onda 2 — Ilhas Vivas SMW & Física Orgânica** | **Etapa 3** (`v1.5.0`) | 7. **2-Bone IK + FABRIK** (§3.2 — Lalá apontando dicas + pés no terreno)<br/>8. **XPBD 4-Substeps** (§3.3 — bandeirinhas, barbantes, pontes)<br/>9. **Flow Fields $O(1)$ + Spatial Hashing** (§4.2 — fauna desviando das letras!)<br/>10. **Radiance Cascades 2D (3 cascatas)** (§2.2 — fogueira, vaga-lumes, brilho mágico!) | **Baixo–Médio** (~1,3 MB VRAM + 48 KB RAM) | **Mapa de Fases *Super Mario World* inesquecível:** avatar caminha e salta com física real, luz mágica 2D sem ruído e fauna que nunca bloqueia o texto! |
+| **Onda 2 — Ilhas Vivas em Grafo & Física Orgânica** | **Etapa 3** (`v1.5.0`) | 7. **2-Bone IK + FABRIK** (§3.2 — Lalá apontando dicas + pés no terreno)<br/>8. **XPBD 4-Substeps** (§3.3 — bandeirinhas, barbantes, pontes)<br/>9. **Flow Fields $O(1)$ + Spatial Hashing** (§4.2 — fauna desviando das letras!)<br/>10. **Radiance Cascades 2D (3 cascatas)** (§2.2 — fogueira, vaga-lumes, brilho mágico!) | **Baixo–Médio** (~1,3 MB VRAM + 48 KB RAM) | **Mapa Panorâmico Interativo de Fases em Grafo inesquecível:** estações ligadas por trilhas sinuosas, avatar caminhando e saltando com física real, bandeirinhas, desvios secretos, luz mágica 2D sem ruído e fauna que nunca bloqueia o texto! |
 | **Onda 3 — 3D Estilizado Nível Animação em iGPU** | **Etapa 4** (`v1.6.0`) | 11. **Vértices Compactos (Octahedral Normals 16 B/vértice)** (§1.2)<br/>12. **Harmônicos Esféricos L2 (108 B/ilha)** (§2.2)<br/>13. **Vento Botânico 100% em Vertex Shader + Dual Quaternion Skinning** (§3.4)<br/>14. **Frustum/Cone/Hi-Z Culling + Instance Ring Buffer UMA** (§1.3 & §2.3)<br/>15. **Reconstrução Temporal *Variance-Clipped* só no passe 3D** (§2.3) | **Médio** (~6 MB VRAM total 3D, ≤ 10k tris Eco) | **Arquipélago 3D com estética de filme animado** rodando a **60 FPS lisos** em Intel UHD 600 sem MSAA 4× e com texto 2D 100% cristalino! |
 | **Onda 4 — Cognição Determinística + IA Generativa Leve** | **Etapa 5 & 6** (`v1.8`→`v2.0`) | 16. **Utility AI (IAUS) + HTN Pedagógico** (§4.1)<br/>17. **Micro-Rede Neural INT8 Pura (< 1 KB) + BKT-Elo/IRT Híbrido** (§4.3)<br/>18. **Google Gemma 3 270M Local Sob Demanda** (auto-descarga 90 s, SHA-256, `BelowNormal`) + **Profiler `--perf`** | **Baixo** (core cognitivo < 12 KB RAM; Gemma opcional ≤ 480 MB pico) | **Inteligência adaptativa genuína mesmo sem LLM**, empatia fluida da Lalá, 16 sistemas de exercícios variados e síntese criativa segura offline! |

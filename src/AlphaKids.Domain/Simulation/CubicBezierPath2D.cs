@@ -5,7 +5,7 @@ namespace AlphaKids.Domain.Simulation;
 /// <summary>
 /// Arc-length parameterized cubic Bézier path with a precomputed lookup table (LUT) for O(log M) inversion
 /// of arc distance <c>s</c> to curve parameter <c>u</c> (MATH_AND_SYSTEMS_SPEC §2.4).
-/// Enables constant-speed avatar walking and evenly spaced stepping stones on Super Mario World island stage maps (Stage 3)
+/// Enables constant-speed avatar walking and evenly spaced stepping stones along curved island stage-graph trails (Stage 3)
 /// as well as smooth organic illustration strokes (Stage 2).
 /// </summary>
 public sealed class CubicBezierPath2D

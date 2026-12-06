@@ -50,6 +50,13 @@ public static class CardDeckRenderer
     /// </summary>
     public static (Rectangle VisualRect, Vector2 Tilt, Vector2 ParallaxOffset) DrawCardSurface(in TactileCardSpec spec)
     {
+        if (!float.IsFinite(spec.Rect.X) || !float.IsFinite(spec.Rect.Y)
+            || !float.IsFinite(spec.Rect.Width) || !float.IsFinite(spec.Rect.Height)
+            || spec.Rect.Width <= 0f || spec.Rect.Height <= 0f)
+        {
+            return (spec.Rect, Vector2.Zero, Vector2.Zero);
+        }
+
         var state = GetOrCreateState(spec.CardId);
         var dt = Math.Clamp(Raylib.GetFrameTime(), 1f / 240f, 1f / 20f);
         var frame = Input.Frame;
@@ -274,13 +281,37 @@ public static class CardDeckRenderer
         Raylib.DrawRectangleRoundedLinesEx(rect, roundness, 14, 3.5f, Theme.Yellow.WithAlpha(0.85f));
     }
 
+    /// <summary>Clears all cached tactile card physics states (called cleanly on shutdown — SEC-14).</summary>
+    public static void Clear()
+    {
+        States.Clear();
+        _lastSweepFrame = -1;
+    }
+
     private static CardPhysicsState GetOrCreateState(string cardId)
     {
-        if (States.TryGetValue(cardId, out var existing))
+        var safeId = string.IsNullOrWhiteSpace(cardId)
+            ? "__anon"
+            : cardId.Length <= 96 ? cardId : cardId[..96];
+
+        if (States.TryGetValue(safeId, out var existing))
             return existing;
 
         if (States.Count >= MaxTrackedCards)
             SweepStaleStates(Input.Frame - 10);
+
+        // Hard O(1) memory cap (SEC-14 / CWE-400): if > MaxTrackedCards unique IDs exist in one frame,
+        // return a transient stateless physics object instead of growing the static dictionary unboundedly.
+        if (States.Count >= MaxTrackedCards)
+        {
+            return new CardPhysicsState
+            {
+                TiltSpring = new VariationalSpring2D(Vector2.Zero, frequencyHz: 3.4f, dampingRatio: 0.88f),
+                LiftSpring = new VariationalSpring1D(0f, frequencyHz: 4.0f, dampingRatio: 0.78f),
+                Wobble = new InertialSpring1D(halfLifeSeconds: 0.14f),
+                LastUpdatedFrame = -1,
+            };
+        }
 
         var created = new CardPhysicsState
         {
@@ -289,7 +320,7 @@ public static class CardDeckRenderer
             Wobble = new InertialSpring1D(halfLifeSeconds: 0.14f),
             LastUpdatedFrame = -1,
         };
-        States[cardId] = created;
+        States[safeId] = created;
         return created;
     }
 

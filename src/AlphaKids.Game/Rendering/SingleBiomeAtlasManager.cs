@@ -136,7 +136,7 @@ public sealed class SingleBiomeAtlasManager : IDisposable
         var tex = Raylib.LoadTextureFromImage(img);
         Raylib.UnloadImage(img);
 
-        if (tex.Id > 0)
+        if (tex.Id > 0 && tex.Width == size && tex.Height == size)
         {
             Raylib.UpdateTexture(tex, new ReadOnlySpan<byte>(_decodeBuffer, 0, byteCount));
             Raylib.SetTextureFilter(tex, TextureFilter.Bilinear);

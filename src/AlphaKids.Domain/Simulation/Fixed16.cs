@@ -20,7 +20,11 @@ public readonly struct Fixed16 : IEquatable<Fixed16>, IComparable<Fixed16>
 
     public Fixed16(int raw) => Raw = raw;
 
-    public static Fixed16 FromInt(int value) => new(checked(value << FractionalBits));
+    public static Fixed16 FromInt(int value)
+    {
+        var raw = (long)value << FractionalBits;
+        return new Fixed16((int)Math.Clamp(raw, int.MinValue, int.MaxValue));
+    }
 
     public static Fixed16 FromFloat(float value)
     {
@@ -59,15 +63,20 @@ public readonly struct Fixed16 : IEquatable<Fixed16>, IComparable<Fixed16>
         return new Fixed16((int)(a.Raw + ((diff * clamped.Raw) >> FractionalBits)));
     }
 
-    public static Fixed16 operator +(Fixed16 a, Fixed16 b) => new(a.Raw + b.Raw);
+    public static Fixed16 operator +(Fixed16 a, Fixed16 b) =>
+        new((int)Math.Clamp((long)a.Raw + b.Raw, int.MinValue, int.MaxValue));
 
-    public static Fixed16 operator -(Fixed16 a, Fixed16 b) => new(a.Raw - b.Raw);
+    public static Fixed16 operator -(Fixed16 a, Fixed16 b) =>
+        new((int)Math.Clamp((long)a.Raw - b.Raw, int.MinValue, int.MaxValue));
 
     public static Fixed16 operator -(Fixed16 a) =>
         a.Raw == int.MinValue ? new Fixed16(int.MaxValue) : new Fixed16(-a.Raw);
 
-    public static Fixed16 operator *(Fixed16 a, Fixed16 b) =>
-        new((int)(((long)a.Raw * b.Raw) >> FractionalBits));
+    public static Fixed16 operator *(Fixed16 a, Fixed16 b)
+    {
+        var prod = ((long)a.Raw * b.Raw) >> FractionalBits;
+        return new Fixed16((int)Math.Clamp(prod, int.MinValue, int.MaxValue));
+    }
 
     public static Fixed16 operator /(Fixed16 a, Fixed16 b)
     {

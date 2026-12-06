@@ -19,4 +19,4 @@ Na v1.2, o mapa 3D e o baú utilizam chamadas imediatas `DrawCube`/`DrawSphere`/
    - **Vento Botânico 100% em Vertex Shader (0,00 ms CPU)**, **Dual Quaternion Skinning (8 floats/osso)** para fauna 3D, **XPBD 4-substeps** nas moedas/estrelas do Baú 3D, culling antecipado (**Frustum + Cone + mini Hi-Z**), **`InstanceRingBuffer` triplo UMA** e **TAA *Variance-Clipped* exclusivo no passe 3D** (compondo tipografia 2D Lexend a `1.0×` nativa por cima — zero borrão nas letras!).
 
 ## Consequências
-- **Positivas:** Movimento organicamente natural em toda a experiência (2D, Cartas, Mapa SMW e Ilhas 3D), zero instabilidade numérica e visual 3D de animação moderna com baixo custo computacional.
+- **Positivas:** Movimento organicamente natural em toda a experiência (2D, Cartas, Mapa Espacial de Fases em Grafo e Ilhas 3D), zero instabilidade numérica e visual 3D de animação moderna com baixo custo computacional.

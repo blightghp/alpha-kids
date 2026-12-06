@@ -53,7 +53,8 @@ public static class MascotRenderer
 
     public static void Draw(Vector2 center, float scale, MascotMood mood, float time, bool flipX = false)
     {
-        var s = MathF.Max(0.1f, scale);
+        if (!float.IsFinite(time)) time = 0f;
+        var s = float.IsFinite(scale) ? MathF.Max(0.1f, scale) : 1f;
         var dir = flipX ? -1f : 1f;
 
         // Mood-driven target kinematics

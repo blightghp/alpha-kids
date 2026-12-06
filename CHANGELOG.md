@@ -17,8 +17,10 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
   - `RetainedIllustrationCache`: cache retido em tiles GPU (`RenderTexture2D` LRU) para todos os 52 ícones de palavras, 24 figurinhas e 8 avatares via `IconLibrary`, reduzindo drasticamente retesselação por frame (98,7% cache hit rate medido; `CacheVRAM ≈ 0,9 MB`).
 - **Sistema Avançado de Cartas Táteis 3D (`CardDeckRenderer`)**:
   - Cartas colecionáveis e de seleção com inclinação 3D guiada por `VariationalSpring2D`, brilho foil especular dinâmico, medalhões ilustrados com paralaxe 3D e tipografia Lexend nativa sempre nítida — integradas em `LivroMagicoMiniGame`, `StickerAlbumScene`, `SettingsScene`, `ProfileSelectScene` e `IntakeTriageScene`, além de upgrade SDF global em `Shapes.DrawCard` e `Widgets.Button`.
-- **Qualidade & Benchmark Empírico (7,8 GB RAM + Intel UHD — Modo `Eco`)**:
-  - **170/170 testes automatizados aprovados** (`119 Domain + 14 Application + 37 Infrastructure`, 0 warnings), incluindo testes estritos de **0 bytes alocados no GC**.
+- **Qualidade, AppSec & Benchmark Empírico (7,8 GB RAM + Intel UHD — Modo `Eco`)**:
+  - **Auditoria AppSec Etapa 2 (`SEC-11`–`SEC-17` em [docs/APPSEC_AUDIT_REPORT.md](docs/APPSEC_AUDIT_REPORT.md))**: validação anti-UNC/NTLM/symlinks/nomes reservados em `--screenshot` (`LaunchOptions`/`GameApp`), aritmética saturante Q16.16 em `Fixed16`, restauração garantida em `finally` no `RetainedIllustrationCache`, teto rígido $O(1)$ de memória no `CardDeckRenderer`, rejeição de `NaN`/`Infinity` e bounds-check em `SoAVisualWorld`/`InertialSpring`/`MascotRenderer`, teto `MaxTileDimension = 2048` no `BiomeMaterialCodec` e teardown determinístico em `try/finally` no `GameApp`.
+  - **Saneamento de Documentação**: removidas todas as referências nominais a jogos/apps comerciais externos em toda a documentação e comentários de código, substituídas por especificações técnicas originais detalhadas (com teste automatizado de regressão).
+  - **174/174 testes automatizados aprovados** (`123 Domain + 14 Application + 37 Infrastructure`, 0 warnings), incluindo testes estritos de **0 bytes alocados no GC** e suíte de regressão AppSec.
   - RAM Privada medida em execução real `Eco`: **`118,3 MB`** (*Livro Mágico*) e **`131,8 MB`** (*Mapa 3D*), com executável portátil compactado em **`42,81 MB`**.
 
 ## [1.3.0] - 2026-12-05 (Programa v2.0 — Etapa 1)
@@ -45,7 +47,7 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 ### Added & Improved
 - **Identidade Visual Nível Estúdio & Logo ALPHA KIDS**:
   - Nova logo animada 3D em blocos/adesivos tropicais (`BrandLogoRenderer`) com livrinho mágico aberto, estrelas cintilantes, tipografia **Fredoka** (OFL) para títulos/display combinada à **Lexend** (OFL) para leitura acessível.
-  - Botões 3D táteis com profundidade física estilo Duolingo em todo o jogo (`Widgets.Button` e `Widgets.CircleButton`).
+  - Botões 3D táteis com profundidade física e base em relevo elevado em todo o jogo (`Widgets.Button` e `Widgets.CircleButton`).
   - Selo vetorial discreto da **Léxikognos** no rodapé (`BrandFooter`) e ícone oficial multi-resolução `AlphaKids.ico` para a janela e o executável Windows.
 - **Menu Inicial Cinematográfico & Elenco Brasileiro**:
   - Menu vivo em `SplashScene` com jangada/barquinho à vela, Pipoca (boto-cor-de-rosa), borboletas Morpho, bloquinhos de letras flutuantes, **Lalá** interativa (clique para comemorar!), **Tico Tucano** e **Caju Sapinho**.

@@ -11,7 +11,7 @@ namespace AlphaKids.Game.UI;
 /// </summary>
 public static class Widgets
 {
-    /// <summary>Draws a Duolingo-inspired 3D tactile rounded button with physical press depth and returns true when clicked.</summary>
+    /// <summary>Draws a 3D tactile rounded button with physical bottom-lip press depth and returns true when clicked.</summary>
     public static bool Button(
         Rectangle rect,
         string label,
@@ -88,7 +88,7 @@ public static class Widgets
                 new Rectangle(faceRect.X, rect.Y + lipHeight + 4f, faceRect.Width, faceRect.Height),
                 roundness, 14, Theme.Shadow);
 
-            // Solid 3D bottom lip (tactile Duolingo-style depth)
+            // Solid 3D bottom lip (tactile physical press depth)
             Raylib.DrawRectangleRounded(
                 new Rectangle(faceRect.X, rect.Y + lipHeight, faceRect.Width, faceRect.Height),
                 roundness, 14, lipColor);
