@@ -4,12 +4,14 @@ using AlphaKids.AI;
 using AlphaKids.Application;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Debug;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Infrastructure.Diagnostics;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Reports;
 using AlphaKids.Infrastructure.Speech;
@@ -218,13 +220,22 @@ public sealed class GameApp(LaunchOptions options)
         var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
         var generativeAi = new GemmaLocalPedagogyService(initialProfile, UserDataPaths.GetModelsDirectory(dataRoot));
         var registryStore = new WindowsUserRegistryStore();
-        var appVer = typeof(GameApp).Assembly.GetName().Version is { } av ? $"{av.Major}.{av.Minor}.{Math.Max(0, av.Build)}" : "2.1.0";
+        var appVer = AppVersionInfo.Current;
         IUpdateCheckService updateChecker = options.SimulatedUpdateVersion is { } simVer
             ? new SimulatedUpdateCheckService(appVer, simVer)
             : new GitHubUpdateCheckService(appVer, registryStore);
 
+        CrashFlightRecorder.Instance.ConfigureContext(
+            appVersion: appVer,
+            logsDirectory: UserDataPaths.GetLogsDirectory(dataRoot),
+            gpuLabel: initialProfile.DetectedGpuLabel,
+            graphicsTier: initialProfile.EffectiveTier.ToString(),
+            speechBackend: speech.EngineName,
+            seed: options.Seed);
+
         AppServices? app = null;
         var usingDev = options.DevServices;
+        string? persistenceWarning = null;
         if (!usingDev)
         {
             try
@@ -238,9 +249,12 @@ public sealed class GameApp(LaunchOptions options)
                     generativeAi);
                 app.Profiles.ListProfiles(); // smoke check of persistence
             }
-            catch (NotImplementedException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
-                usingDev = true; // a squad branch without the real implementation yet
+                // Explicit recovery mode: log zero-PII diagnostic and notify the user visibly on screen (never silent!)
+                CrashFlightRecorder.Instance.WriteCrashReport(ex, "PersistenceInit");
+                usingDev = true;
+                persistenceWarning = "Aviso: pasta de perfis inacessível — modo temporário (o progresso não será salvo).";
             }
         }
 
@@ -250,12 +264,16 @@ public sealed class GameApp(LaunchOptions options)
             usingDev = true;
         }
 
+        var scenes = new SceneManager();
+        scenes.OnSceneTransition = static (action, sceneName) =>
+            CrashFlightRecorder.Instance.RecordEvent($"Scene.{action}", sceneName);
+
         return new GameServices
         {
             App = app,
             Speech = speech,
             Sfx = SoundEffects.Create(),
-            Scenes = new SceneManager(),
+            Scenes = scenes,
             Options = options,
             Random = random,
             Hardware = hardwareCaps,
@@ -264,6 +282,7 @@ public sealed class GameApp(LaunchOptions options)
             UpdateChecker = updateChecker,
             UserDataRoot = dataRoot,
             UsingDevServices = usingDev,
+            PersistenceWarning = persistenceWarning,
         };
     }
 

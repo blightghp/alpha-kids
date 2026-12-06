@@ -11,6 +11,7 @@ using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
 using AlphaKids.Game.UI;
+using AlphaKids.Infrastructure.Diagnostics;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Updates;
 using Raylib_cs;
@@ -55,6 +56,7 @@ public sealed class EducatorPanelScene(
     private bool _goldenVerified;
     private bool _checkingUpdateNow;
     private string? _systemNotice;
+    private CrashLogSummary? _crashLogSummary;
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomLeft;
 
@@ -668,11 +670,11 @@ public sealed class EducatorPanelScene(
         Text.Draw("Atualizações, Armazenamento & Auditoria Determinística", rightBox.X + 20f, rightBox.Y + 16f, 19f, Theme.PrimaryDark, bold: true);
 
         // Block 1: Privacy-Safe Online Update Check
-        var updBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 54f, rightBox.Width - 40f, 146f);
+        var updBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 48f, rightBox.Width - 40f, 134f);
         var upd = Services.UpdateChecker.LatestResult;
         var updCol = upd.Status == UpdateCheckStatus.UpdateAvailable ? Theme.Green : Theme.Primary;
         Shapes.DrawCard(updBox, updCol.WithAlpha(0.08f), updCol.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
-        Text.Draw($"Versão instalada: Alpha Kids v{Services.AppVersion}", updBox.X + 16f, updBox.Y + 12f, 17f, Theme.Text, bold: true);
+        Text.Draw($"Versão instalada: Alpha Kids v{Services.AppVersion}", updBox.X + 16f, updBox.Y + 10f, 17f, Theme.Text, bold: true);
 
         var updLine = _checkingUpdateNow
             ? "Consultando GitHub Releases (somente leitura, sem envio de dados)..."
@@ -683,57 +685,70 @@ public sealed class EducatorPanelScene(
                 UpdateCheckStatus.OfflineOrUnavailable => "Sem conexão à internet no momento — operando 100% offline.",
                 _ => "Checagem sob demanda (envia zero dados pessoais; HTTPS fixado).",
             };
-        Text.DrawWrapped(updLine, new Vector2(updBox.X + 16f, updBox.Y + 40f), updBox.Width - 32f, 14.5f, Theme.Text, lineSpacing: 1.22f);
+        Text.DrawWrapped(updLine, new Vector2(updBox.X + 16f, updBox.Y + 36f), updBox.Width - 32f, 14f, Theme.Text, lineSpacing: 1.2f);
 
-        if (Widgets.Button(new Rectangle(updBox.X + 16f, updBox.Y + 94f, 196f, 40f), "Verificar Atualização", Theme.Primary, Color.White, fontSize: 15f, enabled: !_checkingUpdateNow && !_confirmRetakePlacement))
+        if (Widgets.Button(new Rectangle(updBox.X + 16f, updBox.Y + 86f, 196f, 38f), "Verificar Atualização", Theme.Primary, Color.White, fontSize: 15f, enabled: !_checkingUpdateNow && !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Click);
             TriggerManualUpdateCheck();
         }
 
         if (upd.Status == UpdateCheckStatus.UpdateAvailable
-            && Widgets.Button(new Rectangle(updBox.X + 224f, updBox.Y + 94f, 210f, 40f), "Baixar Novo Instalador", Theme.Green, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+            && Widgets.Button(new Rectangle(updBox.X + 224f, updBox.Y + 86f, 210f, 38f), "Baixar Novo Instalador", Theme.Green, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Sparkle);
             TryOpenVerifiedUrl(upd.DownloadPageUrl);
         }
 
-        // Block 2: Hidden User Data Folder, Windows Registry & Program Files Info
+        // Block 2: Hidden User Data Folder, Windows Registry & Zero-PII Crash Flight Logs
         var regSnap = Services.RegistryStore.ReadSnapshot();
-        var storeBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 214f, rightBox.Width - 40f, 142f);
+        var logSummary = _crashLogSummary ?? CrashFlightRecorder.Instance.GetSummary(UserDataPaths.GetLogsDirectory(Services.UserDataRoot));
+        var storeBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 192f, rightBox.Width - 40f, 174f);
         Shapes.DrawCard(storeBox, Theme.Background, Theme.Gray.WithAlpha(0.55f), 0.14f, 1.8f, shadow: false);
-        Text.Draw("Armazenamento Windows & Privacidade (LGPD)", storeBox.X + 16f, storeBox.Y + 12f, 16.5f, Theme.PrimaryDark, bold: true);
-        Text.Draw($"Pasta oculta de perfis: {ShortenPath(regSnap.DataDirectory, 46)}", storeBox.X + 16f, storeBox.Y + 42f, 14f, Theme.Text);
-        Text.Draw($"Temporários Windows: {ShortenPath(regSnap.TempDirectory, 48)}", storeBox.X + 16f, storeBox.Y + 66f, 14f, Theme.Text);
-        Text.Draw($"Registro (HKCU): Software\\Lexikognos\\AlphaKids (sem PII)", storeBox.X + 16f, storeBox.Y + 90f, 14f, Theme.TextSoft);
+        Text.Draw("Armazenamento Windows, Privacidade & Logs (LGPD)", storeBox.X + 16f, storeBox.Y + 10f, 16f, Theme.PrimaryDark, bold: true);
+        Text.Draw($"Pasta oculta de perfis: {ShortenPath(regSnap.DataDirectory, 45)}", storeBox.X + 16f, storeBox.Y + 36f, 13.5f, Theme.Text);
+        Text.Draw($"Temporários Windows: {ShortenPath(regSnap.TempDirectory, 47)}", storeBox.X + 16f, storeBox.Y + 58f, 13.5f, Theme.Text);
         var instText = string.IsNullOrWhiteSpace(regSnap.InstalledDirectory)
-            ? "Instalação padrão: Arquivos de Programas\\Alpha Kids"
-            : $"Instalação ativa: {ShortenPath(regSnap.InstalledDirectory, 46)}";
-        Text.Draw(instText, storeBox.X + 16f, storeBox.Y + 114f, 13.5f, Theme.TextSoft);
+            ? "Registro (HKCU): sem PII • Instalação: Arquivos de Programas"
+            : $"Registro (HKCU): sem PII • {ShortenPath(regSnap.InstalledDirectory, 34)}";
+        Text.Draw(instText, storeBox.X + 16f, storeBox.Y + 80f, 13f, Theme.TextSoft);
+
+        var logStatusText = logSummary.CrashCount == 0
+            ? "Registro de falhas (sem PII): nenhuma falha registrada"
+            : logSummary.CrashCount == 1
+                ? $"Registro de falhas (sem PII): 1 falha ({logSummary.LatestFileName})"
+                : $"Registro de falhas (sem PII): {logSummary.CrashCount} falhas (última: {logSummary.LatestFileName})";
+        Text.Draw(logStatusText, storeBox.X + 16f, storeBox.Y + 104f, 13.5f, logSummary.CrashCount == 0 ? Theme.GreenDark : Theme.Orange.Darken(0.15f), bold: true);
+        Text.Draw($"Logs locais: {ShortenPath(logSummary.LogsDirectory, 40)}", storeBox.X + 16f, storeBox.Y + 132f, 13f, Theme.TextSoft);
+
+        if (Widgets.Button(new Rectangle(storeBox.X + storeBox.Width - 134f, storeBox.Y + 124f, 118f, 36f), "Abrir Logs", Theme.Sea, Color.White, fontSize: 14f, enabled: !_confirmRetakePlacement))
+        {
+            TryOpenLogsFolder();
+        }
 
         // Block 3: Golden Frame Q16.16 Deterministic Replay Verification
-        var goldenBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 370f, rightBox.Width - 40f, 154f);
+        var goldenBox = new Rectangle(rightBox.X + 20f, rightBox.Y + 376f, rightBox.Width - 40f, 142f);
         Shapes.DrawCard(goldenBox, Theme.Purple.WithAlpha(0.08f), Theme.Purple.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
-        Text.Draw("Replay Determinístico 'Golden Frame' (Q16.16 + INT8)", goldenBox.X + 16f, goldenBox.Y + 12f, 16.5f, Theme.PrimaryDark, bold: true);
+        Text.Draw("Replay Determinístico 'Golden Frame' (Q16.16 + INT8)", goldenBox.X + 16f, goldenBox.Y + 10f, 16f, Theme.PrimaryDark, bold: true);
 
         if (_goldenReport is { } gr)
         {
             var badge = _goldenVerified ? "100% DETERMINÍSTICO (2x IDÊNTICO)" : "DIVERGÊNCIA DETECTADA";
-            Text.Draw(badge, goldenBox.X + 16f, goldenBox.Y + 40f, 14.5f, _goldenVerified ? Theme.GreenDark : Theme.Red, bold: true);
-            Text.Draw($"SHA-256: {gr.FinalChecksumHex[..28]}... ({gr.TotalFrames} quadros, {gr.ExercisesExecuted} jogos)", goldenBox.X + 16f, goldenBox.Y + 64f, 13.5f, Theme.Text);
+            Text.Draw(badge, goldenBox.X + 16f, goldenBox.Y + 36f, 14f, _goldenVerified ? Theme.GreenDark : Theme.Red, bold: true);
+            Text.Draw($"SHA-256: {gr.FinalChecksumHex[..28]}... ({gr.TotalFrames} quadros, {gr.ExercisesExecuted} jogos)", goldenBox.X + 16f, goldenBox.Y + 58f, 13f, Theme.Text);
         }
         else
         {
             Text.DrawWrapped(
                 "Verifica reprodutibilidade exata bit a bit do motor Q16.16, SoA, INT8 e 16 tipos de exercícios.",
-                new Vector2(goldenBox.X + 16f, goldenBox.Y + 40f),
+                new Vector2(goldenBox.X + 16f, goldenBox.Y + 36f),
                 goldenBox.Width - 32f,
-                14f,
+                13.5f,
                 Theme.Text,
-                lineSpacing: 1.2f);
+                lineSpacing: 1.18f);
         }
 
-        if (Widgets.Button(new Rectangle(goldenBox.X + 16f, goldenBox.Y + 98f, 250f, 42f), "Executar Teste Golden Frame", Theme.Purple, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+        if (Widgets.Button(new Rectangle(goldenBox.X + 16f, goldenBox.Y + 90f, 250f, 40f), "Executar Teste Golden Frame", Theme.Purple, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
         {
             Services.Sfx.Play(SfxId.Sparkle);
             var run1 = DeterministicReplayRunner.RunCanonical(seed: 42);
@@ -768,6 +783,7 @@ public sealed class EducatorPanelScene(
             Path.Combine(modelsDir, GemmaModelManifest.Gemma3_1B.FileName),
             GemmaModelManifest.Gemma3_1B,
             hw);
+        _crashLogSummary = CrashFlightRecorder.Instance.GetSummary(UserDataPaths.GetLogsDirectory(Services.UserDataRoot));
     }
 
     private void TriggerManualUpdateCheck()
@@ -808,6 +824,31 @@ public sealed class EducatorPanelScene(
         catch
         {
             _systemNotice = "Não foi possível abrir o Explorer.";
+        }
+    }
+
+    private void TryOpenLogsFolder()
+    {
+        Services.Sfx.Play(SfxId.Click);
+        try
+        {
+            var logsDir = UserDataPaths.GetLogsDirectory(Services.UserDataRoot);
+            if (CrashFlightRecorder.ContainsReparsePoint(logsDir))
+            {
+                _systemNotice = "Pasta de logs bloqueada por política anti-symlink.";
+                return;
+            }
+
+            Directory.CreateDirectory(logsDir);
+            _crashLogSummary = CrashFlightRecorder.Instance.GetSummary(logsDir);
+
+            var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            psi.ArgumentList.Add(Path.GetFullPath(logsDir));
+            Process.Start(psi)?.Dispose();
+        }
+        catch
+        {
+            _systemNotice = "Não foi possível abrir a pasta de logs.";
         }
     }
 

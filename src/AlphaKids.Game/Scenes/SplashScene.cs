@@ -457,6 +457,13 @@ public sealed class SplashScene(GameServices services) : Scene(services)
 
         // Non-intrusive Update Available banner (strictly shown ONLY when online check confirms a newer stable version!)
         var update = Services.UpdateChecker.LatestResult;
+        if (!string.IsNullOrWhiteSpace(Services.PersistenceWarning))
+        {
+            var warnRect = new Rectangle(300f, 74f, 680f, 36f);
+            Shapes.DrawCard(warnRect, Theme.Hex(0xFFF3E0).WithAlpha(0.96f), Theme.Orange, 0.45f, 2f, shadow: true);
+            Text.DrawInRect(Services.PersistenceWarning, warnRect, 14f, Theme.Orange.Darken(0.28f), bold: true);
+        }
+
         if (update.Status == UpdateCheckStatus.UpdateAvailable && !string.IsNullOrWhiteSpace(update.LatestVersion))
         {
             var updRect = new Rectangle(438f, 21f, 404f, 44f);

@@ -1,11 +1,20 @@
 param(
-    [string]$Version = "2.1.0",
+    [string]$Version = "",
     [switch]$SkipPublish
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
+
+# Single source of truth: read <Version> directly from Directory.Build.props (ADR-0015)
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    [xml]$propsXml = Get-Content -Path (Join-Path $RepoRoot "Directory.Build.props")
+    $Version = ($propsXml.Project.PropertyGroup.Version | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1).Trim()
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        throw "Could not resolve <Version> from Directory.Build.props."
+    }
+}
 
 if (-not $SkipPublish) {
     Write-Host "[1/3] Publishing compressed single-file AlphaKids.exe (win-x64, v$Version)..." -ForegroundColor Cyan

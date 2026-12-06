@@ -2,6 +2,25 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Planned (Polishing Roadmap `v2.2.0 → v3.0.0`)
+- **P-02 (`v2.2.0`)**: Configurações acessíveis na Tela Principal e Mapa da Ilha, volume da narração com prévia, correção da 2ª voz, ritmo padrão `1,00×`, normalização `-16 LUFS` e banco vocal fechado / voz neural offline.
+- **P-03 / P-04 (`v2.3–v2.4`)**: Revisão da ADR-0003 (`ADR-0012`), pacotes de meshes 3D CC0 condicionados + shader Toon Ink, FrameGraph + FSR 1.0, Lalá voando e piloto do mapa-terreno da *Praia das Vogais*.
+- **P-05 / P-06 (`v2.5–v3.0`)**: Escala das Ilhas 2–5, dígrafos & 150 frases revisadas por psicopedagoga/AEE, cobertura completa de cenas/minijogos e refatoração modular.
+
+## [2.1.1] - 2026-12-06 (Etapa P-01 — Hotfix de Estabilização P0, SceneManager v2, Crash Flight Recorder Zero-PII & Fonte Única de Versão)
+
+### Fixed
+- **Crash P0 ao abrir Painel do Educador e Ajustes (`SceneManager` v2 + `Input` Isolation — ADR-0013):** corrigida definitivamente a exceção `System.InvalidOperationException: Collection was modified` em `SceneManager.Draw()` ao clicar nos 4 botões protegidos pelo `ParentalGateOverlay` (`SplashScene`, `ProfileSelectScene`, `WorldMapScene` Educador e `WorldMapScene` Ajustes). `SceneManager` agora percorre um snapshot pré-alocado (`0 B/frame` GC), adia mutações (`Push`/`Pop`/`Go`) durante `Draw()` para uma fila atômica executada no fim do quadro e isola a interatividade de entrada apenas para a cena do topo.
+- **Glifo `→` ausente nas fontes (`Fonts.cs`):** incluídos os codepoints `0x2192` (`→`), `0x2190` (`←`), `0x2191` (`↑`), `0x2193` (`↓`), `0x2605` (`★`), `0x2713` (`✓`) e `0x2715` (`✕`) no atlas de fontes Lexend/Fredoka.
+- **Modo demonstração silencioso removido (`GameApp.cs`):** removido o fallback silencioso por `NotImplementedException`; eventuais falhas de acesso à pasta de perfis agora gravam log zero-PII e exibem aviso explícito na tela principal.
+
+### Added & Improved
+- **Crash Flight Recorder Zero-PII (`CrashFlightRecorder` + `Program.cs` + `EducatorPanelScene`):** captura global de `AppDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException` e exceções do loop principal com anel de 64 eventos de navegação sem dados pessoais (LGPD Art. 14), sanitização de caminhos de usuário (`<USER_HOME>`/`<USER>`), escrita atômica anti-symlink (`CWE-59`) e rotação para no máximo 10 arquivos em `%USERPROFILE%\.alphakids\logs` — com contador e botão seguro **Abrir Logs** visíveis na aba *Sistema & IA* do Painel do Educador.
+- **Fonte Única de Versão (`AppVersionInfo` + `Directory.Build.props` + `build-installer.ps1` + `AlphaKids.iss`):** versão unificada em `Directory.Build.props` (`2.1.1`) sem duplicação no `.csproj`, no código C# ou no script Inno Setup.
+- **Higiene do Repositório & Suíte `AlphaKids.Game.Tests`:** adicionado `.gitattributes` padronizando quebras de linha, ajustado `.gitignore` para preservar imagens do `README.md` em `docs/screenshots/`, removidas supressões duplicadas em `Directory.Build.props` e criada a fundação do projeto de testes **`tests/AlphaKids.Game.Tests`** cobrindo regressão de re-entrância do `SceneManager`, glifos e fonte única de versão.
+
 ## [2.1.0] - 2026-12-06 (Auditoria Ponto a Ponto & Revitalização — Vozes Naturais, Legendas WCAG AAA, 5 Trilhas Brasileiras & Revisão Gramatical)
 
 ### Added & Improved

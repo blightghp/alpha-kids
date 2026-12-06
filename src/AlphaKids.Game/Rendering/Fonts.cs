@@ -122,12 +122,13 @@ public static class Fonts
         return ms.ToArray();
     }
 
-    private static int[] BuildPortugueseCodepoints()
+    /// <summary>Returns the bundled Unicode codepoint table (ASCII + Latin-1 pt-BR + punctuation + U+2192 right arrow).</summary>
+    public static int[] BuildPortugueseCodepoints()
     {
         var list = new List<int>(256);
         for (var c = 0x20; c <= 0x7E; c++) list.Add(c);   // ASCII
         for (var c = 0xA0; c <= 0xFF; c++) list.Add(c);   // Latin-1 (ÁÀÂÃÉÊÍÓÔÕÚÇ, áàâãéêíóôõúç, º, ª, etc.)
-        list.AddRange([0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026]); // dashes, quotes, bullet, ellipsis
+        list.AddRange([0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x2192]); // dashes, quotes, bullet, ellipsis, →
         return [.. list];
     }
 }

@@ -32,21 +32,28 @@ public static class Input
     /// <summary>Frame counter since start (used by simulated input &amp; screenshots).</summary>
     public static int Frame { get; private set; }
 
-    public static bool IsHover(Rectangle r) => Raylib.CheckCollisionPointRec(Mouse, r);
+    /// <summary>
+    /// Isolates interactive hover/click/key queries to the topmost scene in <see cref="SceneManager"/>
+    /// so scenes drawn underneath an overlay (e.g. <c>ParentalGateOverlay</c>) cannot intercept input.
+    /// </summary>
+    internal static bool InteractionEnabled { get; set; } = true;
 
-    public static bool IsHoverCircle(Vector2 center, float radius) => Vector2.Distance(Mouse, center) <= radius;
+    public static bool IsHover(Rectangle r) => InteractionEnabled && Raylib.CheckCollisionPointRec(Mouse, r);
+
+    public static bool IsHoverCircle(Vector2 center, float radius) =>
+        InteractionEnabled && Vector2.Distance(Mouse, center) <= radius;
 
     /// <summary>True (and consumes the click) when pressed inside <paramref name="r"/> this frame.</summary>
     public static bool ClickedIn(Rectangle r)
     {
-        if (!Pressed || _consumed || !IsHover(r)) return false;
+        if (!InteractionEnabled || !Pressed || _consumed || !IsHover(r)) return false;
         _consumed = true;
         return true;
     }
 
     public static bool ClickedInCircle(Vector2 center, float radius)
     {
-        if (!Pressed || _consumed || !IsHoverCircle(center, radius)) return false;
+        if (!InteractionEnabled || !Pressed || _consumed || !IsHoverCircle(center, radius)) return false;
         _consumed = true;
         return true;
     }
@@ -54,12 +61,15 @@ public static class Input
     /// <summary>True (and consumes) when a click happened anywhere not yet consumed.</summary>
     public static bool ConsumeClick()
     {
-        if (!Pressed || _consumed) return false;
+        if (!InteractionEnabled || !Pressed || _consumed) return false;
         _consumed = true;
         return true;
     }
 
-    public static bool KeyPressed(KeyboardKey key) => Raylib.IsKeyPressed(key);
+    public static bool KeyPressed(KeyboardKey key) => InteractionEnabled && Raylib.IsKeyPressed(key);
+
+    /// <summary>Force-consumes any pending click for the remainder of the frame (used on deferred scene transitions).</summary>
+    internal static void SuppressRemainingClicksThisFrame() => _consumed = true;
 
     /// <summary>Queues a simulated click at a virtual position on a given frame (QA automation, --click).</summary>
     public static void Simulate(Vector2 position, int frame) => Simulated.Enqueue(new SimulatedClick(position, frame));

@@ -1,0 +1,33 @@
+# Enforce consistent line endings across Windows/macOS/Linux (ADR-0015 / Stage P-01)
+* text=auto eol=lf
+
+*.cs text eol=lf
+*.csproj text eol=lf
+*.props text eol=lf
+*.targets text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.glsl text eol=lf
+*.vs text eol=lf
+*.fs text eol=lf
+*.txt text eol=lf
+.gitignore text eol=lf
+.editorconfig text eol=lf
+
+*.sln text eol=crlf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.ogg binary
+*.glb binary
+*.exe binary

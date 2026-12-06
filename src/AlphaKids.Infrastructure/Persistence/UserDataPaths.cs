@@ -40,6 +40,10 @@ public static class UserDataPaths
     public static string GetModelsDirectory(string? dataRoot = null) =>
         Path.Combine(string.IsNullOrWhiteSpace(dataRoot) ? GetDefaultHiddenDataRoot() : dataRoot, "models");
 
+    /// <summary>Returns the zero-PII diagnostic crash-log directory (<c>%USERPROFILE%\.alphakids\logs</c>).</summary>
+    public static string GetLogsDirectory(string? dataRoot = null) =>
+        Path.Combine(string.IsNullOrWhiteSpace(dataRoot) ? GetDefaultHiddenDataRoot() : dataRoot, "logs");
+
     /// <summary>
     /// Ensures the hidden user data root exists, marks it with <see cref="FileAttributes.Hidden"/> on Windows,
     /// and performs a one-time non-destructive migration of legacy profiles/consent from <c>%LOCALAPPDATA%\AlphaKids</c>.

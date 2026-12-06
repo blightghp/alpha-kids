@@ -26,16 +26,101 @@ public static class Text
     public static string FormatReading(string text) =>
         Case == LetterCase.Lower ? text.ToLower(PtBr) : text.ToUpper(PtBr);
 
+    /// <summary>True when <paramref name="text"/> contains Unicode arrow glyphs rendered via inline vector fallback when absent from Lexend TTF.</summary>
+    internal static bool ContainsInlineArrow(string? text) =>
+        !string.IsNullOrEmpty(text) && (text.Contains('→') || text.Contains('←'));
+
     public static Vector2 Measure(string text, float size, bool bold = false)
     {
         var font = bold ? Fonts.Bold : Fonts.Regular;
-        return Raylib.MeasureTextEx(font, text, size, SpacingFor(size));
+        var spacing = SpacingFor(size);
+        if (!ContainsInlineArrow(text))
+            return Raylib.MeasureTextEx(font, text, size, spacing);
+
+        var arrowW = size * 0.72f;
+        var totalW = 0f;
+        var maxH = size;
+        var segStart = 0;
+        for (var i = 0; i <= text.Length; i++)
+        {
+            var isArrow = i < text.Length && text[i] is '→' or '←';
+            if (isArrow || i == text.Length)
+            {
+                if (i > segStart)
+                {
+                    var seg = Raylib.MeasureTextEx(font, text[segStart..i], size, spacing);
+                    totalW += seg.X;
+                    if (seg.Y > maxH) maxH = seg.Y;
+                }
+
+                if (isArrow)
+                    totalW += arrowW + spacing;
+
+                segStart = i + 1;
+            }
+        }
+
+        return new Vector2(totalW, maxH);
     }
 
     public static void Draw(string text, Vector2 position, float size, Color color, bool bold = false)
     {
         var font = bold ? Fonts.Bold : Fonts.Regular;
-        Raylib.DrawTextEx(font, text, position, size, SpacingFor(size), color);
+        var spacing = SpacingFor(size);
+        if (!ContainsInlineArrow(text))
+        {
+            Raylib.DrawTextEx(font, text, position, size, spacing, color);
+            return;
+        }
+
+        var arrowW = size * 0.72f;
+        var x = position.X;
+        var segStart = 0;
+        for (var i = 0; i <= text.Length; i++)
+        {
+            var isArrow = i < text.Length && text[i] is '→' or '←';
+            if (isArrow || i == text.Length)
+            {
+                if (i > segStart)
+                {
+                    var slice = text[segStart..i];
+                    Raylib.DrawTextEx(font, slice, new Vector2(x, position.Y), size, spacing, color);
+                    x += Raylib.MeasureTextEx(font, slice, size, spacing).X;
+                }
+
+                if (isArrow)
+                {
+                    DrawInlineArrowGlyph(new Vector2(x, position.Y), arrowW, size, color, pointsRight: text[i] == '→');
+                    x += arrowW + spacing;
+                }
+
+                segStart = i + 1;
+            }
+        }
+    }
+
+    private static void DrawInlineArrowGlyph(Vector2 origin, float width, float size, Color color, bool pointsRight)
+    {
+        var cy = origin.Y + (size * 0.50f);
+        var pad = width * 0.14f;
+        var left = origin.X + pad;
+        var right = origin.X + width - pad;
+        var thick = Math.Clamp(size * 0.095f, 1.5f, 4.5f);
+        var head = size * 0.20f;
+
+        Raylib.DrawLineEx(new Vector2(left, cy), new Vector2(right, cy), thick, color);
+        if (pointsRight)
+        {
+            var tip = new Vector2(right, cy);
+            Raylib.DrawLineEx(tip, new Vector2(right - head, cy - head), thick, color);
+            Raylib.DrawLineEx(tip, new Vector2(right - head, cy + head), thick, color);
+        }
+        else
+        {
+            var tip = new Vector2(left, cy);
+            Raylib.DrawLineEx(tip, new Vector2(left + head, cy - head), thick, color);
+            Raylib.DrawLineEx(tip, new Vector2(left + head, cy + head), thick, color);
+        }
     }
 
     public static void Draw(string text, float x, float y, float size, Color color, bool bold = false) =>

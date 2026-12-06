@@ -6,13 +6,13 @@
 
   <p>
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.1.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
+      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.1.1)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-243%20Aprovados-1E6FD9?style=for-the-badge" alt="243 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-253%20Aprovados-1E6FD9?style=for-the-badge" alt="253 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,17 +40,17 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Instalador Oficial v2.1.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.1.0 (Vozes Naturais, Legendas WCAG AAA, 5 Trilhas Brasileiras & Auditoria Completa)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Instalador Oficial v2.1.1 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.1.1 (Estabilização P0, SceneManager v2, Crash Flight Recorder Zero-PII & Fonte Única de Versão)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.1.0-win-x64.exe`** (~38,1 MB):
+1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.1.1-win-x64.exe`** (~38,1 MB):
    - Instala automaticamente em **`Arquivos de Programas\Alpha Kids`** com desinstalador nativo integrado;
    - Cria ícone no **Menu Iniciar** e pergunta ao final (caixa de checagem) se deseja criar **ícone na Área de Trabalho**;
    - Detecta versões já instaladas permitindo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** mantendo todos os perfis salvos;
    - Na desinstalação, permite escolher entre **remover apenas o software** (mantendo progresso) ou **desinstalar tudo** (incluindo pasta oculta de perfis, registros e temporários);
    - Avisa discretamente quando houver conexão com a internet e uma nova versão disponível para baixar (zero coleta de dados pessoais!).
-2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.1.0-SHA256.txt`**.
+2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.1.1-SHA256.txt`**.
 
-*(Novidades **v2.1.0 — Revitalização Sonora, Legendas, Trilhas Brasileiras & Auditoria Ponto a Ponto**: **3 vozes naturais pt-BR recalibradas** com DSP limpo de 0% distorção vocálica e pronúncia fônica natural; **Legendas Globais Sincronizadas WCAG AAA** em todas as telas e minijogos — ativas inclusive no modo silencioso; **5 Trilhas Musicais Atmosféricas Brasileiras** — Bossa Nova/MPB, MPB Amazônica/Choro, Baião/Xote/Samba-de-Roda, Samba-Canção e Rock Nacional Acústico — com **atenuação automática (*voice ducking*)** durante toda narração e `< 1 MB` por bioma; **2-Bone IK em 16/16 minijogos**, revisão gramatical e ortográfica integral de 100% das telas e bancos pedagógicos, **243 testes aprovados** e funcionamento liso em **~138–146 MB de RAM privada** no perfil `Médio` em PCs de 8 GB sem placa de vídeo dedicada!)*
+*(Novidades **v2.1.1 — Etapa P-01: Estabilização P0 & Telemetria Zero-PII**: corrigido definitivamente o crash do Portão Parental ao abrir o Painel do Educador e os Ajustes via **`SceneManager` v2** com fila de comandos adiada `0 B/frame` GC e isolamento de entrada; adicionado **Crash Flight Recorder Zero-PII** em `%USERPROFILE%\.alphakids\logs` com visualização segura no Painel do Educador; garantida renderização nítida do glifo `→` (`U+2192`); removido modo demonstração silencioso; unificada a versão em fonte única (`Directory.Build.props`) e inaugurada a suíte **`AlphaKids.Game.Tests`** — **253 / 253 testes aprovados**!)*
 
 ---
 
@@ -286,7 +286,7 @@ cd alpha-kids
 # Compilar em Release (0 avisos, 0 erros)
 dotnet build AlphaKids.sln -c Release
 
-# Rodar todos os 243 testes automatizados
+# Rodar todos os 253 testes automatizados
 dotnet test AlphaKids.sln -c Release
 
 # Executar o jogo

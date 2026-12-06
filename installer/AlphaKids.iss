@@ -15,10 +15,6 @@
 ;     - "Desinstalar tudo (remover software, pasta oculta .alphakids, registros e temporarios)"
 ; =============================================================================
 
-#ifndef MyAppVersion
-  #define MyAppVersion "2.1.0"
-#endif
-
 #ifndef PublishDir
   #define PublishDir "..\publish\win-x64"
 #endif
@@ -27,10 +23,18 @@
   #define OutputDirPath "..\publish\installer"
 #endif
 
+#define MyAppExeName "AlphaKids.exe"
+
+; Fonte unica de versao (ADR-0015): injetada por build-installer.ps1 a partir de Directory.Build.props
+; ou lida diretamente dos metadados compilados do AlphaKids.exe publicado.
+#ifndef MyAppVersion
+  #define RawExeVersion GetVersionNumbersString(PublishDir + "\" + MyAppExeName)
+  #define MyAppVersion Copy(RawExeVersion, 1, RPos(".", RawExeVersion) - 1)
+#endif
+
 #define MyAppName "Alpha Kids"
 #define MyAppPublisher "Lexikognos Apoio A Educacao LTDA"
 #define MyAppURL "https://github.com/blightghp/alpha-kids"
-#define MyAppExeName "AlphaKids.exe"
 #define MyAppId "{{68352391-A1FA-4B20-9C01-A1FA00000001}"
 #define MyRegKey "SOFTWARE\Lexikognos\AlphaKids"
 

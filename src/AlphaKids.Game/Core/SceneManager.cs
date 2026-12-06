@@ -57,70 +57,130 @@ public abstract class Scene(GameServices services) : IScene
 }
 
 /// <summary>
-/// Stack-based scene manager with fade transitions. <see cref="Go"/> replaces the whole stack;
-/// <see cref="Push"/> opens an overlay (the scene below is still drawn, but not updated); <see cref="Pop"/> closes it.
+/// Stack-based scene manager with fade transitions, atomic deferred transition queue,
+/// zero-allocation draw snapshots, and overlay input isolation (ADR-0013 / Stage P-01).
+/// <see cref="Go"/> replaces the whole stack; <see cref="Push"/> opens an overlay (the scene below
+/// is still drawn for visual context, but isolated from input and updates); <see cref="Pop"/> closes it.
+/// Calling <see cref="Push"/>, <see cref="Pop"/>, or <see cref="Go"/> from inside <see cref="IScene.Draw"/>
+/// (IMGUI button handlers) is deferred safely until after the active draw pass completes,
+/// eliminating re-entrant <see cref="InvalidOperationException"/> crashes.
 /// </summary>
 public sealed class SceneManager
 {
-    private readonly List<IScene> _stack = [];
+    private const float FadeSpeed = 1f / 0.3f;
+    private const int MaxFlushIterations = 32;
+
+    private readonly List<IScene> _stack = new(8);
+    private readonly Queue<SceneCommand> _pendingCommands = new(8);
+    private readonly Action<float> _drawFadeOverlay;
+    private IScene?[] _drawSnapshot = new IScene?[8];
+
     private IScene? _pending;
     private bool _pendingReplace;
     private float _fade; // 0 = clear, 1 = black
     private int _fadeDir; // 1 fading out, -1 fading in
-    private const float FadeSpeed = 1f / 0.3f;
+    private bool _isDrawing;
+
+    public SceneManager(Action<float>? drawFadeOverlay = null)
+    {
+        _drawFadeOverlay = drawFadeOverlay ?? DefaultDrawFadeOverlay;
+    }
+
+    /// <summary>Optional zero-PII diagnostic hook invoked on scene transitions (<c>action</c>, <c>sceneTypeName</c>).</summary>
+    public Action<string, string>? OnSceneTransition { get; set; }
 
     public IScene? Current => _stack.Count > 0 ? _stack[^1] : null;
+
+    public int StackDepth => _stack.Count;
 
     public bool IsTransitioning => _fadeDir != 0;
 
     /// <summary>Replaces all scenes with <paramref name="next"/> using a fade.</summary>
     public void Go(IScene next)
     {
-        if (_stack.Count == 0)
+        ArgumentNullException.ThrowIfNull(next);
+        if (_isDrawing)
         {
-            _stack.Add(next);
-            next.Enter();
-            _fade = 1;
-            _fadeDir = -1;
+            Input.SuppressRemainingClicksThisFrame();
+            _pendingCommands.Enqueue(new SceneCommand(SceneCommandKind.Go, next));
             return;
         }
 
-        _pending = next;
-        _pendingReplace = true;
-        _fadeDir = 1;
+        ApplyGo(next);
     }
 
     /// <summary>Opens an overlay scene on top (no fade).</summary>
     public void Push(IScene overlay)
     {
-        _stack.Add(overlay);
-        overlay.Enter();
+        ArgumentNullException.ThrowIfNull(overlay);
+        if (_isDrawing)
+        {
+            Input.SuppressRemainingClicksThisFrame();
+            _pendingCommands.Enqueue(new SceneCommand(SceneCommandKind.Push, overlay));
+            return;
+        }
+
+        ApplyPush(overlay);
     }
 
     /// <summary>Closes the top overlay.</summary>
     public void Pop()
     {
-        if (_stack.Count <= 1) return;
-        var top = _stack[^1];
-        _stack.RemoveAt(_stack.Count - 1);
-        top.Exit();
+        if (_isDrawing)
+        {
+            Input.SuppressRemainingClicksThisFrame();
+            _pendingCommands.Enqueue(new SceneCommand(SceneCommandKind.Pop, null));
+            return;
+        }
+
+        ApplyPop();
+    }
+
+    /// <summary>Applies any deferred <see cref="Push"/>, <see cref="Pop"/>, or <see cref="Go"/> commands atomically.</summary>
+    public void FlushPendingCommands()
+    {
+        if (_isDrawing || _pendingCommands.Count == 0)
+            return;
+
+        var guard = 0;
+        while (_pendingCommands.Count > 0 && guard < MaxFlushIterations)
+        {
+            guard++;
+            var cmd = _pendingCommands.Dequeue();
+            switch (cmd.Kind)
+            {
+                case SceneCommandKind.Push when cmd.Scene is not null:
+                    ApplyPush(cmd.Scene);
+                    break;
+                case SceneCommandKind.Pop:
+                    ApplyPop();
+                    break;
+                case SceneCommandKind.Go when cmd.Scene is not null:
+                    ApplyGo(cmd.Scene);
+                    break;
+            }
+        }
     }
 
     public void Update(float dt)
     {
+        FlushPendingCommands();
+
         if (_fadeDir == 1)
         {
             _fade += dt * FadeSpeed;
-            if (_fade >= 1)
+            if (_fade >= 1f)
             {
-                _fade = 1;
+                _fade = 1f;
                 if (_pending is not null && _pendingReplace)
                 {
-                    foreach (var s in _stack) s.Exit();
-                    _stack.Clear();
-                    _stack.Add(_pending);
-                    _pending.Enter();
+                    var next = _pending;
                     _pending = null;
+                    _pendingReplace = false;
+                    ExitAndClearStackLifo();
+                    _stack.Add(next);
+                    NotifyTransition("Enter", next);
+                    next.Enter();
                 }
 
                 _fadeDir = -1;
@@ -132,29 +192,138 @@ public sealed class SceneManager
         if (_fadeDir == -1)
         {
             _fade -= dt * FadeSpeed;
-            if (_fade <= 0)
+            if (_fade <= 0f)
             {
-                _fade = 0;
+                _fade = 0f;
                 _fadeDir = 0;
             }
         }
 
         Current?.Update(dt);
+        FlushPendingCommands();
     }
 
     public void Draw()
     {
-        foreach (var scene in _stack) scene.Draw();
-        if (_fade > 0)
+        var count = _stack.Count;
+        if (count > _drawSnapshot.Length)
+            _drawSnapshot = new IScene?[Math.Max(count, _drawSnapshot.Length * 2)];
+
+        for (var i = 0; i < count; i++)
+            _drawSnapshot[i] = _stack[i];
+
+        var previousInteraction = Input.InteractionEnabled;
+        _isDrawing = true;
+        try
         {
-            Raylib_cs.Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height,
-                new Raylib_cs.Color(30, 25, 50, (int)(255 * _fade)));
+            for (var i = 0; i < count; i++)
+            {
+                var scene = _drawSnapshot[i];
+                _drawSnapshot[i] = null;
+                if (scene is null) continue;
+
+                // Only the topmost scene is interactive; underlying scenes render cleanly without hover/click bleed.
+                Input.InteractionEnabled = previousInteraction && (i == count - 1);
+                scene.Draw();
+            }
+
+            if (_fade > 0f)
+                _drawFadeOverlay(_fade);
         }
+        finally
+        {
+            for (var i = 0; i < count; i++)
+                _drawSnapshot[i] = null;
+            Input.InteractionEnabled = previousInteraction;
+            _isDrawing = false;
+        }
+
+        FlushPendingCommands();
     }
 
     public void Shutdown()
     {
-        foreach (var s in _stack) s.Exit();
-        _stack.Clear();
+        _pendingCommands.Clear();
+        _pending = null;
+        _pendingReplace = false;
+        _fade = 0f;
+        _fadeDir = 0;
+        ExitAndClearStackLifo();
     }
+
+    private void ApplyGo(IScene next)
+    {
+        NotifyTransition("Go", next);
+        if (_stack.Count == 0)
+        {
+            _stack.Add(next);
+            NotifyTransition("Enter", next);
+            next.Enter();
+            _fade = 1f;
+            _fadeDir = -1;
+            return;
+        }
+
+        _pending = next;
+        _pendingReplace = true;
+        _fadeDir = 1;
+    }
+
+    private void ApplyPush(IScene overlay)
+    {
+        _stack.Add(overlay);
+        NotifyTransition("Push", overlay);
+        overlay.Enter();
+    }
+
+    private void ApplyPop()
+    {
+        if (_stack.Count <= 1) return;
+        var top = _stack[^1];
+        _stack.RemoveAt(_stack.Count - 1);
+        NotifyTransition("Pop", top);
+        top.Exit();
+    }
+
+    private void ExitAndClearStackLifo()
+    {
+        while (_stack.Count > 0)
+        {
+            var top = _stack[^1];
+            _stack.RemoveAt(_stack.Count - 1);
+            NotifyTransition("Exit", top);
+            top.Exit();
+        }
+    }
+
+    private void NotifyTransition(string action, IScene scene)
+    {
+        try
+        {
+            OnSceneTransition?.Invoke(action, scene.GetType().Name);
+        }
+        catch
+        {
+            // Diagnostic hooks must never interrupt scene lifecycle.
+        }
+    }
+
+    private static void DefaultDrawFadeOverlay(float fade)
+    {
+        Raylib_cs.Raylib.DrawRectangle(
+            0,
+            0,
+            VirtualScreen.Width,
+            VirtualScreen.Height,
+            new Raylib_cs.Color(30, 25, 50, (int)(255 * Math.Clamp(fade, 0f, 1f))));
+    }
+
+    private enum SceneCommandKind : byte
+    {
+        Push = 0,
+        Pop = 1,
+        Go = 2,
+    }
+
+    private readonly record struct SceneCommand(SceneCommandKind Kind, IScene? Scene);
 }

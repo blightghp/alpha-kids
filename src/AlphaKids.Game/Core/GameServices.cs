@@ -3,6 +3,7 @@ using AlphaKids.AI;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Adaptive;
+using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
@@ -104,10 +105,10 @@ public sealed class GameServices
     public IUserRegistryStore RegistryStore { get; init; } = new WindowsUserRegistryStore();
 
     /// <summary>Stage 6 Privacy-preserving, read-only online release update checker.</summary>
-    public IUpdateCheckService UpdateChecker { get; init; } = new GitHubUpdateCheckService("2.1.0");
+    public IUpdateCheckService UpdateChecker { get; init; } = new GitHubUpdateCheckService(AppVersionInfo.Current);
 
-    /// <summary>Canonical semantic version of the running Alpha Kids binary.</summary>
-    public string AppVersion { get; } = ReadAppVersion();
+    /// <summary>Canonical semantic version of the running Alpha Kids binary (single source of truth: Directory.Build.props).</summary>
+    public string AppVersion { get; } = AppVersionInfo.Current;
 
     /// <summary>Hidden user data directory inside the user's OS profile (<c>%USERPROFILE%\.alphakids</c>).</summary>
     public string UserDataRoot { get; init; } = UserDataPaths.GetDefaultHiddenDataRoot();
@@ -135,6 +136,9 @@ public sealed class GameServices
 
     /// <summary>True when running on in-memory demo services (nothing is persisted).</summary>
     public bool UsingDevServices { get; init; }
+
+    /// <summary>Explicit user-visible notice when storage failed and the app fell back to temporary in-memory mode.</summary>
+    public string? PersistenceWarning { get; init; }
 
     /// <summary>When set to true (e.g., user declines legal terms), the main loop exits cleanly.</summary>
     public bool ShouldExit { get; set; }
@@ -320,11 +324,5 @@ public sealed class GameServices
             if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
                 RegistryStore.SyncPreferences(CurrentProfile.Id, CurrentProfile.Settings, AppVersion, UserDataRoot);
         }
-    }
-
-    private static string ReadAppVersion()
-    {
-        var v = typeof(GameServices).Assembly.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.1.0";
     }
 }
