@@ -2,16 +2,32 @@ using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
+using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Rendering;
 
 namespace AlphaKids.Game.Core;
 
 /// <summary>
+/// Thread-safe static read-only view of the active frame's resolved graphics features so static art helpers
+/// (<see cref="Art.WorldBackgrounds"/>, <see cref="Art.CastRenderer"/>, <see cref="Rendering.AmbientFaunaLayer"/>)
+/// scale cleanly across Low / Medium / High / Ultra and live Dynamic Quality Governor steps with zero allocations.
+/// </summary>
+public static class GraphicsQualityRuntime
+{
+    public static GraphicsFeatureSet Features { get; internal set; } =
+        HardwareTierAdvisor.BuildPresetFeatures(GraphicsQualityTier.Medium, isIntegratedOrSoftwareGpu: true);
+}
+
+/// <summary>
 /// Service container handed to every scene. Created once by <see cref="GameApp"/>.
 /// </summary>
 public sealed class GameServices
 {
+    private ProfileSettings _activeSettings = new();
+    private int _lastAppliedPacerLevel = -1;
+    private WorldTheme? _sessionPreferredTheme;
+
     public required AppServices App { get; init; }
     public required ISpeechService Speech { get; init; }
     public required ISoundEffects Sfx { get; init; }
@@ -19,17 +35,21 @@ public sealed class GameServices
     public required LaunchOptions Options { get; init; }
     public required Random Random { get; init; }
 
-    /// <summary>Detected host hardware profile (RAM, CPU cores, iGPU vs dGPU).</summary>
+    /// <summary>Detected host hardware profile (RAM, CPU cores, local OpenGL GPU renderer/vendor).</summary>
     public HardwareCapabilities Hardware { get; init; } = new(8.0, Math.Max(1, Environment.ProcessorCount), "");
 
     /// <summary>Currently active resolved hardware profile for rendering and future AI budgets.</summary>
     public ResolvedHardwareProfile ActiveHardwareProfile { get; private set; } =
         HardwareTierAdvisor.Resolve(new HardwareCapabilities(8.0, Math.Max(1, Environment.ProcessorCount), ""), GraphicsQualityTier.Auto);
 
+    /// <summary>Live effective feature set combining active preset, user overrides, and Performance-First governor downshift.</summary>
+    public GraphicsFeatureSet EffectiveFeatures { get; private set; } =
+        HardwareTierAdvisor.BuildPresetFeatures(GraphicsQualityTier.Medium, isIntegratedOrSoftwareGpu: true);
+
     /// <summary>Stage 2 deterministic fixed-timestep accumulator (h_fix = 1/60 s).</summary>
     public FixedTimestepClock FixedClock { get; init; } = new();
 
-    /// <summary>Stage 2 predictive EWMA + P95 frame pacer with 4-tier preventive scaling.</summary>
+    /// <summary>Stage 2/3.5 predictive EWMA + P95 frame pacer with 4-tier performance-first scaling.</summary>
     public AdaptiveFramePacer FramePacer { get; init; } = new();
 
     /// <summary>Stage 2 GLSL 330 analytical SDF &amp; storybook shader library.</summary>
@@ -41,7 +61,10 @@ public sealed class GameServices
     /// <summary>Stage 2 Retained GPU Illustration Cache (-75 % CPU tessellation).</summary>
     public RetainedIllustrationCache IllustrationCache { get; init; } = new();
 
-    /// <summary>Stage 3 Economical 3-Cascade 2D Global Illumination renderer (320×180, ~0.23 MB VRAM).</summary>
+    /// <summary>Stage 3.5 strict Single-Biome Residency Retained Diorama Backdrop Cache (~3.6 MB Medium).</summary>
+    public RetainedBackdropCache BackdropCache { get; init; } = new();
+
+    /// <summary>Stage 3/3.5 Economical Multi-Tier 2D Global Illumination renderer (Off / 320×180 / 480×270 / 640×360).</summary>
     public RadianceCascades2D Radiance2D { get; init; } = new();
 
     /// <summary>Number of fixed simulation steps executed in the current display frame.</summary>
@@ -68,20 +91,49 @@ public sealed class GameServices
     /// <summary>The child currently playing (null on the profile selection screen).</summary>
     public ChildProfile? CurrentProfile { get; private set; }
 
-    /// <summary>True when running in Eco hardware mode (8 GB RAM / integrated GPU).</summary>
-    public bool IsEcoMode => ActiveHardwareProfile.EffectiveTier == GraphicsQualityTier.Eco;
+    /// <summary>True when running at or below the 8 GB / iGPU Medium baseline (compact caches and 720p base scale).</summary>
+    public bool IsEcoMode => ActiveHardwareProfile.EffectiveTier <= GraphicsQualityTier.Medium;
 
-    /// <summary>Selects the active child and applies their accessibility settings globally.</summary>
+    /// <summary>
+    /// Active scenic Brazilian biome honoring CLI override, session choice, profile preference, or triage favorite.
+    /// Keeps SplashScene, ProfileSelectScene, and LoadingTransitionScene coherent with the child's chosen world!
+    /// </summary>
+    public WorldTheme ActivePreferredTheme =>
+        Options.ThemeOverride
+        ?? _sessionPreferredTheme
+        ?? CurrentProfile?.Settings.PreferredTheme
+        ?? CurrentProfile?.Triage?.FavoriteTheme
+        ?? WorldTheme.Praia;
+
+    /// <summary>Updates the preferred scenic biome for the active session and persists onto the current profile if loaded.</summary>
+    public void SetPreferredTheme(WorldTheme theme)
+    {
+        _sessionPreferredTheme = theme;
+        if (CurrentProfile is not null)
+        {
+            CurrentProfile.Settings.PreferredTheme = theme;
+            SaveProfile();
+        }
+    }
+
+    /// <summary>Selects the active child and applies their accessibility, voice, theme, and graphics settings globally.</summary>
     public void SelectProfile(ChildProfile? profile)
     {
         CurrentProfile = profile;
+        if (profile?.Settings.PreferredTheme is { } pref)
+            _sessionPreferredTheme = pref;
+        else if (profile?.Triage is { } tr)
+            _sessionPreferredTheme = tr.FavoriteTheme;
+
         ApplySettings(profile?.Settings ?? new ProfileSettings());
     }
 
-    /// <summary>Applies letter case, speech persona/speed/enabled, graphics quality tier, and volumes.</summary>
+    /// <summary>Applies letter case, speech persona/speed/enabled, 5-tier graphics profile, overrides, and volumes.</summary>
     public void ApplySettings(ProfileSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        _activeSettings = settings;
+
         Text.Case = settings.LetterCase;
         Text.AlwaysColorSyllables = settings.AlwaysShowSyllableColors;
         Speech.Speed = settings.SpeechSpeed;
@@ -93,10 +145,39 @@ public sealed class GameServices
         var requestedTier = Options.QualityOverride ?? settings.GraphicsQuality;
         ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, requestedTier);
         IllustrationCache.Configure(IsEcoMode && !Options.IsScreenshotMode);
+        _lastAppliedPacerLevel = -1; // Force immediate EffectiveFeatures refresh
+        RefreshDynamicFeatures();
+
         if (!Options.IsScreenshotMode)
         {
             OnRenderScaleRequested?.Invoke(ActiveHardwareProfile.RenderScale);
         }
+    }
+
+    /// <summary>
+    /// Called once per frame by <see cref="GameApp"/>. Zero-allocation no-op unless the Performance-First
+    /// <see cref="FramePacer"/> changed downshift level (or settings changed).
+    /// </summary>
+    internal void RefreshDynamicFeatures()
+    {
+        var pacerLevel = Options.IsScreenshotMode ? 0 : FramePacer.QualityLevel;
+        if (pacerLevel == _lastAppliedPacerLevel)
+            return;
+
+        _lastAppliedPacerLevel = pacerLevel;
+        var protect = _activeSettings.DynamicPerformanceProtection;
+        EffectiveFeatures = HardwareTierAdvisor.ApplyOverridesAndDynamicDownshift(
+            ActiveHardwareProfile.BaseFeatures,
+            _activeSettings.GraphicsOverrides,
+            pacerLevel,
+            protect);
+
+        GraphicsQualityRuntime.Features = EffectiveFeatures;
+
+        if (EffectiveFeatures.RadianceCascadesEnabled)
+            Radiance2D.ConfigureQuality(EffectiveFeatures.RadianceWidth, EffectiveFeatures.RadianceHeight, EffectiveFeatures.RadianceCascadeCount);
+        else
+            Radiance2D.ConfigureQuality(0, 0, 0);
     }
 
     /// <summary>Toggles voice narration globally and persists the choice on the active profile (if any).</summary>

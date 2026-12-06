@@ -18,6 +18,19 @@ public static class CastRenderer
         var c = pos + new Vector2(0f, bob);
         var s = scale;
 
+        // Soft shimmering water reflection beneath the sailboat when WaterReflections is enabled (ADR-0011)
+        if (Core.GraphicsQualityRuntime.Features.WaterReflections)
+        {
+            var rCol = Theme.Panel.WithAlpha(0.22f);
+            for (var r = 0; r < 4; r++)
+            {
+                var ry = c.Y + ((22f + (r * 7f)) * s);
+                var rw = (36f - (r * 6f)) * s;
+                var rx = c.X + (MathF.Sin((time * 3.4f) + r) * 5f * s);
+                VectorArt.Capsule(new Vector2(rx - rw, ry), new Vector2(rx + rw, ry), 2.4f * s, r % 2 == 0 ? rCol : Theme.Yellow.WithAlpha(0.18f));
+            }
+        }
+
         // Soft foam wake beneath hull
         Raylib.DrawEllipseV(c + new Vector2(0f, 18f * s), 48f * s, 7f * s, Color.White.WithAlpha(0.55f));
 
@@ -73,12 +86,19 @@ public static class CastRenderer
         VectorArt.Capsule(pos + (dir * 20f * scale), pos + (dir * 34f * scale), 4.5f * scale, pink);
         VectorArt.Tri(pos - (dir * 24f * scale), pos - (dir * 36f * scale) + new Vector2(0, -10f * scale), pos - (dir * 34f * scale) + new Vector2(0, 8f * scale), pink);
 
-        // Water splash droplets at entry/exit
-        if (u < 0.22f || u > 0.78f)
+        // Water splash droplets & concentric expanding ripples at entry/exit
+        if (u < 0.28f || u > 0.72f)
         {
-            var splashX = u < 0.22f ? waterCenter.X - (66f * scale) : waterCenter.X + (66f * scale);
+            var splashX = u < 0.28f ? waterCenter.X - (66f * scale) : waterCenter.X + (66f * scale);
+            var ringT = u < 0.28f ? u / 0.28f : (u - 0.72f) / 0.28f;
+            Raylib.DrawEllipseLinesV(
+                new Vector2(splashX, waterCenter.Y + (2f * scale)),
+                (14f + (ringT * 28f)) * scale,
+                (4f + (ringT * 6f)) * scale,
+                Color.White.WithAlpha(0.65f * (1f - ringT)));
+
             for (var i = -1; i <= 1; i++)
-                Raylib.DrawCircleV(new Vector2(splashX + (i * 10f * scale), waterCenter.Y - (8f * scale)), 3.5f * scale, Color.White.WithAlpha(0.75f));
+                Raylib.DrawCircleV(new Vector2(splashX + (i * 10f * scale), waterCenter.Y - ((8f + (MathF.Sin(ringT * MathF.PI) * 10f)) * scale)), 3.5f * scale, Color.White.WithAlpha(0.78f * (1f - (ringT * 0.4f))));
         }
     }
 

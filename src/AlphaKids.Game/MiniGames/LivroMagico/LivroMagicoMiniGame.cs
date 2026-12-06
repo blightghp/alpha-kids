@@ -145,7 +145,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         if (HintActive && GetHintTargetPosition() is { } hintPos)
             rc.AddEmitter(hintPos, 175f, Theme.Yellow, intensity: 0.75f, softness: 2.5f);
 
-        rc.RenderAndComposite(Services.FramePacer.AllowRadianceCascades, ambientBoost: 0f, compositeAlpha: 0.34f);
+        rc.RenderAndComposite(Services.EffectiveFeatures.RadianceCascadesEnabled, ambientBoost: 0f, compositeAlpha: 0.34f);
     }
 
     protected override void OnRevealAnswer()

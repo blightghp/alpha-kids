@@ -339,6 +339,7 @@ public static class IntakeTriageEngine
         profile.Settings.AlwaysShowSyllableColors = evaluation.RecommendedSettings.AlwaysShowSyllableColors;
         profile.Settings.SpeechSpeed = evaluation.RecommendedSettings.SpeechSpeed;
         profile.Settings.SessionLength = evaluation.RecommendedSettings.SessionLength;
+        profile.Settings.PreferredTheme = evaluation.Profile.FavoriteTheme;
         profile.PreferredExerciseTypes = [.. evaluation.Profile.PrioritizedGames];
 
         // Set initial difficulty gently on unattempted skills

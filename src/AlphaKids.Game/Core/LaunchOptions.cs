@@ -16,7 +16,8 @@ namespace AlphaKids.Game.Core;
 /// --dev-services                                 force in-memory demo services (no persistence)
 /// --seed 42                                      deterministic randomness
 /// --perf                                         show live Stage 2/6 performance &amp; memory telemetry HUD (F3 toggles)
-/// --quality eco|high|auto                        override graphics tier for deterministic QA benchmarking
+/// --quality auto|low|medium|high|ultra|eco       override graphics tier for deterministic QA benchmarking
+/// --theme praia|floresta|arraial|rio|folclore    override preferred scenic biome for splash/menu QA
 /// </code>
 /// In screenshot mode the game runs with a fixed timestep of 1/60 s.
 /// </summary>
@@ -33,6 +34,7 @@ public sealed class LaunchOptions
     public int? Seed { get; private set; }
     public bool ShowPerfHud { get; private set; }
     public Domain.Progress.GraphicsQualityTier? QualityOverride { get; private set; }
+    public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
 
     public bool IsScreenshotMode => ScreenshotPath is not null && ScreenshotFrames.Count > 0;
 
@@ -111,14 +113,43 @@ public sealed class LaunchOptions
                     o.ShowPerfHud = true;
                     break;
                 case "--quality":
-                    if (Enum.TryParse<Domain.Progress.GraphicsQualityTier>(Next(), ignoreCase: true, out var q))
+                    if (TryParseQualityTier(Next(), out var q))
                         o.QualityOverride = q;
+                    break;
+                case "--theme":
+                    if (Enum.TryParse<Domain.Worlds.WorldTheme>(Next(), ignoreCase: true, out var theme))
+                        o.ThemeOverride = theme;
                     break;
             }
         }
 
         o.ScreenshotFrames.Sort();
         return o;
+    }
+
+    private static bool TryParseQualityTier(string raw, out Domain.Progress.GraphicsQualityTier tier)
+    {
+        switch ((raw ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "auto" or "automatico" or "automático":
+                tier = Domain.Progress.GraphicsQualityTier.Auto;
+                return true;
+            case "low" or "baixo":
+                tier = Domain.Progress.GraphicsQualityTier.Low;
+                return true;
+            case "eco" or "medium" or "medio" or "médio":
+                tier = Domain.Progress.GraphicsQualityTier.Medium;
+                return true;
+            case "high" or "alto" or "alta":
+                tier = Domain.Progress.GraphicsQualityTier.High;
+                return true;
+            case "ultra":
+                tier = Domain.Progress.GraphicsQualityTier.Ultra;
+                return true;
+            default:
+                tier = Domain.Progress.GraphicsQualityTier.Auto;
+                return false;
+        }
     }
 
     private static readonly HashSet<string> ReservedWindowsNames = new(StringComparer.OrdinalIgnoreCase)

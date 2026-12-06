@@ -33,8 +33,8 @@ public sealed class PerfOverlayRenderer
             RefreshLines(services);
         }
 
-        var panel = new Rectangle(12f, 12f, 444f, 114f);
-        Raylib.DrawRectangleRounded(panel, 0.14f, 8, new Color(18, 22, 34, 218));
+        var panel = new Rectangle(12f, 12f, 496f, 114f);
+        Raylib.DrawRectangleRounded(panel, 0.14f, 8, new Color(18, 22, 34, 224));
         Raylib.DrawRectangleRoundedLinesEx(panel, 0.14f, 8, 1.8f, Theme.Yellow.WithAlpha(0.75f));
 
         var pacer = services.FramePacer;
@@ -60,22 +60,28 @@ public sealed class PerfOverlayRenderer
         _prevGen0 = gen0;
 
         var heapMb = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
-        var vramMb = (services.BiomeAtlas.ResidentVramBytes + services.IllustrationCache.ResidentVramBytes + services.Radiance2D.ResidentVramBytes) / (1024.0 * 1024.0);
-        var tier = services.ActiveHardwareProfile.EffectiveTier;
+        var vramMb = (services.BiomeAtlas.ResidentVramBytes
+            + services.IllustrationCache.ResidentVramBytes
+            + services.BackdropCache.ResidentVramBytes
+            + services.Radiance2D.ResidentVramBytes) / (1024.0 * 1024.0);
+        var feat = services.EffectiveFeatures;
+        var tierName = Domain.Progress.HardwareTierAdvisor.GetTierShortName(feat.EffectiveTier);
         var sdfTag = services.Shaders.IsSdfCardReady ? "SDF:ON" : "SDF:FB";
-        var rcTag = services.Radiance2D.IsShaderReady && services.FramePacer.AllowRadianceCascades ? "RC2D:ON" : "RC2D:FB";
+        var rcTag = feat.RadianceCascadesEnabled && services.Radiance2D.IsShaderReady
+            ? $"RC2D:{services.Radiance2D.ActiveWidth}x{services.Radiance2D.ActiveHeight}({services.Radiance2D.ActiveCascadeCount}c)"
+            : "RC2D:OFF";
 
         _line1 = string.Create(
             CultureInfo.InvariantCulture,
             $"FPS {fps:0.0} | EWMA {pacer.EwmaMs:0.0}ms | P95 {pacer.P95Ms:0.0}ms | CPU {pacer.LastCpuMs:0.00}ms");
         _line2 = string.Create(
             CultureInfo.InvariantCulture,
-            $"Pacer L{pacer.QualityLevel} | {tier} ({VirtualScreen.RenderScale:0.00}x) | {sdfTag} {rcTag} | GC0 +{_gen0Delta}");
+            $"Gov L{feat.DynamicDownshiftLevel} | {tierName} ({VirtualScreen.RenderScale:0.00}x) | {sdfTag} {rcTag} | GC0 +{_gen0Delta}");
         _line3 = string.Create(
             CultureInfo.InvariantCulture,
-            $"Bioma {services.BiomeAtlas.ActiveBiome} ({services.BiomeAtlas.LastDecodeMs:0.0}ms) | Cache {services.IllustrationCache.CachedTileCount} tiles ({services.IllustrationCache.CacheHits} hits)");
+            $"GPU: {services.ActiveHardwareProfile.DetectedGpuLabel} | Diorama {feat.BackdropLayers}L ({services.BackdropCache.LastBakeMs:0.0}ms)");
         _line4 = string.Create(
             CultureInfo.InvariantCulture,
-            $"CacheVRAM {vramMb:0.0}MB | Managed {heapMb:0.0}MB | SoA {ParticleSystem.ActiveGlobalParticles} | F3 oculta");
+            $"VRAM {vramMb:0.0}MB | Heap {heapMb:0.0}MB | Tiles {services.IllustrationCache.CachedTileCount} | F3 oculta");
     }
 }

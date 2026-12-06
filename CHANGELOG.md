@@ -2,6 +2,24 @@
 
 All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.5.5] - 2026-12-05 (Programa v2.0 — Etapa 3.5 / Onda 2.5 — ADR-0011)
+
+### Added & Improved
+- **Sistema de Nivelamento Gráfico 5-Perfis, Leitura de GPU Local & Governador *Performance-First* (`HardwareTierAdvisor` v2 + `HardwareProfileDetector` + `AdaptiveFramePacer`)**:
+  - Escala oficial em 5 níveis (`Automático`, `Baixo`, **`Médio` = linha de base 8 GB RAM / GPU integrada básica**, `Alto` e `Ultra`), com leitura direta de `GL_RENDERER`, `GL_VENDOR` e `GL_VERSION` (`opengl32.dll` pinado em `System32`), classificação determinística de GPUs (`LegacyOrSoftware`, `BaselineIntegrated`, `ModernIntegratedOrEntryDiscrete`, `PerformanceDiscrete`) e trava conservadora de RAM contra paginação no Windows.
+  - **Governador Dinâmico *Performance-First*** (EWMA > 13,8 ms ou P95 > 16,2 ms por 16 frames, 0 B/frame no GC): reduz ou desativa gradualmente efeitos pesados (*micro-atmosfera* → *reflexos na água* → *resolução/cascatas RC 2D* → *sombras projetadas* → *sub-passos XPBD*) priorizando sempre 60 FPS constantes acima da beleza gráfica — mantendo tipografia Lexend 2D, contraste disléxico, input e voz 100% intactos.
+  - **Persistência Schema v4 retrocompatível** (`JsonProfileRepository` com conversor resiliente migrando perfis legados `"Eco"` automaticamente para `Medium`), suportando `DynamicPerformanceProtection`, chaves granulares `GraphicsOverrides` e `PreferredTheme`.
+  - **Nova Aba *Gráficos, GPU & Cenário Favorito* em `SettingsScene`**: exibe a GPU local detectada, RAM/núcleos, seletor dos 5 perfis, toggle *Proteção 60 FPS*, 6 chaves individuais de recursos gráficos (*RC 2D*, *Reflexos na Água*, *Sombras Projetadas*, *Raios & Atmosfera*, *Física XPBD*, *Fauna Viva*) e seletor de cenário favorito.
+- **Repaginação Artística dos 5 Panos de Fundo em Dioramas 6-Camadas (`RetainedBackdropCache` + `WorldBackgrounds` v2)**:
+  - `RetainedBackdropCache` sob política estrita *Single-Biome Residency*: pré-renderiza as camadas estáticas detalhadas (céu multi-parada, morros/dossel em perspectiva atmosférica, Farol da Bahia, Samaúma com raízes sapopemas, casinhas coloniais e igrejinha, palafitas ribeirinhas, casarão do sítio e lua com crateras) **uma única vez por bioma** (`~3,68 MB` em `Médio`, 1 draw call / ~0,1 ms por frame), sobrepondo nuvens sombreadas, raios crepusculares (*god rays*), água refletiva com espuma rendada, folhagens articuladas com **sombras projetadas no solo** e `RadianceCascades2D` escalável (`Off` / `320×180 3c` / `480×270 3c` / `640×360 4c`).
+- **Nova Tela Principal Cinematográfica (`SplashScene` v2) & Coerência de Cenário**:
+  - Deck de mirante brasileiro em madeira com tábuas em perspectiva, pregos de latão, balaustrada com cordas, baú de histórias, vaso tropical e sombras de contato ancorando **Lalá, Tico Tucano e Caju Sapinho**; jangada com reflexo na água, Pipoca o Boto com anéis de respingo, guirlandas físicas XPBD, fauna em *Flow Fields* contornando logo/botões, seletor rápido de bioma ao vivo no topo (`Cenário: Praia/Floresta/Arraial/Rio/Folclore`), sincronização automática com `PreferredTheme` (da Triagem/Perfil) e versão dinâmica no modal *Sobre*.
+- **Hardening AppSec (`SEC-22`–`SEC-24`), Conformidade & Benchmark Completo nos 4 Perfis (7,8 GB RAM + Intel UHD)**:
+  - Remediados e testados na mesma etapa: sanitização de caracteres de controle e sufixos `(TM)`/`(R)` na leitura de GPU (`SEC-22`), trava anti-reentrância e tetos rígidos de VRAM em `RetainedBackdropCache` / `RadianceCascades2D` (`SEC-23`) e validação defensiva Schema v4 (`SEC-24`).
+  - Higienização total de referências a marcas/produtos de terceiros em 100% do repositório e em todas as GitHub Releases (`v1.2.0`–`v1.5.5`), blindada por teste automatizado varrendo `docs/` e `src/`.
+  - **204 / 204 testes aprovados** (`150 Domain + 15 Application + 39 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet).
+  - Benchmark empírico 12s contínuos por perfil (host real 7,8 GB RAM + Intel UHD): `Baixo` = **`136,7 MB`** RAM / **`2,1 MB`** VRAM; `Auto → Médio` = **`139,6–140,5 MB`** RAM / **`3,9 MB`** VRAM; `Alto` = **`169,4 MB`** RAM / **`6,3 MB`** VRAM; `Ultra` = **`177,8 MB`** RAM / **`9,1 MB`** VRAM; `GC0 +0` em todos os perfis; executável portátil compactado = **`42,86 MB`**.
+
 ## [1.5.0] - 2026-12-05 (Programa v2.0 — Etapa 3 / Onda 2)
 
 ### Added & Improved

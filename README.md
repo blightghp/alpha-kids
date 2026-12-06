@@ -12,7 +12,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-184%20Aprovados-1E6FD9?style=for-the-badge" alt="184 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-204%20Aprovados-1E6FD9?style=for-the-badge" alt="204 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,18 +40,38 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.5.0 (Etapa 3 / Onda 2)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Pronto para jogar!** Baixe diretamente na barra lateral direita em **[Releases → v1.5.5 (Etapa 3.5 / Onda 2.5)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.5.0-win-x64.exe`** (~42,8 MB) e dê duplo clique para jogar imediatamente!
-2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.5.0-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
+1. **Opção mais rápida (Arquivo único)**: baixe **`AlphaKids-v1.5.5-win-x64.exe`** (~42,9 MB) e dê duplo clique para jogar imediatamente!
+2. **Opção pacote completo (.zip)**: baixe **`AlphaKids-v1.5.5-win-x64.zip`**, extraia e execute **`AlphaKids.exe`** (inclui `LICENSE.txt` e licenças OFL das fontes).
 
-*(Novidades v1.5.0 — Etapa 3: **Mapa Panorâmico Interativo de Fases em Grafo** dentro de cada uma das 5 ilhas brasileiras — 35 estações com trilhas Bézier sinuosas, bandeirinhas, desvios de remediação disléxica, fases bônus secretas e portões mestres; **Cinemática Inversa 2-Bone IK + FABRIK** com a Lalá apontando fisicamente para a dica ativa; **Simulação XPBD 4-Substeps** nas bandeirinhas do Arraial, pontes pênseis e cordas dos balões; **Fauna Viva em Flow Fields $O(1)$** desviando das zonas de leitura; **Spatial Hashing + Morton 2D** na Areia Mágica; e **Iluminação Global 2D Radiance Cascades (`320×180`, ~0,23 MB VRAM)** — tudo rodando com **0 B/frame no GC** e **~135–139 MB de RAM privada** em PCs de 8 GB sem placa de vídeo dedicada!)*
+*(Novidades v1.5.5 — Etapa 3.5: **Sistema de Nivelamento Gráfico em 5 Perfis** — `Automático`, `Baixo`, **`Médio` (padrão 8 GB RAM / GPU integrada)**, `Alto` e `Ultra` — com leitura automática da GPU local, chaves individuais de recursos gráficos e **Governador Dinâmico Performance-First** que protege 60 FPS constantes acima da beleza gráfica; **Repaginação Artística Completa dos 5 Biomas Brasileiros em Dioramas 6-Camadas** via `RetainedBackdropCache` com sombras projetadas, reflexos na água e raios de sol; e **Nova Tela Principal Cinematográfica** com deck de mirante em madeira, farol, bandeirinhas XPBD, luz global 2D e coerência com o cenário favorito escolhido na Triagem — rodando em **~139,6 MB de RAM privada** e **3,9 MB de VRAM** no perfil `Médio` em PCs de 8 GB sem placa dedicada!)*
 
 ---
 
 ## Galeria do Jogo
 
 <table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/menu.png" alt="Nova Tela Principal Cinematográfica Alpha Kids (Diorama Praia)" />
+      <br /><sub><strong>Nova Tela Principal Diorama (v1.5.5)</strong> — Farol, reflexos solares, mirante em madeira com sombras, XPBD e seletor de cenário ao vivo</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/settings_graphics.png" alt="Painel de Nivelamento Gráfico 5-Perfis e GPU Local" />
+      <br /><sub><strong>Nivelamento Gráfico &amp; GPU Local (v1.5.5)</strong> — Leitura automática da GPU, perfis Baixo/Médio/Alto/Ultra, chaves finas e Proteção 60 FPS</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/menu_arraial.png" alt="Tela Principal no Bioma Arraial Junino" />
+      <br /><sub><strong>Diorama Arraial Junino (v1.5.5)</strong> — Casinhas coloniais, igrejinha, balões de São João e bandeirinhas XPBD com sombra</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/menu_folclore.png" alt="Tela Principal no Bioma Sítio do Folclore" />
+      <br /><sub><strong>Diorama Sítio do Folclore (v1.5.5)</strong> — Lua detalhada, casarão iluminado, araucárias, vaga-lumes e Radiance Cascades 2D</sub>
+    </td>
+  </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/island_praia.png" alt="Mapa Panorâmico de Fases — Praia das Vogais" />
@@ -115,7 +135,7 @@ O Alpha Kids está evoluindo em **etapas grandes e em cascata (`1 → 2 → 3 �
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
-- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **21 remediações aplicadas e testadas** (Etapas 1, 2 e 3).
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / LGPD Art. 14 com **24 remediações aplicadas e testadas** (Etapas 1 a 3.5).
 - **[Architecture Decision Records (ADRs 0001–0011)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---

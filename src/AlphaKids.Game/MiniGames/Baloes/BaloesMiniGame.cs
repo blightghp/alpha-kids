@@ -185,8 +185,12 @@ public sealed class BaloesMiniGame : MiniGameBase
             }
         }
 
-        var breeze = new Vector2(28f + (MathF.Sin(Time * 2.1f) * 24f), 0f);
-        _stringSolver.Step(dt, new Vector2(0f, 380f), breeze, damping: 1.9f);
+        var feat = Services.EffectiveFeatures;
+        if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0)
+        {
+            var breeze = new Vector2(28f + (MathF.Sin(Time * 2.1f) * 24f), 0f);
+            _stringSolver.Step(dt, new Vector2(0f, 380f), breeze, damping: 1.9f, subSteps: feat.XpbdSubSteps);
+        }
     }
 
     private void HandleBalloonClick(BalloonItem balloon)

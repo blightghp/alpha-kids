@@ -4,12 +4,16 @@ using AlphaKids.Domain.Progress;
 namespace AlphaKids.Game.Core;
 
 /// <summary>
-/// Safely inspects host RAM, CPU cores, and OpenGL renderer string after context creation
-/// so Alpha Kids automatically scales cleanly for 8 GB RAM integrated-GPU PCs (no dedicated GPU).
+/// Safely inspects host RAM, CPU cores, and local OpenGL GPU strings (<c>GL_RENDERER</c>, <c>GL_VENDOR</c>,
+/// <c>GL_VERSION</c>) after context creation so Alpha Kids automatically selects the optimal graphics tier
+/// (<see cref="GraphicsQualityTier.Low"/> through <see cref="GraphicsQualityTier.Ultra"/>, with
+/// <see cref="GraphicsQualityTier.Medium"/> as the 8 GB RAM / integrated GPU baseline — ADR-0011).
 /// </summary>
 public static class HardwareProfileDetector
 {
+    private const uint GlVendor = 0x1F00;
     private const uint GlRenderer = 0x1F01;
+    private const uint GlVersion = 0x1F02;
 
     public static double GetTotalSystemRamGb()
     {
@@ -33,28 +37,29 @@ public static class HardwareProfileDetector
     {
         var ramGb = GetTotalSystemRamGb();
         var cores = Math.Max(1, Environment.ProcessorCount);
-        var gpu = TryReadGlRenderer();
-        return new HardwareCapabilities(ramGb, cores, gpu);
+        var gpuRenderer = TryReadGlString(GlRenderer);
+        var gpuVendor = TryReadGlString(GlVendor);
+        var glVersion = TryReadGlString(GlVersion);
+        return new HardwareCapabilities(ramGb, cores, gpuRenderer, gpuVendor, glVersion);
     }
 
-    private static string TryReadGlRenderer()
+    private static string TryReadGlString(uint name)
     {
         if (!OperatingSystem.IsWindows())
-        {
             return string.Empty;
-        }
 
         try
         {
-            var ptr = GlGetString(GlRenderer);
+            var ptr = GlGetString(name);
             if (ptr != IntPtr.Zero)
             {
-                return Marshal.PtrToStringAnsi(ptr) ?? string.Empty;
+                var raw = Marshal.PtrToStringAnsi(ptr) ?? string.Empty;
+                return raw.Length > 128 ? raw[..128] : raw;
             }
         }
         catch
         {
-            // Graceful fallback: HardwareTierAdvisor treats empty string conservatively as iGPU.
+            // Graceful fallback: HardwareTierAdvisor treats empty string conservatively as BaselineIntegrated.
         }
 
         return string.Empty;

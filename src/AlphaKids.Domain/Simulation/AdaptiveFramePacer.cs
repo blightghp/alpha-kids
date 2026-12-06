@@ -11,9 +11,11 @@ public sealed class AdaptiveFramePacer
     public const int WindowSize = 60;
     public const float TargetBudgetMs = 16.67f;
     public const float EwmaAlpha = 0.15f;
-    public const float DegradeThresholdMs = 13.5f;
-    public const float RecoverThresholdMs = 10.5f;
-    public const int DegradeHoldFrames = 12;
+    public const float DegradeThresholdMs = 13.8f;
+    public const float P95DegradeThresholdMs = 16.2f;
+    public const float RecoverThresholdMs = 10.2f;
+    public const float P95RecoverThresholdMs = 12.5f;
+    public const int DegradeHoldFrames = 16;
     public const int RecoverHoldFrames = 180;
     public const int MaxQualityLevel = 4;
 
@@ -90,8 +92,8 @@ public sealed class AdaptiveFramePacer
         // Compute P95 via zero-allocation insertion sort on the fixed 60-float scratch array.
         P95Ms = ComputeP95ZeroAlloc();
 
-        // Preventive hysteresis state machine
-        if (EwmaMs > DegradeThresholdMs)
+        // Preventive Performance-First hysteresis state machine (ADR-0011 §4B.2)
+        if (EwmaMs > DegradeThresholdMs || (_sampleCount >= 16 && P95Ms > P95DegradeThresholdMs))
         {
             _overBudgetStreak++;
             _underBudgetStreak = 0;
@@ -101,7 +103,7 @@ public sealed class AdaptiveFramePacer
                 _overBudgetStreak = 0;
             }
         }
-        else if (EwmaMs < RecoverThresholdMs)
+        else if (EwmaMs < RecoverThresholdMs && P95Ms < P95RecoverThresholdMs)
         {
             _underBudgetStreak++;
             _overBudgetStreak = 0;
@@ -113,7 +115,7 @@ public sealed class AdaptiveFramePacer
         }
         else
         {
-            // Neutral hysteresis band [10.5 ms, 13.5 ms] — reset streaks so we never oscillate.
+            // Neutral hysteresis band [10.2 ms, 13.8 ms] — reset streaks so we never oscillate.
             _overBudgetStreak = 0;
             _underBudgetStreak = 0;
         }

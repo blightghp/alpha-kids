@@ -163,8 +163,14 @@ public sealed class AmbientFaunaLayer
         }
     }
 
-    private int GetBudgetScaledCount() =>
-        Math.Clamp((int)MathF.Round(_agentCount * ParticleSystem.GlobalBudgetMultiplier), 3, _agentCount);
+    private int GetBudgetScaledCount()
+    {
+        var feat = GraphicsQualityRuntime.Features;
+        if (!feat.AmbientFaunaEnabled || feat.FaunaDensityMultiplier <= 0.01f)
+            return 0;
+
+        return Math.Clamp((int)MathF.Round(_agentCount * feat.FaunaDensityMultiplier), 2, _agentCount);
+    }
 
     private static void DrawButterfly(Vector2 pos, Vector2 vel, float scale, Color col, float time, float phase)
     {

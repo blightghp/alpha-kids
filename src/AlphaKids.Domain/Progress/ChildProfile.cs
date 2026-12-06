@@ -2,6 +2,7 @@ using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Exercises;
 using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
+using AlphaKids.Domain.Worlds;
 
 namespace AlphaKids.Domain.Progress;
 
@@ -11,7 +12,7 @@ namespace AlphaKids.Domain.Progress;
 /// </summary>
 public sealed class ChildProfile
 {
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -155,12 +156,51 @@ public enum VoicePersona
     BiaSuave = 2,
 }
 
-/// <summary>Graphics LOD tier (consumed by the v2.0 Shared-Decoder &amp; Shader pipeline).</summary>
+/// <summary>
+/// Graphics leveling preset (ADR-0011, Schema v4).
+/// <see cref="Medium"/> is the official baseline for 8 GB RAM + basic integrated GPUs;
+/// <see cref="Low"/> targets legacy/ultra-low systems; <see cref="High"/> and <see cref="Ultra"/>
+/// unlock richer visual features on modern integrated and dedicated GPUs.
+/// </summary>
 public enum GraphicsQualityTier
 {
     Auto = 0,
-    Eco = 1,
-    High = 2,
+    Low = 1,
+    Medium = 2,
+    High = 3,
+    Ultra = 4,
+}
+
+/// <summary>
+/// Optional per-feature graphics toggles persisted per profile (Schema v4, ADR-0011).
+/// <c>null</c> means "follow active preset"; <c>true</c>/<c>false</c> overrides that individual feature.
+/// </summary>
+public sealed class GraphicsFeatureOverrides
+{
+    public bool? RadianceCascades { get; set; }
+    public bool? WaterReflections { get; set; }
+    public bool? CastShadows { get; set; }
+    public bool? AtmosphericEffects { get; set; }
+    public bool? XpbdPhysics { get; set; }
+    public bool? AmbientFauna { get; set; }
+
+    public void ResetAll()
+    {
+        RadianceCascades = null;
+        WaterReflections = null;
+        CastShadows = null;
+        AtmosphericEffects = null;
+        XpbdPhysics = null;
+        AmbientFauna = null;
+    }
+
+    public bool HasAnyOverride =>
+        RadianceCascades.HasValue
+        || WaterReflections.HasValue
+        || CastShadows.HasValue
+        || AtmosphericEffects.HasValue
+        || XpbdPhysics.HasValue
+        || AmbientFauna.HasValue;
 }
 
 /// <summary>Educator-configurable settings, per child.</summary>
@@ -177,6 +217,15 @@ public sealed class ProfileSettings
     public float MusicVolume { get; set; } = 0.35f;
     public float EffectsVolume { get; set; } = 0.8f;
     public bool AlwaysShowSyllableColors { get; set; }
-    /// <summary>Graphics quality LOD tier (Eco = D=16 / iGPU, High = D=32).</summary>
+    /// <summary>Graphics leveling preset (Auto / Low / Medium [8 GB iGPU baseline] / High / Ultra).</summary>
     public GraphicsQualityTier GraphicsQuality { get; set; } = GraphicsQualityTier.Auto;
+    /// <summary>
+    /// Performance-first runtime protection (ADR-0011): when true (default), dynamically downshifts expensive
+    /// visual effects before frame time exceeds 16.67 ms — always prioritizing smooth 60 FPS over visual richness.
+    /// </summary>
+    public bool DynamicPerformanceProtection { get; set; } = true;
+    /// <summary>Optional granular per-feature graphics toggles (null = preset default).</summary>
+    public GraphicsFeatureOverrides GraphicsOverrides { get; set; } = new();
+    /// <summary>User's preferred scenic Brazilian biome (synced from triage or switched in menu/settings).</summary>
+    public WorldTheme? PreferredTheme { get; set; }
 }

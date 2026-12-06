@@ -418,27 +418,27 @@ public sealed class JsonProfileRepositoryTests : IDisposable
         Assert.Equal(GraphicsQualityTier.Auto, loaded.Settings.GraphicsQuality);
         Assert.True(loaded.Settings.AlwaysShowSyllableColors);
 
-        // Round-trip saving custom Stage 1 voice & narration settings
+        // Round-trip saving custom voice, narration & 5-tier graphics settings
         loaded.Settings.VoicePersona = VoicePersona.LucasJovem;
         loaded.Settings.NarrationEnabled = false;
-        loaded.Settings.GraphicsQuality = GraphicsQualityTier.Eco;
+        loaded.Settings.GraphicsQuality = GraphicsQualityTier.Medium;
         _repo.Save(loaded);
 
         var reloaded = _repo.Load(id);
         Assert.NotNull(reloaded);
         Assert.Equal(VoicePersona.LucasJovem, reloaded.Settings.VoicePersona);
         Assert.False(reloaded.Settings.NarrationEnabled);
-        Assert.Equal(GraphicsQualityTier.Eco, reloaded.Settings.GraphicsQuality);
+        Assert.Equal(GraphicsQualityTier.Medium, reloaded.Settings.GraphicsQuality);
     }
 
     [Fact]
-    public void Load_MigratesV2ProfileToV3AndRoundTripsStageProgressRecords()
+    public void Load_MigratesV2EcoProfileToV4MediumAndRoundTripsStageProgressAndGraphicsOverrides()
     {
         var id = Guid.NewGuid();
         var profilesDir = Path.Combine(_tempRoot, "profiles");
         Directory.CreateDirectory(profilesDir);
 
-        // Legacy v2 JSON without stages or lastStageByWorld
+        // Legacy v2 JSON with "Eco" graphicsQuality and without stages, overrides, or preferredTheme
         var v2Json = $$"""
             {
               "schemaVersion": 2,
@@ -458,8 +458,11 @@ public sealed class JsonProfileRepositoryTests : IDisposable
 
         var loaded = _repo.Load(id);
         Assert.NotNull(loaded);
-        Assert.Equal(3, ChildProfile.CurrentSchemaVersion);
-        Assert.Equal(3, loaded.SchemaVersion);
+        Assert.Equal(4, ChildProfile.CurrentSchemaVersion);
+        Assert.Equal(4, loaded.SchemaVersion);
+        Assert.Equal(GraphicsQualityTier.Medium, loaded.Settings.GraphicsQuality); // Legacy "Eco" -> official 8 GB iGPU Medium baseline!
+        Assert.True(loaded.Settings.DynamicPerformanceProtection);
+        Assert.NotNull(loaded.Settings.GraphicsOverrides);
         Assert.NotNull(loaded.Stages);
         Assert.Empty(loaded.Stages);
         Assert.NotNull(loaded.LastStageByWorld);
@@ -476,11 +479,16 @@ public sealed class JsonProfileRepositoryTests : IDisposable
             CompletedAt = completedAt,
         };
         loaded.LastStageByWorld[1] = "p1_rimas";
+        loaded.Settings.GraphicsQuality = GraphicsQualityTier.Ultra;
+        loaded.Settings.DynamicPerformanceProtection = false;
+        loaded.Settings.GraphicsOverrides.WaterReflections = false;
+        loaded.Settings.GraphicsOverrides.RadianceCascades = true;
+        loaded.Settings.PreferredTheme = Domain.Worlds.WorldTheme.Arraial;
         _repo.Save(loaded);
 
         var reloaded = _repo.Load(id);
         Assert.NotNull(reloaded);
-        Assert.Equal(3, reloaded.SchemaVersion);
+        Assert.Equal(4, reloaded.SchemaVersion);
         Assert.True(reloaded.Stages.TryGetValue("p1_rimas", out var rec));
         Assert.NotNull(rec);
         Assert.Equal(3, rec!.BestStars);
@@ -488,6 +496,11 @@ public sealed class JsonProfileRepositoryTests : IDisposable
         Assert.Equal(1.0, rec.BestAccuracy, 4);
         Assert.Equal(completedAt, rec.CompletedAt);
         Assert.Equal("p1_rimas", reloaded.LastStageByWorld[1]);
+        Assert.Equal(GraphicsQualityTier.Ultra, reloaded.Settings.GraphicsQuality);
+        Assert.False(reloaded.Settings.DynamicPerformanceProtection);
+        Assert.Equal(false, reloaded.Settings.GraphicsOverrides.WaterReflections);
+        Assert.Equal(true, reloaded.Settings.GraphicsOverrides.RadianceCascades);
+        Assert.Equal(Domain.Worlds.WorldTheme.Arraial, reloaded.Settings.PreferredTheme);
     }
 
     [Fact]

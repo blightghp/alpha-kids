@@ -49,7 +49,7 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
 
     protected override void OnDraw()
     {
-        WorldBackgrounds.Draw(WorldTheme.Praia, Time);
+        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
 
         // Soft cream veil so cards stay super readable (dyslexia-friendly contrast)
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.76f));

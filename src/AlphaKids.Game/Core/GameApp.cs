@@ -45,7 +45,7 @@ public sealed class GameApp(LaunchOptions options)
         var initialTier = options.QualityOverride ?? Domain.Progress.GraphicsQualityTier.Auto;
         var initialProfile = Domain.Progress.HardwareTierAdvisor.Resolve(hardwareCaps, initialTier);
         var initialScale = options.IsScreenshotMode ? 1.5f : initialProfile.RenderScale;
-        var ecoMode = !options.IsScreenshotMode && initialProfile.EffectiveTier == GraphicsQualityTier.Eco;
+        var ecoMode = !options.IsScreenshotMode && initialProfile.EffectiveTier <= GraphicsQualityTier.Medium;
         VirtualScreen.SetRenderScale(initialScale);
         _pendingRenderScale = initialScale;
 
@@ -61,11 +61,15 @@ public sealed class GameApp(LaunchOptions options)
             services.Shaders.Load();
             services.BiomeAtlas.Initialize(ecoMode);
             services.IllustrationCache.Configure(ecoMode);
-            services.Radiance2D.Initialize();
+            services.Radiance2D.Initialize(
+                initialProfile.BaseFeatures.RadianceWidth,
+                initialProfile.BaseFeatures.RadianceHeight,
+                initialProfile.BaseFeatures.RadianceCascadeCount);
 
             ShaderLibrary.Active = services.Shaders;
             SingleBiomeAtlasManager.Active = services.BiomeAtlas;
             RetainedIllustrationCache.Active = services.IllustrationCache;
+            RetainedBackdropCache.Active = services.BackdropCache;
             RadianceCascades2D.Active = services.Radiance2D;
 
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
@@ -97,10 +101,11 @@ public sealed class GameApp(LaunchOptions options)
                 var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
                 var alpha = options.IsScreenshotMode ? 1f : services.FixedClock.Alpha;
 
+                services.RefreshDynamicFeatures();
                 services.FixedStepsThisFrame = Math.Max(1, fixedSteps);
                 services.InterpolationAlpha = alpha;
                 ParticleSystem.GlobalInterpolationAlpha = alpha;
-                ParticleSystem.GlobalBudgetMultiplier = services.FramePacer.ParticleBudgetMultiplier;
+                ParticleSystem.GlobalBudgetMultiplier = services.EffectiveFeatures.FaunaDensityMultiplier;
                 ParticleSystem.ActiveGlobalParticles = 0;
                 VirtualScreen.SetDynamic3DScale(services.FramePacer.Render3DViewportMultiplier);
 
@@ -150,6 +155,7 @@ public sealed class GameApp(LaunchOptions options)
             services.Sfx.Dispose();
             services.Speech.Dispose();
             services.Radiance2D.Dispose();
+            services.BackdropCache.Dispose();
             services.IllustrationCache.Dispose();
             services.BiomeAtlas.Dispose();
             services.Shaders.Dispose();

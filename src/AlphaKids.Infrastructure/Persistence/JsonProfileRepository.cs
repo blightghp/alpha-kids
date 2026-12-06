@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Worlds;
 
 namespace AlphaKids.Infrastructure.Persistence;
 
@@ -25,7 +26,7 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         PropertyNameCaseInsensitive = true,
         IgnoreReadOnlyProperties = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new GraphicsQualityTierJsonConverter(), new JsonStringEnumConverter() },
     };
 
     public string RootDirectory { get; } = rootDirectory
@@ -217,6 +218,7 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
 
         profile.LastStageByWorld = sanitizedLast;
         profile.Settings ??= new ProfileSettings();
+        profile.Settings.GraphicsOverrides ??= new GraphicsFeatureOverrides();
 
         if (!Enum.IsDefined(profile.Settings.VoicePersona))
         {
@@ -226,6 +228,63 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         if (!Enum.IsDefined(profile.Settings.GraphicsQuality))
         {
             profile.Settings.GraphicsQuality = GraphicsQualityTier.Auto;
+        }
+
+        if (profile.Settings.PreferredTheme is { } theme && !Enum.IsDefined(theme))
+        {
+            profile.Settings.PreferredTheme = null;
+        }
+
+        // Sync PreferredTheme from Triage if user already picked a favorite biome during onboarding
+        if (profile.Settings.PreferredTheme is null && profile.Triage is not null && Enum.IsDefined(profile.Triage.FavoriteTheme))
+        {
+            profile.Settings.PreferredTheme = profile.Triage.FavoriteTheme;
+        }
+    }
+
+    /// <summary>
+    /// Retrocompatible JSON converter for <see cref="GraphicsQualityTier"/> (Schema v1/v2/v3 → v4, ADR-0011):
+    /// seamlessly maps legacy <c>"Eco"</c> profiles to the official 8 GB / iGPU baseline <see cref="GraphicsQualityTier.Medium"/>
+    /// and accepts Portuguese or English labels without throwing on unknown tokens.
+    /// </summary>
+    private sealed class GraphicsQualityTierJsonConverter : JsonConverter<GraphicsQualityTier>
+    {
+        public override GraphicsQualityTier Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var num))
+            {
+                return num switch
+                {
+                    0 => GraphicsQualityTier.Auto,
+                    1 => GraphicsQualityTier.Low,
+                    2 => GraphicsQualityTier.Medium,
+                    3 => GraphicsQualityTier.High,
+                    4 => GraphicsQualityTier.Ultra,
+                    _ => GraphicsQualityTier.Auto,
+                };
+            }
+
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                var token = (reader.GetString() ?? string.Empty).Trim();
+                return token.ToLowerInvariant() switch
+                {
+                    "auto" or "automatico" or "automático" => GraphicsQualityTier.Auto,
+                    "low" or "baixo" => GraphicsQualityTier.Low,
+                    "eco" or "medium" or "medio" or "médio" => GraphicsQualityTier.Medium,
+                    "high" or "alto" or "alta" => GraphicsQualityTier.High,
+                    "ultra" => GraphicsQualityTier.Ultra,
+                    _ => GraphicsQualityTier.Auto,
+                };
+            }
+
+            return GraphicsQualityTier.Auto;
+        }
+
+        public override void Write(Utf8JsonWriter writer, GraphicsQualityTier value, JsonSerializerOptions options)
+        {
+            var safe = Enum.IsDefined(value) ? value : GraphicsQualityTier.Auto;
+            writer.WriteStringValue(safe.ToString());
         }
     }
 

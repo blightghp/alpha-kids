@@ -1,5 +1,7 @@
 using System.Numerics;
 using AlphaKids.Domain.Legal;
+using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Art;
@@ -12,22 +14,42 @@ using Raylib_cs;
 namespace AlphaKids.Game.Scenes;
 
 /// <summary>
-/// Living Brazilian tropical Title Menu with tactile storybook visual polish:
-/// Features the animated 3D sticker hero logo ALPHA KIDS, gliding sailboat, leaping pink dolphin,
-/// fluttering Morpho butterflies, floating ABC tiles, and the interactive Brazilian cast
-/// (Lalá the hyacinth macaw, Tico the toucan, and Caju the tree frog).
+/// Flagship Illustrated Brazilian Panorama Title Menu (ADR-0011 / Stage 3.5):
+/// <list type="bullet">
+///   <item>Honors the user's preferred Brazilian biome (<see cref="GameServices.ActivePreferredTheme"/>) with a sleek
+///         live biome-switcher pill so families and teachers can experience all 5 6-layer dioramas directly on the cover.</item>
+///   <item>Combines <see cref="WorldBackgrounds"/> (Retained Backdrop Cache), sculpted foreground wooden mirante deck with
+///         planks, railings, tropical foliage &amp; cast shadows, live XPBD physical garlands, <see cref="AmbientFaunaLayer"/>
+///         steering cleanly around UI controls, and <see cref="RadianceCascades2D"/> lighting the enchanted book &amp; landmarks.</item>
+///   <item>Anchors Lalá (interactive cheer + 2-Bone IK wing sparkle), Tico Tucano, Caju Sapinho, gliding reflected sailboat,
+///         and leaping Pipoca the boto naturally into the scene with contact shadows.</item>
+/// </list>
 /// </summary>
 public sealed class SplashScene(GameServices services) : Scene(services)
 {
+    private static readonly WorldTheme[] ThemeOrder =
+    [
+        WorldTheme.Praia,
+        WorldTheme.Floresta,
+        WorldTheme.Arraial,
+        WorldTheme.Rio,
+        WorldTheme.Folclore,
+    ];
+
     private static readonly (float X, float Y, string Letter, Color Color, float Phase)[] FloatingTiles =
     [
-        (146f, 168f, "A", Theme.Hex(0xFFBE0B), 0.0f),
-        (1134f, 174f, "E", Theme.Hex(0x2EC96B), 1.2f),
-        (196f, 304f, "I", Theme.Hex(0xFF7A29), 2.4f),
-        (1086f, 310f, "O", Theme.Hex(0xFF5A98), 3.6f),
-        (112f, 434f, "U", Theme.Hex(0x8E6CEF), 4.8f),
-        (1168f, 424f, "B", Theme.Hex(0x1E7CF0), 5.6f),
+        (132f, 204f, "A", Theme.Hex(0xFFBE0B), 0.0f),
+        (1148f, 204f, "E", Theme.Hex(0x2EC96B), 1.2f),
+        (182f, 320f, "I", Theme.Hex(0xFF7A29), 2.4f),
+        (1028f, 308f, "O", Theme.Hex(0xFF5A98), 3.6f),
     ];
+
+    private readonly XpbdSolver2D _xpbd = new(maxParticles: 64, maxConstraints: 64);
+    private readonly AmbientFaunaLayer _fauna = new();
+
+    private int _leftGarlandStart = -1;
+    private int _rightGarlandStart = -1;
+    private WorldTheme _configuredTheme;
 
     private float _logoAppear;
     private float _castAppear;
@@ -46,6 +68,9 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         _showAboutModal = false;
         _copiedPixNotice = null;
         _navigated = false;
+
+        _configuredTheme = Services.ActivePreferredTheme;
+        ConfigureLivingDiorama(_configuredTheme);
 
         Timeline.Tween(0.75f, t => _logoAppear = t, Easing.OutBack, delaySeconds: 0.04f);
         Timeline.Tween(0.70f, t => _castAppear = t, Easing.OutBack, delaySeconds: 0.16f);
@@ -66,10 +91,47 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         Services.Speech.Stop();
     }
 
+    private void ConfigureLivingDiorama(WorldTheme theme)
+    {
+        // Build two delicate XPBD physical decorative garlands framing the upper corners cleanly below the top bar
+        _xpbd.Clear();
+        _leftGarlandStart = _xpbd.BuildPinnedChain(new Vector2(16f, 108f), new Vector2(344f, 78f), segments: 7, sagFactor: 1.035f, compliance: 0.00022f);
+        _rightGarlandStart = _xpbd.BuildPinnedChain(new Vector2(936f, 78f), new Vector2(1264f, 108f), segments: 7, sagFactor: 1.035f, compliance: 0.00022f);
+        for (var i = 0; i < 14; i++)
+            _xpbd.Step(1f / 60f, new Vector2(0f, 310f), new Vector2(24f, 0f), damping: 2.0f);
+
+        // Configure Flow Field fauna avoiding the Hero Logo, Subtitle Ribbon, and Menu Buttons!
+        Span<Rectangle> exclusions =
+        [
+            new(340f, 108f, 600f, 265f), // Hero Logo + Subtitle
+            new(310f, 385f, 660f, 200f), // Play + Secondary buttons
+        ];
+        _fauna.ConfigureForTheme(theme, exclusions, seed: 42 + ((int)theme * 19));
+    }
+
     protected override void OnUpdate(float dt)
     {
         if (_lalaCheerTimer > 0f)
             _lalaCheerTimer = MathF.Max(0f, _lalaCheerTimer - dt);
+
+        var activeTheme = Services.ActivePreferredTheme;
+        if (activeTheme != _configuredTheme)
+        {
+            _configuredTheme = activeTheme;
+            ConfigureLivingDiorama(activeTheme);
+        }
+
+        // Step XPBD decorative garlands scaled by active tier
+        var feat = Services.EffectiveFeatures;
+        if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0)
+        {
+            var breezeX = 36f + (MathF.Sin(Time * 1.7f) * 26f);
+            var breezeY = MathF.Sin(Time * 2.4f) * 8f;
+            _xpbd.ApplyRadialPush(Input.Mouse, 68f, new Vector2(MathF.Sin(Time * 5f) * 26f, -14f));
+            _xpbd.Step(dt, new Vector2(0f, 310f), new Vector2(breezeX, breezeY), damping: 1.7f, subSteps: feat.XpbdSubSteps);
+        }
+
+        _fauna.Update(dt, Time);
 
         if (_showAboutModal)
         {
@@ -88,128 +150,391 @@ public sealed class SplashScene(GameServices services) : Scene(services)
 
     protected override void OnDraw()
     {
-        // 1. Animated tropical beach backdrop
-        WorldBackgrounds.Draw(WorldTheme.Praia, Time);
+        var theme = Services.ActivePreferredTheme;
+        var feat = Services.EffectiveFeatures;
 
-        // 2. Living background scenery: sailboat gliding across sea, leaping boto, butterflies, ABC blocks
-        var boatX = ((Time * 22f) + 220f) % 1460f - 90f;
-        CastRenderer.DrawSailboat(new Vector2(boatX, 456f), 0.92f, Time);
-        CastRenderer.DrawLeapingBoto(new Vector2(885f, 490f), 0.95f, Time);
-        CastRenderer.DrawMorphoButterfly(new Vector2(335f, 134f), 0.95f, Time, 0.3f);
-        CastRenderer.DrawMorphoButterfly(new Vector2(945f, 150f), 0.85f, Time, 2.7f);
+        // 1. Rich 6-layer Retained Diorama Backdrop matching user's preferred Brazilian biome
+        WorldBackgrounds.Draw(theme, Time);
 
+        // 2. Biome-coherent living midground life (gliding reflected sailboat & leaping Pipoca on water worlds!)
+        if (theme is WorldTheme.Praia or WorldTheme.Rio)
+        {
+            var boatX = ((Time * 20f) + 210f) % 1480f - 100f;
+            var boatY = theme == WorldTheme.Rio ? 496f : 464f;
+            CastRenderer.DrawSailboat(new Vector2(boatX, boatY), 0.90f, Time);
+            CastRenderer.DrawLeapingBoto(new Vector2(886f, boatY + 26f), 0.94f, Time);
+        }
+
+        // 3. Delicate swaying XPBD physical corner garlands (pennants / tropical leaves / lanterns)
+        if (feat.BackdropLayers >= 4)
+            DrawXpbdCornerGarlands(theme, feat.CastShadows);
+
+        // 4. Floating storybook ABC wooden letter blocks flanking the upper edges
         for (var i = 0; i < FloatingTiles.Length; i++)
         {
             var t = FloatingTiles[i];
-            CastRenderer.DrawFloatingLetterTile(new Vector2(t.X, t.Y), t.Letter, t.Color, 44f, Time, t.Phase);
+            CastRenderer.DrawFloatingLetterTile(new Vector2(t.X, t.Y), t.Letter, t.Color, 42f, Time, t.Phase);
         }
 
-        // 3. Top-right voice narration, voice persona & music quick controls
+        // 5. Sculpted Foreground Mirante / Brazilian Timber Deck anchoring our cast with cast shadows!
+        DrawForegroundMiranteDeck(theme, feat);
+
+        // 6. Dyslexia-safe Flow Field living fauna (butterflies, fireflies, embers, dragonflies)
+        _fauna.Draw(Time);
+
+        // 7. Economical 2D Global Illumination (Radiance Cascades 2D: enchanted book, lighthouse/lanterns, fireflies)
+        RenderSplashRadiance2D(theme, feat);
+
+        // 8. Top Bar controls: Live Biome Switcher (left) + Voice / Music / Tier / Speaker (right)
         if (!_showAboutModal)
-        {
-            var voiceDesc = Domain.Progress.VoicePersonaCatalog.Get(Services.Speech.Persona);
-            var voiceBtnLabel = Services.Speech.Enabled ? $"Voz: {voiceDesc.ShortName}" : "Voz: OFF";
-            var voiceBtnCol = Services.Speech.Enabled ? Theme.Hex(voiceDesc.AccentColorHex) : Theme.Gray;
-            if (Widgets.Button(new Rectangle(856f, 24f, 154f, 48f), voiceBtnLabel, voiceBtnCol, Color.White, fontSize: 16f))
-            {
-                Services.Sfx.Play(SfxId.Click);
-                if (!Services.Speech.Enabled)
-                {
-                    Services.ToggleNarration();
-                    Services.Speech.SpeakPreview(Services.Speech.Persona, forceWhenMuted: false);
-                }
-                else
-                {
-                    var nextPersona = Services.CycleVoicePersona();
-                    Services.Speech.SpeakPreview(nextPersona, forceWhenMuted: false);
-                }
-            }
+            DrawTopControls(theme, feat);
 
-            var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
-            if (Widgets.Button(new Rectangle(1022f, 24f, 156f, 48f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 16f))
-            {
-                Services.Sfx.Play(SfxId.Click);
-                Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
-            }
-
-            if (Widgets.SpeakerButton(new Vector2(1220f, 48f), 26f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
-            {
-                Services.Sfx.Play(SfxId.Click);
-                var nowOn = Services.ToggleNarration();
-                if (nowOn)
-                    Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
-            }
-        }
-
-        // 4. Playful Hero Logo ALPHA KIDS
+        // 9. Playful Hero Logo ALPHA KIDS + Subtitle Ribbon
         if (_logoAppear > 0.01f)
-            BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 206f), 0.98f, Time, _logoAppear);
+            BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 198f), 0.98f, Time, _logoAppear);
 
-        // Subtitle ribbon directly below KIDS badge
         if (_logoAppear > 0.35f)
         {
             var subAlpha = Math.Clamp((_logoAppear - 0.35f) / 0.65f, 0f, 1f);
-            var ribbon = new Rectangle(428f, 324f, 424f, 42f);
-            Raylib.DrawRectangleRounded(ribbon, 0.5f, 12, Theme.Panel.WithAlpha(0.92f * subAlpha));
-            Raylib.DrawRectangleRoundedLinesEx(ribbon, 0.5f, 12, 2.5f, Theme.Sea.WithAlpha(0.75f * subAlpha));
-            Text.DrawDisplayCentered("Aprender a ler brincando", new Vector2(640f, 345f), 24f, Theme.PrimaryDark.WithAlpha(subAlpha), extraBold: false);
+            var ribbon = new Rectangle(424f, 316f, 432f, 42f);
+            Shapes.DrawCard(ribbon, Theme.Panel.WithAlpha(0.94f * subAlpha), Theme.Sea.WithAlpha(0.82f * subAlpha), 0.5f, 2.5f, shadow: feat.CastShadows);
+            Text.DrawDisplayCentered("Aprender a ler brincando", new Vector2(640f, 337f), 24f, Theme.PrimaryDark.WithAlpha(subAlpha), extraBold: false);
         }
 
-        // 5. Living Brazilian Cast in foreground (click Lalá for a joyful cheer!)
+        // 10. Living Brazilian Cast grounded on the Mirante Deck (interactive Lalá + Tico + Caju!)
         if (_castAppear > 0.01f)
-        {
-            var cs = Math.Clamp(_castAppear, 0.1f, 1.05f);
-            var lalaPos = new Vector2(246f, Easing.Lerp(640f, 522f, Math.Min(1f, cs)));
-            var lalaMood = _lalaCheerTimer > 0f
-                ? MascotMood.Celebrating
-                : Services.Speech.IsSpeaking
-                    ? MascotMood.Talking
-                    : MascotMood.Happy;
-            MascotRenderer.Draw(lalaPos, 1.38f * Math.Min(1f, cs), lalaMood, Time);
+            DrawGroundedCast(feat);
 
-            // Friendly click-Lalá easter egg
-            if (!_showAboutModal && Input.ClickedInCircle(lalaPos, 86f))
-            {
-                _lalaCheerTimer = 2.0f;
-                Services.Sfx.Play(SfxId.Sparkle);
-                Particles.BurstCelebration(lalaPos + new Vector2(0f, -35f), 28);
-                Services.Speech.Speak("Oi! Eu sou a Lalá, a arara-azul! Vamos aprender a ler juntos?", interrupt: true);
-            }
-
-            // Tico the Toucan on the right beach + Caju the hopping Frog
-            var ticoPos = new Vector2(1078f, Easing.Lerp(650f, 526f, Math.Min(1f, cs)));
-            CastRenderer.DrawTicoTucano(ticoPos, 1.24f * Math.Min(1f, cs), Time, flipX: true);
-
-            var sapoPos = new Vector2(972f, Easing.Lerp(670f, 608f, Math.Min(1f, cs)));
-            CastRenderer.DrawCajuSapo(sapoPos, 0.92f * Math.Min(1f, cs), Time);
-        }
-
-        // 6. Central 3D tactile Menu Controls
+        // 11. Central 3D tactile Menu Controls
         if (_menuAppear > 0.15f)
             DrawMenuButtons();
 
-        // 7. Discreet Léxikognos footer signature
-        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
+        // 12. Discreet Léxikognos footer signature (high-contrast tint matching deck/night)
+        BrandFooter.Draw(lightText: true, rightAligned: false, y: 704f);
 
-        // 8. Optional Sobre & Apoio (Pix CNPJ Lexikognos) modal
+        // 13. Optional Sobre & Apoio (Pix CNPJ Lexikognos) modal
         if (_showAboutModal)
             DrawAboutAndSupportModal();
+    }
+
+    private void DrawForegroundMiranteDeck(WorldTheme theme, GraphicsFeatureSet feat)
+    {
+        var (plankTop, plankBase, plankDark, railCol, trimCol) = theme switch
+        {
+            WorldTheme.Folclore => (Theme.Hex(0x4F3D5E), Theme.Hex(0x3D2E4B), Theme.Hex(0x281E34), Theme.Hex(0x5E4A70), Theme.Hex(0x8D74A6)),
+            WorldTheme.Floresta => (Theme.Hex(0x9E693F), Theme.Hex(0x7D4F2D), Theme.Hex(0x5A361C), Theme.Hex(0x6E4426), Theme.Hex(0xB88252)),
+            WorldTheme.Arraial => (Theme.Hex(0xB36D3E), Theme.Hex(0x91522C), Theme.Hex(0x68381B), Theme.Hex(0x7D4322), Theme.Hex(0xD48C56)),
+            WorldTheme.Rio => (Theme.Hex(0xA66E45), Theme.Hex(0x855331), Theme.Hex(0x5C371E), Theme.Hex(0x734627), Theme.Hex(0xC78D5E)),
+            _ => (Theme.Hex(0xC98E55), Theme.Hex(0xA86F3D), Theme.Hex(0x7A4C26), Theme.Hex(0x8F5B30), Theme.Hex(0xE0AB72)),
+        };
+
+        // Soft cast shadow dropped by the elevated wooden mirante onto the shore/meadow below
+        if (feat.CastShadows)
+        {
+            Raylib.DrawRectangleGradientV(0, 610, VirtualScreen.Width, 26, new Color(24, 18, 14, 72), new Color(24, 18, 14, 0));
+        }
+
+        // Low rustic coastal wooden balustrade posts on left & right wings (clear of central buttons!)
+        if (feat.BackdropLayers >= 4)
+        {
+            DrawBalustradeWing(26f, 306f, 574f, 636f, railCol, plankDark, feat.CastShadows);
+            DrawBalustradeWing(974f, 1254f, 574f, 636f, railCol, plankDark, feat.CastShadows);
+        }
+
+        // Main sculpted foreground boardwalk platform (y: 626..720) with sunlit bevel edge
+        Raylib.DrawRectangle(0, 626, VirtualScreen.Width, 94, plankBase);
+        Raylib.DrawRectangle(0, 626, VirtualScreen.Width, 9, trimCol);
+        Raylib.DrawRectangle(0, 635, VirtualScreen.Width, 3, plankDark.WithAlpha(0.45f));
+
+        // Perspective boardwalk planks + subtle grain seams + tiny brass nail heads
+        const float screenW = VirtualScreen.Width;
+        const float screenH = VirtualScreen.Height;
+        var plankCount = 12;
+        for (var i = 0; i <= plankCount; i++)
+        {
+            var topX = i * (screenW / plankCount);
+            var botX = 640f + ((topX - 640f) * 1.18f);
+            Raylib.DrawLineEx(new Vector2(topX, 628f), new Vector2(botX, screenH), 2.2f, plankDark.WithAlpha(0.55f));
+            if (feat.BackdropLayers >= 5 && i < plankCount)
+            {
+                var midTopX = topX + ((screenW / plankCount) * 0.5f);
+                Raylib.DrawRectangle((int)topX + 4, 638, (int)(screenW / plankCount) - 8, 22, plankTop.WithAlpha(0.32f));
+                Raylib.DrawCircleV(new Vector2(midTopX - 18f, 644f), 2.0f, plankDark.WithAlpha(0.5f));
+                Raylib.DrawCircleV(new Vector2(midTopX + 18f, 644f), 2.0f, plankDark.WithAlpha(0.5f));
+            }
+        }
+
+        // Horizontal plank shadow band toward bottom edge so "Desenvolvido por Léxikognos" reads crisply!
+        Raylib.DrawRectangleGradientV(0, 678, VirtualScreen.Width, 42, plankDark.WithAlpha(0.18f), plankDark.WithAlpha(0.74f));
+
+        // Charming wooden storybook treasure crate on the far-left deck beside Lalá + tropical flower pot on right
+        if (feat.BackdropLayers >= 5)
+        {
+            DrawMiniStoryChest(new Vector2(102f, 616f), feat.CastShadows);
+            DrawDeckTropicalPlanter(new Vector2(1204f, 616f), theme, feat.CastShadows);
+        }
+    }
+
+    private static void DrawBalustradeWing(float x0, float x1, float topY, float botY, Color postCol, Color darkCol, bool castShadows)
+    {
+        // Draped rope between wooden deck posts
+        var postSpan = (x1 - x0) / 3f;
+        for (var i = 0; i < 3; i++)
+        {
+            var a = new Vector2(x0 + (i * postSpan), topY + 14f);
+            var b = new Vector2(x0 + ((i + 1) * postSpan), topY + 14f);
+            var mid = ((a + b) * 0.5f) + new Vector2(0f, 16f);
+            VectorArt.BezierCurve(a, mid, b, 4.5f, Theme.Hex(0xE0C08B), 8);
+        }
+
+        for (var i = 0; i <= 3; i++)
+        {
+            var px = x0 + (i * postSpan);
+            if (castShadows)
+                Raylib.DrawEllipseV(new Vector2(px + 6f, botY + 2f), 14f, 4.5f, new Color(24, 16, 12, 68));
+
+            Raylib.DrawRectangleRounded(new Rectangle(px - 7f, topY, 14f, botY - topY), 0.25f, 4, postCol);
+            Raylib.DrawRectangleRounded(new Rectangle(px - 9f, topY - 4f, 18f, 8f), 0.4f, 4, postCol.Lighten(0.16f));
+            Raylib.DrawRectangle((int)(px - 7f), (int)topY + 4, 4, (int)(botY - topY - 4), darkCol.WithAlpha(0.35f));
+        }
+    }
+
+    private static void DrawMiniStoryChest(Vector2 center, bool castShadows)
+    {
+        if (castShadows)
+            Raylib.DrawEllipseV(center + new Vector2(4f, 24f), 44f, 9f, new Color(28, 16, 10, 82));
+
+        var box = new Rectangle(center.X - 34f, center.Y - 12f, 68f, 34f);
+        Raylib.DrawRectangleRounded(box, 0.22f, 6, Theme.Hex(0x8C4A22));
+        Raylib.DrawRectangleRounded(new Rectangle(box.X - 2f, box.Y - 14f, box.Width + 4f, 18f), 0.45f, 6, Theme.Hex(0xA65B2B));
+        Raylib.DrawRectangleRoundedLinesEx(box, 0.22f, 6, 2.2f, Theme.Hex(0x522810));
+        // Golden straps & brass lock
+        Raylib.DrawRectangle((int)box.X + 10, (int)box.Y - 14, 7, 48, Theme.Yellow.Darken(0.1f));
+        Raylib.DrawRectangle((int)(box.X + box.Width - 17), (int)box.Y - 14, 7, 48, Theme.Yellow.Darken(0.1f));
+        Raylib.DrawRectangleRounded(new Rectangle(center.X - 6f, center.Y - 4f, 12f, 14f), 0.35f, 4, Theme.Yellow);
+    }
+
+    private static void DrawDeckTropicalPlanter(Vector2 center, WorldTheme theme, bool castShadows)
+    {
+        if (castShadows)
+            Raylib.DrawEllipseV(center + new Vector2(2f, 22f), 32f, 8f, new Color(28, 16, 10, 82));
+
+        // Terracotta pot
+        VectorArt.Quad(
+            center + new Vector2(-22f, -4f),
+            center + new Vector2(22f, -4f),
+            center + new Vector2(16f, 22f),
+            center + new Vector2(-16f, 22f),
+            Theme.Hex(0xC9623B));
+        Raylib.DrawRectangleRounded(new Rectangle(center.X - 25f, center.Y - 10f, 50f, 8f), 0.4f, 4, Theme.Hex(0xDF754B));
+
+        // Lush tropical leaves & vibrant flower
+        var flowerCol = theme == WorldTheme.Folclore ? Theme.Hex(0xE8FF72) : Theme.Pink;
+        for (var i = -2; i <= 2; i++)
+            VectorArt.Petal(center + new Vector2(0f, -10f), 32f, 10f, -90f + (i * 26f), i % 2 == 0 ? Theme.Green : Theme.Hex(0x288C4B), 5);
+        Raylib.DrawCircleV(center + new Vector2(-8f, -26f), 6.5f, flowerCol);
+        Raylib.DrawCircleV(center + new Vector2(9f, -22f), 5.5f, Theme.Yellow);
+    }
+
+    private void DrawXpbdCornerGarlands(WorldTheme theme, bool castShadows)
+    {
+        DrawGarlandChain(_leftGarlandStart, 8, theme, castShadows, colorOffset: 0);
+        DrawGarlandChain(_rightGarlandStart, 8, theme, castShadows, colorOffset: 3);
+    }
+
+    private void DrawGarlandChain(int startIdx, int count, WorldTheme theme, bool castShadows, int colorOffset)
+    {
+        if (startIdx < 0 || startIdx + count > _xpbd.ParticleCount)
+            return;
+
+        ReadOnlySpan<Color> palette =
+        [
+            Theme.Red, Theme.Yellow, Theme.Primary, Theme.Green, Theme.Pink, Theme.Orange,
+        ];
+
+        for (var i = 0; i < count - 1; i++)
+        {
+            var a = _xpbd.GetPosition(startIdx + i);
+            var b = _xpbd.GetPosition(startIdx + i + 1);
+            Raylib.DrawLineEx(a, b, 2.2f, Theme.Hex(0x633E22).WithAlpha(0.78f));
+
+            var mid = (a + b) * 0.5f;
+            if (theme == WorldTheme.Folclore)
+            {
+                // Glowing tiny fairy lanterns along the garland
+                var pulse = 0.7f + (0.3f * MathF.Sin((Time * 3.5f) + i));
+                Raylib.DrawCircleV(mid + new Vector2(0f, 10f), 11f * pulse, Theme.Yellow.WithAlpha(0.22f * pulse));
+                Raylib.DrawCircleV(mid + new Vector2(0f, 10f), 5f, Theme.Hex(0xFFF3A1));
+            }
+            else if (theme is WorldTheme.Floresta or WorldTheme.Rio)
+            {
+                // Hanging tropical leaves & tiny blossoms
+                var leafCol = i % 2 == 0 ? Theme.Hex(0x2EA659) : Theme.Hex(0x47C26E);
+                VectorArt.Petal(mid, 20f, 9f, 92f + (MathF.Sin((Time * 3f) + i) * 10f), leafCol, 5);
+                if (i % 2 == 1)
+                    Raylib.DrawCircleV(mid + new Vector2(0f, 14f), 4.2f, Theme.Pink.Lighten(0.1f));
+            }
+            else
+            {
+                var col = palette[(i + colorOffset) % palette.Length];
+                var tip = mid + new Vector2(MathF.Sin((Time * 4.5f) + i) * 3f, 22f);
+                if (castShadows)
+                    VectorArt.Tri(a + new Vector2(3f, 3f), b + new Vector2(3f, 3f), tip + new Vector2(3f, 3f), new Color(30, 22, 36, 36));
+                VectorArt.Tri(a + new Vector2(2f, 1f), b + new Vector2(-2f, 1f), tip, col);
+            }
+        }
+    }
+
+    private void RenderSplashRadiance2D(WorldTheme theme, GraphicsFeatureSet feat)
+    {
+        var rc = Services.Radiance2D;
+        rc.BeginFrame();
+
+        // Warm golden aura around the enchanted open storybook atop the ALPHA KIDS hero logo
+        var bookPulse = 0.80f + (0.20f * MathF.Sin(Time * 2.6f));
+        var bookRad = theme == WorldTheme.Folclore ? 165f : 210f;
+        var bookInt = theme == WorldTheme.Folclore ? 0.36f : 0.52f;
+        rc.AddEmitter(new Vector2(640f, 148f), bookRad, Theme.Hex(0xFFE787), intensity: bookInt * bookPulse, softness: 3.1f);
+
+        // Biome-specific landmark light emitters
+        switch (theme)
+        {
+            case WorldTheme.Praia:
+                rc.AddEmitter(new Vector2(1112f, 370f), 175f, Theme.Hex(0xFFF0A6), intensity: 0.65f, softness: 2.4f);
+                break;
+            case WorldTheme.Arraial:
+                rc.AddEmitter(new Vector2(236f, 156f), 150f, Theme.Orange, intensity: 0.55f, softness: 2.6f);
+                rc.AddEmitter(new Vector2(1038f, 144f), 150f, Theme.Pink, intensity: 0.55f, softness: 2.6f);
+                break;
+            case WorldTheme.Rio:
+                rc.AddEmitter(new Vector2(1070f, 386f), 250f, Theme.Hex(0xFFC978), intensity: 0.62f, softness: 2.4f);
+                break;
+            case WorldTheme.Folclore:
+                rc.AddEmitter(new Vector2(91f, 536f), 190f, Theme.Hex(0xFFE07A), intensity: 0.85f, softness: 2.3f);
+                rc.AddEmitter(new Vector2(1108f, 114f), 210f, Theme.Hex(0xD8E6FF), intensity: 0.50f, softness: 2.8f);
+                break;
+            case WorldTheme.Floresta:
+                rc.AddEmitter(new Vector2(640f, 80f), 260f, Theme.Hex(0xFFF4B8), intensity: 0.45f, softness: 3.0f);
+                break;
+        }
+
+        // Contribute glowing fireflies / embers on Folclore & Arraial
+        _fauna.ContributeRadiance(rc, Time, maxLights: 4);
+
+        // Celebration burst halo when clicking Lalá!
+        if (_lalaCheerTimer > 0f)
+            rc.AddEmitter(new Vector2(246f, 520f), 190f, Theme.Yellow, intensity: 0.85f * MathF.Min(1f, _lalaCheerTimer), softness: 2.2f);
+
+        var darkBoost = theme == WorldTheme.Folclore ? 0.14f : 0f;
+        var alpha = theme is WorldTheme.Folclore or WorldTheme.Arraial ? 0.48f : 0.32f;
+        rc.RenderAndComposite(feat.RadianceCascadesEnabled, darkBoost, alpha);
+    }
+
+    private void DrawTopControls(WorldTheme theme, GraphicsFeatureSet feat)
+    {
+        // Top-Left: Live Biome Scenario Switcher coherent with user preference (ADR-0011)
+        var biomeName = GetThemeShortLabel(theme);
+        var biomeAccent = CardDeckRenderer.GetBiomeAccent(theme);
+        if (Widgets.Button(new Rectangle(22f, 20f, 224f, 46f), $"Cenário: {biomeName}", biomeAccent, Color.White, fontSize: 16f))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            var idx = Array.IndexOf(ThemeOrder, theme);
+            var next = ThemeOrder[(idx + 1) % ThemeOrder.Length];
+            Services.SetPreferredTheme(next);
+            _configuredTheme = next;
+            ConfigureLivingDiorama(next);
+        }
+
+        // Compact live Graphics Tier indicator badge next to Biome Switcher (opens Settings -> Graphics on click if profile exists)
+        var tierShort = HardwareTierAdvisor.GetTierShortName(feat.EffectiveTier);
+        var tierBadge = new Rectangle(256f, 24f, 166f, 38f);
+        Shapes.DrawCard(tierBadge, Theme.Panel.WithAlpha(0.92f), Theme.Primary.WithAlpha(0.55f), 0.45f, 1.8f, shadow: false);
+        Text.DrawInRect($"Gráficos: {tierShort}", tierBadge, 14f, Theme.PrimaryDark, bold: true);
+
+        // Top-Right: Voice Persona, Music & Narration Speaker quick controls
+        var voiceDesc = VoicePersonaCatalog.Get(Services.Speech.Persona);
+        var voiceBtnLabel = Services.Speech.Enabled ? $"Voz: {voiceDesc.ShortName}" : "Voz: OFF";
+        var voiceBtnCol = Services.Speech.Enabled ? Theme.Hex(voiceDesc.AccentColorHex) : Theme.Gray;
+        if (Widgets.Button(new Rectangle(856f, 20f, 154f, 46f), voiceBtnLabel, voiceBtnCol, Color.White, fontSize: 16f))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            if (!Services.Speech.Enabled)
+            {
+                Services.ToggleNarration();
+                Services.Speech.SpeakPreview(Services.Speech.Persona, forceWhenMuted: false);
+            }
+            else
+            {
+                var nextPersona = Services.CycleVoicePersona();
+                Services.Speech.SpeakPreview(nextPersona, forceWhenMuted: false);
+            }
+        }
+
+        var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
+        if (Widgets.Button(new Rectangle(1022f, 20f, 156f, 46f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 16f))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
+        }
+
+        if (Widgets.SpeakerButton(new Vector2(1220f, 43f), 25f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            var nowOn = Services.ToggleNarration();
+            if (nowOn)
+                Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
+        }
+    }
+
+    private void DrawGroundedCast(GraphicsFeatureSet feat)
+    {
+        var cs = Math.Clamp(_castAppear, 0.1f, 1.05f);
+        var lalaPos = new Vector2(242f, Easing.Lerp(648f, 540f, Math.Min(1f, cs)));
+        var lalaMood = _lalaCheerTimer > 0f
+            ? MascotMood.Celebrating
+            : Services.Speech.IsSpeaking
+                ? MascotMood.Talking
+                : MascotMood.Happy;
+
+        // Ground contact shadow beneath Lalá on the wooden deck
+        if (feat.CastShadows)
+            Raylib.DrawEllipseV(new Vector2(lalaPos.X, 636f), 54f * Math.Min(1f, cs), 11f, new Color(26, 16, 10, 76));
+
+        // When cheering, Lalá lifts her 2-Bone IK wing pointing joyfully toward the Play button!
+        Vector2? ikTarget = _lalaCheerTimer > 0f ? new Vector2(465f, 446f) : null;
+        MascotRenderer.Draw(lalaPos, 1.32f * Math.Min(1f, cs), lalaMood, Time, pointTarget: ikTarget);
+
+        // Friendly click-Lalá easter egg
+        if (!_showAboutModal && Input.ClickedInCircle(lalaPos, 86f))
+        {
+            _lalaCheerTimer = 2.2f;
+            Services.Sfx.Play(SfxId.Sparkle);
+            Particles.BurstCelebration(lalaPos + new Vector2(0f, -35f), 28);
+            Services.Speech.Speak("Oi! Eu sou a Lalá, a arara-azul! Vamos aprender a ler juntos?", interrupt: true);
+        }
+
+        // Tico the Toucan perched cleanly on the right mirante deck + Caju the hopping Frog
+        var ticoPos = new Vector2(1078f, Easing.Lerp(652f, 560f, Math.Min(1f, cs)));
+        CastRenderer.DrawTicoTucano(ticoPos, 1.20f * Math.Min(1f, cs), Time, flipX: true);
+
+        var sapoPos = new Vector2(968f, Easing.Lerp(672f, 618f, Math.Min(1f, cs)));
+        CastRenderer.DrawCajuSapo(sapoPos, 0.88f * Math.Min(1f, cs), Time);
     }
 
     private void DrawMenuButtons()
     {
         var sc = Math.Clamp(_menuAppear, 0.2f, 1.05f);
         var pulse = 1f + (0.022f * MathF.Sin(Time * 4.2f));
-        var playW = 380f * sc * pulse;
+        var playW = 382f * sc * pulse;
         var playH = 84f * sc * pulse;
-        var playRect = new Rectangle(640f - (playW * 0.5f), 446f - (playH * 0.5f), playW, playH);
+        var playRect = new Rectangle(640f - (playW * 0.5f), 438f - (playH * 0.5f), playW, playH);
 
         var enabled = !_showAboutModal;
         if (Widgets.Button(playRect, "JOGAR!", Theme.Green, Color.White, fontSize: 38f * Math.Min(1f, sc), enabled: enabled))
             StartGame();
 
         // Secondary action row (3 crisp 3D pills)
-        var rowY = 516f;
+        var rowY = 508f;
         var btnW = 194f;
         var btnH = 54f;
         var gap = 16f;
@@ -237,8 +562,11 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         var modal = new Rectangle(210f, 96f, 860f, 526f);
         Shapes.DrawCard(modal, Theme.Panel, Theme.Primary, 0.08f, 4f, shadow: true);
 
+        var ver = typeof(SplashScene).Assembly.GetName().Version;
+        var verLabel = ver is not null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.5.5";
+
         BrandLogoRenderer.DrawCompactLogo(new Vector2(modal.X + 148f, modal.Y + 46f), 1.0f, Time);
-        Text.Draw("Versão 1.3.0 — Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 278f, modal.Y + 36f), 18f, Theme.TextSoft, bold: true);
+        Text.Draw($"Versão {verLabel} — Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 278f, modal.Y + 36f), 18f, Theme.TextSoft, bold: true);
 
         Text.DrawWrapped(
             "O Alpha Kids é uma ferramenta gamificada de apoio à alfabetização para crianças brasileiras com dislexia, construída com base na neurociência da leitura, no método fônico estruturado e na cultura do Brasil.",
@@ -253,7 +581,7 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         Shapes.DrawCard(companyBox, Theme.Background, Theme.Primary.WithAlpha(0.45f), 0.16f, 2f, shadow: false);
         Text.Draw($"Titular: {LegalDocuments.CompanyName}", new Vector2(companyBox.X + 20f, companyBox.Y + 14f), 18f, Theme.PrimaryDark, bold: true);
         Text.Draw($"CNPJ: {LegalDocuments.CompanyCnpj}  •  Marca: {LegalDocuments.BrandName}", new Vector2(companyBox.X + 20f, companyBox.Y + 42f), 16f, Theme.Text);
-        Text.Draw("Privacidade infantil (LGPD Art. 14 / ECA): dados 100% locais, sem anúncios.", new Vector2(companyBox.X + 20f, companyBox.Y + 66f), 15f, Theme.TextSoft);
+        Text.Draw($"Privacidade infantil (LGPD Art. 14 / ECA): dados 100% locais • GPU: {Services.ActiveHardwareProfile.DetectedGpuLabel}", new Vector2(companyBox.X + 20f, companyBox.Y + 66f), 14.5f, Theme.TextSoft);
 
         // Support / Pix Donation Box
         var pixBox = new Rectangle(modal.X + 34f, modal.Y + 294f, modal.Width - 68f, 134f);
@@ -282,7 +610,6 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         if (!string.IsNullOrEmpty(_copiedPixNotice))
             Text.Draw(_copiedPixNotice, new Vector2(modal.X + 38f, modal.Y + 436f), 15f, Theme.GreenDark, bold: true);
 
-        // Bottom actions: Termos Legais | Fechar
         if (Widgets.Button(new Rectangle(modal.X + 34f, modal.Y + 458f, 240f, 50f), "Ver Termos Legais", Theme.Primary, Color.White, fontSize: 18f))
         {
             Services.Sfx.Play(SfxId.Click);
@@ -299,6 +626,16 @@ public sealed class SplashScene(GameServices services) : Scene(services)
 
         Input.ConsumeClick();
     }
+
+    private static string GetThemeShortLabel(WorldTheme theme) => theme switch
+    {
+        WorldTheme.Praia => "Praia",
+        WorldTheme.Floresta => "Floresta",
+        WorldTheme.Arraial => "Arraial",
+        WorldTheme.Rio => "Rio",
+        WorldTheme.Folclore => "Folclore",
+        _ => "Praia",
+    };
 
     private void StartGame()
     {

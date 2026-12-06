@@ -184,13 +184,17 @@ public sealed class IslandMapScene(
         // Advance avatar walking smoothly along curved Bézier LUT segments
         UpdateAvatarWalk(dt);
 
-        // Step XPBD 4-substep ropes (festive Arraial bunting & swaying suspension bridges!)
-        var windX = 52f + (MathF.Sin(Time * 1.8f) * 34f) + (MathF.Cos(Time * 3.1f) * 14f);
-        var windY = MathF.Sin(Time * 2.3f) * 10f;
-        _xpbd.ApplyRadialPush(Input.Mouse, 64f, new Vector2(MathF.Sin(Time * 6f) * 28f, -18f));
-        if (_activeWalk is not null)
-            _xpbd.ApplyRadialPush(_avatarPos, 54f, new Vector2(_avatarFacingDir * 24f, 42f));
-        _xpbd.Step(dt, new Vector2(0f, 340f), new Vector2(windX, windY), damping: 1.55f);
+        // Step XPBD physical ropes scaled by active GraphicsFeatureSet (2..4 sub-steps, or paused if toggled off)
+        var feat = Services.EffectiveFeatures;
+        if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0)
+        {
+            var windX = 52f + (MathF.Sin(Time * 1.8f) * 34f) + (MathF.Cos(Time * 3.1f) * 14f);
+            var windY = MathF.Sin(Time * 2.3f) * 10f;
+            _xpbd.ApplyRadialPush(Input.Mouse, 64f, new Vector2(MathF.Sin(Time * 6f) * 28f, -18f));
+            if (_activeWalk is not null)
+                _xpbd.ApplyRadialPush(_avatarPos, 54f, new Vector2(_avatarFacingDir * 24f, 42f));
+            _xpbd.Step(dt, new Vector2(0f, 340f), new Vector2(windX, windY), damping: 1.55f, subSteps: feat.XpbdSubSteps);
+        }
 
         // Step O(1) Flow Field ambient fauna avoiding reading panels
         _fauna.Update(dt, Time);
@@ -778,7 +782,7 @@ public sealed class IslandMapScene(
 
         var darkBoost = _map.Theme == WorldTheme.Folclore ? 0.35f : 0f;
         var alpha = _map.Theme is WorldTheme.Folclore or WorldTheme.Arraial ? 0.62f : 0.34f;
-        rc.RenderAndComposite(Services.FramePacer.AllowRadianceCascades, darkBoost, alpha);
+        rc.RenderAndComposite(Services.EffectiveFeatures.RadianceCascadesEnabled, darkBoost, alpha);
     }
 
     private void DrawTopHud(ChildProfile profile)

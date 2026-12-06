@@ -18,8 +18,10 @@ namespace AlphaKids.Game.Rendering;
 /// </summary>
 public sealed class RadianceCascades2D : IDisposable
 {
-    public const int LightmapWidth = 320;  // 1/4 of 1280
-    public const int LightmapHeight = 180; // 1/4 of 720
+    public const int DefaultLightmapWidth = 320;  // Medium: 1/4 of 1280
+    public const int DefaultLightmapHeight = 180; // Medium: 1/4 of 720
+    public const int MaxLightmapWidth = 640;      // Ultra cap: 1/2 of 1280 (~0.92 MB VRAM)
+    public const int MaxLightmapHeight = 360;     // Ultra cap: 1/2 of 720
     public const int MaxEmitters = 12;
     public const int MaxOccluders = 12;
 
@@ -36,6 +38,7 @@ public sealed class RadianceCascades2D : IDisposable
         uniform int uOccluderCount;
         uniform vec4 uOccluders[12];      // xy = center px, z = radius, w = opacity
         uniform float uAmbientBoost;
+        uniform int uCascadeCount;
 
         out vec4 finalColor;
 
@@ -94,15 +97,17 @@ public sealed class RadianceCascades2D : IDisposable
             // Raylib DrawTexturePro into FBO + negative lmSrc.Height composite preserves top-down UV: y=0 top, y=1 bottom
             vec2 p = vec2(fragTexCoord.x * 1280.0, fragTexCoord.y * 720.0);
 
-            // 3 Hierarchical Cascades merged outside-in: C2 (far) -> C1 (mid) -> C0 (near)
-            vec3 c2 = evalCascadeBand(p, 200.0, 560.0, 0.72);
+            // 3 or 4 Hierarchical Cascades merged outside-in: C3 (Ultra subtle bounce) -> C2 (far) -> C1 (mid) -> C0 (near)
+            vec3 c3 = (uCascadeCount >= 4) ? evalCascadeBand(p, 380.0, 760.0, 0.22) : vec3(0.0);
+            vec3 c2 = evalCascadeBand(p, 200.0, 560.0, 0.68);
             vec3 c1 = evalCascadeBand(p, 64.0, 230.0, 0.88);
             vec3 c0 = evalCascadeBand(p, 0.0, 84.0, 1.00);
 
             // Cascade interval transmittance merge
+            float farTrans = 0.78;
             float midTrans = 0.86;
             float nearTrans = 0.92;
-            vec3 totalRad = c0 + nearTrans * (c1 + midTrans * c2);
+            vec3 totalRad = c0 + nearTrans * (c1 + midTrans * (c2 + farTrans * c3));
             totalRad *= (1.0 + uAmbientBoost);
 
             // Gentle filmic shoulder keeping magical highlights silky and non-blinding for dyslexic reading
@@ -124,7 +129,11 @@ public sealed class RadianceCascades2D : IDisposable
     private int _occluderCountLoc = -1;
     private int _occludersLoc = -1;
     private int _ambientBoostLoc = -1;
+    private int _cascadeCountLoc = -1;
 
+    private int _activeWidth = DefaultLightmapWidth;
+    private int _activeHeight = DefaultLightmapHeight;
+    private int _activeCascadeCount = 3;
     private int _emitterCount;
     private int _occluderCount;
     private bool _disposed;
@@ -132,10 +141,13 @@ public sealed class RadianceCascades2D : IDisposable
     public static RadianceCascades2D? Active { get; internal set; }
 
     public bool IsShaderReady => !_disposed && Raylib.IsShaderValid(_shader) && _lightmap.Id > 0 && _emitterCountLoc >= 0;
-    public long ResidentVramBytes => _lightmap.Id > 0 ? (long)LightmapWidth * LightmapHeight * 4 : 0;
+    public long ResidentVramBytes => _lightmap.Id > 0 ? (long)_activeWidth * _activeHeight * 4 : 0;
     public int ActiveEmitterCount => _emitterCount;
+    public int ActiveWidth => _activeWidth;
+    public int ActiveHeight => _activeHeight;
+    public int ActiveCascadeCount => _activeCascadeCount;
 
-    public void Initialize()
+    public void Initialize(int width = DefaultLightmapWidth, int height = DefaultLightmapHeight, int cascadeCount = 3)
     {
         if (_disposed) return;
 
@@ -150,18 +162,69 @@ public sealed class RadianceCascades2D : IDisposable
                 _occluderCountLoc = Raylib.GetShaderLocation(_shader, "uOccluderCount");
                 _occludersLoc = Raylib.GetShaderLocation(_shader, "uOccluders");
                 _ambientBoostLoc = Raylib.GetShaderLocation(_shader, "uAmbientBoost");
+                _cascadeCountLoc = Raylib.GetShaderLocation(_shader, "uCascadeCount");
             }
 
-            _lightmap = Raylib.LoadRenderTexture(LightmapWidth, LightmapHeight);
-            if (_lightmap.Id > 0)
-            {
-                Raylib.SetTextureFilter(_lightmap.Texture, TextureFilter.Bilinear);
-                Raylib.SetTextureWrap(_lightmap.Texture, TextureWrap.Clamp);
-            }
+            ConfigureQuality(width, height, cascadeCount);
         }
         catch
         {
             _shader = default;
+        }
+    }
+
+    /// <summary>
+    /// Resizes or releases the lightmap target when the graphics preset or dynamic governor changes tier
+    /// (Low = 0 / unloaded, Medium = 320×180 3c, High = 480×270 3c, Ultra = 640×360 4c). No-op when unchanged.
+    /// </summary>
+    public void ConfigureQuality(int width, int height, int cascadeCount)
+    {
+        if (_disposed) return;
+
+        if (width <= 0 || height <= 0 || cascadeCount <= 0)
+        {
+            if (_lightmap.Id > 0)
+            {
+                Raylib.UnloadRenderTexture(_lightmap);
+                _lightmap = default;
+            }
+
+            _activeWidth = 0;
+            _activeHeight = 0;
+            _activeCascadeCount = 0;
+            return;
+        }
+
+        var safeW = Math.Clamp(width, 160, MaxLightmapWidth);
+        var safeH = Math.Clamp(height, 90, MaxLightmapHeight);
+        var safeC = Math.Clamp(cascadeCount, 2, 4);
+
+        if (_lightmap.Id > 0 && _activeWidth == safeW && _activeHeight == safeH)
+        {
+            _activeCascadeCount = safeC;
+            return;
+        }
+
+        if (_lightmap.Id > 0)
+        {
+            Raylib.UnloadRenderTexture(_lightmap);
+            _lightmap = default;
+        }
+
+        _lightmap = Raylib.LoadRenderTexture(safeW, safeH);
+        if (_lightmap.Id > 0)
+        {
+            Raylib.SetTextureFilter(_lightmap.Texture, TextureFilter.Bilinear);
+            Raylib.SetTextureWrap(_lightmap.Texture, TextureWrap.Clamp);
+            _activeWidth = safeW;
+            _activeHeight = safeH;
+            _activeCascadeCount = safeC;
+        }
+        else
+        {
+            _activeWidth = 0;
+            _activeHeight = 0;
+            _activeCascadeCount = 0;
         }
     }
 
@@ -245,9 +308,11 @@ public sealed class RadianceCascades2D : IDisposable
             if (_occluderCount > 0)
                 Raylib.SetShaderValueV(_shader, _occludersLoc, _occluders.AsSpan(0, _occluderCount), ShaderUniformDataType.Vec4, _occluderCount);
             Raylib.SetShaderValue(_shader, _ambientBoostLoc, ambientBoost, ShaderUniformDataType.Float);
+            if (_cascadeCountLoc >= 0)
+                Raylib.SetShaderValue(_shader, _cascadeCountLoc, _activeCascadeCount, ShaderUniformDataType.Int);
 
             var src = new Rectangle(0f, 0f, dummyTex.Width, dummyTex.Height);
-            var dst = new Rectangle(0f, 0f, LightmapWidth, LightmapHeight);
+            var dst = new Rectangle(0f, 0f, _activeWidth, _activeHeight);
 
             Raylib.BeginShaderMode(_shader);
             Raylib.DrawTexturePro(dummyTex, src, dst, Vector2.Zero, 0f, Color.White);
