@@ -14,21 +14,19 @@ using Raylib_cs;
 namespace AlphaKids.Game.Scenes;
 
 /// <summary>
-/// Stage 3 (Wave 2 / ADR-0007): Panoramic Interactive Island Stage-Progression Graph Map (<c>G_w = (V_w, E_w)</c>).
+/// Stage 3 / P-04 / P-05 / P-06: Panoramic Interactive Island Stage-Progression Graph Map (<c>G_w = (V_w, E_w)</c>).
 /// <list type="bullet">
-///   <item>Displays 6–8 curated stations connected by biome-styled <see cref="CubicBezierPath2D"/> arc-length trails.</item>
-///   <item>Avatar walks at constant speed along BFS shortest routes with variational step hops, C1 inertialization,
-///         and analytical 2-Bone IK foot placement.</item>
-///   <item>Simulates festive bunting ropes and swaying suspension bridges via <see cref="XpbdSolver2D"/> (4 sub-steps).</item>
-///   <item>Steers living biome fauna around text cards and station labels in <c>O(1)</c> via <see cref="FlowField2D"/>.</item>
-///   <item>Illuminates bonfires, fireflies, and golden unlocked stages with economical 3-cascade <see cref="RadianceCascades2D"/>.</item>
+///   <item>Displays 6–8 curated stations over full 3D Toon Brazilian island terrains (zero floating panels).</item>
+///   <item>Flies Lalá along curved 3D Bézier arcs via <see cref="LalaFlightController"/> with Lie-group banking.</item>
+///   <item>Simulates festive bunting ropes via <see cref="XpbdSolver2D"/> (4 sub-steps) and steers fauna via <see cref="FlowField2D"/>.</item>
+///   <item>Modularized in Stage P-06: rendering &amp; HUD split cleanly into <c>IslandMapScene.Rendering.cs</c>.</item>
 /// </list>
 /// </summary>
-public sealed class IslandMapScene(
+public sealed partial class IslandMapScene(
     GameServices services,
     int worldId,
     string? newlyCompletedStageId = null,
-    IReadOnlyList<string>? newlyUnlockedStageIds = null) : Scene(services)
+    IReadOnlyList<string>? newlyUnlockedStageIds = null) : Scene(services), IDisposable
 {
     private static readonly Vector2 MapOrigin = new(64f, 108f);
     private static readonly Vector2 MapSize = new(1152f, 444f);
@@ -193,6 +191,11 @@ public sealed class IslandMapScene(
     public override void Exit()
     {
         Services.Speech.Stop();
+        Dispose();
+    }
+
+    public void Dispose()
+    {
         _praiaTerrain3D?.Dispose();
         _praiaTerrain3D = null;
         _biomeTerrain3D?.Dispose();
@@ -429,378 +432,6 @@ public sealed class IslandMapScene(
         return Math.Clamp(lit, 0, 5);
     }
 
-    private void DrawBiomeHost()
-    {
-        var anchor = _praiaTerrain3D is not null
-            ? _praiaTerrain3D.GetTicoWelcomeScreenPos() + new Vector2(0f, -26f)
-            : _biomeTerrain3D is not null
-                ? _biomeTerrain3D.GetHostScreenPos() + new Vector2(0f, -24f)
-                : new Vector2(124f, 340f);
-
-        var reacting = _hostReactionTimer > 0f;
-        var (hostLabel, accent, sfx, whisper, speech) = _worldId switch
-        {
-            1 => ("Tico Tucano", Theme.Orange, SfxId.Pop,
-                "Tico Tucano: \"Atchim! Clac! Acenda as 5 lentes do Farol do A-E-I-O-U!\"",
-                "O Tico Tucano espirrou! Atchim! Clac! Acenda as cinco lentes coloridas do Farol do A, E, I, O, U!"),
-            2 => ("Caju Sapo", Theme.Green, SfxId.Drum,
-                "Caju Sapo: \"Poim! Vamos saltar pelas sílabas até a Grande Samaúma!\"",
-                "Poim! O Caju Sapo bateu o papo-tambor! Vamos pular pelas famílias silábicas da Floresta Amazônica!"),
-            3 => ("Dona Capivara", Theme.Red, SfxId.Sparkle,
-                "Dona Capivara: \"No compasso da sanfona, cada palavra vira festa no Arraial!\"",
-                "Dona Capivara abriu a sanfona de oito baixos! Vamos ler palavras no compasso da festa junina!"),
-            4 => ("Pipoca", Theme.Pink, SfxId.Splash,
-                "Pipoca: \"Tchibum! Os dígrafos brilham no Encontro das Águas!\"",
-                "Tchibum! O boto Pipoca deu uma pirueta no rio! Vamos desvendar os dígrafos juntos!"),
-            _ => ("Saci & Boi Estrela", Theme.Purple, SfxId.Drum,
-                "Saci & Boi Estrela: \"O Vento das Frases chegou! Leia e ilumine o Sítio!\"",
-                "O Saci girou no redemoinho e o Boi Estrela dançou! Vamos ler frases brilhantes no Sítio do Folclore!"),
-        };
-
-        switch (_worldId)
-        {
-            case 1:
-                CastRenderer.DrawTicoTucano(anchor, 0.72f, Time, flipX: false, sneezing: reacting);
-                break;
-            case 2:
-                CastRenderer.DrawCajuSapo(anchor + new Vector2(0f, 8f), 0.78f, Time, puffing: reacting);
-                break;
-            case 3:
-                CastRenderer.DrawDonaCapivara(anchor + new Vector2(0f, 2f), 0.74f, Time, playingAccordion: reacting);
-                break;
-            case 4:
-                CastRenderer.DrawPipocaHost(anchor + new Vector2(4f, 6f), 0.76f, Time, spinning: reacting);
-                break;
-            default:
-                CastRenderer.DrawSaciAndBoiEstrela(anchor + new Vector2(10f, 2f), 0.68f, Time, dancing: reacting);
-                break;
-        }
-
-        var tagW = _worldId == 5 ? 132f : 114f;
-        var tagRect = new Rectangle(anchor.X - (tagW * 0.5f) + (_worldId == 5 ? 8f : 0f), anchor.Y + 34f, tagW, 22f);
-        Shapes.DrawCard(tagRect, Theme.Panel.WithAlpha(0.94f), accent, 0.5f, 1.5f, shadow: false);
-        Text.DrawInRect(hostLabel, tagRect, 12f, accent.Darken(0.25f), bold: true);
-
-        if (Input.ClickedInCircle(anchor, 48f) || Input.ClickedIn(tagRect))
-        {
-            _hostReactionTimer = 0.95f;
-            Services.Sfx.Play(sfx);
-            Particles.BurstSparkles(anchor + new Vector2(18f, -10f), Theme.Yellow, 14, 85f);
-            _statusWhisper = whisper;
-            _whisperTimer = 3.8f;
-            Services.Speech.Speak(speech, interrupt: true);
-        }
-    }
-
-    private static string GetIslandWelcomeSpeech(int worldId) => worldId switch
-    {
-        1 => "Bem-vindo à Praia das Vogais! O Tico Tucano está esperando você. Vamos acender o Farol do A, E, I, O, U!",
-        2 => "Bem-vindo à Floresta Amazônica! O Caju Sapo está esperando você. Vamos explorar as consoantes e sílabas!",
-        3 => "Bem-vindo ao Arraial Junino! A Dona Capivara já pegou a sanfona. Vamos ler palavras juntos!",
-        4 => "Bem-vindo ao Rio dos Botos! O boto Pipoca está esperando você. Vamos desvendar os dígrafos no Encontro das Águas!",
-        _ => "Bem-vindo ao Sítio do Folclore! O Saci e o Boi Estrela querem ler frases mágicas com você!",
-    };
-
-    private void DrawFlyingLalaOnMap()
-    {
-        Vector2 shadowPos;
-        Vector2 birdPos;
-        var groundWorld = new Vector3(_lastFlightPose.WorldPosition.X, _lastFlightPose.GroundY + 0.04f, _lastFlightPose.WorldPosition.Z);
-        var airWorld = _lastFlightPose.WorldPosition + new Vector3(0f, 0.55f, 0f);
-
-        if (_praiaTerrain3D is not null)
-        {
-            shadowPos = _praiaTerrain3D.WorldToScreen(groundWorld);
-            birdPos = _praiaTerrain3D.WorldToScreen(airWorld);
-        }
-        else if (_biomeTerrain3D is not null)
-        {
-            shadowPos = _biomeTerrain3D.WorldToScreen(groundWorld);
-            birdPos = _biomeTerrain3D.WorldToScreen(airWorld);
-        }
-        else
-        {
-            shadowPos = _avatarPos;
-            birdPos = _avatarPos + new Vector2(0f, -42f);
-        }
-
-        MascotRenderer.DrawFlying(birdPos, shadowPos, 0.58f, _lastFlightPose, Time, isSpeaking: Services.Speech.IsSpeaking);
-    }
-
-    private void DrawXpbdFestiveRopes()
-    {
-        Color[] flagColors = [Theme.Red, Theme.Yellow, Theme.Primary, Theme.Green, Theme.Pink, Theme.Orange];
-
-        foreach (var rope in _ropes)
-        {
-            if (rope.Kind != XpbdRopeKind.FestiveBunting) continue;
-
-            for (var i = 0; i < rope.Count - 1; i++)
-            {
-                var p0 = _xpbd.GetPosition(rope.StartIndex + i);
-                var p1 = _xpbd.GetPosition(rope.StartIndex + i + 1);
-                Raylib.DrawLineEx(p0, p1, 2.5f, Theme.Wood.Darken(0.2f));
-
-                // Hanging colorful triangular bandeirinha swinging along the XPBD rope!
-                var mid = (p0 + p1) * 0.5f;
-                var seg = p1 - p0;
-                var len = MathF.Max(1f, seg.Length());
-                var perp = new Vector2(-seg.Y / len, seg.X / len);
-                if (perp.Y < 0f) perp = -perp;
-
-                var tip = mid + (perp * 22f);
-                var col = flagColors[(i + rope.StartIndex) % flagColors.Length];
-                Raylib.DrawTriangle(p0 + (seg * 0.14f), tip, p0 + (seg * 0.86f), col);
-                Raylib.DrawTriangle(p0 + (seg * 0.86f), tip, p0 + (seg * 0.14f), col);
-            }
-        }
-    }
-
-    private void DrawStageNodes(ChildProfile profile)
-    {
-        var darkWorld = _map.Theme == WorldTheme.Folclore;
-
-        foreach (var node in _map.Nodes)
-        {
-            var pos = GetNodeScreenPos(node);
-            var unlocked = _unlockedIds.Contains(node.Id);
-            var stars = _map.GetBestStars(profile, node.Id);
-            var isSelected = string.Equals(node.Id, _selectedStageId, StringComparison.OrdinalIgnoreCase);
-            var isRecommended = string.Equals(node.Id, _recommendedStageId, StringComparison.OrdinalIgnoreCase);
-            var radius = node.Kind == StageNodeKind.BossGate ? 35f : 28f;
-
-            var hover = Input.IsHoverCircle(pos, radius + 12f);
-            var rDraw = radius * (hover && unlocked ? 1.10f : isSelected ? 1.06f : 1f);
-
-            // Soft ground shadow
-            Raylib.DrawEllipseV(pos + new Vector2(0f, rDraw * 0.72f), rDraw * 1.05f, rDraw * 0.36f, new Color(25, 20, 38, 65));
-
-            // Glowing beacon halo for selected / recommended / bonus station
-            if (unlocked && (isSelected || isRecommended || node.Kind == StageNodeKind.Bonus))
-            {
-                var pulse = 0.65f + (0.35f * MathF.Sin(Time * 4.5f));
-                var haloCol = isSelected ? Theme.Yellow : node.Kind == StageNodeKind.Bonus ? Theme.Orange : Theme.Green;
-                Raylib.DrawCircleV(pos, rDraw + 9f + (3f * pulse), haloCol.WithAlpha(0.28f * pulse));
-            }
-
-            var fill = !unlocked
-                ? Theme.Gray.Lighten(0.18f)
-                : node.Kind switch
-                {
-                    StageNodeKind.BossGate => Theme.Orange,
-                    StageNodeKind.Bonus => Theme.Yellow,
-                    StageNodeKind.Remediation => Theme.Sea,
-                    _ => stars > 0 ? Theme.Green : Theme.Primary,
-                };
-            var border = isSelected ? Theme.Yellow : fill.Darken(0.28f);
-
-            // 3D stone pedestal lip + vibrant top medallion
-            Raylib.DrawCircleV(pos + new Vector2(0f, 5f), rDraw, fill.Darken(0.32f));
-            Raylib.DrawCircleV(pos, rDraw, fill);
-            Raylib.DrawCircleLinesV(pos, rDraw, border);
-            Raylib.DrawCircleV(pos, rDraw * 0.78f, fill.Lighten(0.14f));
-            Raylib.DrawEllipseV(pos + new Vector2(-rDraw * 0.18f, -rDraw * 0.42f), rDraw * 0.38f, rDraw * 0.16f, Color.White.WithAlpha(0.32f));
-
-            // Center emblem (number / star / crown / lock)
-            if (!unlocked)
-            {
-                DrawMiniPadlock(pos, Theme.TextSoft);
-            }
-            else if (node.Kind == StageNodeKind.BossGate)
-            {
-                Shapes.DrawStar(pos, 18f, Color.White, MathF.Sin(Time * 2f) * 8f);
-            }
-            else if (node.Kind == StageNodeKind.Bonus)
-            {
-                Shapes.DrawSparkle(pos, 17f, Color.White, Time * 26f);
-            }
-            else if (node.Kind == StageNodeKind.Remediation)
-            {
-                Text.DrawCentered("+", pos, 28f, Color.White, bold: true);
-            }
-            else
-            {
-                Text.DrawCentered(node.Order.ToString(), pos, 24f, Color.White, bold: true);
-            }
-
-            // Completed stage waving pennant flag!
-            if (stars > 0)
-            {
-                var justDone = string.Equals(node.Id, _newlyCompletedStageId, StringComparison.OrdinalIgnoreCase);
-                var flagScale = justDone ? Math.Clamp(_flagRaiseProgress, 0.05f, 1.15f) : 1f;
-                DrawStageFlag(pos + new Vector2(rDraw * 0.62f, -rDraw * 0.35f), fill, flagScale);
-            }
-
-            // 3 miniature star indicators hovering neatly above unlocked stages
-            if (unlocked)
-            {
-                for (var s = 0; s < 3; s++)
-                {
-                    var sx = pos.X + ((s - 1) * 16f);
-                    var sy = pos.Y - rDraw - 14f - (s == 1 ? 4f : 0f);
-                    var lit = s < stars;
-                    Shapes.DrawStar(new Vector2(sx, sy), lit ? 7.5f : 6.2f, lit ? Theme.Yellow : Theme.Gray.WithAlpha(0.65f), outlineOnly: !lit);
-                }
-            }
-
-            // High-contrast crisp stage label pill beneath pedestal
-            var labelW = Math.Clamp((node.Title.Length * 8.2f) + 22f, 112f, 206f);
-            var labelRect = new Rectangle(pos.X - (labelW * 0.5f), pos.Y + rDraw + 8f, labelW, 26f);
-            var pillFill = isSelected
-                ? Theme.Yellow.Lighten(0.55f)
-                : darkWorld
-                    ? Theme.Panel.WithAlpha(0.92f)
-                    : Theme.Panel.WithAlpha(0.90f);
-            Raylib.DrawRectangleRounded(labelRect, 0.5f, 6, pillFill);
-            Raylib.DrawRectangleRoundedLinesEx(labelRect, 0.5f, 6, isSelected ? 2f : 1.2f, isSelected ? Theme.Orange : border.WithAlpha(0.55f));
-            Text.DrawInRect(node.Title, labelRect, 13.5f, unlocked ? Theme.Text : Theme.TextSoft, bold: isSelected || unlocked);
-
-            // Click interaction
-            if (Input.ClickedInCircle(pos, radius + 12f) || Input.ClickedIn(labelRect))
-            {
-                if (!unlocked)
-                {
-                    Services.Sfx.Play(SfxId.TryAgain);
-                    _statusWhisper = node.Kind == StageNodeKind.Bonus
-                        ? $"Conquiste {node.RequiredStarsToUnlock} estrelas nesta ilha para abrir o bônus!"
-                        : "Complete a etapa anterior para abrir este caminho!";
-                    _whisperTimer = 3.0f;
-                    Services.Speech.Speak(_statusWhisper, interrupt: true);
-                }
-                else if (isSelected && !_lalaFlight.IsInFlight && string.Equals(_currentStageId, node.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    LaunchSelectedStage();
-                    return;
-                }
-                else
-                {
-                    SelectAndWalkTo(node);
-                }
-            }
-        }
-    }
-
-    private void DrawStageFlag(Vector2 poleBase, Color accent, float scale)
-    {
-        var h = 34f * scale;
-        var top = poleBase + new Vector2(0f, -h);
-        Raylib.DrawLineEx(poleBase, top, 3f, Theme.Wood.Darken(0.2f));
-        var wave = MathF.Sin((Time * 5.2f) + poleBase.X) * 3.5f;
-        var tip = top + new Vector2(22f * scale, (7f * scale) + wave);
-        var low = top + new Vector2(0f, 15f * scale);
-        Raylib.DrawTriangle(top, low, tip, Theme.Yellow);
-        Raylib.DrawTriangle(top, tip, low, accent.Lighten(0.15f));
-        Raylib.DrawCircleV(top, 3.2f, Theme.Yellow);
-    }
-
-    private void DrawTopHud(ChildProfile profile)
-    {
-        if (Widgets.Button(new Rectangle(20f, 16f, 186f, 56f), "< Arquipélago", Theme.Panel, Theme.Text, fontSize: 19f))
-        {
-            ReturnToArchipelago();
-            return;
-        }
-
-        var accent = CardDeckRenderer.GetBiomeAccent(_map.Theme);
-        var titlePill = new Rectangle(216f, 16f, 478f, 56f);
-        Shapes.DrawCard(titlePill, Theme.Panel.WithAlpha(0.96f), accent, 0.45f, 2.8f, shadow: true);
-        Text.DrawInRect($"{_world.Name} — Mapa de Fases", titlePill, 21f, accent.Darken(0.24f), bold: true);
-
-        // Island star mastery counter
-        var earned = _map.GetTotalStars(profile);
-        var starPill = new Rectangle(704f, 16f, 154f, 56f);
-        Shapes.DrawCard(starPill, Theme.Panel.WithAlpha(0.96f), Theme.Yellow, 0.45f, 2.5f, shadow: true);
-        Shapes.DrawStar(new Vector2(starPill.X + 28f, starPill.Y + 28f), 14f, Theme.Yellow);
-        Text.Draw($"{earned} / {_map.MaxPossibleStars}", starPill.X + 50f, starPill.Y + 15f, 22f, Theme.Text, bold: true);
-
-        // Child-safe quick Narration ON/OFF button
-        var vozOn = Services.Speech.Enabled;
-        if (Widgets.Button(new Rectangle(868f, 16f, 126f, 56f), vozOn ? "Voz: ON" : "Voz: OFF", vozOn ? Theme.Primary : Theme.Gray, Color.White, fontSize: 17f))
-        {
-            Services.Sfx.Play(SfxId.Click);
-            Services.ToggleNarration();
-        }
-
-        // Adult Settings shortcut protected by Parental Gate (Stage P-02)
-        if (Widgets.GearPillButton(new Rectangle(1004f, 16f, 146f, 56f), "Ajustes", Theme.Purple, Color.White, fontSize: 18f))
-        {
-            Services.Sfx.Play(SfxId.Click);
-            Services.Scenes.Push(new ParentalGateOverlay(Services, () =>
-                Services.Scenes.Go(new SettingsScene(Services, initialTab: 0, returnTo: SettingsReturnTarget.IslandMap, returnWorldId: _worldId))));
-            return;
-        }
-
-        // Replay voice guidance button
-        if (Widgets.SpeakerButton(new Vector2(1214f, 44f), 27f, Services.Speech.IsSpeaking, Time, accent, muted: !vozOn))
-        {
-            Services.Sfx.Play(SfxId.Click);
-            if (!vozOn) Services.ToggleNarration();
-            var sel = _map.TryGetNode(_selectedStageId) ?? _map.StartNode;
-            Services.Speech.Speak($"{sel.Title}. {sel.Subtitle}. Clique em Jogar Etapa para começar!", interrupt: true);
-        }
-    }
-
-    private void DrawBottomStageCard(ChildProfile profile)
-    {
-        var node = _map.TryGetNode(_selectedStageId) ?? _map.StartNode;
-        var accent = CardDeckRenderer.GetBiomeAccent(_map.Theme);
-        var stars = _map.GetBestStars(profile, node.Id);
-
-        var cardRect = new Rectangle(84f, 576f, 1112f, 126f);
-        var (drawRect, _, _) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-            CardId: $"island_bottom_{_worldId}",
-            Rect: cardRect,
-            Fill: Theme.Panel.WithAlpha(0.98f),
-            Border: accent,
-            Biome: _map.Theme,
-            IsHovered: false,
-            IsPressed: false,
-            IsSelected: true,
-            IsHinted: false,
-            IsEliminated: false,
-            IsCollectibleFoil: node.Kind is StageNodeKind.Bonus or StageNodeKind.BossGate,
-            Alpha: 1f,
-            CornerRadiusPx: 22f,
-            BorderWidth: 3.5f,
-            Time: Time));
-
-        // Kind badge + Stage title + encouraging subtitle
-        var (kindText, kindCol) = node.Kind switch
-        {
-            StageNodeKind.BossGate => ("PORTÃO MESTRE", Theme.Orange),
-            StageNodeKind.Bonus => ("FASE BÔNUS", Theme.Yellow.Darken(0.18f)),
-            StageNodeKind.Remediation => ("PONTE DE REFORÇO", Theme.Sea),
-            _ => ($"ETAPA {node.Order}", accent),
-        };
-
-        var badgeRect = new Rectangle(drawRect.X + 26f, drawRect.Y + 18f, 196f, 30f);
-        Raylib.DrawRectangleRounded(badgeRect, 0.5f, 6, kindCol.WithAlpha(0.18f));
-        Raylib.DrawRectangleRoundedLinesEx(badgeRect, 0.5f, 6, 1.5f, kindCol.WithAlpha(0.65f));
-        Text.DrawInRect(kindText, badgeRect, 14f, kindCol.Darken(0.22f), bold: true);
-
-        // 3 large mastery stars next to kind badge
-        for (var i = 0; i < 3; i++)
-        {
-            var lit = i < stars;
-            Shapes.DrawStar(
-                new Vector2(badgeRect.X + badgeRect.Width + 28f + (i * 32f), badgeRect.Y + 15f),
-                13f,
-                lit ? Theme.Yellow : Theme.Gray.Lighten(0.15f),
-                outlineOnly: !lit);
-        }
-
-        Text.Draw(node.Title, drawRect.X + 26f, drawRect.Y + 54f, 28f, Theme.Text, bold: true);
-        Text.Draw(node.Subtitle, drawRect.X + 26f, drawRect.Y + 88f, 18f, Theme.TextSoft);
-
-        // Big inviting "Jogar Etapa!" CTA
-        var playRect = new Rectangle(drawRect.X + drawRect.Width - 294f, drawRect.Y + 22f, 266f, 82f);
-        var ctaLabel = _lalaFlight.IsInFlight ? "Voando..." : "Jogar Etapa!";
-        if (Widgets.Button(playRect, ctaLabel, Theme.Green, Color.White, fontSize: 27f, enabled: !_lalaFlight.IsInFlight))
-        {
-            LaunchSelectedStage();
-        }
-    }
-
     private void LaunchSelectedStage()
     {
         var node = _map.TryGetNode(_selectedStageId) ?? _map.StartNode;
@@ -834,12 +465,6 @@ public sealed class IslandMapScene(
             : _biomeTerrain3D is not null
                 ? _biomeTerrain3D.GetStationScreenPos(node.Id)
                 : IslandStageMap.ToScreen(node.NormalizedPos, MapOrigin, MapSize);
-
-    private static void DrawMiniPadlock(Vector2 center, Color color)
-    {
-        Raylib.DrawRing(new Vector2(center.X, center.Y - 5f), 4.5f, 7f, 180f, 360f, 10, color);
-        Raylib.DrawRectangleRounded(new Rectangle(center.X - 8.5f, center.Y - 4f, 17f, 14f), 0.25f, 4, color);
-    }
 
     private enum XpbdRopeKind
     {

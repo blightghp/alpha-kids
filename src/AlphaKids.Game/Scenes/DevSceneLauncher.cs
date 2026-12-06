@@ -96,7 +96,8 @@ public static class DevSceneLauncher
         if (services.CurrentProfile is not null)
             return services.CurrentProfile;
 
-        var profile = services.App.Profiles.ListProfiles().FirstOrDefault();
+        var existingProfiles = services.App.Profiles.ListProfiles();
+        var profile = existingProfiles.Count > 0 ? existingProfiles[0] : null;
         if (profile is null)
         {
             profile = services.App.Profiles.Create("Lucas", "avatar_arara");

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Exercises;
 using AlphaKids.Domain.Legal;
@@ -60,6 +62,14 @@ public sealed class ChildProfile
     public CognitiveState LastCognitiveState { get; set; } = CognitiveState.IdealFlow;
 
     public ProfileSettings Settings { get; set; } = new();
+
+    /// <summary>
+    /// Forward-compatibility extension bag preserving unknown future fields (e.g., <c>Schema v7</c>
+    /// <c>campaignStoryState</c> / <c>expeditionJournalState</c> in <c>v4.0.0</c>) across <c>v3.0.0</c> load/save cycles.
+    /// Bounded against CWE-400 in <c>JsonProfileRepository</c>.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? FutureSchemaExtensionData { get; set; }
 }
 
 /// <summary>Persisted progress for one station node inside an island stage-progression map (Schema v3).</summary>

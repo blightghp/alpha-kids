@@ -32,8 +32,8 @@ public sealed class FixedTimestepClock
     /// <summary>Maximum simulation sub-steps executed in a single display frame.</summary>
     public int MaxStepsPerFrame { get; }
 
-    /// <summary>Normalized remainder <c>accum / FixedStep</c> in <c>[0, 1)</c> used to interpolate visuals.</summary>
-    public float Alpha => Math.Clamp(_accumulator / FixedStep, 0f, 1f);
+    /// <summary>Normalized remainder <c>accum / FixedStep</c> strictly in <c>[0, 1)</c> used to interpolate visuals.</summary>
+    public float Alpha => Math.Clamp(_accumulator / FixedStep, 0f, MathF.BitDecrement(1f));
 
     /// <summary>Total fixed simulation steps executed since initialization or last reset.</summary>
     public long TotalSteps { get; private set; }

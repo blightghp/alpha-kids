@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [ main, 'feature/**' ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
 
@@ -10,22 +11,116 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  build-test-verify:
+    name: Build, Tests (SwiftHand + WCAG AAA), AppSec & Golden Replay
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
-      - name: Restore
+
+      - name: Restore dependencies
         run: dotnet restore AlphaKids.sln
-      - name: Build (warnings as errors)
-        run: dotnet build AlphaKids.sln -c Release --no-restore
-      - name: Test
-        run: dotnet test AlphaKids.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
-      - name: Upload test results
+
+      - name: AppSec — Audit NuGet transitive vulnerabilities (0 CVEs required)
+        shell: pwsh
+        run: |
+          $out = dotnet list AlphaKids.sln package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Host $out
+          if ($out -match "has the following vulnerable packages") {
+            throw "Vulnerable NuGet package detected! Blocking CI."
+          }
+
+      - name: AppSec — Verify zero unsafe blocks in production source
+        shell: pwsh
+        run: |
+          $unsafeCsproj = Select-String -Path (Get-ChildItem -Path "src" -Recurse -Filter "*.csproj").FullName -Pattern "<AllowUnsafeBlocks>\s*true\s*</AllowUnsafeBlocks>" -CaseSensitive:$false
+          $unsafeCode = Select-String -Path (Get-ChildItem -Path "src" -Recurse -Filter "*.cs").FullName -Pattern "^\s*(?:public|private|internal|protected|static|sealed|readonly|partial|extern|override|virtual|new|async|\s)*unsafe\b"
+          if ($unsafeCsproj -or $unsafeCode) {
+            if ($unsafeCsproj) { $unsafeCsproj | Format-Table Filename, LineNumber, Line -AutoSize }
+            if ($unsafeCode) { $unsafeCode | Format-Table Filename, LineNumber, Line -AutoSize }
+            throw "Forbidden unsafe block or AllowUnsafeBlocks detected in src/!"
+          }
+          Write-Host "Zero unsafe blocks and zero AllowUnsafeBlocks verified across src/."
+
+      - name: Build (Release, Warnings as Errors, Re-enabled Analyzers)
+        run: dotnet build AlphaKids.sln -c Release --no-restore --nologo
+
+      - name: Run full test suite (Domain, Application, Infrastructure, Game SwiftHand & Daltonism/WCAG AAA)
+        run: dotnet test AlphaKids.sln -c Release --no-build --nologo --logger "trx;LogFileName=results.trx"
+
+      - name: Determinism Gate — Bit-for-Bit --golden-replay --seed 42
+        shell: pwsh
+        run: |
+          $dll = "src\AlphaKids.Game\bin\Release\net9.0-windows10.0.19041.0\AlphaKids.dll"
+          if (-not (Test-Path $dll)) { throw "Built assembly not found at $dll" }
+          $run1 = (dotnet $dll --golden-replay --seed 42 2>&1) | Out-String
+          $run2 = (dotnet $dll --golden-replay --seed 42 2>&1) | Out-String
+          Write-Host $run1.Trim()
+          $m1 = [regex]::Match($run1, "sha256=([0-9a-fA-F]{64})")
+          $m2 = [regex]::Match($run2, "sha256=([0-9a-fA-F]{64})")
+          if (-not $m1.Success -or -not $m2.Success) {
+            throw "Golden replay did not emit a valid SHA-256 digest."
+          }
+          if ($m1.Groups[1].Value -ne $m2.Groups[1].Value) {
+            throw "Non-deterministic golden replay detected! Run1=$($m1.Groups[1].Value) Run2=$($m2.Groups[1].Value)"
+          }
+          Write-Host "Bit-for-bit determinism verified: sha256=$($m1.Groups[1].Value)"
+
+      - name: Upload test results (TRX)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results
           path: '**/TestResults/*.trx'
+
+  build-installer:
+    name: Compile Official Inno Setup Installer (win-x64)
+    needs: build-test-verify
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Ensure Inno Setup 6 (ISCC) is installed
+        shell: pwsh
+        run: |
+          $found = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) {
+            Write-Host "Installing Inno Setup 6 via Chocolatey..."
+            choco install innosetup -y --no-progress
+          } else {
+            Write-Host "Found Inno Setup 6 at $found"
+          }
+
+      - name: Publish single-file app & compile Inno Setup installer
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1
+          $installer = Get-ChildItem -Path "publish\installer" -Filter "AlphaKids-Setup-v*-win-x64.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Installer .exe was not produced!" }
+          $sizeMb = $installer.Length / 1MB
+          Write-Host ("Installer size: {0:N2} MB" -f $sizeMb)
+          if ($sizeMb -gt 95.0) { throw ("Installer exceeded 95 MB v3.0 budget: {0:N2} MB" -f $sizeMb) }
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Path "publish\installer\SHA256SUMS.txt" -Encoding ascii
+
+      - name: Upload Windows Installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alphakids-installer-win-x64
+          path: |
+            publish/installer/AlphaKids-Setup-v*-win-x64.exe
+            publish/installer/SHA256SUMS.txt

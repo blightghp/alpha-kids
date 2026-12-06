@@ -17,7 +17,7 @@ namespace AlphaKids.Game.Scenes;
 /// Projects clickable island badges over the 3D diorama, handles unlock animations,
 /// displays the child's progress HUD, and launches adaptive learning sessions.
 /// </summary>
-public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorldId = null) : Scene(services)
+public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorldId = null) : Scene(services), IDisposable
 {
     private readonly BrazilianMap3D _map3D = new();
     private readonly int? _newlyUnlockedWorldId = newlyUnlockedWorldId;
@@ -76,8 +76,10 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     public override void Exit()
     {
         Services.Speech.Stop();
-        _map3D.Dispose();
+        Dispose();
     }
+
+    public void Dispose() => _map3D.Dispose();
 
     protected override void OnUpdate(float dt)
     {

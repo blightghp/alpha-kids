@@ -658,7 +658,7 @@ public sealed class SculptedMeshBuilder
     {
         var vCount = _vertices.Count;
         var tCount = _indices.Count / 3;
-        if (vCount < 3 || tCount < 1)
+        if (vCount < 3 || tCount < 1 || !Raylib.IsWindowReady())
             return default;
 
         var mesh = new Mesh(vCount, tCount);

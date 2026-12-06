@@ -6,13 +6,13 @@
 
   <p>
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.5.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
+      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v3.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-310%20Aprovados-1E6FD9?style=for-the-badge" alt="310 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-321%20Aprovados-1E6FD9?style=for-the-badge" alt="321 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,17 +40,17 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Instalador Oficial v2.5.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.5.0 (5 Ilhas em Terreno 3D Toon, 5 Anfitriões Interativos, Ilha 6, Música em 3 Stems, 150 Frases & Vinhetas BossGate)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Instalador Oficial v3.0.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v3.0.0 (Maturidade Industrial, Cobertura Headless SwiftHand 16 Cenas / 16 Minijogos, Refatoração Modular, CI Completo & Contratos v4.0)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.5.0-win-x64.exe`** (~38,5 MB):
+1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v3.0.0-win-x64.exe`** (~38,5 MB):
    - Instala automaticamente em **`Arquivos de Programas\Alpha Kids`** com desinstalador nativo integrado;
    - Cria ícone no **Menu Iniciar** e pergunta ao final (caixa de checagem) se deseja criar **ícone na Área de Trabalho**;
    - Detecta versões já instaladas permitindo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** mantendo todos os perfis salvos;
    - Na desinstalação, permite escolher entre **remover apenas o software** (mantendo progresso) ou **desinstalar tudo** (incluindo pasta oculta de perfis, registros e temporários);
    - Avisa discretamente quando houver conexão com a internet e uma nova versão disponível para baixar (zero coleta de dados pessoais!).
-2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.5.0-SHA256.txt`**.
+2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v3.0.0-SHA256.txt`**.
 
-*(Novidades **v2.5.0 — Etapa P-05: Escala 3D Toon nas 5 Ilhas, Elenco Completo, Música em 3 Stems & 150 Frases**: terrenos 3D Toon completos de ponta a ponta em **todas as 5 ilhas** com zero painel flutuante (`6,3 MB VRAM`, `125 FPS` em Intel UHD Médio), 5 anfitriões interativos (**Tico Tucano**, **Caju Sapo**, **Dona Capivara Sanfoneira**, **Pipoca Boto-Rosa**, **Saci & Boi Estrela**), silhueta da **Ilha 6 (*Torre Cifra-Cinza*)** no Arquipélago, ***Caderno da Expedição*** com anotações narrativas da Bia, **música brasileira vertical em 3 stems**, **150 frases graduadas** + dígrafos + `ErrorPatternAnalyzer` v2 + vinhetas cômicas de `BossGate` — **310 / 310 testes aprovados**!)*
+*(Novidades **v3.0.0 — Etapa P-06: Maturidade Industrial & Plataforma Pronta para a Expansão `v4.0`**: cobertura headless `SwiftHand` em todas as **16 cenas**, **16 minijogos reais** e fluxos do `ParentalGateOverlay`, refatoração modular de `ExerciseGenerator`, `BrazilianMap3D` e `IslandMapScene` (`< 570` linhas), **50+ analisadores .NET reativados** com `0` avisos, contratos plug-and-play `v4.0` (`IStoryUnlockPolicy`, `IPlatformerStageCatalog`, `IPlatformerLauncher`), slot `Pass 3.5` isolado da Zona A BDA em `RenderPassGraph`, persistência forward-compatible `Schema v6 → v7`, CI completo no GitHub Actions com auditoria CVE/unsafe/Golden Replay/Inno Setup e **321 / 321 testes aprovados** — `125 FPS`, `6,3 MB VRAM` em Intel UHD Médio!)*
 
 ---
 

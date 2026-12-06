@@ -1,3 +1,4 @@
+using AlphaKids.Application.Expansion;
 using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Exercises;
 using AlphaKids.Domain.Legal;
@@ -156,10 +157,15 @@ public interface IOnboardingService
     void ApplyTriage(ChildProfile profile, TriageEvaluation evaluation, bool markPlacementDone = false);
 }
 
-/// <summary>Bundle of application services consumed by the game.</summary>
+/// <summary>Bundle of application services consumed by the game (with v4.0.0 expansion hooks wired safely to no-op defaults in v3.0.0).</summary>
 public sealed record AppServices(
     IProfileService Profiles,
     IPlacementService Placement,
     ILearningSessionService Learning,
     IEducatorReportService Reports,
-    IOnboardingService Onboarding);
+    IOnboardingService Onboarding)
+{
+    public IStoryUnlockPolicy StoryUnlocks { get; init; } = NoOpStoryUnlockPolicy.Instance;
+    public IPlatformerStageCatalog PlatformerCatalog { get; init; } = EmptyPlatformerStageCatalog.Instance;
+    public IPlatformerLauncher PlatformerLauncher { get; init; } = NoOpPlatformerLauncher.Instance;
+}

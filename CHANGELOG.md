@@ -4,9 +4,34 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Planned (Polishing Roadmap `v3.0.0` + Expansão `v4.0 → v4.1`)
-- **P-06 (`v3.0.0`)**: Cobertura headless completa de cenas/minijogos, refatoração modular, contratos de encaixe da `v4.0` e User Testing v2.
-- **Expansão `v4.0` (6 fases-pilares) → `v4.1` (18 fases & 11 vilões)**: Fases extras de plataforma 2D e narrativa episódica *As Ilhas de Pindorama Sonora*.
+### Planned (Programa de Expansão `v4.0 → v4.1` — *As Ilhas de Pindorama Sonora*)
+- **Expansão `v4.0.0` (Rework Visual Geral `docs/toons/` + Engine 2D Esquelética/XPBD/Atlas + 6 Fases-Pilares)** → **`v4.1.0` (Campanha Completa — 18 Fases Extras & 11 Vilões)**: liberada formalmente após a conclusão do marco `v3.0.0`.
+
+## [3.0.0] - 2026-12-06 (Etapa P-06 — Maturidade Industrial, Cobertura Headless Total SwiftHand, Refatoração Modular, 50+ Analisadores Reativados, Contratos `v4.0`, CI Completo & User Testing v2)
+
+### Added & Improved
+- **Cobertura Headless Completa Baseada em Máquina de Estados (`SwiftHand` — `tests/AlphaKids.Game.Tests`):**
+  - Nova suíte **`StageP06SwiftHandScenesAndMinigamesTests`** exercitando headlessly (sem necessidade de janela OpenGL) **todas as 16 cenas do jogo** (incluindo todas as 5 `IslandMapScene` e `SessionScene` normal + `BossGate`), **todos os 16 `ExerciseType` / minijogos reais** em múltiplos níveis de dificuldade (confirmando `0` fallbacks para `PlaceholderMiniGame`), e **todos os fluxos interativos do `ParentalGateOverlay`** (resposta incorreta bloqueia e gera nova conta, resposta correta desbloqueia, Cancelar e `Escape` fecham sem desbloquear e sem vazamento de clique para a cena inferior).
+  - Suporte nativo de injeção de entrada determinística headless em `Input.cs` (`SetHeadlessFrameForTest` / `ResetHeadlessForTest`) com colisão de retângulo 100% gerenciada, proteção de `SingleBiomeAtlasManager.EnsureBiomeLoaded` e guarda `!Raylib.IsWindowReady()` em `SculptedMeshBuilder.BuildMesh` (eliminando um risco real de crash nativo `0xC0000005` descoberto pela exploração SwiftHand em `StyleGuidePilotScene`).
+- **Refatoração Modular dos Arquivos Monolíticos (`> 600` linhas → todos `< 570` linhas):**
+  - `ExerciseGenerator.cs` (`1538` linhas) decomposto em 4 módulos parciais coesos: `ExerciseGenerator.cs` (`306` L), `ExerciseGenerator.PhonologyAndLetters.cs` (`566` L), `ExerciseGenerator.ListeningAndReading.cs` (`290` L) e `ExerciseGenerator.FluencyAndSynthesis.cs` (`397` L).
+  - `BrazilianMap3D.cs` (`1337` linhas) decomposto em 3 módulos parciais: `BrazilianMap3D.cs` (`350` L), `BrazilianMap3D.ArchipelagoDraw.cs` (`532` L) e `BrazilianMap3D.MeshBuilders.cs` (`467` L).
+  - `IslandMapScene.cs` (`851` linhas) decomposto em 2 módulos parciais: `IslandMapScene.cs` (`476` L) e `IslandMapScene.Rendering.cs` (`392` L).
+- **Reativação Controlada de 50+ Analisadores Críticos & Descarte Determinístico (`Directory.Build.props`):**
+  - Reativadas regras críticas de confiabilidade, descarte de recursos, detecção de bugs e performance (`CA1001`, `CA1063`, `CA1508`, `CA1806`, `CA1816`, `CA1823`, `CA1826`, `CA1829`, `CA1851`, `CA1854`, `CA1860`, `CA1868`, `CA2000`, `CA2201`, `CA2208`, `CA2211`, entre outras) com `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`.
+  - Corrigidos todos os achados reais revelados: `IslandMapScene`, `ResultScene` e `WorldMapScene` agora implementam `IDisposable` com descarte automático em `SceneManager` (`ApplyPop` / `ExitAndClearStackLifo`), e substituídos enumeradores LINQ desnecessários por indexação direta (`CA1826`).
+- **Contratos Plug-and-Play & Plataforma de Encaixe para a Expansão `v4.0.0` (Alinhada às ADRs `0019–0022`):**
+  - Novos contratos desacoplados em `AlphaKids.Application.Expansion`: **`IStoryUnlockPolicy`**, **`IPlatformerStageCatalog`** e **`IPlatformerLauncher`**, ligados no `ApplicationFactory` / `AppServices` com implementações *no-op* seguras na `v3.0.0`.
+  - **`RenderPassGraph` pronto para `Pass 3.5` (`OptionalWorldPostProcessHook` / `RenderPassSlot.Pass3_5_OptionalWorldPostProcess`):** estruturalmente garantido antes do `Pass 4` (Zona A Lexend `1,0×`), inativo por padrão na `v3.0.0`, desativado em `Low`/`Medium` e bloqueado automaticamente quando *Modo Conforto Dislexia* está ativo.
+  - **Determinismo do Relógio & Sub-passo Fixo (`FixedTimestepClock`, `GameApp.StepFixedClock`, `SceneManager.FixedUpdate/Draw(alpha)`):** separação explícita `FixedUpdate(1/60 s)` vs. `Draw(alpha)` com $\alpha \in [0, 1)$ estrito, somada a testes em CI provando determinismo bit-a-bit e `0 B` de alocação GC para `XpbdSolver2D`, `InverseKinematics2D` e `FabrikChain2D`.
+  - **Persistência Forward-Compatible (`Schema v6 → v7`):** `ChildProfile.FutureSchemaExtensionData` (`[JsonExtensionData]` com limite CWE-400 de 32 chaves em `JsonProfileRepository`) garante leitura e salvamento sem crash nem downgrade de perfis futuros da `v4.0.0`.
+- **CI Industrial Completo no GitHub Actions (`.github/workflows/ci.yml`):**
+  - Pipeline em 2 estágios (`build-test-verify` → `build-installer`): auditoria automática de CVEs NuGet transitivos, verificação de `0` blocos `unsafe` / `AllowUnsafeBlocks`, build Release com warnings como erros, execução completa dos `321` testes (incluindo SwiftHand + daltonismo `colord` / WCAG AAA), portão de determinismo `--golden-replay --seed 42` em dupla execução e compilação automática do instalador Inno Setup (`≤ 95 MB` + `SHA256SUMS.txt`).
+- **Verificação Empírica, Auditoria AppSec & Release Oficial (`v3.0.0`):**
+  - **321 / 321 testes automatizados aprovados** (`196 Domain + 15 Application + 69 Infrastructure + 41 Game`, `0` avisos, `0` CVEs NuGet, `0` blocos `unsafe`, `0` arquivos de crash em `%USERPROFILE%\.alphakids\logs`).
+  - Telemetria `--perf` em host real Intel UHD (`Médio`, 8 GB iGPU): **`125,0 FPS` (`8,0 ms` P95)**, **`6,2–9,5 MB VRAM`** (`≤ 28 MB`), **`9,7–11,5 MB` Heap**, **`FSR1:960x540(RCAS)`**.
+  - `--golden-replay --seed 42`: `deterministic=True` (`sha256=5b2c278a50556f0bc7b73671ca977a6967b9433929f0625bb34edce8585824f2`).
+  - Instalador oficial atualizado: **`AlphaKids-Setup-v3.0.0-win-x64.exe`** (**`38,46 MB`**, Inno Setup 6.7.3, `0` warnings, `SHA-256: 53aedc10d428bf5bc5a05090b0a4bec809e3679d02c4f702e8b01f28fd2ee40e`).
 
 ## [2.5.0] - 2026-12-06 (Etapa P-05 — Escala 3D Toon das Ilhas 2–5, Elenco Completo de 5 Anfitriões, Ilha 6, Música em 3 Stems, 150 Frases, Dígrafos & Vinhetas `BossGate`)
 

@@ -9,6 +9,14 @@ public interface IScene
     /// <summary>Called when the scene is removed.</summary>
     void Exit();
 
+    /// <summary>
+    /// Optional deterministic fixed-step simulation hook (<c>fixedDt = 1/60 s</c>) prepared in Stage P-06
+    /// for <c>v4.0.0</c> Semi-Implicit Euler physics and 2D skeletal/XPBD updates. Default no-op.
+    /// </summary>
+    void FixedUpdate(float fixedDt)
+    {
+    }
+
     void Update(float dt);
 
     void Draw();
@@ -34,6 +42,12 @@ public abstract class Scene(GameServices services) : IScene
     }
 
     public virtual void Exit()
+    {
+    }
+
+    public void FixedUpdate(float fixedDt) => OnFixedUpdate(fixedDt);
+
+    protected virtual void OnFixedUpdate(float fixedDt)
     {
     }
 
@@ -94,6 +108,9 @@ public sealed class SceneManager
     public int StackDepth => _stack.Count;
 
     public bool IsTransitioning => _fadeDir != 0;
+
+    /// <summary>Most recent sub-step interpolation factor <c>alpha ∈ [0, 1)</c> supplied to <see cref="Draw(float)"/>.</summary>
+    public float LastDrawInterpolationAlpha { get; private set; }
 
     /// <summary>Replaces all scenes with <paramref name="next"/> using a fade.</summary>
     public void Go(IScene next)
@@ -162,6 +179,14 @@ public sealed class SceneManager
         }
     }
 
+    /// <summary>Executes one deterministic fixed simulation step (<c>1/60 s</c>) on the active scene (v4.0 readiness).</summary>
+    public void FixedUpdate(float fixedDt)
+    {
+        FlushPendingCommands();
+        if (_fadeDir != 1)
+            Current?.FixedUpdate(fixedDt);
+    }
+
     public void Update(float dt)
     {
         FlushPendingCommands();
@@ -203,8 +228,14 @@ public sealed class SceneManager
         FlushPendingCommands();
     }
 
-    public void Draw()
+    public void Draw() => Draw(LastDrawInterpolationAlpha);
+
+    public void Draw(float interpolationAlpha)
     {
+        LastDrawInterpolationAlpha = float.IsFinite(interpolationAlpha)
+            ? Math.Clamp(interpolationAlpha, 0f, MathF.BitDecrement(1f))
+            : 0f;
+
         var count = _stack.Count;
         if (count > _drawSnapshot.Length)
             _drawSnapshot = new IScene?[Math.Max(count, _drawSnapshot.Length * 2)];
@@ -283,6 +314,8 @@ public sealed class SceneManager
         _stack.RemoveAt(_stack.Count - 1);
         NotifyTransition("Pop", top);
         top.Exit();
+        if (top is IDisposable disposable)
+            disposable.Dispose();
     }
 
     private void ExitAndClearStackLifo()
@@ -293,6 +326,8 @@ public sealed class SceneManager
             _stack.RemoveAt(_stack.Count - 1);
             NotifyTransition("Exit", top);
             top.Exit();
+            if (top is IDisposable disposable)
+                disposable.Dispose();
         }
     }
 

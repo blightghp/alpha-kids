@@ -74,7 +74,8 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        profile.SchemaVersion = ChildProfile.CurrentSchemaVersion;
+        if (profile.SchemaVersion < ChildProfile.CurrentSchemaVersion)
+            profile.SchemaVersion = ChildProfile.CurrentSchemaVersion;
         NormalizeProfile(profile);
 
         Directory.CreateDirectory(ProfilesDirectory);
@@ -268,6 +269,23 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         if (profile.Settings.PreferredTheme is null && profile.Triage is not null && Enum.IsDefined(profile.Triage.FavoriteTheme))
         {
             profile.Settings.PreferredTheme = profile.Triage.FavoriteTheme;
+        }
+
+        // Bound forward-compatibility extension fields (Schema v6 -> v7 readiness, CWE-400)
+        if (profile.FutureSchemaExtensionData is { Count: > 0 } ext)
+        {
+            const int maxFutureKeys = 32;
+            var cleanExt = new Dictionary<string, JsonElement>(Math.Min(ext.Count, maxFutureKeys), StringComparer.Ordinal);
+            foreach (var (key, val) in ext)
+            {
+                if (cleanExt.Count >= maxFutureKeys)
+                    break;
+                if (string.IsNullOrWhiteSpace(key) || key.Length > 64)
+                    continue;
+                cleanExt[key] = val;
+            }
+
+            profile.FutureSchemaExtensionData = cleanExt.Count > 0 ? cleanExt : null;
         }
     }
 
