@@ -32,6 +32,7 @@ public sealed class ProceduralAudio : ISoundEffects
     private float _musicVolume = 0.35f;
     private bool _musicEnabled = true;
     private float _duckGain = 1f;
+    private float _duckHoldRemaining;
     private float _transitionGain = 1f;
     private bool _disposed;
 
@@ -156,9 +157,20 @@ public sealed class ProceduralAudio : ISoundEffects
 
         dt = Math.Clamp(dt, 0.001f, 0.1f);
 
-        // 1. Smooth automatic voice ducking (drops music gently to 34% while Lalá speaks, swells back warmly)
-        var targetDuck = voiceActive ? 0.34f : 1.0f;
-        var duckRate = voiceActive ? 6.5f : 1.85f;
+        // 1. Broadcast-grade sidechain voice ducking (-10 dB = 0.316x, 80 ms attack, 180 ms hold, 450 ms release)
+        //    Gives narration absolute intelligibility priority over background music with zero word-gap pumping!
+        if (voiceActive)
+        {
+            _duckHoldRemaining = 0.18f;
+        }
+        else if (_duckHoldRemaining > 0f)
+        {
+            _duckHoldRemaining = MathF.Max(0f, _duckHoldRemaining - dt);
+        }
+
+        var duckActive = voiceActive || _duckHoldRemaining > 0f;
+        var targetDuck = duckActive ? 0.316f : 1.0f;
+        var duckRate = duckActive ? 12.5f : 2.2f;
         _duckGain += (targetDuck - _duckGain) * MathF.Min(1f, dt * duckRate);
 
         // 2. Strict Single-Biome Audio Residency crossfade swap

@@ -236,6 +236,19 @@ public sealed class JsonProfileRepository(string? rootDirectory = null) : IProfi
         profile.Settings ??= new ProfileSettings();
         profile.Settings.GraphicsOverrides ??= new GraphicsFeatureOverrides();
 
+        profile.Settings.MasterVolume = float.IsFinite(profile.Settings.MasterVolume)
+            ? Math.Clamp(profile.Settings.MasterVolume, 0f, 1f)
+            : 0.90f;
+        profile.Settings.NarrationVolume = float.IsFinite(profile.Settings.NarrationVolume)
+            ? Math.Clamp(profile.Settings.NarrationVolume, 0f, 1f)
+            : 1.00f;
+        profile.Settings.MusicVolume = float.IsFinite(profile.Settings.MusicVolume)
+            ? Math.Clamp(profile.Settings.MusicVolume, 0f, 1f)
+            : 0.35f;
+        profile.Settings.EffectsVolume = float.IsFinite(profile.Settings.EffectsVolume)
+            ? Math.Clamp(profile.Settings.EffectsVolume, 0f, 1f)
+            : 0.80f;
+
         if (!Enum.IsDefined(profile.Settings.VoicePersona))
         {
             profile.Settings.VoicePersona = VoicePersona.LalaJovem;

@@ -657,12 +657,18 @@ public sealed class EducatorPanelScene(
 
         cardY += 130f;
         var voiceClean = Services.Speech.VoiceName.Trim('(', ')', ' ');
+        var speechDiag = Services.Speech.GetDiagnostics();
+        var voiceStatusLine = speechDiag.NeuralOnnxReady
+            ? $"Piper ONNX ativo ({speechDiag.NeuralOnnxModelLabel}) • Banco .akvox: {speechDiag.ClosedBankClipCount} clipes"
+            : speechDiag.ClosedBankClipCount > 0
+                ? $"Banco fechado .akvox ativo ({speechDiag.ClosedBankClipCount} clipes) • {speechDiag.DistinctVoiceCount} voz(es) real(is)"
+                : $"Slot pronto em models\\voices (Piper ONNX + .akvox) • {speechDiag.DistinctVoiceCount} voz(es) real(is) • -16 LUFS";
         DrawPackageCard(
             new Rectangle(leftBox.X + 20f, cardY, leftBox.Width - 40f, 112f),
-            "Pacote Opcional de Voz Neural pt-BR (ONNX)",
-            $"Motor ativo atual: {Services.Speech.EngineName} • {voiceClean}",
-            "Slot pronto para pacotes ONNX assinados por SHA-256 (0 MB extra no instalador)",
-            Theme.Sea);
+            "Voz Neural Offline (Piper ONNX) & Banco Fônico (.akvox)",
+            $"Motor ativo: {speechDiag.PrimaryEngine} • {voiceClean}",
+            voiceStatusLine,
+            speechDiag.NeuralOnnxReady || speechDiag.ClosedBankClipCount > 0 ? Theme.Green : Theme.Sea);
 
         // Right Column: Updates + Hidden User Data & Registry + Golden Frame Determinism Check
         var rightBox = new Rectangle(marginX + colW + colGap, topY, colW, colH);

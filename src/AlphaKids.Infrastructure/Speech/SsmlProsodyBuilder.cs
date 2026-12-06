@@ -38,6 +38,50 @@ public static class SsmlProsodyBuilder
     };
 
     /// <summary>
+    /// Explicit open-vowel pt-BR spoken forms for isolated literacy syllables (Stage P-02).
+    /// Prevents Windows OneCore/SAPI5 from spelling isolated syllables like "BA" or "LHA" as acronyms
+    /// ("bê-á" / "éle-agá-á") or clipping them into unintelligible unstressed fragments.
+    /// </summary>
+    private static readonly Dictionary<string, string> IsolatedSyllablePhonicsPtBr = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Digraph families (CH, LH, NH, QU, GU, RR, SS) — highest risk of acronym spelling
+        ["CHA"] = "chá", ["CHE"] = "xê", ["CHI"] = "xí", ["CHO"] = "xô", ["CHU"] = "xú",
+        ["LHA"] = "lhá", ["LHE"] = "lhê", ["LHI"] = "lhí", ["LHO"] = "lhô", ["LHU"] = "lhú",
+        ["NHA"] = "nhá", ["NHE"] = "nhê", ["NHI"] = "nhí", ["NHO"] = "nhô", ["NHU"] = "nhú",
+        ["QUA"] = "quá", ["QUE"] = "quê", ["QUI"] = "quí", ["QUO"] = "quô",
+        ["GUA"] = "guá", ["GUE"] = "guê", ["GUI"] = "guí", ["GUO"] = "guô",
+        ["RRA"] = "rá", ["RRE"] = "rê", ["RRI"] = "rí", ["RRO"] = "rô", ["RRU"] = "rú",
+        ["SSA"] = "sá", ["SSE"] = "sê", ["SSI"] = "sí", ["SSO"] = "sô", ["SSU"] = "sú",
+        // Canonical CV families
+        ["BA"] = "bá", ["BE"] = "bê", ["BI"] = "bí", ["BO"] = "bó", ["BU"] = "bú",
+        ["CA"] = "cá", ["CE"] = "sê", ["CI"] = "sí", ["CO"] = "có", ["CU"] = "cú",
+        ["DA"] = "dá", ["DE"] = "dê", ["DI"] = "dí", ["DO"] = "dó", ["DU"] = "dú",
+        ["FA"] = "fá", ["FE"] = "fê", ["FI"] = "fí", ["FO"] = "fó", ["FU"] = "fú",
+        ["GA"] = "gá", ["GE"] = "jê", ["GI"] = "jí", ["GO"] = "gó", ["GU"] = "gú",
+        ["JA"] = "já", ["JE"] = "jê", ["JI"] = "jí", ["JO"] = "jó", ["JU"] = "jú",
+        ["LA"] = "lá", ["LE"] = "lê", ["LI"] = "lí", ["LO"] = "ló", ["LU"] = "lú",
+        ["MA"] = "má", ["ME"] = "mê", ["MI"] = "mí", ["MO"] = "mó", ["MU"] = "mú",
+        ["NA"] = "ná", ["NE"] = "nê", ["NI"] = "ní", ["NO"] = "nó", ["NU"] = "nú",
+        ["PA"] = "pá", ["PE"] = "pé", ["PI"] = "pí", ["PO"] = "pó", ["PU"] = "pú",
+        ["RA"] = "rá", ["RE"] = "rê", ["RI"] = "rí", ["RO"] = "ró", ["RU"] = "rú",
+        ["SA"] = "sá", ["SE"] = "sê", ["SI"] = "sí", ["SO"] = "só", ["SU"] = "sú",
+        ["TA"] = "tá", ["TE"] = "tê", ["TI"] = "tí", ["TO"] = "tó", ["TU"] = "tú",
+        ["VA"] = "vá", ["VE"] = "vê", ["VI"] = "ví", ["VO"] = "vó", ["VU"] = "vú",
+        ["XA"] = "xá", ["XE"] = "xê", ["XI"] = "xí", ["XO"] = "xó", ["XU"] = "xú",
+        ["ZA"] = "zá", ["ZE"] = "zê", ["ZI"] = "zí", ["ZO"] = "zó", ["ZU"] = "zú",
+        ["ÇA"] = "sá", ["ÇO"] = "só", ["ÇU"] = "sú",
+        // Common CCV blends
+        ["BRA"] = "brá", ["BRE"] = "brê", ["BRI"] = "brí", ["BRO"] = "bró", ["BRU"] = "brú",
+        ["CRA"] = "crá", ["CRE"] = "crê", ["CRI"] = "crí", ["CRO"] = "cró", ["CRU"] = "crú",
+        ["DRA"] = "drá", ["DRE"] = "drê", ["DRI"] = "drí", ["DRO"] = "dró", ["DRU"] = "drú",
+        ["FRA"] = "frá", ["FRE"] = "frê", ["FRI"] = "frí", ["FRO"] = "fró", ["FRU"] = "frú",
+        ["GRA"] = "grá", ["GRE"] = "grê", ["GRI"] = "grí", ["GRO"] = "gró", ["GRU"] = "grú",
+        ["PRA"] = "prá", ["PRE"] = "prê", ["PRI"] = "prí", ["PRO"] = "pró", ["PRU"] = "prú",
+        ["TRA"] = "trá", ["TRE"] = "trê", ["TRI"] = "trí", ["TRO"] = "tró", ["TRU"] = "trú",
+        ["BLA"] = "blá", ["CLA"] = "clá", ["FLA"] = "flá", ["GLA"] = "glá", ["PLA"] = "plá",
+    };
+
+    /// <summary>
     /// Builds clean, grammatically faithful pt-BR display text for synchronized on-screen subtitles:
     /// strips illegal control characters, collapses whitespace, and preserves natural spelling and punctuation.
     /// </summary>
@@ -121,6 +165,16 @@ public static class SsmlProsodyBuilder
             return Lexicon.LetterSpeech(clean);
         }
 
+        // If the entire utterance is a standalone canonical syllable (e.g. "BA", "LHA", "NHA", "CHA"),
+        // speak it as a crisp open speech syllable instead of letting OS TTS read it as an acronym!
+        var bareSyllable = clean.TrimEnd('.', '!', '?');
+        if (bareSyllable.Length is >= 2 and <= 3
+            && !bareSyllable.Contains(' ')
+            && IsolatedSyllablePhonicsPtBr.TryGetValue(bareSyllable, out var spokenSyllable))
+        {
+            return spokenSyllable;
+        }
+
         // Token-aware pt-BR literacy normalization (O(N), zero regex backtracking)
         return NormalizeTokensForPtBrSpeech(clean);
     }
@@ -166,25 +220,18 @@ public static class SsmlProsodyBuilder
     }
 
     /// <summary>
-    /// Maps <see cref="SpeechSpeed"/> to natural, non-dragged SAPI5 integer rates (-10..+10)
+    /// Maps <see cref="SpeechSpeed"/> to natural SAPI5 integer rates (-10..+10) centered at 0 (1.00x)
     /// used ONLY in plain-text fallback when SSML prosody is not active (prevents double-rate speeding).
     /// </summary>
     public static int MapSapi5Rate(VoicePersona persona, SpeechSpeed speed)
     {
-        var baseOffset = persona switch
-        {
-            VoicePersona.LalaJovem => 1,
-            VoicePersona.LucasJovem => 1,
-            VoicePersona.BiaSuave => 0,
-            _ => 1,
-        };
-
+        _ = persona;
         return speed switch
         {
-            SpeechSpeed.Slow => Math.Clamp(baseOffset - 1, -1, 4),
-            SpeechSpeed.Normal => Math.Clamp(baseOffset, 0, 4),
-            SpeechSpeed.Fast => Math.Clamp(baseOffset + 1, 1, 4),
-            _ => baseOffset,
+            SpeechSpeed.Slow => -1,
+            SpeechSpeed.Normal => 0,
+            SpeechSpeed.Fast => 1,
+            _ => 0,
         };
     }
 
@@ -324,6 +371,16 @@ public static class SsmlProsodyBuilder
             if (isAllUpperToken && AcronymPronunciationsPtBr.TryGetValue(tok, out var acronymSpoken))
             {
                 sb.Append(acronymSpoken);
+                prevWordLower = tok.ToLower(PtBrCulture);
+                continue;
+            }
+
+            // 3b. Explicit syllable cue in prompts ("sílaba BA", "som LHA", "a sílaba NHA")
+            if (prevWordLower is "sílaba" or "silaba" or "família" or "familia"
+                && tok.Length is >= 2 and <= 3
+                && IsolatedSyllablePhonicsPtBr.TryGetValue(tok, out var inlineSyllable))
+            {
+                sb.Append(inlineSyllable);
                 prevWordLower = tok.ToLower(PtBrCulture);
                 continue;
             }

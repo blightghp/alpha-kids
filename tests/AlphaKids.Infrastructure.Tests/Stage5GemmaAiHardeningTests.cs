@@ -230,7 +230,7 @@ public sealed class Stage5GemmaAiHardeningTests : IDisposable
 
         var loaded = repo.Load(id);
         Assert.NotNull(loaded);
-        Assert.Equal(5, loaded.SchemaVersion);
+        Assert.Equal(ChildProfile.CurrentSchemaVersion, loaded.SchemaVersion);
         Assert.InRange(loaded.ChildTheta, EloIrtCalibrator.MinTheta, EloIrtCalibrator.MaxTheta);
         Assert.InRange(loaded.Skills["W.CVCV"].EloDifficulty, EloIrtCalibrator.MinTheta, EloIrtCalibrator.MaxTheta);
         Assert.Equal(CognitiveState.IdealFlow, loaded.LastCognitiveState);

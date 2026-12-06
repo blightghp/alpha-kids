@@ -13,6 +13,7 @@ public sealed class Sapi5SpeechBackend : IVoiceSynthesizerBackend
 {
     private readonly object _sync = new();
     private readonly Dictionary<VoicePersona, VoiceInfo> _personaVoices = [];
+    private readonly HashSet<VoicePersona> _distinctPersonas = [];
     private SpeechSynthesizer? _synth;
     private bool _disposed;
 
@@ -43,11 +44,34 @@ public sealed class Sapi5SpeechBackend : IVoiceSynthesizerBackend
             var pool = ptAny.Count > 0 ? ptAny : enabledVoices;
 
             var female = pool.FirstOrDefault(v => v.Gender == VoiceGender.Female) ?? pool[0];
-            var male = pool.FirstOrDefault(v => v.Gender == VoiceGender.Male) ?? pool[0];
+            var male = pool.FirstOrDefault(v => v.Gender == VoiceGender.Male);
+            var secondFemale = pool.FirstOrDefault(v =>
+                v.Gender == VoiceGender.Female
+                && !string.Equals(v.Name, female.Name, StringComparison.OrdinalIgnoreCase));
 
             _personaVoices[VoicePersona.LalaJovem] = female;
-            _personaVoices[VoicePersona.LucasJovem] = male;
-            _personaVoices[VoicePersona.BiaSuave] = female;
+            _distinctPersonas.Add(VoicePersona.LalaJovem);
+
+            // Never silently spoof a male persona with a female voice when only Maria exists!
+            if (male is not null && !string.Equals(male.Name, female.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _personaVoices[VoicePersona.LucasJovem] = male;
+                _distinctPersonas.Add(VoicePersona.LucasJovem);
+            }
+            else
+            {
+                _personaVoices[VoicePersona.LucasJovem] = female;
+            }
+
+            if (secondFemale is not null)
+            {
+                _personaVoices[VoicePersona.BiaSuave] = secondFemale;
+                _distinctPersonas.Add(VoicePersona.BiaSuave);
+            }
+            else
+            {
+                _personaVoices[VoicePersona.BiaSuave] = female;
+            }
 
             _synth = synth;
             IsAvailable = true;
@@ -70,7 +94,10 @@ public sealed class Sapi5SpeechBackend : IVoiceSynthesizerBackend
 
     public bool IsAvailable { get; }
 
-    public string BackendName => "Windows SAPI5 + DSP";
+    public string BackendName => "Windows SAPI5 + LUFS";
+
+    public bool HasDistinctVoiceFor(VoicePersona persona) =>
+        IsAvailable && _distinctPersonas.Contains(persona);
 
     public string GetVoiceDisplayName(VoicePersona persona)
     {

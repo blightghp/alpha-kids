@@ -161,6 +161,24 @@ public static class Shapes
         Raylib.DrawLineEx(b, c, 6f, color);
     }
 
+    /// <summary>Draws a crisp 8-tooth settings gear icon (Stage P-02 / Settings access).</summary>
+    public static void DrawGearIcon(Vector2 center, float size, Color color)
+    {
+        var rOuter = size * 0.44f;
+        var rMid = size * 0.31f;
+        var rInner = size * 0.14f;
+        var toothThick = MathF.Max(2.5f, size * 0.14f);
+
+        for (var i = 0; i < 8; i++)
+        {
+            var a = i * (MathF.PI / 4f);
+            var dir = new Vector2(MathF.Cos(a), MathF.Sin(a));
+            Raylib.DrawLineEx(center + (dir * (rMid * 0.72f)), center + (dir * rOuter), toothThick, color);
+        }
+
+        Raylib.DrawRing(center, rInner, rMid, 0f, 360f, 20, color);
+    }
+
     /// <summary>Draws a fluffy cloud using analytical 2D SDF polynomial <c>smin</c> when shaders are available.</summary>
     public static void DrawCloud(Vector2 center, float scale, Color color)
     {

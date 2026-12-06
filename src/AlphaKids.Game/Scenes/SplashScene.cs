@@ -439,7 +439,7 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         // Top-Left: Live Biome Scenario Switcher coherent with user preference (ADR-0011)
         var biomeName = GetThemeShortLabel(theme);
         var biomeAccent = CardDeckRenderer.GetBiomeAccent(theme);
-        if (Widgets.Button(new Rectangle(22f, 20f, 224f, 46f), $"Cenário: {biomeName}", biomeAccent, Color.White, fontSize: 16f))
+        if (Widgets.Button(new Rectangle(20f, 20f, 206f, 46f), $"Cenário: {biomeName}", biomeAccent, Color.White, fontSize: 15.5f))
         {
             Services.Sfx.Play(SfxId.Click);
             var idx = Array.IndexOf(ThemeOrder, theme);
@@ -451,9 +451,9 @@ public sealed class SplashScene(GameServices services) : Scene(services)
 
         // Compact live Graphics Tier indicator badge next to Biome Switcher
         var tierShort = HardwareTierAdvisor.GetTierShortName(feat.EffectiveTier);
-        var tierBadge = new Rectangle(256f, 24f, 166f, 38f);
+        var tierBadge = new Rectangle(236f, 24f, 156f, 38f);
         Shapes.DrawCard(tierBadge, Theme.Panel.WithAlpha(0.92f), Theme.Primary.WithAlpha(0.55f), 0.45f, 1.8f, shadow: false);
-        Text.DrawInRect($"Gráficos: {tierShort}", tierBadge, 14f, Theme.PrimaryDark, bold: true);
+        Text.DrawInRect($"Gráficos: {tierShort}", tierBadge, 13.5f, Theme.PrimaryDark, bold: true);
 
         // Non-intrusive Update Available banner (strictly shown ONLY when online check confirms a newer stable version!)
         var update = Services.UpdateChecker.LatestResult;
@@ -466,51 +466,49 @@ public sealed class SplashScene(GameServices services) : Scene(services)
 
         if (update.Status == UpdateCheckStatus.UpdateAvailable && !string.IsNullOrWhiteSpace(update.LatestVersion))
         {
-            var updRect = new Rectangle(438f, 21f, 404f, 44f);
+            var updRect = new Rectangle(402f, 21f, 388f, 44f);
             var pulse = 0.88f + (0.12f * MathF.Sin(Time * 3.8f));
             Shapes.DrawCard(updRect, Theme.Hex(0xE8FAF0).WithAlpha(0.98f), Theme.Green.WithAlpha(pulse), 0.45f, 2.5f, shadow: true);
-            Text.Draw($"Nova versão v{update.LatestVersion}!", updRect.X + 16f, updRect.Y + 13f, 15.5f, Theme.Hex(0x14532D), bold: true);
+            Text.Draw($"Nova versão v{update.LatestVersion}!", updRect.X + 14f, updRect.Y + 13f, 15f, Theme.Hex(0x14532D), bold: true);
 
-            var dlRect = new Rectangle(updRect.X + updRect.Width - 158f, updRect.Y + 6f, 148f, 32f);
-            if (Widgets.Button(dlRect, "Baixar instalador", Theme.Green, Color.White, fontSize: 13.5f))
+            var dlRect = new Rectangle(updRect.X + updRect.Width - 150f, updRect.Y + 6f, 140f, 32f);
+            if (Widgets.Button(dlRect, "Baixar instalador", Theme.Green, Color.White, fontSize: 13f))
             {
                 Services.Sfx.Play(SfxId.Sparkle);
                 TryOpenVerifiedReleaseUrl(update.DownloadPageUrl);
             }
         }
 
-        // Top-Right: Voice Persona, Music & Narration Speaker quick controls
-        var voiceDesc = VoicePersonaCatalog.Get(Services.Speech.Persona);
-        var voiceBtnLabel = Services.Speech.Enabled ? $"Voz: {voiceDesc.ShortName}" : "Voz: OFF";
-        var voiceBtnCol = Services.Speech.Enabled ? Theme.Hex(voiceDesc.AccentColorHex) : Theme.Gray;
-        if (Widgets.Button(new Rectangle(856f, 20f, 154f, 46f), voiceBtnLabel, voiceBtnCol, Color.White, fontSize: 16f))
+        // Top-Right (Stage P-02): Child-safe quick audio controls (Master Volume, Music ON/OFF, Narration ON/OFF)
+        // cleanly separated from Adult Settings Gear (protected by ParentalGateOverlay — graphics, voices, letter case).
+        var volPct = (int)Math.Round(Services.MasterVolume * 100f);
+        if (Widgets.Button(new Rectangle(800f, 20f, 128f, 46f), $"Som: {volPct}%", Theme.Primary, Color.White, fontSize: 15.5f, enabled: !_showAboutModal))
         {
+            Services.CycleMasterVolume();
             Services.Sfx.Play(SfxId.Click);
-            if (!Services.Speech.Enabled)
-            {
-                Services.ToggleNarration();
-                Services.Speech.SpeakPreview(Services.Speech.Persona, forceWhenMuted: false);
-            }
-            else
-            {
-                var nextPersona = Services.CycleVoicePersona();
-                Services.Speech.SpeakPreview(nextPersona, forceWhenMuted: false);
-            }
         }
 
         var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
-        if (Widgets.Button(new Rectangle(1022f, 20f, 156f, 46f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 16f))
+        if (Widgets.Button(new Rectangle(938f, 20f, 132f, 46f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 15.5f, enabled: !_showAboutModal))
         {
             Services.Sfx.Play(SfxId.Click);
             Services.ToggleMusic();
         }
 
-        if (Widgets.SpeakerButton(new Vector2(1220f, 43f), 25f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
+        if (Widgets.SpeakerButton(new Vector2(1102f, 43f), 23f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
         {
             Services.Sfx.Play(SfxId.Click);
             var nowOn = Services.ToggleNarration();
             if (nowOn)
                 Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
+        }
+
+        // Adult Settings Gear button on SplashScreen (protected by Parental Gate — works even before choosing a profile!)
+        if (Widgets.GearPillButton(new Rectangle(1136f, 20f, 124f, 46f), "Ajustes", Theme.Purple, Color.White, fontSize: 15.5f, enabled: !_showAboutModal))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Push(new ParentalGateOverlay(Services, () =>
+                Services.Scenes.Go(new SettingsScene(Services, initialTab: 0, returnTo: SettingsReturnTarget.Splash))));
         }
     }
 

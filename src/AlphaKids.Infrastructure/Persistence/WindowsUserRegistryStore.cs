@@ -39,6 +39,8 @@ public sealed class WindowsUserRegistryStore(string? hkcuSubKeyOverride = null) 
             key.SetValue("GraphicsQuality", settings.GraphicsQuality.ToString(), RegistryValueKind.String);
             key.SetValue("VoicePersona", settings.VoicePersona.ToString(), RegistryValueKind.String);
             key.SetValue("NarrationEnabled", settings.NarrationEnabled ? 1 : 0, RegistryValueKind.DWord);
+            key.SetValue("MasterVolumePct", (int)Math.Round(Math.Clamp(settings.MasterVolume, 0f, 1f) * 100f), RegistryValueKind.DWord);
+            key.SetValue("NarrationVolumePct", (int)Math.Round(Math.Clamp(settings.NarrationVolume, 0f, 1f) * 100f), RegistryValueKind.DWord);
             key.SetValue("SubtitlesEnabled", settings.SubtitlesEnabled ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("MusicEnabled", settings.MusicEnabled ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("LocalGenerativeAiEnabled", settings.LocalGenerativeAiEnabled ? 1 : 0, RegistryValueKind.DWord);

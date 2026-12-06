@@ -22,9 +22,10 @@ public sealed record VoicePersonaDescriptor(
     uint AccentColorHex);
 
 /// <summary>
-/// Canonical catalog of the 3 fluent pt-BR voice personas calibrated for Alpha Kids v2.1.
-/// Keeps pitch shifts subtle (-1%..+4%) so Windows OneCore (Maria/Daniel) and SAPI5 concatenative
-/// voices stay natural, clear, warm and completely free of metallic/chipmunk vocoder artifacts.
+/// Canonical catalog of natural pt-BR voice personas calibrated for Alpha Kids v2.2 (Stage P-02).
+/// Uses natural 1.00x base speaking rate and zero artificial pitch-shifting (1.00x / 0%) on distinct
+/// voices so narration sounds clear, warm, and free of metallic vocoder artifacts.
+/// Only personas backed by a genuinely distinct underlying voice are surfaced in the UI.
 /// </summary>
 public static class VoicePersonaCatalog
 {
@@ -34,17 +35,17 @@ public static class VoicePersonaCatalog
             Persona: VoicePersona.LalaJovem,
             DisplayName: "Lalá — Jovem Alegre",
             ShortName: "Lalá",
-            Tagline: "Feminina jovem, clara e alegre",
-            Description: "Voz leve, animada e natural — perfeita para brincar e descobrir letras!",
+            Tagline: "Feminina clara e alegre",
+            Description: "Voz leve, articulada e natural — perfeita para brincar e descobrir letras!",
             PreferMaleBaseVoice: false,
-            BaseSpeakingRate: 1.07f,
-            PitchMultiplier: 1.04f,
-            PitchPercent: 4,
+            BaseSpeakingRate: 1.00f,
+            PitchMultiplier: 1.00f,
+            PitchPercent: 0,
             PresenceFreqHz: 2850f,
-            PresenceGainDb: 1.6f,
-            WarmthFreqHz: 290f,
-            WarmthGainDb: 0.8f,
-            DeHarshGainDb: -1.4f,
+            PresenceGainDb: 1.2f,
+            WarmthFreqHz: 280f,
+            WarmthGainDb: 0.7f,
+            DeHarshGainDb: -1.5f,
             PreviewPhrase: "Oi! Eu sou a Lalá! Vamos explorar as ilhas e descobrir novas palavras juntos?",
             AccentColorHex: 0x1E6FD9),
         new(
@@ -54,14 +55,14 @@ public static class VoicePersonaCatalog
             Tagline: "Masculina clara e encorajadora",
             Description: "Voz simpática, fluida e acolhedora — como um amigo de aventuras!",
             PreferMaleBaseVoice: true,
-            BaseSpeakingRate: 1.05f,
-            PitchMultiplier: 1.02f,
-            PitchPercent: 2,
+            BaseSpeakingRate: 1.00f,
+            PitchMultiplier: 1.00f,
+            PitchPercent: 0,
             PresenceFreqHz: 2200f,
-            PresenceGainDb: 1.4f,
+            PresenceGainDb: 1.1f,
             WarmthFreqHz: 240f,
-            WarmthGainDb: 1.0f,
-            DeHarshGainDb: -1.2f,
+            WarmthGainDb: 0.8f,
+            DeHarshGainDb: -1.3f,
             PreviewPhrase: "Oi! Eu sou o Lucas! Cada letra que aprendemos abre um novo caminho de aventura!",
             AccentColorHex: 0x3DBE6B),
         new(
@@ -71,14 +72,14 @@ public static class VoicePersonaCatalog
             Tagline: "Feminina serena e expressiva",
             Description: "Voz natural, macia e articulada — ideal para histórias e leitura tranquila.",
             PreferMaleBaseVoice: false,
-            BaseSpeakingRate: 1.01f,
-            PitchMultiplier: 0.99f,
-            PitchPercent: -1,
+            BaseSpeakingRate: 1.00f,
+            PitchMultiplier: 1.00f,
+            PitchPercent: 0,
             PresenceFreqHz: 2100f,
-            PresenceGainDb: 1.1f,
-            WarmthFreqHz: 310f,
-            WarmthGainDb: 1.2f,
-            DeHarshGainDb: -2.0f,
+            PresenceGainDb: 0.9f,
+            WarmthFreqHz: 300f,
+            WarmthGainDb: 1.0f,
+            DeHarshGainDb: -1.8f,
             PreviewPhrase: "Olá! Eu sou a Bia. Vamos ler com calma, no seu tempo, aproveitando cada história!",
             AccentColorHex: 0x8E6CEF),
     ];
@@ -86,28 +87,42 @@ public static class VoicePersonaCatalog
     public static VoicePersonaDescriptor Get(VoicePersona persona) =>
         All.FirstOrDefault(v => v.Persona == persona) ?? All[0];
 
-    public static VoicePersona Next(VoicePersona current) => current switch
+    public static VoicePersona Next(VoicePersona current) =>
+        Next(current, [VoicePersona.LalaJovem, VoicePersona.LucasJovem, VoicePersona.BiaSuave]);
+
+    /// <summary>Cycles cleanly across only the genuinely distinct available voices on this PC.</summary>
+    public static VoicePersona Next(VoicePersona current, IReadOnlyList<VoicePersona>? distinctAvailable)
     {
-        VoicePersona.LalaJovem => VoicePersona.LucasJovem,
-        VoicePersona.LucasJovem => VoicePersona.BiaSuave,
-        _ => VoicePersona.LalaJovem,
-    };
+        if (distinctAvailable is null || distinctAvailable.Count == 0)
+            return VoicePersona.LalaJovem;
+
+        if (distinctAvailable.Count == 1)
+            return distinctAvailable[0];
+
+        for (var i = 0; i < distinctAvailable.Count; i++)
+        {
+            if (distinctAvailable[i] == current)
+                return distinctAvailable[(i + 1) % distinctAvailable.Count];
+        }
+
+        return distinctAvailable[0];
+    }
 
     /// <summary>
-    /// Computes the natural continuous speaking-rate multiplier (calibrated for clear, fluid pt-BR cadence
-    /// without robotic speeding or sluggish dragging).
+    /// Computes the natural continuous speaking-rate multiplier calibrated for clear pt-BR literacy:
+    /// Slow = 0.88x, Normal = 1.00x (exact natural human cadence), Fast = 1.12x.
     /// </summary>
     public static float ComputeEffectiveRate(VoicePersona persona, SpeechSpeed speed)
     {
         var desc = Get(persona);
         var mult = speed switch
         {
-            SpeechSpeed.Slow => 0.88f,    // Calm & clear (~0.89x - 0.94x), never dragged
-            SpeechSpeed.Normal => 1.00f,  // Natural fluent human pace (~1.01x - 1.07x)
-            SpeechSpeed.Fast => 1.13f,    // Lively & crisp (~1.14x - 1.21x)
+            SpeechSpeed.Slow => 0.88f,    // Calm & clear (0.88x) for early decoding & digraph review
+            SpeechSpeed.Normal => 1.00f,  // Exact natural human pace (1.00x)
+            SpeechSpeed.Fast => 1.12f,    // Lively & crisp (1.12x) for fluent readers
             _ => 1.00f,
         };
 
-        return Math.Clamp(desc.BaseSpeakingRate * mult, 0.85f, 1.32f);
+        return Math.Clamp(desc.BaseSpeakingRate * mult, 0.85f, 1.25f);
     }
 }

@@ -166,6 +166,18 @@ public static class Widgets
         return CircleButton(pos, 34, Theme.Panel, (p, sz) => Shapes.DrawBackArrow(p, sz, Theme.Text));
     }
 
+    /// <summary>Tactile button with crisp left-aligned settings gear icon + label (adult settings entry).</summary>
+    public static bool GearPillButton(Rectangle rect, string label, Color color, Color? textColor = null, float fontSize = 17f, bool enabled = true)
+    {
+        var clicked = Button(rect, "", color, textColor, fontSize, enabled);
+        var tc = textColor ?? Color.White;
+        var iconCenter = new Vector2(rect.X + 24f, rect.Y + (rect.Height * 0.5f));
+        Shapes.DrawGearIcon(iconCenter, MathF.Min(24f, rect.Height * 0.52f), enabled ? tc : Theme.TextSoft);
+        var textRect = new Rectangle(rect.X + 36f, rect.Y, MathF.Max(10f, rect.Width - 42f), rect.Height);
+        Text.DrawInRect(label, textRect, fontSize, enabled ? tc : Theme.TextSoft, bold: true);
+        return clicked;
+    }
+
     /// <summary>Draws a friendly horizontal progress bar with optional star/fraction text.</summary>
     public static void ProgressBar(Rectangle rect, float progress, Color fill, string? label = null)
     {

@@ -11,17 +11,24 @@ using Raylib_cs;
 
 namespace AlphaKids.Game.Scenes;
 
+/// <summary>Destination screen when closing <see cref="SettingsScene"/>.</summary>
+public enum SettingsReturnTarget
+{
+    WorldMap = 0,
+    Splash = 1,
+    IslandMap = 2,
+}
+
 /// <summary>
-/// Educator-facing accessibility, natural 3-voice narration, audio, 5-tier local-GPU graphics leveling,
-/// and preferred scenic biome settings screen (ADR-0011 / Stage 3.5).
-/// Organized into two calm, high-contrast studio tabs:
-/// <list type="number">
-///   <item><b>Leitura &amp; Vozes:</b> bastão vs lowercase, syllable colors, session length, narration ON/OFF, 3 pt-BR voices, pace &amp; audio.</item>
-///   <item><b>Gráficos, GPU &amp; Cenário:</b> live local GPU detection, 5 presets (<c>Automático / Baixo / Médio [8 GB iGPU] / Alto / Ultra</c>),
-///         Performance-First 60 FPS auto-protection toggle, 6 per-feature graphic switches, and preferred Brazilian biome selector.</item>
-/// </list>
+/// Educator-facing accessibility, natural pt-BR narration, audio mix bus (with independent Narration Volume),
+/// 5-tier local-GPU graphics leveling, and preferred scenic biome settings screen (ADR-0011 / Stage P-02).
+/// Works both with an active child profile AND directly from the Splash screen (editing device defaults).
 /// </summary>
-public sealed class SettingsScene(GameServices services, int initialTab = 0) : Scene(services)
+public sealed class SettingsScene(
+    GameServices services,
+    int initialTab = 0,
+    SettingsReturnTarget returnTo = SettingsReturnTarget.WorldMap,
+    int returnWorldId = 1) : Scene(services)
 {
     private static readonly int[] SessionLengthOptions = [6, 8, 10, 12];
     private static readonly string[] PreviewSyllables = ["BA", "NA", "NA"];
@@ -41,25 +48,26 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         new(0f, frequencyHz: 6.5f, dampingRatio: 0.62f),
     ];
 
+    private readonly SettingsReturnTarget _returnTo = returnTo;
+    private readonly int _returnWorldId = Math.Clamp(returnWorldId, 1, 5);
+
     private ChildProfile? _profile;
+    private ProfileSettings _settings = new();
     private int _activeTab = Math.Clamp(initialTab, 0, 1);
     private bool _savedFlash;
     private float _savedFlashTimer;
+    private bool _narrationVolumeDirty;
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomLeft;
 
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
-        if (_profile is null)
-        {
-            Services.Scenes.Go(new ProfileSelectScene(Services));
-            return;
-        }
-
+        _settings = _profile?.Settings ?? Services.DeviceSettings;
         _savedFlash = false;
         _savedFlashTimer = 0f;
-        Services.ApplySettings(_profile.Settings);
+        _narrationVolumeDirty = false;
+        Services.ApplySettings(_settings);
     }
 
     protected override void OnUpdate(float dt)
@@ -73,28 +81,35 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         for (var i = 0; i < _voiceCardLift.Length; i++)
             _voiceCardLift[i].Step(dt);
 
+        // Play live voice sample right when the adult finishes dragging/clicking the Narration Volume slider!
+        if (_narrationVolumeDirty && !Input.Down)
+        {
+            _narrationVolumeDirty = false;
+            Services.NotifyDeviceSettingsEdited(voiceEdited: true);
+            Services.SaveProfile();
+            Services.Speech.SpeakPreview(_settings.VoicePersona, forceWhenMuted: true);
+        }
+
         if (Input.KeyPressed(KeyboardKey.Escape))
             SaveAndReturn();
     }
 
     protected override void OnDraw()
     {
-        if (_profile is null) return;
-
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background);
 
-        DrawTopBar(_profile);
+        DrawTopBar();
         DrawTabSelector();
 
         if (_activeTab == 0)
         {
-            DrawReadingCard(_profile.Settings);
-            DrawAudioVoiceCard(_profile.Settings);
+            DrawReadingCard(_settings);
+            DrawAudioVoiceCard(_settings);
         }
         else
         {
-            DrawGraphicsLevelingCard(_profile.Settings);
-            DrawFeatureTogglesAndThemeCard(_profile.Settings);
+            DrawGraphicsLevelingCard(_settings);
+            DrawFeatureTogglesAndThemeCard(_settings);
         }
 
         // Bottom Save & Return button (clean 16px margin above footer)
@@ -111,7 +126,7 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
     }
 
-    private void DrawTopBar(ChildProfile profile)
+    private void DrawTopBar()
     {
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, 76, Theme.Panel);
         Raylib.DrawLineEx(new Vector2(0, 76), new Vector2(VirtualScreen.Width, 76), 2f, Theme.Gray.WithAlpha(0.55f));
@@ -126,21 +141,24 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
             return;
         }
 
-        Text.Draw($"Configurações — {profile.Name}", 88, 21, 28f, Theme.PrimaryDark, bold: true);
+        var heading = _profile is not null
+            ? $"Configurações — {_profile.Name}"
+            : "Configurações Gerais";
+        Text.Draw(heading, 88, 21, 28f, Theme.PrimaryDark, bold: true);
 
         var tierShort = HardwareTierAdvisor.GetTierShortName(Services.EffectiveFeatures.EffectiveTier);
         var infoLabel = _activeTab == 1
             ? $"GPU: {Services.ActiveHardwareProfile.DetectedGpuLabel} • Perfil ativo: {tierShort}"
-            : !profile.Settings.NarrationEnabled
+            : !_settings.NarrationEnabled
                 ? "Narração desligada (modo silencioso)"
                 : Services.Speech.IsAvailable
                     ? $"{Services.Speech.VoiceName} • {Services.Speech.EngineName}"
                     : "Voz do sistema indisponível (modo silencioso)";
 
-        var pill = new Rectangle(640, 18, 612, 40);
+        var pill = new Rectangle(580, 18, 672, 40);
         var pillBorder = Theme.Primary.WithAlpha(0.35f);
         Shapes.DrawCard(pill, Theme.Background, pillBorder, 0.45f, 1.5f, shadow: false);
-        Text.DrawInRect(infoLabel, pill, 14f, Theme.TextSoft, bold: true);
+        Text.DrawInRect(infoLabel, pill, 13.5f, Theme.TextSoft, bold: true);
     }
 
     private void DrawTabSelector()
@@ -161,7 +179,7 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         }
 
         var statusBadge = new Rectangle(800f, 92f, 448f, 36f);
-        var protectLabel = _profile?.Settings.DynamicPerformanceProtection == true
+        var protectLabel = _settings.DynamicPerformanceProtection
             ? "Proteção 60 FPS: ATIVA (performance acima da beleza)"
             : "Proteção 60 FPS: Manual";
         Shapes.DrawCard(statusBadge, Theme.Green.WithAlpha(0.12f), Theme.Green.WithAlpha(0.45f), 0.45f, 1.5f, shadow: false);
@@ -265,41 +283,49 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         Text.Draw("Vozes Naturais e Áudio (pt-BR)", card.X + 24f, card.Y + 18f, 22f, Theme.PrimaryDark, bold: true);
 
         // 1. Prominent Narration ON/OFF Switch
-        var narrBox = new Rectangle(card.X + 24f, card.Y + 52f, card.Width - 48f, 52f);
+        var narrBox = new Rectangle(card.X + 24f, card.Y + 46f, card.Width - 48f, 48f);
         var narrBg = settings.NarrationEnabled ? Theme.Green.WithAlpha(0.12f) : Theme.Gray.WithAlpha(0.16f);
         var narrBorder = settings.NarrationEnabled ? Theme.Green.WithAlpha(0.55f) : Theme.Gray;
         Shapes.DrawCard(narrBox, narrBg, narrBorder, 0.28f, 2f, shadow: false);
 
-        Text.Draw("Narração por voz (falas):", narrBox.X + 16f, narrBox.Y + 8f, 17f, Theme.Text, bold: true);
+        Text.Draw("Narração por voz (falas):", narrBox.X + 16f, narrBox.Y + 7f, 16.5f, Theme.Text, bold: true);
         Text.Draw(
-            settings.NarrationEnabled ? "Ligada — todas as instruções são faladas" : "Desligada — jogo sem narração de voz",
+            settings.NarrationEnabled ? "Ligada — todas as instruções são faladas (-16 LUFS)" : "Desligada — jogo sem narração de voz",
             narrBox.X + 16f,
-            narrBox.Y + 30f,
-            13f,
+            narrBox.Y + 28f,
+            12.5f,
             settings.NarrationEnabled ? Theme.GreenDark : Theme.TextSoft);
 
-        if (Widgets.Toggle(new Rectangle(narrBox.X + narrBox.Width - 96f, narrBox.Y + 7f, 82f, 38f), settings.NarrationEnabled))
+        if (Widgets.Toggle(new Rectangle(narrBox.X + narrBox.Width - 94f, narrBox.Y + 6f, 80f, 36f), settings.NarrationEnabled))
         {
             settings.NarrationEnabled = !settings.NarrationEnabled;
-            ApplyAndPersist(settings);
+            ApplyAndPersist(settings, voiceEdited: true);
             if (settings.NarrationEnabled)
                 Services.Speech.SpeakPreview(settings.VoicePersona, forceWhenMuted: false);
         }
 
-        // 2. Three Natural Youthful pt-BR Voice Persona Cards
-        Text.Draw("Escolha o tipo de voz (3 vozes naturais e claras):", card.X + 24f, card.Y + 114f, 16.5f, Theme.Text, bold: true);
+        // 2. Only Genuinely Distinct Voice Personas Available on this PC (Stage P-02: never duplicate Maria!)
+        var distinctPersonas = Services.Speech.AvailableDistinctPersonas;
+        var voices = VoicePersonaCatalog.All
+            .Where(v => distinctPersonas.Contains(v.Persona))
+            .ToList();
+        if (voices.Count == 0) voices.Add(VoicePersonaCatalog.All[0]);
 
-        const float vW = 174f;
-        const float vH = 94f;
+        var voiceHeading = voices.Count == 1
+            ? "Voz disponível neste computador (1 voz distinta):"
+            : $"Escolha a voz ({voices.Count} vozes reais distintas neste PC):";
+        Text.Draw(voiceHeading, card.X + 24f, card.Y + 102f, 15.5f, Theme.Text, bold: true);
+
+        const float vH = 82f;
         const float vGap = 12f;
-        var voices = VoicePersonaCatalog.All;
+        var vW = (card.Width - 48f - (vGap * Math.Max(0, voices.Count - 1))) / Math.Max(1, voices.Count);
 
         for (var i = 0; i < voices.Count; i++)
         {
             var v = voices[i];
             var selected = settings.VoicePersona == v.Persona;
             var accent = Theme.Hex(v.AccentColorHex);
-            var rect = new Rectangle(card.X + 24f + (i * (vW + vGap)), card.Y + 138f, vW, vH);
+            var rect = new Rectangle(card.X + 24f + (i * (vW + vGap)), card.Y + 124f, vW, vH);
             var hover = Input.IsHover(rect);
             _voiceCardLift[i].Target = selected ? -4f : hover ? -3f : 0f;
             var liftY = _voiceCardLift[i].Value;
@@ -324,40 +350,40 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
                 Time: Time));
 
             Raylib.DrawRectangleRounded(
-                new Rectangle(drawRect.X + 14f, drawRect.Y + 9f, drawRect.Width - 28f, 5f),
+                new Rectangle(drawRect.X + 14f, drawRect.Y + 8f, drawRect.Width - 28f, 4f),
                 0.8f,
                 6,
                 settings.NarrationEnabled ? accent : Theme.Gray);
 
-            var badgeCenter = new Vector2(drawRect.X + 30f, drawRect.Y + 36f);
-            Raylib.DrawCircleV(badgeCenter, 15f, settings.NarrationEnabled ? accent : Theme.Gray);
-            Text.DrawCentered(v.ShortName[..1], badgeCenter, 17f, Color.White, bold: true);
-            Text.Draw(v.ShortName, drawRect.X + 52f, drawRect.Y + 24f, 19f, Theme.Text, bold: true);
+            var badgeCenter = new Vector2(drawRect.X + 28f, drawRect.Y + 32f);
+            Raylib.DrawCircleV(badgeCenter, 14f, settings.NarrationEnabled ? accent : Theme.Gray);
+            Text.DrawCentered(v.ShortName[..1], badgeCenter, 16f, Color.White, bold: true);
+            Text.Draw(v.ShortName, drawRect.X + 48f, drawRect.Y + 21f, 18.5f, Theme.Text, bold: true);
             if (selected)
             {
-                var ckCenter = new Vector2(drawRect.X + drawRect.Width - 20f, drawRect.Y + 32f);
+                var ckCenter = new Vector2(drawRect.X + drawRect.Width - 20f, drawRect.Y + 30f);
                 Raylib.DrawCircleV(ckCenter, 10f, accent);
                 Shapes.DrawCheck(ckCenter, 11f, Color.White);
             }
 
-            Text.DrawWrapped(v.Tagline, new Vector2(drawRect.X + 12f, drawRect.Y + 56f), drawRect.Width - 24f, 13f, Theme.TextSoft, bold: selected, lineSpacing: 1.15f);
+            Text.DrawWrapped(v.Tagline, new Vector2(drawRect.X + 12f, drawRect.Y + 50f), drawRect.Width - 24f, 12.5f, Theme.TextSoft, bold: selected, lineSpacing: 1.12f);
 
             if (Input.ClickedIn(rect))
             {
                 settings.VoicePersona = v.Persona;
                 _voiceCardLift[i].AddImpulse(-48f);
-                ApplyAndPersist(settings);
+                ApplyAndPersist(settings, voiceEdited: true);
                 Services.Speech.SpeakPreview(v.Persona, forceWhenMuted: true);
             }
         }
 
-        // 3. Fluent Speaking Speed + Live Preview button
-        Text.Draw("Ritmo da fala:", card.X + 24f, card.Y + 244f, 16.5f, Theme.Text, bold: true);
+        // 3. Fluent Speaking Speed (Slow 0.88x / Normal 1.00x / Fast 1.12x) + Live Preview button
+        Text.Draw("Ritmo da fala (padrão 1,00x):", card.X + 24f, card.Y + 216f, 15.5f, Theme.Text, bold: true);
         (SpeechSpeed Speed, string Label)[] speeds =
         [
             (SpeechSpeed.Slow, "Suave"),
-            (SpeechSpeed.Normal, "Natural"),
-            (SpeechSpeed.Fast, "Dinâmica"),
+            (SpeechSpeed.Normal, "Normal"),
+            (SpeechSpeed.Fast, "Rápida"),
         ];
 
         const float spW = 114f;
@@ -366,26 +392,50 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         {
             var (speed, label) = speeds[i];
             var selected = settings.SpeechSpeed == speed;
-            var rect = new Rectangle(card.X + 24f + (i * (spW + spGap)), card.Y + 268f, spW, 44f);
-            if (Widgets.Button(rect, label, selected ? Theme.Primary : Theme.Background, selected ? Color.White : Theme.Text, fontSize: 16.5f))
+            var rect = new Rectangle(card.X + 24f + (i * (spW + spGap)), card.Y + 238f, spW, 40f);
+            if (Widgets.Button(rect, label, selected ? Theme.Primary : Theme.Background, selected ? Color.White : Theme.Text, fontSize: 16f))
             {
                 settings.SpeechSpeed = speed;
-                ApplyAndPersist(settings);
+                ApplyAndPersist(settings, voiceEdited: true);
                 Services.Speech.SpeakPreview(settings.VoicePersona, forceWhenMuted: true);
             }
         }
 
-        if (Widgets.Button(new Rectangle(card.X + 398f, card.Y + 268f, 172f, 44f), "Ouvir Prévia", Theme.Sea, Color.White, fontSize: 16.5f))
+        if (Widgets.Button(new Rectangle(card.X + 398f, card.Y + 238f, 172f, 40f), "Ouvir Prévia", Theme.Sea, Color.White, fontSize: 16f))
         {
             Services.Sfx.Play(SfxId.Click);
             Services.ApplySettings(settings);
             Services.Speech.SpeakPreview(settings.VoicePersona, forceWhenMuted: true);
         }
 
-        // 4. Effects & Music Volume sliders
+        // 4. Independent Narration Volume (with live sample!) + Master Volume + SFX + Music sliders
+        const float colW = 264f;
+        var col1X = card.X + 24f;
+        var col2X = card.X + 306f;
+
+        var narPct = (int)Math.Round(settings.NarrationVolume * 100f);
+        Text.Draw($"Volume da narração: {narPct}%", col1X, card.Y + 294f, 15f, Theme.GreenDark, bold: true);
+        var newNar = Widgets.Slider(new Rectangle(col1X + 4f, card.Y + 320f, colW - 8f, 24f), settings.NarrationVolume, Theme.Green);
+        if (MathF.Abs(newNar - settings.NarrationVolume) > 0.005f)
+        {
+            settings.NarrationVolume = newNar;
+            Services.ApplySettings(settings);
+            _narrationVolumeDirty = true;
+        }
+
+        var masterPct = (int)Math.Round(settings.MasterVolume * 100f);
+        Text.Draw($"Volume geral (criança): {masterPct}%", col2X, card.Y + 294f, 15f, Theme.Text, bold: true);
+        var newMaster = Widgets.Slider(new Rectangle(col2X + 4f, card.Y + 320f, colW - 8f, 24f), settings.MasterVolume, Theme.Sea);
+        if (MathF.Abs(newMaster - settings.MasterVolume) > 0.005f)
+        {
+            settings.MasterVolume = newMaster;
+            Services.ApplySettings(settings);
+            Services.NotifyDeviceSettingsEdited();
+        }
+
         var fxPct = (int)Math.Round(settings.EffectsVolume * 100f);
-        Text.Draw($"Volume dos efeitos sonoros: {fxPct}%", card.X + 24f, card.Y + 326f, 16f, Theme.Text, bold: true);
-        var newFx = Widgets.Slider(new Rectangle(card.X + 32f, card.Y + 352f, card.Width - 64f, 26f), settings.EffectsVolume, Theme.Primary);
+        Text.Draw($"Efeitos sonoros: {fxPct}%", col1X, card.Y + 368f, 15f, Theme.Text, bold: true);
+        var newFx = Widgets.Slider(new Rectangle(col1X + 4f, card.Y + 394f, colW - 8f, 24f), settings.EffectsVolume, Theme.Primary);
         if (MathF.Abs(newFx - settings.EffectsVolume) > 0.005f)
         {
             settings.EffectsVolume = newFx;
@@ -393,20 +443,25 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         }
 
         var musPct = (int)Math.Round(settings.MusicVolume * 100f);
-        Text.Draw($"Volume da música de fundo: {musPct}%", card.X + 24f, card.Y + 392f, 16f, Theme.Text, bold: true);
-        var newMus = Widgets.Slider(new Rectangle(card.X + 32f, card.Y + 420f, 412f, 26f), settings.MusicVolume, Theme.Orange);
+        Text.Draw($"Música: {musPct}%", col2X, card.Y + 368f, 15f, Theme.Text, bold: true);
+        var newMus = Widgets.Slider(new Rectangle(col2X + 4f, card.Y + 394f, 174f, 24f), settings.MusicVolume, Theme.Orange);
         if (MathF.Abs(newMus - settings.MusicVolume) > 0.005f)
         {
             settings.MusicVolume = newMus;
             Services.ApplySettings(settings);
         }
 
-        Text.Draw("Música:", card.X + 486f, card.Y + 392f, 15.5f, Theme.Text, bold: true);
-        if (Widgets.Toggle(new Rectangle(card.X + 486f, card.Y + 414f, 84f, 36f), settings.MusicEnabled))
+        if (Widgets.Toggle(new Rectangle(col2X + 188f, card.Y + 388f, 76f, 34f), settings.MusicEnabled))
         {
             settings.MusicEnabled = !settings.MusicEnabled;
             ApplyAndPersist(settings);
         }
+
+        var diag = Services.Speech.GetDiagnostics();
+        var diagLine = diag.ClosedBankClipCount > 0 || diag.NeuralOnnxReady
+            ? $"Áudio ativo: {diag.ClosedBankClipCount} clipes .akvox • Neural ONNX: {(diag.NeuralOnnxReady ? "Ativo" : "Opcional")} • Ducking -10 dB"
+            : $"Normalização -16 LUFS ativa • Ducking música -10 dB • {diag.DistinctVoiceCount} voz(es) real(is)";
+        Text.Draw(diagLine, card.X + 24f, card.Y + 434f, 12.2f, Theme.TextSoft);
     }
 
     // -------------------------------------------------------------------------
@@ -553,10 +608,11 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         }
     }
 
-    private void ApplyAndPersist(ProfileSettings settings)
+    private void ApplyAndPersist(ProfileSettings settings, bool voiceEdited = false)
     {
         Services.Sfx.Play(SfxId.Click);
         Services.ApplySettings(settings);
+        Services.NotifyDeviceSettingsEdited(voiceEdited);
         Services.SaveProfile();
         _savedFlash = true;
         _savedFlashTimer = 1.6f;
@@ -565,13 +621,16 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
     private void SaveAndReturn()
     {
         Services.Sfx.Play(SfxId.Click);
-        if (_profile is not null)
-        {
-            Services.ApplySettings(_profile.Settings);
-            Services.SaveProfile();
-        }
-
+        Services.ApplySettings(_settings);
+        Services.SaveProfile();
         Services.Speech.Stop();
-        Services.Scenes.Go(new WorldMapScene(Services));
+
+        IScene target = _returnTo switch
+        {
+            SettingsReturnTarget.Splash => new SplashScene(Services),
+            SettingsReturnTarget.IslandMap when Services.CurrentProfile is not null => new IslandMapScene(Services, _returnWorldId),
+            _ => Services.CurrentProfile is not null ? new WorldMapScene(Services) : new SplashScene(Services),
+        };
+        Services.Scenes.Go(target);
     }
 }

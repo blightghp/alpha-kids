@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
@@ -19,9 +20,13 @@ internal sealed class WinMmWavePlayer : IDisposable
     private IntPtr _hWaveOut;
     private volatile bool _stopRequested;
     private volatile bool _isPlaying;
+    private volatile float _currentAmplitude;
     private bool _disposed;
 
     public bool IsPlaying => _isPlaying;
+
+    /// <summary>Live normalized RMS envelope [0..1] of the currently playing voice frame (for beak/lip-sync, 0 B GC).</summary>
+    public float CurrentAmplitude => _isPlaying ? _currentAmplitude : 0f;
 
     /// <summary>
     /// Plays a 16-bit PCM WAV buffer synchronously on the calling worker thread,
@@ -122,12 +127,35 @@ internal sealed class WinMmWavePlayer : IDisposable
             }
 
             // Poll WHDR_DONE flag cleanly at 6 ms cadence so Stop() aborts within a few milliseconds
+            // and update the zero-allocation audio envelope tap for synchronized character beak/lip motion.
+            var startTicks = Stopwatch.GetTimestamp();
+            var invFreq = 1.0 / Stopwatch.Frequency;
+            var totalFrames = pcm.Samples.Length / Math.Max(1, (int)pcm.Channels);
+            var envWindow = Math.Max(64, pcm.SampleRate / 60);
+
             while (!_stopRequested && !ct.IsCancellationRequested && !_disposed)
             {
                 var current = Marshal.PtrToStructure<WaveHdr>(headerPtr);
                 if ((current.Flags & WhdrDone) != 0)
                 {
                     break;
+                }
+
+                var elapsedSec = (Stopwatch.GetTimestamp() - startTicks) * invFreq;
+                var frameIdx = (int)(elapsedSec * pcm.SampleRate);
+                if (frameIdx >= 0 && frameIdx < totalFrames)
+                {
+                    var sampleStart = frameIdx * Math.Max(1, (int)pcm.Channels);
+                    var sampleEnd = Math.Min(pcm.Samples.Length, sampleStart + envWindow);
+                    double sq = 0.0;
+                    for (var s = sampleStart; s < sampleEnd; s++)
+                    {
+                        var norm = pcm.Samples[s] * (1.0 / 32768.0);
+                        sq += norm * norm;
+                    }
+
+                    var rms = MathF.Sqrt((float)(sq / Math.Max(1, sampleEnd - sampleStart)));
+                    _currentAmplitude = Math.Clamp(rms * 3.8f, 0f, 1f);
                 }
 
                 Thread.Sleep(6);
@@ -140,6 +168,7 @@ internal sealed class WinMmWavePlayer : IDisposable
         finally
         {
             _isPlaying = false;
+            _currentAmplitude = 0f;
 
             // Serialize reset + unprepare + close under _sync to eliminate any handle-use-after-close race with Stop()
             lock (_sync)

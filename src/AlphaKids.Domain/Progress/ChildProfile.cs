@@ -12,7 +12,7 @@ namespace AlphaKids.Domain.Progress;
 /// </summary>
 public sealed class ChildProfile
 {
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -226,6 +226,10 @@ public sealed class ProfileSettings
     public bool MusicEnabled { get; set; } = true;
     /// <summary>Exercises per session (6..12).</summary>
     public int SessionLength { get; set; } = 8;
+    /// <summary>Global master output gain 0..1 accessible to child and adult (Schema v6, Stage P-02).</summary>
+    public float MasterVolume { get; set; } = 0.90f;
+    /// <summary>Independent voice narration gain 0..1 with live preview on adjust (Schema v6, Stage P-02).</summary>
+    public float NarrationVolume { get; set; } = 1.00f;
     public float MusicVolume { get; set; } = 0.35f;
     public float EffectsVolume { get; set; } = 0.8f;
     public bool AlwaysShowSyllableColors { get; set; }

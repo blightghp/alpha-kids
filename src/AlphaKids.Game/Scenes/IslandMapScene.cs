@@ -795,34 +795,43 @@ public sealed class IslandMapScene(
 
     private void DrawTopHud(ChildProfile profile)
     {
-        if (Widgets.Button(new Rectangle(20f, 16f, 194f, 56f), "< Arquipélago", Theme.Panel, Theme.Text, fontSize: 20f))
+        if (Widgets.Button(new Rectangle(20f, 16f, 186f, 56f), "< Arquipélago", Theme.Panel, Theme.Text, fontSize: 19f))
         {
             ReturnToArchipelago();
             return;
         }
 
         var accent = CardDeckRenderer.GetBiomeAccent(_map.Theme);
-        var titlePill = new Rectangle(232f, 16f, 520f, 56f);
+        var titlePill = new Rectangle(216f, 16f, 478f, 56f);
         Shapes.DrawCard(titlePill, Theme.Panel.WithAlpha(0.96f), accent, 0.45f, 2.8f, shadow: true);
-        Text.DrawInRect($"{_world.Name} — Mapa de Fases", titlePill, 22f, accent.Darken(0.24f), bold: true);
+        Text.DrawInRect($"{_world.Name} — Mapa de Fases", titlePill, 21f, accent.Darken(0.24f), bold: true);
 
         // Island star mastery counter
         var earned = _map.GetTotalStars(profile);
-        var starPill = new Rectangle(770f, 16f, 178f, 56f);
+        var starPill = new Rectangle(704f, 16f, 154f, 56f);
         Shapes.DrawCard(starPill, Theme.Panel.WithAlpha(0.96f), Theme.Yellow, 0.45f, 2.5f, shadow: true);
-        Shapes.DrawStar(new Vector2(starPill.X + 32f, starPill.Y + 28f), 14f, Theme.Yellow);
-        Text.Draw($"{earned} / {_map.MaxPossibleStars}", starPill.X + 56f, starPill.Y + 15f, 23f, Theme.Text, bold: true);
+        Shapes.DrawStar(new Vector2(starPill.X + 28f, starPill.Y + 28f), 14f, Theme.Yellow);
+        Text.Draw($"{earned} / {_map.MaxPossibleStars}", starPill.X + 50f, starPill.Y + 15f, 22f, Theme.Text, bold: true);
 
-        // Quick Narration ON/OFF button
+        // Child-safe quick Narration ON/OFF button
         var vozOn = Services.Speech.Enabled;
-        if (Widgets.Button(new Rectangle(964f, 16f, 146f, 56f), vozOn ? "Voz: ON" : "Voz: OFF", vozOn ? Theme.Primary : Theme.Gray, Color.White, fontSize: 18f))
+        if (Widgets.Button(new Rectangle(868f, 16f, 126f, 56f), vozOn ? "Voz: ON" : "Voz: OFF", vozOn ? Theme.Primary : Theme.Gray, Color.White, fontSize: 17f))
         {
             Services.Sfx.Play(SfxId.Click);
             Services.ToggleNarration();
         }
 
+        // Adult Settings shortcut protected by Parental Gate (Stage P-02)
+        if (Widgets.GearPillButton(new Rectangle(1004f, 16f, 146f, 56f), "Ajustes", Theme.Purple, Color.White, fontSize: 18f))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Push(new ParentalGateOverlay(Services, () =>
+                Services.Scenes.Go(new SettingsScene(Services, initialTab: 0, returnTo: SettingsReturnTarget.IslandMap, returnWorldId: _worldId))));
+            return;
+        }
+
         // Replay voice guidance button
-        if (Widgets.SpeakerButton(new Vector2(1224f, 44f), 28f, Services.Speech.IsSpeaking, Time, accent, muted: !vozOn))
+        if (Widgets.SpeakerButton(new Vector2(1214f, 44f), 27f, Services.Speech.IsSpeaking, Time, accent, muted: !vozOn))
         {
             Services.Sfx.Play(SfxId.Click);
             if (!vozOn) Services.ToggleNarration();

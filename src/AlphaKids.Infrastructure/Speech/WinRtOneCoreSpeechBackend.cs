@@ -14,6 +14,7 @@ public sealed class WinRtOneCoreSpeechBackend : IVoiceSynthesizerBackend
 {
     private readonly object _sync = new();
     private readonly Dictionary<VoicePersona, VoiceInformation> _personaVoices = [];
+    private readonly HashSet<VoicePersona> _distinctPersonas = [];
     private SpeechSynthesizer? _synth;
     private bool _disposed;
 
@@ -40,18 +41,34 @@ public sealed class WinRtOneCoreSpeechBackend : IVoiceSynthesizerBackend
                 return;
             }
 
-            _personaVoices[VoicePersona.LalaJovem] = PickBestVoice(
+            var lalaVoice = PickBestVoice(
                 pool,
                 VoiceGender.Female,
                 ["Thalita", "Giovanna", "Leticia", "Francisca", "Maria"]);
-            _personaVoices[VoicePersona.LucasJovem] = PickBestVoice(
+            var lucasVoice = PickBestVoice(
                 pool,
                 VoiceGender.Male,
                 ["Antonio", "Daniel", "Fabio", "Nicolau", "Humberto"]);
-            _personaVoices[VoicePersona.BiaSuave] = PickBestVoice(
+            var biaVoice = PickBestVoice(
                 pool,
                 VoiceGender.Female,
-                ["Francisca", "Yara", "Brenda", "Manuela", "Maria"]);
+                ["Francisca", "Yara", "Brenda", "Manuela", "Maria"],
+                excludeVoiceId: lalaVoice.Id);
+
+            _personaVoices[VoicePersona.LalaJovem] = lalaVoice;
+            _personaVoices[VoicePersona.LucasJovem] = lucasVoice;
+            _personaVoices[VoicePersona.BiaSuave] = biaVoice;
+
+            // Track ONLY genuinely distinct underlying OS voices (never expose Maria twice as fake "Bia"!)
+            var claimedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (claimedIds.Add(lalaVoice.Id))
+                _distinctPersonas.Add(VoicePersona.LalaJovem);
+            if (lucasVoice.Gender == VoiceGender.Male && claimedIds.Add(lucasVoice.Id))
+                _distinctPersonas.Add(VoicePersona.LucasJovem);
+            else if (claimedIds.Add(lucasVoice.Id))
+                _distinctPersonas.Add(VoicePersona.LucasJovem);
+            if (claimedIds.Add(biaVoice.Id))
+                _distinctPersonas.Add(VoicePersona.BiaSuave);
 
             _synth = new SpeechSynthesizer();
             IsAvailable = true;
@@ -65,7 +82,10 @@ public sealed class WinRtOneCoreSpeechBackend : IVoiceSynthesizerBackend
 
     public bool IsAvailable { get; }
 
-    public string BackendName => "Windows OneCore + DSP";
+    public string BackendName => "Windows OneCore + LUFS";
+
+    public bool HasDistinctVoiceFor(VoicePersona persona) =>
+        IsAvailable && _distinctPersonas.Contains(persona);
 
     public string GetVoiceDisplayName(VoicePersona persona)
     {
@@ -175,12 +195,18 @@ public sealed class WinRtOneCoreSpeechBackend : IVoiceSynthesizerBackend
     private static VoiceInformation PickBestVoice(
         List<VoiceInformation> pool,
         VoiceGender preferredGender,
-        string[] preferredNames)
+        string[] preferredNames,
+        string? excludeVoiceId = null)
     {
+        var candidates = string.IsNullOrWhiteSpace(excludeVoiceId)
+            ? pool
+            : pool.Where(v => !string.Equals(v.Id, excludeVoiceId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var searchPool = candidates.Count > 0 ? candidates : pool;
+
         // 1. Prefer Natural / named voices matching desired gender
         foreach (var name in preferredNames)
         {
-            var match = pool.FirstOrDefault(v =>
+            var match = searchPool.FirstOrDefault(v =>
                 v.DisplayName.Contains(name, StringComparison.OrdinalIgnoreCase));
             if (match is not null)
             {
@@ -189,13 +215,13 @@ public sealed class WinRtOneCoreSpeechBackend : IVoiceSynthesizerBackend
         }
 
         // 2. Any voice matching desired gender
-        var byGender = pool.FirstOrDefault(v => v.Gender == preferredGender);
+        var byGender = searchPool.FirstOrDefault(v => v.Gender == preferredGender);
         if (byGender is not null)
         {
             return byGender;
         }
 
         // 3. First available voice in pool
-        return pool[0];
+        return searchPool[0];
     }
 }

@@ -49,6 +49,8 @@ public sealed class GameServices
     private ProfileSettings _activeSettings = new();
     private int _lastAppliedPacerLevel = -1;
     private WorldTheme? _sessionPreferredTheme;
+    private bool _sessionVoiceModifiedBeforeProfile;
+    private bool _sessionDeviceSettingsModifiedBeforeProfile;
 
     public required AppServices App { get; init; }
     public required ISpeechService Speech { get; init; }
@@ -103,6 +105,12 @@ public sealed class GameServices
 
     /// <summary>Stage 6 Windows Registry non-PII user preference &amp; installation metadata store.</summary>
     public IUserRegistryStore RegistryStore { get; init; } = new WindowsUserRegistryStore();
+
+    /// <summary>Stage P-02 device-level non-PII settings store (%USERPROFILE%\.alphakids\device_settings.json).</summary>
+    public DevicePreferencesStore? DevicePreferences { get; init; }
+
+    /// <summary>Device-level settings active before any child profile is loaded (Splash Settings &amp; defaults).</summary>
+    public ProfileSettings DeviceSettings { get; init; } = new();
 
     /// <summary>Stage 6 Privacy-preserving, read-only online release update checker.</summary>
     public IUpdateCheckService UpdateChecker { get; init; } = new GitHubUpdateCheckService(AppVersionInfo.Current);
@@ -163,11 +171,13 @@ public sealed class GameServices
         ?? CurrentProfile?.Triage?.FavoriteTheme
         ?? WorldTheme.Praia;
 
-    /// <summary>Updates the preferred scenic biome for the active session and persists onto the current profile if loaded.</summary>
+    /// <summary>Updates the preferred scenic biome for the active session and persists onto device &amp; active profile.</summary>
     public void SetPreferredTheme(WorldTheme theme)
     {
         _sessionPreferredTheme = theme;
+        DeviceSettings.PreferredTheme = theme;
         Sfx.SetMusicTheme(theme);
+        PersistDeviceSettings();
         if (CurrentProfile is not null)
         {
             CurrentProfile.Settings.PreferredTheme = theme;
@@ -179,29 +189,77 @@ public sealed class GameServices
     public void SelectProfile(ChildProfile? profile)
     {
         CurrentProfile = profile;
-        if (profile?.Settings.PreferredTheme is { } pref)
+        if (profile is null)
+        {
+            if (DeviceSettings.PreferredTheme is { } devTheme)
+                _sessionPreferredTheme = devTheme;
+            ApplySettings(DeviceSettings);
+            return;
+        }
+
+        // Fix for Stage P-02 (A-06): if the user explicitly switched voice or device settings on Splash
+        // before selecting a profile, preserve those choices onto the loaded profile instead of silently reverting!
+        var profileUpdated = false;
+        if (_sessionVoiceModifiedBeforeProfile)
+        {
+            profile.Settings.VoicePersona = DeviceSettings.VoicePersona;
+            profile.Settings.SpeechSpeed = DeviceSettings.SpeechSpeed;
+            profile.Settings.NarrationVolume = DeviceSettings.NarrationVolume;
+            profile.Settings.NarrationEnabled = DeviceSettings.NarrationEnabled;
+            _sessionVoiceModifiedBeforeProfile = false;
+            profileUpdated = true;
+        }
+
+        if (_sessionDeviceSettingsModifiedBeforeProfile)
+        {
+            profile.Settings.MasterVolume = DeviceSettings.MasterVolume;
+            profile.Settings.GraphicsQuality = DeviceSettings.GraphicsQuality;
+            profile.Settings.DynamicPerformanceProtection = DeviceSettings.DynamicPerformanceProtection;
+            profile.Settings.MusicEnabled = DeviceSettings.MusicEnabled;
+            profile.Settings.SubtitlesEnabled = DeviceSettings.SubtitlesEnabled;
+            _sessionDeviceSettingsModifiedBeforeProfile = false;
+            profileUpdated = true;
+        }
+
+        if (profile.Settings.PreferredTheme is { } pref)
             _sessionPreferredTheme = pref;
-        else if (profile?.Triage is { } tr)
+        else if (profile.Triage is { } tr)
             _sessionPreferredTheme = tr.FavoriteTheme;
 
-        ApplySettings(profile?.Settings ?? new ProfileSettings());
+        ApplySettings(profile.Settings);
+        if (profileUpdated)
+            SaveProfile();
     }
 
-    /// <summary>Applies letter case, speech persona/speed/enabled, 5-tier graphics profile, overrides, and volumes.</summary>
+    /// <summary>Applies letter case, speech persona/speed/volumes, 5-tier graphics profile, overrides, and syncs device store.</summary>
     public void ApplySettings(ProfileSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _activeSettings = settings;
+
+        // Clamp persona strictly to genuinely distinct voices available on this PC (never silently use a clone/wrong gender)
+        var distinct = Speech.AvailableDistinctPersonas;
+        if (distinct.Count > 0 && !distinct.Contains(settings.VoicePersona))
+            settings.VoicePersona = distinct[0];
+
+        var master = Math.Clamp(settings.MasterVolume, 0f, 1f);
+        var narrationVol = Math.Clamp(settings.NarrationVolume, 0f, 1f);
+        var fxVol = Math.Clamp(settings.EffectsVolume, 0f, 1f);
+        var musVol = Math.Clamp(settings.MusicVolume, 0f, 1f);
 
         Text.Case = settings.LetterCase;
         Text.AlwaysColorSyllables = settings.AlwaysShowSyllableColors;
         Speech.Speed = settings.SpeechSpeed;
         Speech.Persona = settings.VoicePersona;
         Speech.Enabled = settings.NarrationEnabled;
+        Speech.Volume = narrationVol * master;
         SubtitlesEnabled = settings.SubtitlesEnabled;
-        Sfx.EffectsVolume = settings.EffectsVolume;
-        Sfx.MusicVolume = settings.MusicVolume;
+        Sfx.EffectsVolume = fxVol * master;
+        Sfx.MusicVolume = musVol * master;
         Sfx.MusicEnabled = settings.MusicEnabled;
+
+        // Mirror device-scoped audio/voice/graphics defaults
+        CopyDeviceScopedSettings(settings, DeviceSettings);
 
         var requestedTier = Options.QualityOverride ?? settings.GraphicsQuality;
         ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, requestedTier);
@@ -249,80 +307,167 @@ public sealed class GameServices
         Taa3D.Configure(EffectiveFeatures.Enable3DTaa, VirtualScreen.Dynamic3DScale);
     }
 
-    /// <summary>Toggles voice narration globally and persists the choice on the active profile (if any).</summary>
+    /// <summary>Marks that settings were explicitly customized on the Splash/device level prior to profile login.</summary>
+    public void NotifyDeviceSettingsEdited(bool voiceEdited = false)
+    {
+        if (CurrentProfile is null)
+        {
+            _sessionDeviceSettingsModifiedBeforeProfile = true;
+            if (voiceEdited) _sessionVoiceModifiedBeforeProfile = true;
+        }
+
+        PersistDeviceSettings();
+    }
+
+    /// <summary>Cycles child-friendly master output volume (100% -> 70% -> 40% -> 100%) and persists cleanly.</summary>
+    public float CycleMasterVolume()
+    {
+        var cur = _activeSettings.MasterVolume;
+        var next = cur > 0.85f ? 0.70f : cur > 0.50f ? 0.40f : 1.00f;
+        _activeSettings.MasterVolume = next;
+        DeviceSettings.MasterVolume = next;
+        if (CurrentProfile is not null)
+            CurrentProfile.Settings.MasterVolume = next;
+        else
+            _sessionDeviceSettingsModifiedBeforeProfile = true;
+
+        ApplySettings(CurrentProfile?.Settings ?? DeviceSettings);
+        PersistDeviceSettings();
+        if (CurrentProfile is not null) SaveProfile();
+        return next;
+    }
+
+    /// <summary>Active master volume 0..1.</summary>
+    public float MasterVolume => Math.Clamp(_activeSettings.MasterVolume, 0f, 1f);
+
+    /// <summary>Toggles voice narration globally and persists the choice on device and active profile.</summary>
     public bool ToggleNarration()
     {
         var next = !Speech.Enabled;
         Speech.Enabled = next;
+        _activeSettings.NarrationEnabled = next;
+        DeviceSettings.NarrationEnabled = next;
         if (CurrentProfile is not null)
         {
             CurrentProfile.Settings.NarrationEnabled = next;
             SaveProfile();
         }
+        else
+        {
+            _sessionVoiceModifiedBeforeProfile = true;
+            PersistDeviceSettings();
+        }
 
         return next;
     }
 
-    /// <summary>Cycles between the 3 natural pt-BR voice personas and persists on the active profile.</summary>
+    /// <summary>Cycles strictly between genuinely distinct available pt-BR voice personas and persists cleanly.</summary>
     public VoicePersona CycleVoicePersona()
     {
-        var next = VoicePersonaCatalog.Next(Speech.Persona);
+        var next = VoicePersonaCatalog.Next(Speech.Persona, Speech.AvailableDistinctPersonas);
         Speech.Persona = next;
+        _activeSettings.VoicePersona = next;
+        DeviceSettings.VoicePersona = next;
         if (CurrentProfile is not null)
         {
             CurrentProfile.Settings.VoicePersona = next;
             SaveProfile();
         }
+        else
+        {
+            _sessionVoiceModifiedBeforeProfile = true;
+            PersistDeviceSettings();
+        }
 
         return next;
     }
 
-    /// <summary>Toggles global synchronized WCAG AAA subtitles and persists on the active profile.</summary>
+    /// <summary>Toggles global synchronized WCAG AAA subtitles and persists on device and active profile.</summary>
     public bool ToggleSubtitles()
     {
         var next = !SubtitlesEnabled;
         SubtitlesEnabled = next;
         _activeSettings.SubtitlesEnabled = next;
+        DeviceSettings.SubtitlesEnabled = next;
         if (CurrentProfile is not null)
         {
             CurrentProfile.Settings.SubtitlesEnabled = next;
             SaveProfile();
         }
-        else if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+        else
         {
-            RegistryStore.SyncPreferences(null, _activeSettings, AppVersion, UserDataRoot);
+            _sessionDeviceSettingsModifiedBeforeProfile = true;
+            PersistDeviceSettings();
+            if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+                RegistryStore.SyncPreferences(null, _activeSettings, AppVersion, UserDataRoot);
         }
 
         return next;
     }
 
-    /// <summary>Toggles background Brazilian atmospheric music and persists on the active profile.</summary>
+    /// <summary>Toggles background Brazilian atmospheric music and persists on device and active profile.</summary>
     public bool ToggleMusic()
     {
         var next = !Sfx.MusicEnabled;
         Sfx.MusicEnabled = next;
         _activeSettings.MusicEnabled = next;
+        DeviceSettings.MusicEnabled = next;
         if (CurrentProfile is not null)
         {
             CurrentProfile.Settings.MusicEnabled = next;
             SaveProfile();
         }
-        else if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+        else
         {
-            RegistryStore.SyncPreferences(null, _activeSettings, AppVersion, UserDataRoot);
+            _sessionDeviceSettingsModifiedBeforeProfile = true;
+            PersistDeviceSettings();
+            if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+                RegistryStore.SyncPreferences(null, _activeSettings, AppVersion, UserDataRoot);
         }
 
         return next;
     }
 
-    /// <summary>Persists the current profile (if any).</summary>
+    /// <summary>Persists device-level settings (never writes disk during headless screenshot or --dev runs).</summary>
+    public void PersistDeviceSettings()
+    {
+        if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+        {
+            DevicePreferences?.Save(DeviceSettings);
+            RegistryStore.SyncPreferences(CurrentProfile?.Id, DeviceSettings, AppVersion, UserDataRoot);
+        }
+    }
+
+    /// <summary>Persists the current profile (if any) and mirrors device preferences.</summary>
     public void SaveProfile()
     {
         if (CurrentProfile is not null)
         {
+            CopyDeviceScopedSettings(CurrentProfile.Settings, DeviceSettings);
             App.Profiles.Save(CurrentProfile);
-            if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
-                RegistryStore.SyncPreferences(CurrentProfile.Id, CurrentProfile.Settings, AppVersion, UserDataRoot);
+            PersistDeviceSettings();
         }
+        else
+        {
+            PersistDeviceSettings();
+        }
+    }
+
+    private static void CopyDeviceScopedSettings(ProfileSettings source, ProfileSettings target)
+    {
+        if (ReferenceEquals(source, target)) return;
+        target.MasterVolume = source.MasterVolume;
+        target.NarrationVolume = source.NarrationVolume;
+        target.EffectsVolume = source.EffectsVolume;
+        target.MusicVolume = source.MusicVolume;
+        target.NarrationEnabled = source.NarrationEnabled;
+        target.SubtitlesEnabled = source.SubtitlesEnabled;
+        target.MusicEnabled = source.MusicEnabled;
+        target.VoicePersona = source.VoicePersona;
+        target.SpeechSpeed = source.SpeechSpeed;
+        target.GraphicsQuality = source.GraphicsQuality;
+        target.DynamicPerformanceProtection = source.DynamicPerformanceProtection;
+        target.PreferredTheme = source.PreferredTheme;
+        target.LocalGenerativeAiEnabled = source.LocalGenerativeAiEnabled;
     }
 }

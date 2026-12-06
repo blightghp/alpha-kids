@@ -212,12 +212,15 @@ public sealed class GameApp(LaunchOptions options)
     {
         var random = options.Seed is { } seed ? new Random(seed) : new Random();
         var quiet = options.Hidden || options.IsScreenshotMode;
-        ISpeechService speech = quiet || !OperatingSystem.IsWindows()
-            ? new SilentSpeechService()
-            : new WindowsSpeechService();
-
         var initialProfile = HardwareTierAdvisor.Resolve(hardwareCaps, options.QualityOverride ?? GraphicsQualityTier.Auto);
         var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
+        ISpeechService speech = quiet || !OperatingSystem.IsWindows()
+            ? new SilentSpeechService()
+            : new WindowsSpeechService(dataRoot);
+        var devicePrefsStore = new DevicePreferencesStore(dataRoot);
+        var deviceSettings = options.DevServices || options.IsScreenshotMode
+            ? new ProfileSettings()
+            : devicePrefsStore.Load();
         var generativeAi = new GemmaLocalPedagogyService(initialProfile, UserDataPaths.GetModelsDirectory(dataRoot));
         var registryStore = new WindowsUserRegistryStore();
         var appVer = AppVersionInfo.Current;
@@ -279,6 +282,8 @@ public sealed class GameApp(LaunchOptions options)
             Hardware = hardwareCaps,
             GenerativeAi = generativeAi,
             RegistryStore = registryStore,
+            DevicePreferences = devicePrefsStore,
+            DeviceSettings = deviceSettings,
             UpdateChecker = updateChecker,
             UserDataRoot = dataRoot,
             UsingDevServices = usingDev,

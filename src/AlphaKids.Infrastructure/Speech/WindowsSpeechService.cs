@@ -22,6 +22,7 @@ public sealed class WindowsSpeechService : ISpeechService
 
     private readonly object _sync = new();
     private readonly IVoiceSynthesizerBackend? _backend;
+    private readonly IReadOnlyList<VoicePersona> _distinctPersonas;
     private readonly WinMmWavePlayer _player = new();
     private readonly Queue<UtteranceRequest> _queue = new();
     private readonly AutoResetEvent _signal = new(false);
@@ -42,7 +43,12 @@ public sealed class WindowsSpeechService : ISpeechService
     private volatile bool _disposed;
 
     public WindowsSpeechService()
-        : this(CreateDefaultBackend())
+        : this(CreateDefaultBackend(dataRoot: null))
+    {
+    }
+
+    public WindowsSpeechService(string? dataRoot)
+        : this(CreateDefaultBackend(dataRoot))
     {
     }
 
@@ -51,6 +57,7 @@ public sealed class WindowsSpeechService : ISpeechService
     {
         _backend = backend is { IsAvailable: true } ? backend : null;
         IsAvailable = _backend is not null;
+        _distinctPersonas = ResolveDistinctPersonas(_backend);
 
         if (IsAvailable)
         {
@@ -66,6 +73,24 @@ public sealed class WindowsSpeechService : ISpeechService
     public bool IsAvailable { get; }
 
     public bool IsSpeaking => !_disposed && (_isSpeaking || _player.IsPlaying);
+
+    public IReadOnlyList<VoicePersona> AvailableDistinctPersonas => _distinctPersonas;
+
+    public float CurrentSpeechAmplitude => _disposed ? 0f : _player.CurrentAmplitude;
+
+    public SpeechDiagnosticsSnapshot GetDiagnostics()
+    {
+        if (_backend is LayeredVoiceBackend layered)
+            return layered.GetDiagnostics();
+
+        return new SpeechDiagnosticsSnapshot(
+            PrimaryEngine: EngineName,
+            DistinctVoiceCount: _distinctPersonas.Count,
+            ClosedBankClipCount: 0,
+            NeuralOnnxReady: false,
+            NeuralOnnxModelLabel: "(não instalado)",
+            FallbackCount: 0);
+    }
 
     public bool Enabled
     {
@@ -518,38 +543,87 @@ public sealed class WindowsSpeechService : ISpeechService
         return sculpted;
     }
 
-    private static IVoiceSynthesizerBackend? CreateDefaultBackend()
+    private static IReadOnlyList<VoicePersona> ResolveDistinctPersonas(IVoiceSynthesizerBackend? backend)
     {
+        if (backend is null || !backend.IsAvailable)
+            return [VoicePersona.LalaJovem];
+
+        if (backend is LayeredVoiceBackend layered)
+            return layered.GetAvailableDistinctPersonas();
+
+        var list = new List<VoicePersona>(3);
+        foreach (var desc in VoicePersonaCatalog.All)
+        {
+            if (backend.HasDistinctVoiceFor(desc.Persona))
+                list.Add(desc.Persona);
+        }
+
+        if (list.Count == 0)
+            list.Add(VoicePersona.LalaJovem);
+
+        return list;
+    }
+
+    private static IVoiceSynthesizerBackend? CreateDefaultBackend(string? dataRoot)
+    {
+        IVoiceSynthesizerBackend? osFallback = null;
         try
         {
             var oneCore = new WinRtOneCoreSpeechBackend();
             if (oneCore.IsAvailable)
             {
-                return oneCore;
+                osFallback = oneCore;
             }
-
-            oneCore.Dispose();
+            else
+            {
+                oneCore.Dispose();
+            }
         }
         catch
         {
             // Fall through to SAPI5 backend.
         }
 
+        if (osFallback is null)
+        {
+            try
+            {
+                var sapi = new Sapi5SpeechBackend();
+                if (sapi.IsAvailable)
+                {
+                    osFallback = sapi;
+                }
+                else
+                {
+                    sapi.Dispose();
+                }
+            }
+            catch
+            {
+                // No Windows TTS backend available.
+            }
+        }
+
+        var closedBank = ClosedAudioBankStore.LoadDefault(dataRoot);
+        PiperOnnxVoiceBackend? neural = null;
         try
         {
-            var sapi = new Sapi5SpeechBackend();
-            if (sapi.IsAvailable)
-            {
-                return sapi;
-            }
-
-            sapi.Dispose();
+            var candidate = new PiperOnnxVoiceBackend(dataRoot);
+            if (candidate.IsAvailable)
+                neural = candidate;
+            else
+                candidate.Dispose();
         }
         catch
         {
-            // No Windows TTS backend available.
+            // Optional local ONNX pack unavailable.
         }
 
+        var layered = new LayeredVoiceBackend(closedBank, neural, osFallback);
+        if (layered.IsAvailable)
+            return layered;
+
+        layered.Dispose();
         return null;
     }
 

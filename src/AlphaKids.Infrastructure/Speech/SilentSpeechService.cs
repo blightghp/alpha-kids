@@ -14,15 +14,22 @@ public sealed class SilentSpeechService : ISpeechService
     private string? _currentSubtitle;
     private long _subtitleSequence;
 
+    private static readonly IReadOnlyList<VoicePersona> DefaultDistinct = [VoicePersona.LalaJovem];
+
     public bool IsAvailable => false;
     public bool IsSpeaking => false;
     public bool Enabled { get; set; } = true;
     public VoicePersona Persona { get; set; } = VoicePersona.LalaJovem;
+    public IReadOnlyList<VoicePersona> AvailableDistinctPersonas => DefaultDistinct;
     public string VoiceName => "(sem voz)";
     public string EngineName => "Silencioso";
     public SpeechSpeed Speed { get; set; } = SpeechSpeed.Normal;
+    public float CurrentSpeechAmplitude => 0f;
     public string? CurrentSubtitle => _currentSubtitle;
     public long SubtitleSequence => _subtitleSequence;
+
+    public SpeechDiagnosticsSnapshot GetDiagnostics() =>
+        new("Silencioso", 0, 0, false, "(não instalado)", 0);
 
     public float Volume
     {

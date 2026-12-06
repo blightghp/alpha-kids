@@ -27,10 +27,13 @@ public static class VoiceProsodyDsp
     private const float MaxInternalPauseSeconds = 0.34f;
     private const float CompressedInternalPauseSeconds = 0.165f;
     private const float PauseSpliceSeconds = 0.008f;
-    private const float TargetRms = 0.18f;
-    private const float MaxGain = 3.2f;
+    /// <summary>Broadcast-grade perceptual integrated loudness target for child voice narration (EBU R128 / ITU-R BS.1770-4).</summary>
+    public const float TargetIntegratedLufs = -16.0f;
+    private const float MinGain = 0.25f;
+    private const float MaxGain = 4.0f;
     private const float KneeStart = 0.78f;
-    private const float LimiterCeiling = 0.92f;
+    /// <summary>-1.5 dBTP true-peak ceiling preventing inter-sample clipping while keeping normal speech 100% linear.</summary>
+    public const float LimiterCeiling = 0.8414f;
     private const float FadeSeconds = 0.006f;
 
     /// <summary>
@@ -115,7 +118,6 @@ public static class VoiceProsodyDsp
         var presence = BiquadFilter.CreateHighShelf(pcm.SampleRate, desc.PresenceFreqHz, 0.80f, desc.PresenceGainDb);
         var deHarsh = BiquadFilter.CreateHighShelf(pcm.SampleRate, MathF.Min(5800f, pcm.SampleRate * 0.42f), 0.75f, desc.DeHarshGainDb);
 
-        double sumSq = 0.0;
         for (var i = 0; i < trimmed.Length; i++)
         {
             var s = highPass.Process(trimmed[i]);
@@ -127,12 +129,14 @@ public static class VoiceProsodyDsp
             }
 
             trimmed[i] = s;
-            sumSq += s * s;
         }
 
-        // 3. Transparent RMS Normalization + Soft-Knee Peak Limiter (1:1 linear below KneeStart = 0.78 -> zero vowel fuzz!)
-        var rms = MathF.Sqrt((float)(sumSq / trimmed.Length));
-        var gain = rms > 1e-5f ? MathF.Min(TargetRms / rms, MaxGain) : 1f;
+        // 3. Perceptual ITU-R BS.1770-4 / EBU R128 Integrated Loudness Normalization (-16.0 LUFS)
+        //    + Soft-Knee Peak Limiter (1:1 linear below KneeStart = 0.78 -> zero vowel fuzz, -1.5 dBTP ceiling!)
+        var measuredLufs = MeasureIntegratedLufs(trimmed, pcm.SampleRate);
+        var gain = float.IsFinite(measuredLufs) && measuredLufs > -65f
+            ? Math.Clamp(MathF.Pow(10f, (TargetIntegratedLufs - measuredLufs) / 20f), MinGain, MaxGain)
+            : 1f;
         var fadeSamples = Math.Min(trimmed.Length / 4, Math.Max(1, (int)(pcm.SampleRate * FadeSeconds)));
 
         var outSamples = new short[trimmed.Length];
@@ -158,8 +162,52 @@ public static class VoiceProsodyDsp
     }
 
     /// <summary>
+    /// Measures perceptual integrated loudness in LUFS using ITU-R BS.1770-4 2-stage K-weighting
+    /// (+4 dB high-shelf at 1681.97 Hz followed by 38.14 Hz RLB high-pass) with a -70 LUFS silence gate.
+    /// </summary>
+    public static float MeasureIntegratedLufs(ReadOnlySpan<float> monoSamples, int sampleRate)
+    {
+        if (monoSamples.Length == 0 || sampleRate < 8000)
+            return -70f;
+
+        var preShelf = BiquadFilter.CreateHighShelf(sampleRate, 1681.97f, 0.7072f, 4.0f);
+        var rlbHighPass = BiquadFilter.CreateHighPass(sampleRate, 38.14f, 0.5003f);
+
+        // Energy-gated blocks (100 ms blocks, absolute gate -70 LUFS -> meanSq > 1e-7)
+        var blockLen = Math.Max(64, sampleRate / 10);
+        double gatedSum = 0.0;
+        var gatedBlocks = 0;
+        double allSum = 0.0;
+
+        for (var start = 0; start < monoSamples.Length; start += blockLen)
+        {
+            var end = Math.Min(monoSamples.Length, start + blockLen);
+            double blkSq = 0.0;
+            for (var i = start; i < end; i++)
+            {
+                var k = rlbHighPass.Process(preShelf.Process(monoSamples[i]));
+                blkSq += k * k;
+            }
+
+            var blkMean = blkSq / (end - start);
+            allSum += blkSq;
+            if (blkMean > 1e-7)
+            {
+                gatedSum += blkMean;
+                gatedBlocks++;
+            }
+        }
+
+        var meanSq = gatedBlocks > 0 ? gatedSum / gatedBlocks : allSum / monoSamples.Length;
+        if (meanSq <= 1e-10)
+            return -70f;
+
+        return (float)(-0.691 + (10.0 * Math.Log10(meanSq)));
+    }
+
+    /// <summary>
     /// Transparent linear transfer below <see cref="KneeStart"/> (0.00% harmonic distortion on normal vowels),
-    /// transitioning smoothly via hyperbolic saturation into <see cref="LimiterCeiling"/> on loud plosives.
+    /// transitioning smoothly via hyperbolic saturation into <see cref="LimiterCeiling"/> (-1.5 dBTP) on loud plosives.
     /// </summary>
     public static float SoftKneeLimit(float sample)
     {

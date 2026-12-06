@@ -4,10 +4,28 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Planned (Polishing Roadmap `v2.2.0 → v3.0.0`)
-- **P-02 (`v2.2.0`)**: Configurações acessíveis na Tela Principal e Mapa da Ilha, volume da narração com prévia, correção da 2ª voz, ritmo padrão `1,00×`, normalização `-16 LUFS` e banco vocal fechado / voz neural offline.
+### Planned (Polishing Roadmap `v2.3.0 → v3.0.0`)
 - **P-03 / P-04 (`v2.3–v2.4`)**: Revisão da ADR-0003 (`ADR-0012`), pacotes de meshes 3D CC0 condicionados + shader Toon Ink, FrameGraph + FSR 1.0, Lalá voando e piloto do mapa-terreno da *Praia das Vogais*.
 - **P-05 / P-06 (`v2.5–v3.0`)**: Escala das Ilhas 2–5, dígrafos & 150 frases revisadas por psicopedagoga/AEE, cobertura completa de cenas/minijogos e refatoração modular.
+
+## [2.2.0] - 2026-12-06 (Etapa P-02 — Acesso às Configurações, Volume da Narração, Correção da 2ª Voz, -16 LUFS & Arquitetura Vocal em 3 Camadas)
+
+### Fixed
+- **Segunda voz não assumia todos os exercícios (`GameServices` + `DevicePreferencesStore` + `WinRtOneCoreSpeechBackend` + `Sapi5SpeechBackend`):**
+  - Corrigido o bug de estado onde alterar a voz na tela principal antes do perfil era sobrescrito silenciosamente por `SelectProfile()` ao carregar um perfil salvo.
+  - Implementada detecção estrita de vozes genuinamente distintas (`HasDistinctVoiceFor`): em sistemas com apenas 2 vozes pt-BR (ex.: Maria e Daniel), a interface exibe apenas as **2 vozes reais distintas** em vez de clonar a mesma voz com pitch alterado; em ambientes só SAPI5 (somente Maria), nunca mascara a persona masculina silenciosamente com voz feminina.
+- **Sílabas isoladas lidas como sigla ou cortadas (`SsmlProsodyBuilder`):** adicionado mapa fônico explícito de sílabas canônicas CV, encontros consonantais e dígrafos (`BA → bá`, `LHA → lhá`, `NHA → nhá`, `CHA → chá`, `QUE → quê`, `RRA → rá`, `SSA → sá`), garantindo pronúncia como sílaba falada no método fônico.
+- **Fala acelerada e volume irregular (`VoicePersonaCatalog` + `VoiceProsodyDsp`):** ritmo padrão recalibrado para **`1,00×` exato** (`Suave 0,88×`, `Normal 1,00×`, `Rápida 1,12×`, pitch `0%`), e normalização perceptiva **ITU-R BS.1770-4 / EBU R128 (`-16,0 LUFS`)** com teto true-peak `-1,5 dBTP` e `0%` distorção vocálica.
+
+### Added & Improved
+- **Configurações acessíveis na Tela Principal e Mapa da Ilha + Separação Criança vs. Adulto (`SplashScene`, `IslandMapScene`, `SettingsScene`, Schema v6):**
+  - Novo botão de **Engrenagem (`Ajustes`)** na Tela Principal e no Mapa da Ilha protegidos pelo `ParentalGateOverlay`; `SettingsScene` agora funciona mesmo antes de escolher um perfil (editando preferências de dispositivo salvas em `%USERPROFILE%\.alphakids\device_settings.json`).
+  - Separação clara entre controles rápidos infantis (**Volume Geral `Som`**, **Narração ON/OFF**, **Música ON/OFF**) e configurações do adulto (**Vozes, Ritmo, Volume da Narração, Gráficos/GPU, Tipo de Letra, Sílabas Coloridas**).
+  - Novo controle deslizante independente de **Volume da Narração (`NarrationVolume`)** ligado a `ISpeechService.Volume`, reproduzindo prévia da voz atual automaticamente ao ajustar.
+- **Arquitetura Vocal Híbrida em 3 Camadas (`LayeredVoiceBackend`, `ClosedAudioBankStore`, `PiperOnnxVoiceBackend`, `scripts/build-voice-bank.ps1`):**
+  - **Camada 1 (`.akvox` / banco fechado):** carregamento indexado O(1) de clipes pré-gravados/pré-gerados para letras, sílabas, palavras e frases + gerador de manifesto canônico e empacotador `build-voice-bank.ps1`.
+  - **Camada 2 (Piper ONNX offline):** backend neural local em `%USERPROFILE%\.alphakids\models\voices\` com verificação SHA-256, anti-symlink (`CWE-59`), `--length_scale` calibrado a `1,00×` e status ao vivo na aba *Sistema & IA*.
+  - **Sidechain Ducking `-10 dB` (`ProceduralAudio`) & Envelope Lip-Sync (`WinMmWavePlayer`):** atenuação da música para `-10 dB` (`80 ms` attack / `180 ms` hold / `450 ms` release) dando prioridade absoluta à voz, mais `CurrentSpeechAmplitude` zero-alloc para sincronismo de bico/visemas.
 
 ## [2.1.1] - 2026-12-06 (Etapa P-01 — Hotfix de Estabilização P0, SceneManager v2, Crash Flight Recorder Zero-PII & Fonte Única de Versão)
 

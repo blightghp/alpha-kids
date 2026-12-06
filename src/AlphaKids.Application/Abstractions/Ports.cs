@@ -21,6 +21,15 @@ public interface ILegalConsentRepository
     void Save(LegalConsentRecord record);
 }
 
+/// <summary>Read-only runtime status snapshot of the 3-tier offline pt-BR voice architecture (Stage P-02).</summary>
+public sealed record SpeechDiagnosticsSnapshot(
+    string PrimaryEngine,
+    int DistinctVoiceCount,
+    int ClosedBankClipCount,
+    bool NeuralOnnxReady,
+    string NeuralOnnxModelLabel,
+    int FallbackCount);
+
 /// <summary>Text-to-speech port (pt-BR). Implementations must never throw from Speak/Stop.</summary>
 public interface ISpeechService : IDisposable
 {
@@ -36,22 +45,31 @@ public interface ISpeechService : IDisposable
     /// <summary>Selected natural pt-BR voice persona (Lalá Jovem, Lucas Jovem, Bia Suave).</summary>
     VoicePersona Persona { get; set; }
 
+    /// <summary>Only personas backed by a genuinely distinct underlying voice on this system (no pitch-shifted clones).</summary>
+    IReadOnlyList<VoicePersona> AvailableDistinctPersonas { get; }
+
     /// <summary>Human-readable name of the active voice/persona (for Settings and Educator UI).</summary>
     string VoiceName { get; }
 
-    /// <summary>Name of the underlying synthesis backend (e.g. "Windows OneCore + DSP").</summary>
+    /// <summary>Name of the underlying synthesis backend (e.g. "Banco .akvox + Windows OneCore").</summary>
     string EngineName { get; }
 
     SpeechSpeed Speed { get; set; }
 
-    /// <summary>Volume 0..1.</summary>
+    /// <summary>Effective narration gain 0..1 (NarrationVolume * MasterVolume).</summary>
     float Volume { get; set; }
+
+    /// <summary>Real-time normalized voice envelope amplitude [0..1] for character beak/lip-sync (0 B/frame GC).</summary>
+    float CurrentSpeechAmplitude { get; }
 
     /// <summary>Clean pt-BR subtitle text for the most recent spoken utterance (updated even when muted so closed captions always work).</summary>
     string? CurrentSubtitle { get; }
 
     /// <summary>Monotonically increasing counter incremented on each new spoken utterance (for subtitle animation &amp; decay).</summary>
     long SubtitleSequence { get; }
+
+    /// <summary>Returns non-PII diagnostic metrics for Settings and Educator System &amp; AI tab.</summary>
+    SpeechDiagnosticsSnapshot GetDiagnostics();
 
     /// <summary>Speaks text asynchronously when <see cref="Enabled"/> is true. When <paramref name="interrupt"/> is true,
     /// current speech is cancelled first; otherwise the text is queued.</summary>

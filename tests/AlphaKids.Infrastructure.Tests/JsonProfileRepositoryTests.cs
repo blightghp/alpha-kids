@@ -458,8 +458,8 @@ public sealed class JsonProfileRepositoryTests : IDisposable
 
         var loaded = _repo.Load(id);
         Assert.NotNull(loaded);
-        Assert.Equal(5, ChildProfile.CurrentSchemaVersion);
-        Assert.Equal(5, loaded.SchemaVersion);
+        Assert.Equal(6, ChildProfile.CurrentSchemaVersion);
+        Assert.Equal(ChildProfile.CurrentSchemaVersion, loaded.SchemaVersion);
         Assert.Equal(GraphicsQualityTier.Medium, loaded.Settings.GraphicsQuality); // Legacy "Eco" -> official 8 GB iGPU Medium baseline!
         Assert.True(loaded.Settings.DynamicPerformanceProtection);
         Assert.NotNull(loaded.Settings.GraphicsOverrides);
@@ -488,7 +488,7 @@ public sealed class JsonProfileRepositoryTests : IDisposable
 
         var reloaded = _repo.Load(id);
         Assert.NotNull(reloaded);
-        Assert.Equal(5, reloaded.SchemaVersion);
+        Assert.Equal(ChildProfile.CurrentSchemaVersion, reloaded.SchemaVersion);
         Assert.True(reloaded.Stages.TryGetValue("p1_rimas", out var rec));
         Assert.NotNull(rec);
         Assert.Equal(3, rec!.BestStars);
