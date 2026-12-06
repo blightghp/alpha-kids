@@ -91,15 +91,24 @@ Executando o binário single-file publicado (`publish/win-x64/AlphaKids.exe`, ce
 
 ---
 
-## 4. Tabela Consolidada de Orçamento de Processamento por Etapa (Benchmark A: 8 GB RAM + Intel UHD 600)
+## 4. Tabela Consolidada de Orçamento de Processamento por Etapa — Integrada às 16 Técnicas SOTA (Benchmark A: 8 GB RAM + Intel UHD 600)
 
-| Etapa | CPU / Frame | GPU / Frame (720p Eco) | VRAM Total (UMA) | RAM Privada Base | RAM Pico (c/ IA sob demanda) | FPS Alvo (UHD 600) |
-|---|---|---|---|---|---|---|
-| **Etapa 1 (v1.3.0 — Medido)** | ~1,8 ms | ~2,4 ms | ~14 MB | **`135,7 MB` (medido)** | — | **60 FPS** |
-| **Etapa 2 (2D Smooth + Atlas + Cartas)** | **~1,4 ms** *(−75% vértices via Cache Atlas)* | ~3,8 ms | ~22 MB | ~145 MB | — | **60 FPS** |
-| **Etapa 3 (Mapa SMW de Fases)** | ~1,6 ms | ~4,0 ms | ~24 MB | ~150 MB | — | **60 FPS** |
-| **Etapa 4 (3D Esculpido + Oceano Gerstner)** | ~1,9 ms *(5 draw calls ilha)* | **~5,8 ms** *(≤ 10k tris, 2 oitavas)* | **~28 MB** | ~160 MB | — | **60 FPS** |
-| **Etapa 5 (16 Jogos + Gemma 3 270M Local)** | ~2,2 ms *(IA BelowNormal ≤2 threads)* | ~5,8 ms | ~28 MB | ~165 MB | **~460 MB** *(auto-unload 90 s)* | **60 FPS** |
-| **Etapa 6 (Polimento & Release v2.0)** | **≤ 2,5 ms** | **≤ 6,0 ms** *(folga > 10 ms p/ 16,6 ms)* | **≤ 30 MB** | **≤ 170 MB** | **≤ 480 MB** | **60 FPS constantes** |
+Incluindo integralmente todas as técnicas dos 5 pilares de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md) (`SoAVisualWorld` 128 KB, `Single-Biome Residency`, `Radiance Cascades 2D` 3 cascatas ~1,2 MB, `InstanceRingBuffer` UMA 768 KB, vértices octaédricos 16 B, SH L2 108 B, TAA exclusivo 3D ~3,5 MB, XPBD/IK < 0,17 ms, Utility/HTN/INT8 < 0,04 ms e `AdaptiveFramePacer` EWMA):
 
-> **Conclusão da Auditoria de Performance:** Com a migração de decodificação *Shared-Decoder* para **Atlas Pré-Decodificado no Carregamento (`Eco`)**, escala dinâmica `1.0×` sem `MSAA 4×` em vídeo integrado, `LeakyReLU` no modo `High`, batching 3D (≤ 10k triângulos) e **Gemma 3 270M sob demanda com `ContextSize=512` e auto-descarga**, o Alpha Kids v2.0 mantém **folga superior a 60% do orçamento de frame (≤ 6 ms de 16,6 ms)** e **consumo de RAM < 170 MB base / < 480 MB pico**, garantindo experiência perfeitamente lisa mesmo nos computadores de 8 GB sem GPU dedicada mais simples do mercado atual.
+| Etapa (Onda SOTA) | CPU / Frame | GPU / Frame (720p Eco) | Alocações GC / Frame | VRAM Total (UMA) | RAM Privada Base | RAM Pico (c/ IA sob demanda) | FPS Alvo (UHD 600) |
+|---|---|---|---|---|---|---|---|
+| **Etapa 1 (v1.3.0 — Medido)** | ~1,8 ms | ~2,4 ms | Baixo | ~14 MB | **`135,7 MB` (medido)** | — | **60 FPS** |
+| **Etapa 2 (Onda 1: SoA + SDF + Atlas + Inercialização + EWMA)** | **~1,1 ms** *(−75% vértices via Cache Atlas + SIMD SoA)* | ~3,5 ms *(SDF `fwidth`, 0 MSAA)* | **0 B/frame** | ~21 MB *(Single-Biome 2 MB)* | ~142 MB | — | **60 FPS** |
+| **Etapa 3 (Onda 2: Mapa SMW + IK/FABRIK + XPBD + Flow Fields + RC 2D)** | ~1,4 ms *(+0,17 ms IK/XPBD +0,02 ms Flow)* | ~4,6 ms *(RC 2D 3-cascatas `320×180` = ~1,1 ms; degradável)* | **0 B/frame** | ~23 MB *(+1,2 MB RC 2D)* | ~148 MB | — | **60 FPS** |
+| **Etapa 4 (Onda 3: 3D Octahedral + SH L2 + Vento GPU + DQS + UMA Ring + TAA 3D)** | ~1,6 ms *(5 draw calls ilha + 0,00 ms vento GPU + Hi-Z)* | **~5,7 ms** *(≤ 10k tris, SH L2 12 FMAs, 2 oitavas, +0,7 ms TAA 3D)* | **0 B/frame** | **~28 MB** *(+3,5 MB TAA 3D + 0,76 MB Ring)* | ~158 MB | — | **60 FPS** |
+| **Etapa 5 (Onda 4A: 16 Jogos + Utility/HTN + INT8 MLP + Gemma 3 270M)** | ~1,9 ms *(Utility+HTN+INT8 = 0,04 ms; Gemma `BelowNormal` ≤2 threads)* | ~5,7 ms | **0 B/frame** | ~28 MB | ~162 MB *(Core cognitivo < 12 KB!)* | **~460 MB** *(auto-unload 90 s)* | **60 FPS** |
+| **Etapa 6 (Onda 4B: `--perf` + Replay Q16.16 + Release v2.0)** | **≤ 2,5 ms** | **≤ 6,0 ms** *(folga > 10 ms p/ 16,67 ms)* | **0 B/frame** | **≤ 30 MB** | **≤ 170 MB** | **≤ 480 MB** | **60 FPS constantes** |
+
+### Escada Preventiva de Proteção em Tempo Real (`AdaptiveFramePacer` — EWMA + Histerese)
+Caso processos em segundo plano do Windows (antivírus, Windows Update) roubem ciclos em um PC de 8 GB, o controlador atua **antes** do quadro ultrapassar `16,67 ms` (acionamento em `EWMA > 13,5 ms` por 12 frames; retorno em `EWMA < 10,5 ms` por 180 frames):
+- **Nível 1:** Reduz partículas decorativas/fauna em 40% (−12% carga) — *0% impacto na leitura*.
+- **Nível 2:** Reduz *Radiance Cascades 2D* para 2 cascatas ou glow analítico + oceano 2 oitavas (−25% GPU) — *0% impacto na leitura*.
+- **Nível 3:** Reduz escala do **passe 3D** para `0.85×` via `glViewport` (sem realocar textura!), mantendo **tipografia Lexend 2D em `1.0×` nativa** (−35% GPU) — *0% impacto na leitura*.
+- **Nível 4 (Emergência):** Simulação secundária a 30 Hz interpolado mantendo UI, input e áudio/voz a 60 Hz (−50% carga) — *áudio e texto intactos!*
+
+> **Conclusão da Auditoria de Performance (Revisada Pós-Pesquisa SOTA):** A incorporação das 16 técnicas de baixo nível — **DOD SoA zero-alloc**, **Single-Biome Residency**, **Atlas Pré-Decodificado (`Eco`)**, **SDF 2D (`fwidth`) sem MSAA 4×**, **Vértices Octaédricos 16 B**, **SH L2 (108 B/ilha)**, **Vento Botânico em GPU (0 ms CPU)**, **Anel Triplo UMA**, **TAA restrito ao passe 3D**, **IA Determinística INT8 (< 12 KB)** e **Gemma 3 270M sob demanda com auto-descarga** — permite entregar estética e comportamento de estado da arte mantendo **folga > 60% do orçamento de frame (≤ 6,0 ms de 16,67 ms)**, **0 B/frame de GC**, **VRAM ≤ 30 MB** e **RAM ≤ 170 MB base / ≤ 480 MB pico**, garantindo funcionamento perfeitamente liso nos PCs de 8 GB sem GPU dedicada mais simples do mercado atual.

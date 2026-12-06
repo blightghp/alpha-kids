@@ -2,8 +2,9 @@
 
 > **Programa de Evolução Arquitetural, Gráfica, Sonora, Física e de Inteligência Artificial**
 > **Responsável Técnico:** Equipe Sênior de Engenharia de Software — **Léxikognos Apoio à Educação LTDA** (CNPJ 68.352.391/0001-47)
-> **Plataforma Alvo:** C# / .NET 9 • Raylib-cs (OpenGL 3.3) • Windows 10/11 (win-x64 portátil e offline-first)
-> **Princípio de Execução:** **Desenvolvimento em 6 Etapas Grandes e em Cascata**, com auditoria formal, bateria automatizada de testes, build publicável e validação explícita entre cada etapa.
+> **Plataforma Alvo:** C# / .NET 9 • OpenGL 3.3 / GLSL (via binding fino Raylib-cs) • Windows 10/11 (win-x64 portátil e offline-first)
+> **Restrição Estrutural de Hardware:** **8 GB de RAM unificada/compartilhada e vídeo integrado (sem GPU dedicada)** — arquitetado a partir de primeiros princípios matemáticos, físicos e algorítmicos ([STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0009](adr/0009-dod-soa-uma-deterministic-loop-and-frame-pacing.md), [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md)).
+> **Princípio de Execução:** **Desenvolvimento em 6 Etapas Grandes e em Cascata (com 4 Ondas de Experimentação ordenadas por ROI)**, com auditoria formal, bateria automatizada de testes, build publicável e validação explícita entre cada etapa.
 
 ---
 
@@ -16,11 +17,11 @@ O Alpha Kids v1.2 entregou uma base funcional completa em Clean Architecture com
 | **1. Voz e Narração (pt-BR)** | Voz SAPI5 única (`Microsoft Maria Desktop`), ritmo arrastado (`Rate -3/-1`), sem opção rápida de silenciar narração | **3 personas jovens e fluidas** (Lalá Jovem, Lucas Jovem, Bia Suave) via WinRT OneCore + SSML + DSP de presença/corte de silêncio + cache 0 ms + **botão global de ligar/desligar narração** | **Etapa 1** |
 | **2. Conteúdo Científico-Pedagógico** | Cartões mencionavam nomes de autores/obras específicos | Conhecimento neurocientífico e pedagógico **100% preservado**, sem citações nominais a autores restritos, validado por teste automatizado | **Etapa 1** |
 | **3. Núcleo Matemático-Físico Desacoplado** | Animações baseadas em senoides isoladas por cena | **Motor Variacional (Dojo) + Tokens Desacoplados (OrbiSim) + Curvas Bézier por Comprimento de Arco** reutilizável por 2D, Cartas, Mapa de Fases e 3D | **Etapa 1** |
-| **4. Gráficos 2D Smooth, Materiais & Cartas** | Primitivas geométricas chapadas; cartões simples; retesselação de ícones por frame | **Shaders GLSL 2D NPR/Aquarela + Materiais Compactos Shared-Decoder (BCF1/AMD/Hypernetwork) + Atlas GPU + Sistema Avançado de Cartas Táteis 3D** | **Etapa 2** |
-| **5. Ilhas & Mapa de Fases ("Super Mario World")** | Clicar na ilha inicia sessão linear sem noção espacial de fases | **Mapa de Fases e Etapas animado dentro de cada ilha**: trilhas Bézier orgânicas, avatar caminhando/pulando entre nós, bandeiras, fases bônus e portão de ilha | **Etapa 3** |
-| **6. Refinamento 3D Avançado** | Primitivas cruas (`DrawCube`/`DrawSphere`) sem iluminação ou água shader | **Malhas 3D orgânicas esculpidas + Shader Stylized PBR-Toon + Oceano Gerstner + Física Natural OrbiSim/Dojo** (palmeiras, bandeirinhas, boto, baú) | **Etapa 4** |
-| **7. Exercícios Variados & IA Generativa Local** | 10 minijogos; motor puramente determinístico | **16 sistemas de exercícios variados** (+6 novos minijogos) + **Google Gemma 3 (270M/1B GGUF via LLamaSharp)** 100% local com guardrails fonológicos + fallback offline | **Etapa 5** |
-| **8. Otimização, Telemetria & Release v2.0** | Sem profiler nem gerenciador de pacotes neurais | **Budget < 8 ms GPU / < 40 MB VRAM**, Gerenciador Opcional de Pacotes Locais (Gemma/Piper), Auditoria BDA/WCAG completa e Release **v2.0.0** | **Etapa 6** |
+| **4. Gráficos 2D Smooth, Memória DOD & Cartas *(Onda 1)*** | Primitivas geométricas chapadas; OOP com alocações; retesselação de ícones por frame | **Loop de Passo Fixo Determinístico + `SoAVisualWorld` Zero-Alloc (SIMD) + Shaders SDF 2D (`smin`/`fwidth`) + Atlas Pré-Decodificado por Bioma (*Single-Biome Residency*) + Cache Retido GPU + Inercialização Criticamente Amortecida + `AdaptiveFramePacer` (EWMA) + Cartas Táteis 3D** | **Etapa 2** |
+| **5. Ilhas SMW, Cinemática IK, XPBD & Luz 2D *(Onda 2)*** | Clicar na ilha inicia sessão linear sem noção espacial de fases | **Mapa de Fases *Super Mario World* (Bézier LUT) + 2-Bone IK & FABRIK (Lalá apontando dicas!) + XPBD 4-Substeps (bandeirinhas/balões/pontes) + *Flow Fields* $O(1)$ & *Spatial Hashing* (fauna desviando das letras!) + *Radiance Cascades 2D* leve (3 cascatas)** | **Etapa 3** |
+| **6. Refinamento 3D Estilizado em iGPU *(Onda 3)*** | Primitivas cruas (`DrawCube`/`DrawSphere`) sem iluminação, culling ou água shader | **Malhas Esculpidas com Vértices Compactos 16 B (*Octahedral Normals*) + Harmônicos Esféricos L2 (108 B/ilha) + Vento Botânico em Vertex Shader (0 ms CPU) + *Dual Quaternion Skinning* + Culling Frustum/Cone/Hi-Z + Anel Triplo UMA + TAA *Variance-Clipped* só no passe 3D + Oceano Gerstner** | **Etapa 4** |
+| **7. 16 Exercícios + IA Determinística INT8 + Gemma 3 *(Onda 4)*** | 10 minijogos; motor puramente baseado em regras estáticas | **16 sistemas de exercícios (+6) + *Utility AI* (IAUS) & *HTN* Pedagógico (< 0,03 ms) + Micro-Rede Neural INT8 Pura (< 1 KB `sbyte[]`, < 0,005 ms) + BKT-Elo/IRT + Google Gemma 3 270M Local sob demanda (auto-descarga 90 s, SHA-256)** | **Etapa 5** |
+| **8. Telemetria, Determinismo & Release v2.0 *(Onda 4)*** | Sem profiler, sem replay determinístico nem gerenciador de pacotes | **Budget ≤ 6,0 ms GPU / ≤ 2,5 ms CPU / ≤ 30 MB VRAM / 0 B GC hot-path (Intel UHD 600), Profiler `--perf`, Replay *"Golden Frame"* (Q16.16), Gerenciador Local (Gemma/Piper) + Auditoria BDA/WCAG AAA e Release v2.0.0** | **Etapa 6** |
 
 ---
 
@@ -28,12 +29,12 @@ O Alpha Kids v1.2 entregou uma base funcional completa em Clean Architecture com
 
 ```mermaid
 flowchart TB
-  E1["ETAPA 1 (v1.3.0) — CONCLUÍDA<br/>• Master Plan, Research Synthesis, Math Spec & ADRs<br/>• Motor de Voz Natural 3-Perfis (OneCore+SSML+DSP) + Narração ON/OFF<br/>• Saneamento pedagógico (conhecimento 100% mantido, sem citações nominais)<br/>• Núcleo Matemático-Físico (Dojo Variational + OrbiSim Tokens + Bézier LUT)"]
-  E2["ETAPA 2 (v1.4.0) — Aguardando Auditoria E1<br/>• Pipeline Gráfico Smooth 2D (Shaders GLSL NPR/Papel + SDF)<br/>• Materiais Compactos Shared-Decoder (BCF1 + AMD + Multi-Head LOD)<br/>• Retained GPU Illustration Cache (-75% CPU)<br/>• Sistema Avançado de Cartas Táteis & Rework de Ilustrações"]
-  E3["ETAPA 3 (v1.5.0) — Aguardando Auditoria E2<br/>• Domínio: Grafo de Fases e Etapas por Ilha (IslandStageMap)<br/>• Cena IslandMapScene animada estilo Super Mario World<br/>• Caminhada Bézier com física variacional, bandeiras e nós bônus"]
-  E4["ETAPA 4 (v1.6.0) — Aguardando Auditoria E3<br/>• Malhas 3D Orgânicas Esculpidas (Ilhas, Fauna, Baú)<br/>• Shader 3D Stylized PBR-Toon + Hemisfério + Rim + BCF1 Micro-Detail<br/>• Oceano Gerstner com espuma e horizonte suave<br/>• Dinâmica natural desacoplada (OrbiSim + Dojo)"]
-  E5["ETAPA 5 (v1.8.0) — Aguardando Auditoria E4<br/>• +6 Novos Sistemas de Exercícios (10 → 16 Minijogos)<br/>• IA Generativa Leve Open-Source: Google Gemma 3 (270M/1B GGUF / LLamaSharp)<br/>• Validador Fonológico Determinístico + Guardrails LGPD<br/>• Motor Adaptativo Híbrido (BKT + IRT + Error Classifier + IA)"]
-  E6["ETAPA 6 (v2.0.0) — Aguardando Auditoria E5<br/>• Otimização Sistêmica (< 8 ms GPU, < 40 MB VRAM, 60 FPS iGPU)<br/>• Gerenciador Opcional de Pacotes Locais (Gemma / Piper ONNX)<br/>• Auditoria Completa de Dislexia, Segurança e Release v2.0.0"]
+  E1["ETAPA 1 (v1.3.0) — CONCLUÍDA & AUDITADA<br/>• Master Plan, SOTA Low-Spec Research (5 Pilares), Math Spec, AppSec & ADRs 0004–0010<br/>• Motor de Voz Natural 3-Perfis (OneCore+SSML+DSP) + Narração ON/OFF<br/>• HardwareTierAdvisor + Eco 1.0x (-114 MB RAM medidos) + Saneamento Pedagógico<br/>• Núcleo Matemático-Físico (Dojo Variational + OrbiSim Tokens + Bézier LUT)"]
+  E2["ETAPA 2 (v1.4.0 — Onda 1) — Aguardando Sinal Verde<br/>• Fixed-Timestep Accumulator + Q16.16/IEEE-754 + SoAVisualWorld Zero-Alloc (SIMD)<br/>• SDF 2D (smin + fwidth AA) + Single-Biome Atlas (BCF1) + Retained Cache (-75% CPU)<br/>• Inercialização Criticamente Amortecida + AdaptiveFramePacer (EWMA + Viewport Din.)<br/>• Sistema Avançado de Cartas Táteis 3D & Rework de Ilustrações"]
+  E3["ETAPA 3 (v1.5.0 — Onda 2) — Planejada<br/>• Domínio: Grafo de Fases e Etapas por Ilha (IslandStageMap) + IslandMapScene SMW<br/>• 2-Bone IK + FABRIK (Lalá apontando dicas, pés no terreno)<br/>• XPBD 4-Substeps (bandeirinhas, balões, pontes) + Flow Fields O(1) & Spatial Hash<br/>• Radiance Cascades 2D leve (3 cascatas 320x180, fogueira/vaga-lumes)"]
+  E4["ETAPA 4 (v1.6.0 — Onda 3) — Planejada<br/>• Malhas 3D Esculpidas com Vértices Compactos 16 B (Octahedral Normals)<br/>• Shader 3D PBR-Toon + Harmônicos Esféricos L2 (108 B/ilha) + Oceano Gerstner<br/>• Vento Botânico 100% Vertex Shader (0 ms CPU) + Dual Quaternion Skinning + XPBD Baú<br/>• Culling Frustum/Cone/Hi-Z + Anel Triplo UMA + TAA Variance-Clipped só no 3D"]
+  E5["ETAPA 5 (v1.8.0 — Onda 4) — Planejada<br/>• +6 Novos Sistemas de Exercícios (10 → 16 Minijogos)<br/>• Utility AI (IAUS) + HTN Pedagógico (< 0,03 ms) + Micro-MLP INT8 Puro (< 1 KB)<br/>• Motor Híbrido BKT + Elo/IRT (Pelánek) + Detecção Precoce de Fadiga Disléxica<br/>• Google Gemma 3 270M Local (Q4_K_M, auto-descarga 90s, SHA-256, Guardrails)"]
+  E6["ETAPA 6 (v2.0.0 — Onda 4) — Planejada<br/>• Profiler --perf (EWMA/P95/0 B GC) + Replay Determinístico Golden Frame<br/>• Validação 60 FPS iGPU (≤ 6 ms GPU, ≤ 2,5 ms CPU, ≤ 30 MB VRAM, ≤ 170 MB RAM)<br/>• Gerenciador Local (Gemma/Piper SHA-256) + Auditoria BDA/WCAG AAA & Release v2.0.0"]
 
   E1 --> E2
   E1 --> E3
@@ -56,11 +57,12 @@ flowchart TB
 
 - **Entregáveis de Engenharia, Segurança & Benchmark:**
   - `docs/V2_MASTER_PLAN.md` (este documento)
+  - `docs/STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md` (investigação científica profunda nos 5 pilares sob 8 GB UMA / iGPU — 16 técnicas + Plano de Experimentação em 4 Ondas)
   - `docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md` (estudo técnico dos 5 artigos anexos)
   - `docs/MATH_AND_SYSTEMS_SPEC.md` (equações formais e sistemas de todas as 6 etapas)
   - `docs/APPSEC_AUDIT_REPORT.md` (auditoria completa AppSec / LGPD / CWE / OWASP LLM)
-  - `docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md` (auditoria matemática de CPU/GPU/VRAM/RAM para PCs de 8 GB sem placa de vídeo dedicada)
-  - ADRs `0004`, `0005`, `0006`, `0007`, `0008`
+  - `docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md` (auditoria matemática e empírica de CPU/GPU/VRAM/RAM para PCs de 8 GB sem placa de vídeo dedicada)
+  - ADRs `0004`, `0005`, `0006`, `0007`, `0008`, `0009` e `0010`
   - `HardwareTierAdvisor` + `HardwareProfileDetector` + `VirtualScreen.RenderScale` dinâmico (`1.0×` Eco sem MSAA em PCs de 8 GB / vídeo integrado; `1.25×` iGPU moderna; `1.5×` GPU dedicada)
   - Atualização de `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `SECURITY.md`, `README.md`, `CHANGELOG.md`
 - **Entregáveis de Conteúdo Pedagógico:**
@@ -88,64 +90,89 @@ flowchart TB
 
 ---
 
-### ETAPA 2 — Motor Gráfico Smooth/Artístico 2D, Materiais Compactos Shared-Decoder & Sistema Avançado de Cartas *(v1.4.0 — Planejada)*
-**Cascata sobre Etapa 1:** Consome `DynamicsWorld`, `VariationalSpring2D`, `CubicBezierPath2D` e `GraphicsQualityTier`.
-- **Pipeline de Materiais Compactos (Artigos `2506.06040v1` + `2608.27888v1` + `2606.26913v1`) — Calibrado para Vídeo Integrado (8 GB RAM):**
-  - Codificação de materiais pictóricos em **pirâmides latentes LDR compactas + 1 Shared Decoder por bioma** (< 1 MB em disco/binário).
-  - **Modo `Eco` & `Equilibrado` (padrão em Intel UHD / AMD Vega / 8 GB RAM):** pré-decodifica o Shared Decoder MLP **uma única vez no carregamento da ilha (< 8 ms)** para um **Atlas GPU `512×512` (~2 MB VRAM)**; durante o gameplay a 60 FPS, o shader executa apenas **1 fetch + iluminação analítica (~26 ops ALU, ZERO `exp()`, < 3,8 ms GPU em Intel UHD 600!)**.
-  - **Modo `High` (GPU dedicada ≥ 12 GB RAM):** decodificação *Shared-Decoder* em tempo real com **`D=16` e `LeakyReLU(0.1)`** (sem `exp()`, divergência $\mathcal{D}(X) \approx 0$).
-- **Motor 2D Smooth & Retained Illustration Cache:**
-  - Primitivas SDF anti-serrilhadas em shader (cartões, bordas, sombras suaves gaussianas, brilho especular e grão de papel orgânico).
-  - Cache em `RenderTexture2D` atlas para ilustrações estáticas/semi-estáticas (redução de ~75% de chamadas de desenho por frame na CPU).
-- **Sistema Avançado de Cartas (`CardDeckRenderer`) & Rework das Imagens de Seleção:**
-  - Cartas colecionáveis com inclinação 3D em perspectiva guiada por `VariationalSpring2D`, brilho metálico suave ao passar o mouse, molduras temáticas por bioma, medalhões ilustrados com contornos Bézier suaves, sombreamento cel-aquarela e micro-animações orgânicas em todos os 48+ ícones de palavras e 24 figurinhas.
+### ETAPA 2 — Onda 1: Fundação DOD Zero-Alloc, Motor Gráfico Smooth 2D (SDF/Atlas), Inercialização, Frame Pacing & Cartas Táteis *(v1.4.0 — Planejada)*
+**Cascata sobre Etapa 1:** Consome `DecoupledDynamicsWorld`, `VariationalSpring2D`, `CubicBezierPath2D` e `HardwareTierAdvisor` (`GraphicsQualityTier`). Baseada integralmente na **Onda 1** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0005](adr/0005-shared-decoder-neural-procedural-materials-and-retained-2d.md), [ADR-0009](adr/0009-dod-soa-uma-deterministic-loop-and-frame-pacing.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
+- **Loop de Passo Fixo Determinístico & Arquitetura DOD *Zero-Allocation* (`Engine/Core` + `Engine/SoA`):**
+  - **Fixed-Timestep Accumulator + Interpolação Visual:** simulação em $h_{\text{fix}} = 1/60\text{ s}$ com teto anti-espiral `maxFrameDt = 0.05 s`, interpolação $\alpha = \text{accum}/h_{\text{fix}}$ entre `PrevPose` e `CurrPose`, e tipo de ponto fixo **`Fixed16` (Q16.16)** para trajetórias e sementes 100% reprodutíveis.
+  - **`SoAVisualWorld` (< 500 linhas em C# puro):** arenas pré-alocadas contíguas (*Structure of Arrays* alinhadas a 64 B, ~128 KB fixos para até 2.048 entidades) com *swap-and-pop* $O(1)$ e atualização vetorizada via `Vector<float>` (SIMD) para partículas, estrelas, vaga-lumes, borboletas, bolhas e cartas — **0 bytes/frame alocados no GC** (< 0,05 ms CPU)!
+- **Controlador Preditivo de *Frame Pacing* (`AdaptiveFramePacer`):**
+  - Ring buffer fixo de 60 amostras calculando EWMA ($\beta=0.15$) e P95; aciona degradação preventiva em 4 degraus acima de `13,5 ms` (recuperação com histerese abaixo de `10,5 ms` por 180 frames) variando `glViewport`/UV sobre o mesmo `RenderTexture2D` (**zero realocação de textura**), **jamais** degradando tipografia Lexend 2D, input ou áudio!
+- **Pipeline de Materiais Compactos & *Single-Biome Residency* (Artigos `2506.06040v1` + `2608.27888v1` + `2606.26913v1`):**
+  - Codificação de materiais pictóricos em **pirâmides latentes LDR compactas + 1 *Shared Decoder* por bioma** (< 1 MB em disco/binário).
+  - **Paginação Estrita por Bioma (*Single-Biome Residency*):** apenas o bioma ativo permanece residente em VRAM; na troca de ilha (`LoadingTransitionScene`), libera o bioma anterior e pré-decodifica o novo (< 8 ms) para um **Atlas GPU `512×512` (~2 MB VRAM em `Eco` / `1024×1024` em `Equilibrado`)**; durante o gameplay, 1 fetch + ~26 ops ALU (ZERO `exp()`, ≤ 3,8 ms GPU em Intel UHD 600!). Apenas em GPU dedicada (`High`) ativa decodificação em tempo real `D=16` com `LeakyReLU(0.1)` ($\mathcal{D}(X) \approx 0$).
+- **Motor 2D Smooth SDF (`smin` + `fwidth`) & *Retained Illustration Cache*:**
+  - Shader SDF analítico 2D unificado (1 quad = 2 triângulos por carta/botão/balão) com *smooth-minimum* polinomial (`smin`) e anti-aliasing `fwidth` — produzindo bordas mais suaves que MSAA 4× em 720p `1.0×`, sombra gaussiana analítica, contorno colorido e grão de papel aquarela no mesmo passe!
+  - Cache retido em `RenderTexture2D` atlas para os 52 ícones de palavras e 24 figurinhas redesenhados com primitivas SDF orgânicas e contornos Bézier suaves (−75% de CPU por frame).
+- **Inercialização Criticamente Amortecida & Sistema Avançado de Cartas (`CardDeckRenderer`):**
+  - Transições instantâneas $C^1$ em $O(1)$ (*Spring-Damper Inertialization*, Bollo/Holden) para todas as expressões da Lalá e retorno tátil das cartas (avaliando sempre apenas 1 estado ativo).
+  - Cartas colecionáveis com inclinação 3D guiada por `VariationalSpring2D`, brilho metálico suave (foil sheen), molduras temáticas por bioma e micro-animações orgânicas.
 
 ---
 
-### ETAPA 3 — Sistema de Ilhas e Mapa de Fases Animado Estilo "Super Mario World" *(v1.5.0 — Planejada)*
-**Cascata sobre Etapas 1 e 2:** Consome `CubicBezierPath2D` (LUT), `VariationalBody3D`, shaders 2D smooth e `CardDeckRenderer`.
+### ETAPA 3 — Onda 2: Ilhas Vivas Estilo "Super Mario World", Cinemática IK/FABRIK, XPBD, Flow Fields & Radiance Cascades 2D *(v1.5.0 — Planejada)*
+**Cascata sobre Etapas 1 e 2:** Consome `CubicBezierPath2D` (LUT), `SoAVisualWorld`, shaders SDF 2D, Inercialização e `CardDeckRenderer`. Baseada na **Onda 2** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0007](adr/0007-island-stage-progression-map-smw-architecture.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
 - **Domínio (`IslandStageMap`, `StageNode`, `StageProgress`):**
-  - Cada uma das 5 ilhas decomposta em **6 a 10 fases encadeadas** cobrindo habilidades específicas do currículo (fases regulares, pontes de remediação fonológica, fases bônus secretas de estrelas e **Portão Mestre da Ilha**).
+  - Cada uma das 5 ilhas decomposta em **6 a 10 fases encadeadas** em grafo acíclico dirigido $G_w = (V_w, E_w)$ cobrindo habilidades específicas (fases regulares, pontes de remediação fonológica, fases bônus secretas de estrelas e **Portão Mestre da Ilha**).
   - Persistência de estrelas por fase (0–3 estrelas) e última fase visitada por ilha (Schema v3 retrocompatível).
 - **Experiência (`IslandMapScene`):**
-  - Transição fluida do Arquipélago 3D para o mapa ilustrado interativo da ilha selecionada.
-  - Trilhas sinuosas desenhadas por splines Bézier com texturas do bioma (pegadas na areia, passarelas amazônicas, paralelepípedos festivos, pontes sobre o rio, trilha iluminada por vaga-lumes).
-  - **Avatar animado (Lalá / personagem escolhido)** caminhando e saltando suavemente pelos nós via física variacional de pulo (Dojo), orientando-se pela tangente do caminho, hasteando bandeirinhas animadas ao concluir fases e revelando novos caminhos com animação de construção de ponte/estrelas!
+  - Transição fluida do Arquipélago 3D para o mapa ilustrado interativo da ilha selecionada, com trilhas Bézier texturizadas por bioma (pegadas na areia, passarelas amazônicas, paralelepípedos festivos, pontes sobre o rio, trilha iluminada por vaga-lumes).
+  - **Avatar animado (Lalá / personagem escolhido)** caminhando em velocidade constante (LUT) e saltando entre nós via física variacional de pulo (Dojo) + inercialização $C^1$, hasteando bandeirinhas e revelando pontes/atalhos!
+- **Cinemática Inversa Analítica (2-Bone IK) & FABRIK Multi-Cadeia (< 0,02 ms CPU):**
+  - **Lalá apontando dicas em tempo real:** quando o andaime pedagógico ativa uma dica em qualquer minijogo, o braço/asa da Lalá resolve 2-Bone IK para apontar fisicamente para a carta ou sílaba correta na tela!
+  - Pés do avatar ajustados aos declives das trilhas SMW e cadeia FABRIK de 5 vértebras para a cauda/espinha flexível da fauna brasileira.
+- **Simulação Física de Restrições XPBD (4 Sub-Passos × 1 Iteração, < 0,15 ms CPU, ~32 KB SoA):**
+  - Cordas de bandeirinhas juninas ondulando ao vento e reagindo ao cursor, barbantes elásticos reais nos *Balões da Lalá*, frutas penduradas no *Pomar* e pontes pênseis balançando quando o avatar atravessa no mapa SMW!
+- **Percepção Espacial *Flow Fields* $O(1)$ (`32×18`, ~4,6 KB) & *Spatial Hashing* + Códigos de Morton:**
+  - **Fauna Viva que Respeita a Dislexia:** áreas com cartas e palavras recebem alto custo no *Flow Field*, fazendo borboletas, vaga-lumes e peixes desviarem organicamente ao redor do texto em $O(1)$ — zero obstrução da leitura!
+  - Validação de traçado da *Areia Mágica* em $O(1)$ constante via *Spatial Hashing* sem ponteiros.
+- **Iluminação Global 2D Econômica — *Radiance Cascades 2D* (3 Cascatas a `320×180`, ~1,2 MB VRAM, < 1,2 ms GPU):**
+  - Luz indireta mágica sem ruído nas cenas noturnas/especiais (*Fogueira do Arraial*, *Vaga-lumes do Sítio do Folclore*, brilho do *Livro Mágico* e estrelas recém-desbloqueadas no mapa SMW), colorindo suavemente folhas, cartas e a Lalá — com fallback automático para glow analítico no Nível 2 do `AdaptiveFramePacer`!
 
 ---
 
-### ETAPA 4 — Refinamento Avançado do 3D Gráfico com Iluminação Stylized PBR-Toon & Física Natural *(v1.6.0 — Planejada)*
-**Cascata sobre Etapas 1, 2 e 3:** Consome `VariationalBody3D`, `DynamicsWorld`, BCF1 Shared-Decoder shaders e progresso do mapa de fases.
-- **Malhas Orgânicas Procedurais (`SculptedMeshBuilder`) com Orçamento Estrito de iGPU:**
-  - Substituição integral de primitivas cruas (~260 draw calls) por **malhas estáticas agrupadas (1 mesh por ilha = 5 draw calls)** com teto de **≤ 10.000 triângulos (`Eco`) / ≤ 24.000 (`High`)**, normais analíticas suaves, relevo multi-oitava e baú chanfrado (≤ 1.500 tris).
-- **Shader 3D Stylized PBR-Toon + Oceano Gerstner Adaptativo:**
-  - Iluminação direcional + hemisférica + wrap-diffuse + Fresnel rim-light + sombras suaves de contato analíticas (**0 passes extras de shadow map na iGPU!**) + névoa de horizonte.
-  - Oceano Gerstner: **grade 40×28 com 2 oitavas (`Eco`)** ou **72×48 com 4 oitavas (`High`)**, mantendo **≤ 5,8 ms GPU em Intel UHD 600 (720p)**.
-- **Animação Natural Desacoplada (OrbiSim + Dojo):**
-  - Balanço hierárquico natural de palmeiras ao vento, corrente física de bandeirinhas juninas, salto parabólico suave do boto com gotículas, barquinhos navegando entre ilhas desbloqueadas e órbita de câmera amortecida por mola variacional.
+### ETAPA 4 — Onda 3: Refinamento 3D Estilizado Nível Animação em iGPU (Vértices Compactos, SH L2, DQS/Vento GPU, UMA Ring Buffer & TAA 3D) *(v1.6.0 — Planejada)*
+**Cascata sobre Etapas 1, 2 e 3:** Consome `VariationalBody3D`, `XPBD`, `FABRIK`, `Single-Biome Atlas` e progresso do mapa de fases. Baseada na **Onda 3** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0006](adr/0006-decoupled-variational-physics-and-stylized-3d-pipeline.md), [ADR-0009](adr/0009-dod-soa-uma-deterministic-loop-and-frame-pacing.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
+- **Malhas Esculpidas Compactas (`SculptedMeshBuilder`) & Compressão Geométrica:**
+  - Substituição integral das ~260 primitivas imediatas por **malhas estáticas agrupadas (1 mesh por ilha = 5 draw calls)** com teto de **≤ 10.000 triângulos (`Eco`) / ≤ 24.000 (`High`)**.
+  - **Vértices Compactos de 16 bytes alinhados** (`pos_half3` 6 B + **Normal Octaédrica `int8×2`** 2 B + `uv_unorm16` 4 B + `color_rgba8` 4 B — **−66% de tráfego de vértices na UMA!**) e rotações comprimidas via **Smallest-Three Quaternions (4 B)**.
+- **Iluminação 3D Stylized PBR-Toon + Harmônicos Esféricos L2 (108 B/ilha) + Oceano Gerstner:**
+  - Cada uma das 5 ilhas carrega sua assinatura de irradiância indireta **SH L2 (9 coeficientes RGB = 108 bytes, ~12 FMAs)** capturando céu tropical, sol e rebote colorido da água/fogueira, somada a wrap-diffuse, Fresnel rim-light, sombras suaves analíticas de contato (**0 passes extras de shadow map!**) e névoa de horizonte.
+  - Oceano Gerstner adaptativo: **grade 40×28 com 2 oitavas (`Eco`)** ou **72×48 com 4 oitavas (`High`)**.
+- **Vento Botânico 100% em Vertex Shader (0,00 ms CPU) + *Dual Quaternion Skinning* (DQS) + Física XPBD/Dojo:**
+  - Coqueiros, árvores amazônicas, flores e grama codificam rigidez/fase/amplitude em `vertexColor` e ondulam 100% em GPU com **0,00 ms CPU**!
+  - **Boto-cor-de-rosa (espinha FABRIK)** e **Lalá 3D** deformados com **Dual Quaternion Skinning** (8 floats/osso = −50% uniforms, volume orgânico preservado sem efeito *candy-wrapper*).
+  - **Baú do Tesouro 3D** (≤ 1.500 tris) com tampa variacional (Dojo) e estrelas/moedas douradas saltando e empilhando com colisão **XPBD rígida** suave!
+- **Culling Hierárquico + Transferência UMA Zero-Copy + Reconstrução Temporal Exclusiva do Passe 3D:**
+  - Culling antecipado em CPU (**Frustum SIMD + Backface Cone + mini Hi-Z `64×36`**) e submissão de instâncias dinâmicas via **`InstanceRingBuffer` triplo mapeado (`GL_ARB_buffer_storage` + `glFenceSync`, ~768 KB totais, fallback *buffer orphaning*)** — zero cópias RAM→RAM!
+  - **Resolução Dinâmica + *Variance-Clipped TAA* (Halton(2,3) + YCoCg + 5-tap CAS, ~3,5 MB VRAM)** aplicado **exclusivamente ao render target 3D**, eliminando *shimmering* no oceano/palmeiras sem MSAA 4× e **compondo a tipografia 2D Lexend a `1.0×` nativa por cima (zero borrão em letras para dislexia!)**.
 
 ---
 
-### ETAPA 5 — Expansão de Exercícios Variados (10 → 16) & IA Generativa Leve Open-Source (Google Gemma 3 Local) *(v1.8.0 — Planejada)*
-**Cascata sobre Etapas 1, 2 e 3:** Consome Cartas 3D, Mapa SMW de Fases e Motor de Voz 3-Perfis.
+### ETAPA 5 — Onda 4 (Parte A): Expansão de Exercícios (10 → 16), IA Interna Determinística (Utility/HTN/INT8) & Google Gemma 3 Local *(v1.8.0 — Planejada)*
+**Cascata sobre Etapas 1, 2 e 3:** Consome Cartas 3D SDF, Mapa SMW, 2-Bone IK da Lalá e Motor de Voz 3-Perfis. Baseada na **Onda 4** de [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [ADR-0008](adr/0008-local-open-weights-gemma-ai-pedagogy-and-guardrails.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
 - **6 Novos Modelos de Exercícios Variados (`AlphaKids.Domain` + `AlphaKids.Game/MiniGames`):**
   1. `PhonemeBlend` (*Fábrica de Sons da Capivara*): síntese fonêmica / junção onset-rima.
   2. `SyllableCloze` (*Ponte das Sílabas*): completar a sílaba faltante da palavra ilustrada.
-  3. `MemoryMatch` (*Memória da Floresta*): pares visuais-fonológicos usando o deck de cartas 3D.
+  3. `MemoryMatch` (*Memória da Floresta*): pares visuais-fonológicos usando o deck de cartas 3D SDF.
   4. `RiddleRead` (*Adivinha do Saci*): charadas rimadas em pt-BR com leitura e inferência semântica.
   5. `SentenceBuild` (*Trem das Frases*): ordenação sintática de palavras em frases culturais brasileiras.
   6. `WordLadder` (*Escada Mágica*): transformação de pares mínimos letra a letra (`PATO → GATO → MATO`), altamente eficaz na dislexia ortográfica.
-- **IA Generativa Leve Open-Source Local (`AlphaKids.AI` — Google Gemma 3 270M Local via `LLamaSharp`, Seguro para 8 GB RAM):**
-  - **Escolha tecnológica auditada para 8 GB RAM:** **Google Gemma 3 270M-it (Q4_K_M, ~175 MB em disco, ~260 MB RAM total com `ContextSize = 512`)** rodando 100% em CPU local (`GpuLayerCount = 0` em iGPU, `≤ 2 threads` em prioridade `BelowNormal`, **auto-descarga da RAM após 90 s ocioso**!). *(O modelo `Gemma 3 1B` só é liberado automaticamente em PCs com ≥ 12 GB RAM via `HardwareTierAdvisor`; em qualquer máquina, o jogo funciona 100% sem o pacote de IA em ≤ 170 MB RAM).*
-  - **Controles AppSec obrigatórios (OWASP LLM + LGPD):** verificação **SHA-256** antes de carregar o `.gguf`, defesa contra *prompt injection* e **Validador Fonológico, Silábico e de Segurança Infantil em C# puro** com fallback determinístico instantâneo.
-- **Upgrade do Motor Adaptativo:** BKT + Calibração de Dificuldade estilo IRT (2PL) + Detector de Fadiga/Engajamento + Integração nativa com o Mapa de Fases SMW.
+- **Camada 1 de IA — Inteligência Interna Determinística em Microssegundos (< 12 KB RAM, < 0,04 ms CPU, 100% sempre ativa sem LLM!):**
+  - **`UtilityTutorBrain` (Utility AI — IAUS):** avalia curvas contínuas normalizadas com compensação multiplicativa e histerese anti-oscilação para guiar autonomamente a empatia da Lalá (encorajar em silêncio, apontar via 2-Bone IK, ativar sílabas coloridas, reduzir distratores, sugerir pausa ou desbloquear fase bônus).
+  - **`PedagogicalHtnPlanner` (HTN Determinístico):** decompõe objetivos pedagógicos em micro-arcos coerentes por fase da ilha (ex.: *Vencer B/D* → Traçado → Caça Visual → Par Mínimo → Leitura Contextual).
+  - **Motor Cognitivo Híbrido: Micro-Rede Neural INT8 Pura (`16→24→6`, ~550 bytes `sbyte[]`, aritmética inteira pura sem ponto flutuante, < 0,005 ms) + BKT + Elo/IRT Educacional (Pelánek 2016):** detecta precocemente 6 estados cognitivos (*Fluxo Ideal*, *Fadiga Visual*, *Hesitação Auditiva*, *Chute Impulsivo*, *Pronto para Avançar*, *Precisa de Pausa*) a cada clique com **0,0005 MB de RAM**!
+- **Camada 2 de IA — IA Generativa Leve Open-Source Sob Demanda (`AlphaKids.AI` — Google Gemma 3 270M Local):**
+  - Reservada **exclusivamente para síntese assíncrona de texto criativo inédito em pt-BR** (charadas, micro-histórias, micro-feedback afetivo, narrativa do relatório do educador): **Google Gemma 3 270M-it (Q4_K_M, ~175 MB em disco, ~260 MB RAM total com `ContextSize = 512`)** rodando em CPU (`GpuLayerCount = 0` em iGPU, `≤ 2 threads` em `BelowNormal`, **auto-descarga da RAM após 90 s ocioso**!). *(Gemma 3 1B só é liberado automaticamente em ≥ 12 GB RAM via `HardwareTierAdvisor`; sem o pacote GGUF, toda a Camada 1 determinística já entrega adaptação completa em ≤ 170 MB RAM!)*
+  - **Controles AppSec obrigatórios (OWASP LLM + LGPD):** verificação **SHA-256** antes de carregar `.gguf`, defesa contra *prompt injection* e **Validador Fonológico, Silábico e de Segurança Infantil em C# puro** com fallback determinístico instantâneo.
 
 ---
 
-### ETAPA 6 — Polimento Sistêmico, Otimização Extrema (Benchmark 8 GB / iGPU), Gerenciador Local de Pacotes & Release v2.0.0 *(v2.0.0 — Planejada)*
-- Profiler integrado (`--perf`) validando metas estritas em **Benchmark A (8 GB RAM + Intel UHD 600 / sem GPU dedicada)**: **CPU ≤ 2,5 ms/frame**, **GPU ≤ 6,0 ms/frame (720p `1.0×` Eco)**, **RAM base ≤ 170 MB / pico c/ Gemma 270M ≤ 480 MB**, **VRAM ≤ 30 MB**, **60 FPS constantes sem queda de quadros**.
+### ETAPA 6 — Onda 4 (Parte B): Telemetria `--perf`, Replay Determinístico, Validação 8 GB/iGPU, Gerenciador Local & Release v2.0.0 *(v2.0.0 — Planejada)*
+- **Telemetria & Verificação Determinística (`--perf` + Replay *"Golden Frame"*):**
+  - Profiler visual e CLI (`--perf`) validando todas as metas em **Benchmark A (8 GB RAM + Intel UHD 600 / sem GPU dedicada)**: **CPU ≤ 2,5 ms/frame**, **GPU ≤ 6,0 ms/frame (720p `1.0×` Eco)**, **0 bytes/frame alocados no GC hot-path**, **VRAM ≤ 30 MB**, **RAM base ≤ 170 MB / pico c/ Gemma 270M ≤ 480 MB**, **60 FPS constantes sem queda de quadros**.
+  - Suíte automatizada de **Replay Determinístico *"Golden Frame"*** (semente fixa + Q16.16 + eventos de passo fixo) garantindo reprodutibilidade exata de sessões escolares entre CPUs distintas.
 - Gerenciador opcional na Área do Educador (protegido por `ParentalGateOverlay` + manifesto SHA-256) para instalar/verificar localmente pacotes avançados (Gemma 3 270M GGUF e vozes neurais Piper/Sherpa-ONNX pt-BR), mantendo o app 100% jogável offline sem downloads obrigatórios.
-- Auditoria final de acessibilidade (BDA Style Guide, WCAG AAA de contraste, zero timers punitivos), QA end-to-end em todos os 16 minijogos e 5 mapas de ilha, build final e publicação **v2.0.0**.
+- Auditoria final de acessibilidade (BDA Style Guide, WCAG AAA de contraste, tipografia Lexend 100% fora do passe TAA, zero timers punitivos), QA end-to-end em todos os 16 minijogos e 5 mapas de ilha, build final e publicação **v2.0.0**.
 
 ---
 
@@ -154,7 +181,7 @@ flowchart TB
 Cada etapa só pode ser encerrada e submetida à auditoria quando cumprir **100%** dos critérios:
 1. **Compilação Limpa:** `dotnet build AlphaKids.sln -c Release` com **0 erros e 0 warnings** (`TreatWarningsAsErrors=true`).
 2. **Testes Automatizados:** 100% dos testes unitários e de integração verdes (`Domain`, `Application`, `Infrastructure`), incluindo novos testes cobrindo toda matemática e contrato introduzido na etapa.
-3. **Integridade de Dados:** Migração automática e retrocompatível de perfis salvos (`SchemaVersion`).
-4. **Verificação Visual & Acessibilidade:** Screenshots headless das novas telas inspecionados visualmente; contraste adequado para dislexia; texto 100% pt-BR; controle de narração operacional.
+3. **Integridade de Dados & Orçamento de Hardware (8 GB / iGPU):** Migração automática e retrocompatível de perfis salvos (`SchemaVersion`), **zero alocações GC no hot-path** (`SoAVisualWorld` / simulação), determinismo verificado por seed fixa e respeito rigoroso aos tetos de CPU/GPU/VRAM/RAM em `Eco` (720p `1.0×`, Intel UHD 600).
+4. **Verificação Visual & Acessibilidade:** Screenshots headless das novas telas inspecionados visualmente; contraste adequado para dislexia; tipografia Lexend 100% fora do passe temporal (TAA); texto 100% pt-BR; controle de narração operacional.
 5. **Entrega Executável:** `dotnet publish` portátil `win-x64` single-file validado em execução limpa.
 6. **Publicação Controlada:** Commit convencional, push em `origin/main`, release versionada e **pausa obrigatória aguardando aprovação do Product Owner para a etapa seguinte**.

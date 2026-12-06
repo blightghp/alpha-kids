@@ -1,7 +1,7 @@
 # Especificação Matemática e de Sistemas — Alpha Kids v2.0
 
 > **Documento Técnico Formal — Equações, Estruturas de Dados e Contratos de Sistema (Etapas 1 a 6)**
-> Concebido sob a filosofia **"pensar no que implementar e fundamentar o sistema e a matemática necessária"**.
+> Concebido sob a filosofia **"pensar no que implementar e fundamentar o sistema e a matemática necessária"**, integrado aos 5 pilares de baixo nível para **8 GB RAM unificada e vídeo integrado** ([STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md)).
 
 ---
 
@@ -151,61 +151,164 @@ $$
 \lambda(e) = \frac{1}{2}\!\left(1 + \cos\!\left(\pi \cdot \text{clamp}\!\left(\frac{e - e_{\text{start}}}{T_{\text{freeze}}}, 0, 1\right)\right)\right)
 $$
 
-### 3.3 Anti-Aliasing Smooth SDF 2D & Cartas com Inclinação 3D
+### 3.3 Anti-Aliasing Smooth SDF 2D, *Smooth Minimum* CSG (`smin`) & Cartas com Inclinação 3D
 Para um cartão arredondado de meia-largura $\mathbf{b}$ e raio $r$, a função de distância assinada exata é:
 
 $$
-d(\mathbf{p}) = \|\max(|\mathbf{p}| - \mathbf{b} + r,\; 0)\|_2 + \min(\max(q_x, q_y), 0) - r, \qquad \alpha = 1 - \text{smoothstep}(-w_{\text{aa}}, w_{\text{aa}}, d(\mathbf{p}))
+d(\mathbf{p}) = \|\max(|\mathbf{p}| - \mathbf{b} + r,\; 0)\|_2 + \min(\max(q_x, q_y), 0) - r, \qquad \alpha = 1 - \text{smoothstep}\!\left(-\tfrac{1}{2}\text{fwidth}(d),\; +\tfrac{1}{2}\text{fwidth}(d),\; d(\mathbf{p})\right)
 $$
 
-com $w_{\text{aa}} = \text{fwidth}(d(\mathbf{p}))$, produzindo curvas perfeitamente lisas em qualquer resolução. A inclinação tátil da carta usa ângulos $(\theta_x, \theta_y)$ governados por `VariationalSpring2D` em resposta ao cursor, projetando brilho especular (foil sheen) proporcional a $\max(0, \mathbf{n}(\theta_x, \theta_y) \cdot \mathbf{h}_{\text{light}})^{12}$.
+Para compor formas orgânicas (nuvens, folhas, animais e gotas) sem tesselação pesada, aplica-se o *Smooth Minimum* polinomial (Quilez):
+
+$$
+\text{smin}_k(a, b) = \min(a, b) - \frac{\max(k - |a - b|,\; 0)^2}{4k}
+$$
+
+A mesma avaliação de $d(\mathbf{p})$ fornece contorno, sombra difusa gaussiana e brilho interno em **1 quad (2 triângulos)**, eliminando MSAA 4× em 2D. A inclinação tátil da carta usa ângulos $(\theta_x, \theta_y)$ governados por `VariationalSpring2D` em resposta ao cursor, projetando brilho especular (foil sheen) proporcional a $\max(0, \mathbf{n}(\theta_x, \theta_y) \cdot \mathbf{h}_{\text{light}})^{12}$.
+
+### 3.4 Arquitetura DOD (*SoA Zero-Alloc*), Inercialização Criticamente Amortecida, Passo Fixo & *Adaptive Frame Pacing*
+1. **Layout *Structure of Arrays* (SoA) Alinhado a 64 B (SIMD):**
+   Cada campo ativo (`PosX`, `PosY`, `VelX`, `VelY`, `Phase`, `ColorPacked`) reside em vetor contíguo pré-alocado de capacidade fixa ($N \le 2048$, ~128 KB totais) com endereço unitário $\text{addr}(x_i) = \text{base}_x + 4i$ (16 floats por linha de cache L1), atualizado por `Vector<float>` sem alocações GC (0 B/frame).
+2. **Inercialização por Mola Criticamente Amortecida (Bollo 2016/2018; Holden 2020):**
+   Na transição de estado de animação em $t_0$ com offset inicial $\Delta x_0 = x_{\text{old}} - x_{\text{new}}$ e $\Delta v_0 = v_{\text{old}} - v_{\text{new}}$:
+   $$
+   \Delta x(t) = e^{-\omega t}\big(\Delta x_0 + (\Delta v_0 + \omega \Delta x_0)\,t\big), \qquad \omega = \frac{2}{\tau_{\text{half}}}
+   $$
+   garantindo continuidade $C^1$ em $O(1)$ avaliando apenas o novo estado ativo.
+3. **Loop de Passo Fixo com Acumulador, Interpolação Visual e Ponto Fixo Q16.16 (Fiedler 2004):**
+   $$
+   \text{accum} \leftarrow \text{accum} + \min(dt_{\text{frame}}, 0.05\text{ s}), \qquad x_{\text{render}} = \text{lerp}\!\left(x_{\text{prev}},\; x,\; \frac{\text{accum}}{h_{\text{fix}}}\right), \qquad h_{\text{fix}} = \frac{1}{60}\text{ s}
+   $$
+   Operações determinísticas críticas utilizam `Fixed16` (`int32`, escala $2^{16}$, produto `(int)(((long)a * b) >> 16)`) e ordem estrita por ID de entidade.
+4. **Controlador Preditivo de *Frame Pacing* (EWMA + Histerese):**
+   $$
+   \hat{T}_k = \beta\,T_k + (1 - \beta)\,\hat{T}_{k-1} \quad (\beta = 0.15)
+   $$
+   Degrada 1 degrau (de 4 degraus não-invasivos) quando $\hat{T}_k > 13.5\text{ ms}$ por 12 frames (antes do limite de $16.67\text{ ms}$!) e recupera apenas quando $\hat{T}_k < 10.5\text{ ms}$ por 180 frames, ajustando `glViewport`/UV sobre o mesmo `RenderTexture2D` sem realocação.
 
 ---
 
-## 4. Etapa 3 — Grafo de Fases Estilo "Super Mario World"
+## 4. Etapa 3 — Grafo SMW, Cinemática IK/FABRIK, Física XPBD, *Flow Fields* & *Radiance Cascades 2D*
 
+### 4.1 Grafo de Fases Estilo "Super Mario World"
 Cada ilha $w$ é modelada como um grafo acíclico dirigido $G_w = (V_w, E_w)$:
 - Cada nó $v \in V_w$ define: posição 2D normalizada, tipo (`Regular`, `Remediation`, `Bonus`, `BossGate`), lista de `SkillId`, `ExerciseType` preferencial e critério de estrelas ($1\star \ge 60\%$, $2\star \ge 80\%$, $3\star \ge 95\%$ sem dicas).
 - Cada aresta $e = (u, v) \in E_w$ armazena uma `CubicBezierPath2D` com LUT de comprimento de arco e estado visual (`Locked`, `Unlocking(t)`, `Open`).
 - O caminhar do avatar de $u$ até $v$ calcula a menor rota em $G_w$ (BFS), avança $s(t) = s_0 + v_{\text{walk}} t$ sobre cada aresta e soma arco de pulo variacional $\Delta y = A_{\text{hop}} |\sin(\pi s / \lambda_{\text{step}})|$.
 
+### 4.2 Cinemática Inversa Analítica (2-Bone IK) e FABRIK Multi-Cadeia (Aristidou & Lasenby, 2011)
+- **2-Bone IK Analítico:** para segmentos $(L_1, L_2)$ e distância ao alvo $D = \text{clamp}(\|\mathbf{t} - \mathbf{p}_0\|, |L_1 - L_2| + \epsilon, L_1 + L_2 - \epsilon)$, os ângulos articulares são resolvidos em $O(1)$ pela Lei dos Cossenos:
+  $$
+  \cos\theta_1 = \frac{L_1^2 + D^2 - L_2^2}{2 L_1 D}, \qquad \cos\theta_2 = \frac{L_1^2 + L_2^2 - D^2}{2 L_1 L_2}
+  $$
+- **FABRIK (2–4 iterações):** alterna passe para frente (ponta $\to$ raiz) e para trás (raiz $\to$ ponta) preservando comprimentos $d_i$:
+  $$
+  \mathbf{p}'_i = \mathbf{p}'_{i+1} + d_i\,\frac{\mathbf{p}_i - \mathbf{p}'_{i+1}}{\|\mathbf{p}_i - \mathbf{p}'_{i+1}\|_2}
+  $$
+
+### 4.3 Dinâmica Estendida Baseada em Posição (*XPBD* — Macklin & Müller 2016/2020)
+Com 4 sub-passos ($h = \Delta t / 4$) e 1 iteração por sub-passo, cada restrição $C_j(\mathbf{x}) = 0$ com compliance física $\tilde{\alpha}_j = \alpha_j / h^2$ aplica:
+
+$$
+\Delta \lambda_j = \frac{-C_j(\mathbf{x}) - \tilde{\alpha}_j \lambda_j}{\sum_i w_i \|\nabla_{\mathbf{x}_i} C_j\|^2 + \tilde{\alpha}_j}, \qquad \Delta \mathbf{x}_i = w_i\,\Delta \lambda_j\,\nabla_{\mathbf{x}_i} C_j
+$$
+
+### 4.4 *Flow Fields* em $O(1)$ & *Spatial Hashing* (Treuille 2006; Teschner 2003)
+Em uma grade fixa $32\times 18$ (576 células, ~4,6 KB), áreas ocupadas por cartas/palavras recebem custo elevado; computa-se o potencial $\Phi(x,y)$ via Dijkstra apenas quando o layout muda e extrai-se $\mathbf{v}(x,y) = -\nabla\Phi / \|\nabla\Phi\|$ em $O(1)$ para toda a fauna decorativa. Consultas espaciais locais (colisão e *Areia Mágica*) usam tabela hash fixa de 512 buckets sem ponteiros:
+
+$$
+h(i_x, i_y) = \big((i_x \cdot 73856093) \oplus (i_y \cdot 19349663)\big) \bmod M
+$$
+
+### 4.5 Iluminação Global 2D — *Radiance Cascades 2D* (Sannikov 2023–2024)
+Sobre buffer reduzido `320×180` dividido em 3 cascatas hierárquicas (~1,2 MB VRAM), mesclando intervalos de fora para dentro:
+
+$$
+L_{c}(\mathbf{x}, \theta) = L_{\text{local},c}(\mathbf{x}, \theta) + T_{c}(\mathbf{x}, \theta) \cdot \text{BilinearMerge}\!\left(L_{c+1}(\mathbf{x}, \theta)\right)
+$$
+
+gerando luz indireta 2D sem ruído (fogueira, vaga-lumes, brilho mágico) em < 1,2 ms GPU (com desligamento gracioso no Nível 2 do `AdaptiveFramePacer`).
+
 ---
 
-## 5. Etapa 4 — Iluminação 3D Stylized PBR-Toon & Oceano Gerstner
+## 5. Etapa 4 — Geometria Compacta, SH L2, Vento GPU/DQS, UMA Ring Buffer, TAA 3D & Oceano Gerstner
 
-### 5.1 Shading Estilizado de Ilhas (OpenGL 3.3)
-Para cada fragmento 3D com normal $\mathbf{N}$, direção solar $\mathbf{L}$ e vetor de visão $\mathbf{V}$:
+### 5.1 Vértices Compactos de 16 Bytes (*Octahedral Normals* & *Smallest-Three Quaternions*)
+Cada normal unitária $\mathbf{n} \in S^2$ é projetada no octaedro $L_1$ e quantizada em `int8×2` (**2 bytes**, Cigolle et al. 2014):
 
 $$
-I_{\text{diff}} = \text{smoothstep}\!\left(-0.15,\; 0.75,\; \frac{\mathbf{N}\cdot\mathbf{L} + 0.35}{1.35}\right)
-$$
-$$
-I_{\text{hemi}} = \text{lerp}\!\left(\mathbf{C}_{\text{ground}},\; \mathbf{C}_{\text{sky}},\; 0.5 + 0.5\,N_y\right), \qquad I_{\text{rim}} = (1 - \max(\mathbf{N}\cdot\mathbf{V}, 0))^{3.2} \cdot \mathbf{C}_{\text{sun}}
-$$
-$$
-\mathbf{C}_{\text{final}} = \text{lerp}\!\left(\text{Albedo} \cdot (0.52\,I_{\text{hemi}} + 0.68\,I_{\text{diff}}\,\mathbf{C}_{\text{sun}}) + 0.28\,I_{\text{rim}},\; \mathbf{C}_{\text{fog}},\; 1 - e^{-(\text{dist}/\sigma_{\text{fog}})^2}\right)
+\mathbf{p} = \frac{(n_x, n_y)}{|n_x| + |n_y| + |n_z|}, \qquad \mathbf{e} = \begin{cases}\mathbf{p}, & n_z \ge 0 \\ (1 - |p_y|)\,\text{sign}(p_x),\; (1 - |p_x|)\,\text{sign}(p_y), & n_z < 0\end{cases}
 $$
 
-### 5.2 Ondas Gerstner Econômicas (Adaptativas: 2 Oitavas Eco / 4 Oitavas High)
+reduzindo o vértice 3D para **16 bytes alinhados** (`pos_half3` 6 B + `octNormal` 2 B + `uv_unorm16` 4 B + `color_rgba8` 4 B = −66% de tráfego na UMA). Poses de rotação armazenadas usam **Smallest-Three Quaternions** (2 bits de índice + 3×10 bits em $[-1/\sqrt{2}, 1/\sqrt{2}]$ = **4 bytes**).
+
+### 5.2 Shading Estilizado de Ilhas + Harmônicos Esféricos L2 (108 Bytes/Ilha — Ramamoorthi & Hanrahan 2001)
+Substituindo o termo hemisférico simples por irradiância completa de céu, sol e rebote da água comprimida em 9 coeficientes RGB (`108 B/ilha`, ~12 FMAs):
+
+$$
+E_{\text{SH}}(\mathbf{N}) = \mathbf{c}_0 + \mathbf{c}_1 N_y + \mathbf{c}_2 N_z + \mathbf{c}_3 N_x + \mathbf{c}_4 N_x N_y + \mathbf{c}_5 N_y N_z + \mathbf{c}_6(3N_z^2 - 1) + \mathbf{c}_7 N_x N_z + \mathbf{c}_8(N_x^2 - N_y^2)
+$$
+$$
+I_{\text{diff}} = \text{smoothstep}\!\left(-0.15,\; 0.75,\; \frac{\mathbf{N}\cdot\mathbf{L} + 0.35}{1.35}\right), \qquad I_{\text{rim}} = (1 - \max(\mathbf{N}\cdot\mathbf{V}, 0))^{3.2} \cdot \mathbf{C}_{\text{sun}}
+$$
+$$
+\mathbf{C}_{\text{final}} = \text{lerp}\!\left(\text{Albedo} \cdot (0.52\,E_{\text{SH}}(\mathbf{N}) + 0.68\,I_{\text{diff}}\,\mathbf{C}_{\text{sun}}) + 0.28\,I_{\text{rim}},\; \mathbf{C}_{\text{fog}},\; 1 - e^{-(\text{dist}/\sigma_{\text{fog}})^2}\right)
+$$
+
+### 5.3 Vento Botânico 100% em Vertex Shader & *Dual Quaternion Skinning* (DQS)
+- **Vento Botânico (0,00 ms CPU — Habel et al. 2007):** atributos codificados em `vertexColor` (`R = rigidez`, `G = fase`, `B = amplitude`):
+  $$
+  \Delta \mathbf{p} = R^2\,\mathbf{W}_{\text{bend}}(t) + B\,\mathbf{n}_{\text{leaf}}\,\sin\!\left(\omega_{\text{flutter}} t + 2\pi G\right)
+  $$
+- **Dual Quaternion Skinning (Kavan et al. 2007/2008):** mistura normalizada de quatérnios duais $\hat{q} = q_r + \varepsilon q_d$ (**8 floats/osso** vs. 16 de matriz $4\times 4$), preservando volume orgânico no boto-cor-de-rosa e na Lalá 3D.
+
+### 5.4 Culling Hierárquico, Anel Triplo UMA & *Variance-Clipped TAA* Exclusivo do Passe 3D
+- **Instance Ring Buffer UMA:** 3 fatias em anel (`Slice_k = [(k mod 3)·B, ((k mod 3)+1)·B)`, ~768 KB totais) com `GL_ARB_buffer_storage` + `glFenceSync` (fallback *buffer orphaning*).
+- **Culling Antecipado:** Frustum SIMD + Cone de Normais ($\mathbf{v}\cdot\mathbf{c}_{\text{cone}} > \sin\alpha$) + mini Hi-Z (`64×36 → 16×9`).
+- **TAA *Variance-Clipped* só no passe 3D (Salvi 2016):** jitter sub-pixel Halton(2, 3) + acumulação em espaço **YCoCg** recortada pela elipse $3\times 3$:
+  $$
+  \mathbf{C}_{\text{min/max}} = \boldsymbol{\mu}_{3\times 3} \pm \gamma \boldsymbol{\sigma}_{3\times 3}, \qquad \mathbf{C}_t = (1 - \alpha)\,\text{Clip}(\mathbf{C}_{t-1}, \mathbf{C}_{\text{min}}, \mathbf{C}_{\text{max}}) + \alpha\,\mathbf{C}_{\text{curr}}
+  $$
+  com 5-tap CAS leve; **tipografia 2D Lexend e UI são compostas por cima em `1.0×` nativo**, garantindo zero borrão para dislexia!
+
+### 5.5 Ondas Gerstner Econômicas (Adaptativas: 2 Oitavas Eco / 4 Oitavas High)
 $$
 \mathbf{P}(x,z,t) = \begin{pmatrix}x \\ 0 \\ z\end{pmatrix} + \sum_{k=1}^{K_{\text{tier}}} \begin{pmatrix}Q_k A_k D_{k,x}\cos(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t) \\ A_k \sin(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t) \\ Q_k A_k D_{k,z}\cos(\omega_k \mathbf{D}_k\cdot\mathbf{p} + \phi_k t)\end{pmatrix}, \qquad K_{\text{tier}} = \begin{cases}2, & \text{Eco (40×28 grid)} \\ 4, & \text{High (72×48 grid)}\end{cases}
 $$
 
 ---
 
-## 6. Etapa 5 — Motor Adaptativo Híbrido & IA Generativa Local (Google Gemma 3)
+## 6. Etapa 5 — IA Determinística (Utility/HTN/INT8), Motor Híbrido BKT-Elo/IRT & Google Gemma 3 Local
 
-### 6.1 Atualização Bayesiana + Calibração IRT
-Mantém-se o núcleo BKT de 4 parâmetros $(P(L_0), P(T), P(G), P(S))$ integrado a um estimador contínuo de habilidade $\theta_c \in [-3, +3]$ (Modelo Logístico de 2 Parâmetros — 2PL-IRT):
+### 6.1 *Utility AI* (IAUS) & Planejador *HTN* Pedagógico (< 0,03 ms)
+Para cada ação candidata $a$ de tutoria da Lalá avaliada por $k$ considerações normalizadas $x_i \in [0, 1]$ (Mark & Lewis, 2015):
 
 $$
-P(\text{acerto} \mid \theta_c, b_j, a_j) = c_j + \frac{1 - c_j}{1 + e^{-a_j(\theta_c - b_j)}}
+P_a = \prod_{i=1}^{k} f_i(x_i), \qquad U(a) = P_a \cdot \left(1 + \left(1 - \frac{1}{k}\right)(1 - P_a)\right) + b_{\text{hyst}}\,\mathbb{1}[a = a_{\text{prev}}]
 $$
 
-selecionando exercícios cuja probabilidade prevista de acerto caia na Zona de Desenvolvimento Proximal $P \in [0.72, 0.85]$.
+com bônus de histerese $b_{\text{hyst}} = 0.08$ impedindo oscilação. O planejador **HTN** decompõe objetivos pedagógicos em sub-tarefas concretas validadas por pré-condições de `WorldState`.
 
-### 6.2 Arquitetura de Guardrails & Orçamento 8 GB RAM para Google Gemma 3 (270M Local)
-A geração via `LLamaSharp` utiliza **Gemma 3 270M-it (Q4_K_M ≈ 175 MB, `ContextSize = 512`, `GpuLayerCount = 0` em iGPU, `Threads ≤ 2` em prioridade `BelowNormal`, auto-descarga após 90 s ocioso → pico ≤ 480 MB RAM total)** e nunca vai diretamente à tela da criança. Toda saída $y_{\text{llm}}$ passa por validação de integridade SHA-256 do modelo na carga e por um pipeline determinístico de verificação em C# puro:
+### 6.2 Atualização Bayesiana (BKT) + Calibração Contínua Elo/IRT (Pelánek 2016)
+Integra o núcleo BKT $(P(L_0), P(T), P(G), P(S))$ à atualização logística $O(1)$ de habilidade da criança $\theta_c$ e dificuldade empírica do item $b_j$:
+
+$$
+P(\text{acerto} \mid \theta_c, b_j, a_j) = c_j + \frac{1 - c_j}{1 + e^{-a_j(\theta_c - b_j)}}, \qquad \theta_c \leftarrow \theta_c + \frac{U}{1 + W\,n_c}(r - P), \qquad b_j \leftarrow b_j - K_b(r - P)
+$$
+
+selecionando desafios na Zona de Desenvolvimento Proximal $P \in [0.72, 0.85]$.
+
+### 6.3 Inferência Neural Pura em Inteiros INT8 (< 1 KB `sbyte[]`, < 0,005 ms — Jacob et al., CVPR 2018)
+Um micro-classificador cognitivo (`16 → 24 → 6`, ~550 pesos quantizados pelo esquema afim $r = S(q - Z)$) executa 100% em aritmética inteira (`int32` acumulador + multiplicador fixo $M_0$ e *bit-shift* $n$, sem ponto flutuante!):
+
+$$
+q_{\text{out}} = Z_{\text{out}} + \text{RoundShift}\!\left(M_0 \sum_{j}(q_{w,j} - Z_w)(q_{x,j} - Z_x),\; n\right)
+$$
+
+classificando instantaneamente 6 estados (*Fluxo Ideal*, *Fadiga Visual*, *Hesitação Auditiva*, *Chute Impulsivo*, *Pronto para Avançar*, *Precisa de Pausa*) sem nenhum LLM carregado!
+
+### 6.4 Arquitetura de Guardrails & Orçamento 8 GB RAM para Google Gemma 3 (270M Local)
+A geração criativa assíncrona via `LLamaSharp` utiliza **Gemma 3 270M-it (Q4_K_M ≈ 175 MB, `ContextSize = 512`, `GpuLayerCount = 0` em iGPU, `Threads ≤ 2` em prioridade `BelowNormal`, auto-descarga após 90 s ocioso → pico ≤ 480 MB RAM total)** e nunca vai diretamente à tela da criança. Toda saída $y_{\text{llm}}$ passa por verificação SHA-256 do modelo na carga e por um pipeline determinístico de verificação em C# puro:
 
 $$
 \text{Output} = \begin{cases}

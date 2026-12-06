@@ -6,7 +6,7 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ### Added & Improved
 - **Arquitetura & Engenharia v2.0 (Plano em 6 Etapas em Cascata)**:
-  - Plano Diretor completo ([docs/V2_MASTER_PLAN.md](docs/V2_MASTER_PLAN.md)), Síntese Científica dos 5 artigos gráficos/físicos ([docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)), Especificação Matemática e de Sistemas ([docs/MATH_AND_SYSTEMS_SPEC.md](docs/MATH_AND_SYSTEMS_SPEC.md)) e ADRs `0004`–`0008`.
+  - Plano Diretor completo ([docs/V2_MASTER_PLAN.md](docs/V2_MASTER_PLAN.md)), Monografia Científica de Baixo Nível nos 5 Pilares para 8 GB UMA / iGPU ([docs/STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](docs/STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md) — 16 técnicas em 4 Ondas de Experimentação), Síntese Científica dos 5 artigos gráficos/físicos ([docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)), Especificação Matemática e de Sistemas ([docs/MATH_AND_SYSTEMS_SPEC.md](docs/MATH_AND_SYSTEMS_SPEC.md)) e ADRs `0004`–`0010`.
 - **Motor de Vozes Naturais 3-Perfis (pt-BR) + Controle de Narração ON/OFF**:
   - Fim do áudio arrastado: novo backend **WinRT OneCore (`WinRtOneCoreSpeechBackend`)** desbloqueando vozes pt-BR masculina e feminina (`Microsoft Maria`, `Microsoft Daniel` e vozes Naturais do Windows 11) + fallback SAPI5 com cadência fluida calibrada (`Suave 0.96×`, `Natural 1.15×`, `Dinâmica 1.32×`).
   - **3 Personas Jovens e Fluidas**: **Lalá (Jovem Alegre)**, **Lucas (Amigo Curioso)** e **Bia (Contadora Fluida)** selecionáveis em `SettingsScene` com prévia ao vivo e troca rápida no menu.

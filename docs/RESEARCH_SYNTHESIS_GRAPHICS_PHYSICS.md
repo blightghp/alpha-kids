@@ -1,7 +1,7 @@
 # Síntese Científica e Plano de Economia de Processamento Gráfico e Físico
 
 > **Documento de Arquitetura de Pesquisa Aplicada — Alpha Kids v2.0**
-> **Base:** Análise técnica integral dos 5 artigos científicos anexados (6 manuscritos: `2506.06040v1`, `2608.27888v1`, `2606.26913v1`, `2605.16395v1/v2` e `2203.00806v5`).
+> **Base:** Análise técnica integral dos 5 artigos científicos anexados (6 manuscritos: `2506.06040v1`, `2608.27888v1`, `2606.26913v1`, `2605.16395v1/v2` e `2203.00806v5`), complementada pela investigação aprofundada em 5 pilares de baixo nível ([STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md)) para hardware de **8 GB de RAM unificada e vídeo integrado**.
 > **Objetivo:** Extrair princípios matemáticos, arquiteturais e de hardware para produzir gráficos 2D/3D suaves, artísticos e fisicamente naturais com **máxima economia de CPU, GPU e VRAM** em computadores escolares e domésticos comuns.
 
 ---
@@ -63,9 +63,11 @@ Como o Alpha Kids utiliza **Raylib-cs 8.1 sobre OpenGL 3.3** (garantindo compati
    - **Análise de FLOPs crítica:** Rodar um MLP `D=32` com `SiLU` (`exp()`) por pixel em 1080p custaria `~20–40 ms` em Intel UHD 600/620 (quebrando 60 FPS).
    - **Solução adotada:** Em **GPUs integradas / 8 GB RAM (`Eco` / `Equilibrado`)**, o Shared Decoder MLP decodifica as pirâmides latentes compactas **uma única vez ao entrar na ilha (< 8 ms)** para um Atlas GPU `512×512` (~2 MB VRAM), reduzindo o fragment shader de gameplay a **1 fetch + 26 ops ALU (< 6 ms totais em UHD 600!)**. Apenas em **GPUs dedicadas (`High`)** ativa-se o modo tempo real por pixel com **`D=16` e `LeakyReLU(0.1)`** (sem `exp()`, mesma ativação de `2608.27888v1` §4, divergência $\mathcal{D}(X) = 0$).
 2. **Do Treino Offline com Gradual Cosine Freezing (`2608.27888v1`) + Hypernetwork Multi-Head (`2606.26913v1`) → Pipeline de Compilação de Materiais Pictóricos:**
-   - Um utilitário offline em Python/PyTorch (ferramenta de build, não enviada ao usuário final) ou sintetizador de coeficientes de materiais comprime paletas de superfícies brasileiras (areia da praia, madeira de barco, folhagem amazônica, barro de fogueira, pedra folclórica, papel aquarela) em tabelas de pesos `D=16` e `D=32` + mapas latentes minúsculos embutidos no recurso do jogo.
-3. **Do Dojo (`2203.00806v5`) + OrbiSim (`2605.16395v2`) → `AlphaKids.Game/Engine/Physics` em C# Puro (Etapa 1):**
-   - Já construído e testado **nesta Etapa 1** em C# sem alocação no hot-path (`struct`/pool), entregando estabilidade incondicional a 20–144 Hz, conservação de energia nas molas e saltos, quatérnios sem gimbal lock e parâmetro de maciez $\kappa$ ajustável por elemento de UI/3D!
+   - Um utilitário matemático próprio de build-time (otimizador numérico offline por descida de gradiente, não enviado ao usuário final) ou sintetizador analítico de coeficientes de materiais comprime paletas de superfícies brasileiras (areia da praia, madeira de barco, folhagem amazônica, barro de fogueira, pedra folclórica, papel aquarela) em tabelas de pesos `D=16` e `D=32` + mapas latentes minúsculos embutidos no recurso do jogo.
+3. **Do Dojo (`2203.00806v5`) + OrbiSim (`2605.16395v2`) + XPBD/IK/Inercialização (`STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md`) → `AlphaKids.Domain/Simulation` em C# Puro:**
+   - Núcleo variacional já construído e testado na Etapa 1 em C# sem alocação no hot-path (`struct`/pool), entregando estabilidade incondicional a 20–144 Hz, conservação de energia nas molas e saltos, quatérnios sem gimbal lock e parâmetro de maciez $\kappa$ ajustável — estendido nas Etapas 2–4 com **Inercialização por Molas Criticamente Amortecidas**, **2-Bone IK / FABRIK**, **XPBD (4 sub-passos × 1 iteração)**, **Dual Quaternion Skinning** e **Vento Botânico em Vertex Shader**.
+4. **Sinergia com os 5 Pilares de Baixo Nível (`STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md`):**
+   - O pipeline NTC + Variacional acopla-se diretamente à arquitetura **DOD SoA zero-alloc**, **Single-Biome Residency**, **Octahedral Normals (16 B/vértice)**, **Anel Triplo UMA com Fences**, **SDF 2D (`smin` + `fwidth`)**, **Harmônicos Esféricos L2 (108 B/ilha)** + **Radiance Cascades 2D (3 cascatas)**, **TAA *Variance-Clipped* apenas no passe 3D** e **Controlador Preditivo de *Frame Pacing* (EWMA)** — veja [ADR-0009](adr/0009-dod-soa-uma-deterministic-loop-and-frame-pacing.md) e [ADR-0010](adr/0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md).
 
 ---
 

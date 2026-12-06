@@ -28,10 +28,11 @@ flowchart TB
 * `AlphaKids.Infrastructure` implements the I/O ports (JSON persistence with atomic writes and schema v1→v2 migration,
   multi-backend pt-BR TTS via Windows WinRT OneCore + SSML + VoiceProsodyDsp + LRU cache with SAPI5 fallback and
   3 natural youthful voice personas + narration ON/OFF control, printable HTML report exporter).
-* See [V2_MASTER_PLAN.md](V2_MASTER_PLAN.md), [RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md),
-  and [MATH_AND_SYSTEMS_SPEC.md](MATH_AND_SYSTEMS_SPEC.md) for the full 6-stage v2.0 cascading architecture.
+* See [V2_MASTER_PLAN.md](V2_MASTER_PLAN.md), [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md),
+  [RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md), [MATH_AND_SYSTEMS_SPEC.md](MATH_AND_SYSTEMS_SPEC.md),
+  and [PERFORMANCE_BENCHMARK_8GB_IGPU.md](PERFORMANCE_BENCHMARK_8GB_IGPU.md) for the full 6-stage v2.0 cascading architecture engineered for 8 GB unified RAM & integrated GPUs.
 * `AlphaKids.Game` is the composition root and presentation layer. It renders at a fixed **1280×720** virtual
-  resolution (internally supersampled at 1.5× for crisp Lexend typography on HiDPI displays) and switches cleanly
+  resolution with adaptive internal scaling driven by `HardwareTierAdvisor` (`1.0×` Eco without MSAA 4× on ≤ 8 GB RAM / integrated GPUs, `1.25×` on modern iGPUs, `1.5×` on dedicated GPUs) and switches cleanly
   between 2D UI/minigames and 3D worlds (`VirtualScreen.Draw3D`).
 
 ## 2. Adaptive learning pipeline

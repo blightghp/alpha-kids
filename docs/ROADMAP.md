@@ -2,7 +2,7 @@
 
 > Gamified literacy support tool for Brazilian children with dyslexia, from **level 0 (pré-silábico)** to **literate (leitor fluente)**.
 > Language & culture: **Português do Brasil**. Platform: **C# / .NET 9**, desktop (Windows first).
-> **Programa v2.0 em Cascata (Etapas 1–6):** veja [V2_MASTER_PLAN.md](V2_MASTER_PLAN.md), [RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md) e [MATH_AND_SYSTEMS_SPEC.md](MATH_AND_SYSTEMS_SPEC.md).
+> **Programa v2.0 em Cascata (Etapas 1–6 / 4 Ondas SOTA para 8 GB RAM + iGPU):** veja [V2_MASTER_PLAN.md](V2_MASTER_PLAN.md), [STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md](STATE_OF_THE_ART_LOW_SPEC_RESEARCH.md), [RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md](RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md), [MATH_AND_SYSTEMS_SPEC.md](MATH_AND_SYSTEMS_SPEC.md) e [PERFORMANCE_BENCHMARK_8GB_IGPU.md](PERFORMANCE_BENCHMARK_8GB_IGPU.md).
 
 This document is the single source of truth for *how* the product is built. Every developer follows it strictly.
 Companion documents:

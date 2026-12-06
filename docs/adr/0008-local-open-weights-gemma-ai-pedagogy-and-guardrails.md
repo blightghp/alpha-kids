@@ -19,8 +19,9 @@ O projeto precisa expandir a variedade de modelos de exercícios (de 10 para 16)
      2. Geração de charadas, frases cloze e micro-histórias inéditas na fronteira BKT da criança.
      3. Resumo pedagógico narrativo no Painel do Educador e relatório HTML.
    - Toda geração passa por **Validador Determinístico C#** (segurança infantil, vocabulário pt-BR, silabificação válida, tamanho máximo) com **fallback determinístico instantâneo** se o pacote GGUF não estiver instalado.
-3. **Expansão para 16 Exercícios:**
-   - Adicionar `PhonemeBlend`, `SyllableCloze`, `MemoryMatch`, `RiddleRead`, `SentenceBuild` e `WordLadder`, integrados ao motor BKT + IRT (2PL).
+3. **Camada Determinística Sempre-Ativa (< 12 KB RAM) + Expansão para 16 Exercícios:**
+   - Antes de acionar qualquer LLM, o jogo executa em **< 0,04 ms CPU e < 12 KB RAM** o núcleo cognitivo determinístico ([ADR-0010](0010-sdf-radiance-cascades-xpbd-ik-and-deterministic-int8-ai.md)): **`UtilityTutorBrain` (IAUS)** + **`PedagogicalHtnPlanner` (HTN)** + **Micro-Classificador Cognitivo INT8 Puro (`16→24→6`, ~550 bytes `sbyte[]`, CVPR 2018)** + **BKT-Elo/IRT (Pelánek 2016)**, reservando o **Gemma 3 270M** exclusivamente para síntese assíncrona de texto criativo em pt-BR.
+   - Adicionar `PhonemeBlend`, `SyllableCloze`, `MemoryMatch`, `RiddleRead`, `SentenceBuild` e `WordLadder`, integrados ao motor BKT + Elo/IRT.
 
 ## Consequências
 - **Positivas:** Experiência verdadeiramente inteligente, adaptativa e inesgotável, com 100% de segurança infantil e operação 100% offline.
