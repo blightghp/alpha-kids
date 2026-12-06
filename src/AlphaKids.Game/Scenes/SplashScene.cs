@@ -73,6 +73,7 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         _navigated = false;
 
         _configuredTheme = Services.ActivePreferredTheme;
+        Services.Sfx.SetMusicTheme(_configuredTheme);
         ConfigureLivingDiorama(_configuredTheme);
 
         Timeline.Tween(0.75f, t => _logoAppear = t, Easing.OutBack, delaySeconds: 0.04f);
@@ -494,7 +495,7 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         if (Widgets.Button(new Rectangle(1022f, 20f, 156f, 46f), musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 16f))
         {
             Services.Sfx.Play(SfxId.Click);
-            Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
+            Services.ToggleMusic();
         }
 
         if (Widgets.SpeakerButton(new Vector2(1220f, 43f), 25f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
@@ -582,8 +583,7 @@ public sealed class SplashScene(GameServices services) : Scene(services)
         var modal = new Rectangle(210f, 96f, 860f, 526f);
         Shapes.DrawCard(modal, Theme.Panel, Theme.Primary, 0.08f, 4f, shadow: true);
 
-        var ver = typeof(SplashScene).Assembly.GetName().Version;
-        var verLabel = ver is not null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.5.5";
+        var verLabel = Services.AppVersion;
 
         BrandLogoRenderer.DrawCompactLogo(new Vector2(modal.X + 148f, modal.Y + 46f), 1.0f, Time);
         Text.Draw($"Versão {verLabel} — Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 278f, modal.Y + 36f), 18f, Theme.TextSoft, bold: true);

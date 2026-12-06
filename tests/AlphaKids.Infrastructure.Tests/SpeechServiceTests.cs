@@ -75,12 +75,12 @@ public sealed class SpeechServiceTests
             Assert.Contains("bola", ssml, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("<break", ssml, StringComparison.OrdinalIgnoreCase);
 
-            // SAPI5 rates must never be dragged (-3/-1)
+            // SAPI5 plain-text fallback rates must never be dragged (-3/-2) or frantic (+3/+4)
             var slowRate = SsmlProsodyBuilder.MapSapi5Rate(persona, SpeechSpeed.Slow);
             var normalRate = SsmlProsodyBuilder.MapSapi5Rate(persona, SpeechSpeed.Normal);
             var fastRate = SsmlProsodyBuilder.MapSapi5Rate(persona, SpeechSpeed.Fast);
             Assert.True(slowRate >= -1);
-            Assert.True(normalRate >= 1);
+            Assert.True(normalRate >= 0);
             Assert.True(fastRate > normalRate && normalRate > slowRate);
         }
     }

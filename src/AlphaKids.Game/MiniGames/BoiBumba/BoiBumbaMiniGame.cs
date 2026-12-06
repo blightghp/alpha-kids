@@ -264,6 +264,17 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         }
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var item in _numberOptions)
+        {
+            if ((item.Option.IsCorrect || item.Value == _correctCount) && !EliminatedOptionIds.Contains(item.Option.Id))
+                return item.Center;
+        }
+
+        return DrumCenter;
+    }
+
     protected override void OnRevealAnswer()
     {
         _taps = _correctCount;
@@ -329,15 +340,23 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
             Raylib.DrawCircleLinesV(picPos, 36f, Theme.Orange.WithAlpha(0.65f));
             IconLibrary.Draw(Exercise.ImageKey, picPos, 68f, Time);
 
-            if (Widgets.SpeakerButton(new Vector2(598f, 216f), 30f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(598f, 216f), 30f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
 
             Text.DrawCentered("Ouvir palavra", 726f, 216f, 23f, Theme.PrimaryDark, bold: true);
         }
         else
         {
-            if (Widgets.SpeakerButton(new Vector2(548f, 216f), 30f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(548f, 216f), 30f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
 
             Text.DrawCentered("Ouvir palavra", 686f, 216f, 24f, Theme.PrimaryDark, bold: true);
         }

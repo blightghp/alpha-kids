@@ -20,12 +20,16 @@ public readonly record struct PcmWavData(
 /// </summary>
 public static class VoiceProsodyDsp
 {
-    private const float SilenceThresholdRms = 0.012f;
+    private const float SilenceThresholdRms = 0.011f;
     private const float SilenceWindowSeconds = 0.008f;
-    private const float LeadMarginSeconds = 0.018f;
-    private const float TailMarginSeconds = 0.038f;
-    private const float TargetRms = 0.22f;
-    private const float MaxGain = 3.5f;
+    private const float LeadMarginSeconds = 0.016f;
+    private const float TailMarginSeconds = 0.036f;
+    private const float MaxInternalPauseSeconds = 0.34f;
+    private const float CompressedInternalPauseSeconds = 0.165f;
+    private const float PauseSpliceSeconds = 0.008f;
+    private const float TargetRms = 0.18f;
+    private const float MaxGain = 3.2f;
+    private const float KneeStart = 0.78f;
     private const float LimiterCeiling = 0.92f;
     private const float FadeSeconds = 0.006f;
 
@@ -79,19 +83,37 @@ public static class VoiceProsodyDsp
             }
         }
 
-        // 1. Trim sluggish OS TTS leading/trailing dead air
+        // 0. Remove DC offset before biquads so low-frequency transients never click
+        double dcSum = 0.0;
+        for (var i = 0; i < frameCount; i++)
+        {
+            dcSum += mono[i];
+        }
+
+        var dcMean = (float)(dcSum / frameCount);
+        if (MathF.Abs(dcMean) > 1e-5f)
+        {
+            for (var i = 0; i < frameCount; i++)
+            {
+                mono[i] -= dcMean;
+            }
+        }
+
+        // 1. Trim sluggish OS TTS leading/trailing dead air & tighten long robotic mid-sentence pauses
         var trimmed = TrimSilence(mono, pcm.SampleRate);
         if (trimmed.Length == 0)
         {
             return wavBytes;
         }
 
-        // 2. Persona-tuned cascaded Biquad IIR voice sculpting
+        trimmed = TightenInternalPauses(trimmed, pcm.SampleRate);
+
+        // 2. Persona-tuned cascaded Biquad IIR voice sculpting (gentle, natural acoustic warmth & clarity)
         var desc = VoicePersonaCatalog.Get(persona);
-        var highPass = BiquadFilter.CreateHighPass(pcm.SampleRate, 105f, 0.707f);
-        var warmth = BiquadFilter.CreatePeaking(pcm.SampleRate, desc.WarmthFreqHz, 1.1f, desc.WarmthGainDb);
-        var presence = BiquadFilter.CreateHighShelf(pcm.SampleRate, desc.PresenceFreqHz, 0.85f, desc.PresenceGainDb);
-        var deHarsh = BiquadFilter.CreateHighShelf(pcm.SampleRate, MathF.Min(6200f, pcm.SampleRate * 0.42f), 0.75f, desc.DeHarshGainDb);
+        var highPass = BiquadFilter.CreateHighPass(pcm.SampleRate, 92f, 0.707f);
+        var warmth = BiquadFilter.CreatePeaking(pcm.SampleRate, desc.WarmthFreqHz, 1.05f, desc.WarmthGainDb);
+        var presence = BiquadFilter.CreateHighShelf(pcm.SampleRate, desc.PresenceFreqHz, 0.80f, desc.PresenceGainDb);
+        var deHarsh = BiquadFilter.CreateHighShelf(pcm.SampleRate, MathF.Min(5800f, pcm.SampleRate * 0.42f), 0.75f, desc.DeHarshGainDb);
 
         double sumSq = 0.0;
         for (var i = 0; i < trimmed.Length; i++)
@@ -108,7 +130,7 @@ public static class VoiceProsodyDsp
             sumSq += s * s;
         }
 
-        // 3. RMS Normalization + Soft-Knee Tanh Limiter + Cosine Micro-Fade Envelope
+        // 3. Transparent RMS Normalization + Soft-Knee Peak Limiter (1:1 linear below KneeStart = 0.78 -> zero vowel fuzz!)
         var rms = MathF.Sqrt((float)(sumSq / trimmed.Length));
         var gain = rms > 1e-5f ? MathF.Min(TargetRms / rms, MaxGain) : 1f;
         var fadeSamples = Math.Min(trimmed.Length / 4, Math.Max(1, (int)(pcm.SampleRate * FadeSeconds)));
@@ -127,13 +149,145 @@ public static class VoiceProsodyDsp
                 env = 0.5f * (1f - MathF.Cos(MathF.PI * rem / fadeSamples));
             }
 
-            var driven = (trimmed[i] * gain) / LimiterCeiling;
-            var limited = MathF.Tanh(driven) * LimiterCeiling * env;
-            var scaled = Math.Clamp((int)MathF.Round(limited * 32767f), short.MinValue, short.MaxValue);
+            var sample = SoftKneeLimit(trimmed[i] * gain) * env;
+            var scaled = Math.Clamp((int)MathF.Round(sample * 32767f), short.MinValue, short.MaxValue);
             outSamples[i] = (short)scaled;
         }
 
         return EncodePcm16MonoWav(outSamples, pcm.SampleRate);
+    }
+
+    /// <summary>
+    /// Transparent linear transfer below <see cref="KneeStart"/> (0.00% harmonic distortion on normal vowels),
+    /// transitioning smoothly via hyperbolic saturation into <see cref="LimiterCeiling"/> on loud plosives.
+    /// </summary>
+    public static float SoftKneeLimit(float sample)
+    {
+        var abs = MathF.Abs(sample);
+        if (abs <= KneeStart)
+        {
+            return sample;
+        }
+
+        const float headroom = LimiterCeiling - KneeStart;
+        var excess = (abs - KneeStart) / headroom;
+        var compressed = KneeStart + (headroom * MathF.Tanh(excess));
+        return MathF.CopySign(compressed, sample);
+    }
+
+    /// <summary>
+    /// Tightens abnormally long silent dead-air pauses (> 340 ms) that OS TTS engines sometimes inject
+    /// between clauses down to a crisp, natural human breath (165 ms) with zero-click cosine crossfade.
+    /// </summary>
+    public static float[] TightenInternalPauses(float[] samples, int sampleRate)
+    {
+        if (samples.Length == 0 || sampleRate <= 0)
+        {
+            return samples;
+        }
+
+        var window = Math.Max(16, (int)(sampleRate * SilenceWindowSeconds));
+        var maxPauseSamples = (int)(sampleRate * MaxInternalPauseSeconds);
+        var targetPauseSamples = (int)(sampleRate * CompressedInternalPauseSeconds);
+        var spliceSamples = Math.Max(8, (int)(sampleRate * PauseSpliceSeconds));
+
+        if (samples.Length <= maxPauseSamples)
+        {
+            return samples;
+        }
+
+        var segments = new List<(int Start, int Length)>();
+        var segStart = 0;
+        var silentRunStart = -1;
+        var modified = false;
+
+        for (var pos = 0; pos < samples.Length; pos += window)
+        {
+            var end = Math.Min(samples.Length, pos + window);
+            double sumSq = 0.0;
+            for (var i = pos; i < end; i++)
+            {
+                sumSq += samples[i] * samples[i];
+            }
+
+            var rms = MathF.Sqrt((float)(sumSq / (end - pos)));
+            if (rms < SilenceThresholdRms)
+            {
+                if (silentRunStart < 0)
+                {
+                    silentRunStart = pos;
+                }
+            }
+            else
+            {
+                if (silentRunStart >= 0)
+                {
+                    var silentLen = pos - silentRunStart;
+                    if (silentLen > maxPauseSamples)
+                    {
+                        var keepLeft = targetPauseSamples / 2;
+                        var keepRight = targetPauseSamples - keepLeft;
+                        var cutStart = silentRunStart + keepLeft;
+                        var cutEnd = pos - keepRight;
+                        if (cutEnd > cutStart && cutStart > segStart)
+                        {
+                            segments.Add((segStart, cutStart - segStart));
+                            segStart = cutEnd;
+                            modified = true;
+                        }
+                    }
+
+                    silentRunStart = -1;
+                }
+            }
+        }
+
+        if (!modified)
+        {
+            return samples;
+        }
+
+        if (segStart < samples.Length)
+        {
+            segments.Add((segStart, samples.Length - segStart));
+        }
+
+        var totalLen = 0;
+        foreach (var (_, len) in segments)
+        {
+            totalLen += len;
+        }
+
+        var output = new float[totalLen];
+        var writePos = 0;
+        for (var sIdx = 0; sIdx < segments.Count; sIdx++)
+        {
+            var (start, len) = segments[sIdx];
+            Array.Copy(samples, start, output, writePos, len);
+
+            // Smooth cosine fade at internal splice boundaries to guarantee zero clicks
+            if (sIdx > 0)
+            {
+                var fade = Math.Min(spliceSamples, len);
+                for (var i = 0; i < fade; i++)
+                {
+                    output[writePos + i] *= 0.5f * (1f - MathF.Cos(MathF.PI * i / fade));
+                }
+            }
+
+            if (sIdx < segments.Count - 1)
+            {
+                var fade = Math.Min(spliceSamples, len);
+                for (var i = 0; i < fade; i++)
+                {
+                    output[writePos + len - 1 - i] *= 0.5f * (1f - MathF.Cos(MathF.PI * i / fade));
+                }
+            }
+
+            writePos += len;
+        }
+
+        return output;
     }
 
     /// <summary>Trims leading and trailing low-energy silence while preserving natural breath margins.</summary>

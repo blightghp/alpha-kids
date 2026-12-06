@@ -536,7 +536,7 @@ public static class HardwareTierAdvisor
         }
 
         var features = BuildPresetFeatures(effectiveTier, isIgpu);
-        var prefix = isAuto ? "Auto → " : "";
+        var prefix = isAuto ? "Auto > " : "";
         var summary = effectiveTier switch
         {
             GraphicsQualityTier.Low => $"{prefix}Baixo (720p ultra-leve • máxima fluidez)",

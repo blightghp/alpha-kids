@@ -163,6 +163,17 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         DrawShellGrid();
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var cell in _cells)
+        {
+            if (cell.Option.IsCorrect && !_foundIds.Contains(cell.Option.Id) && !EliminatedOptionIds.Contains(cell.Option.Id))
+                return GetCellCenter(cell);
+        }
+
+        return null;
+    }
+
     protected override void OnRevealAnswer()
     {
         foreach (var cell in _cells)
@@ -201,6 +212,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             ? "Boa! Falta só mais 1 concha!"
             : $"Muito bem! Faltam {remaining} conchas!";
         FeedbackColor = Theme.Green;
+        Services.Speech.Speak(FeedbackBanner, interrupt: true);
 
         Timeline.After(0.95f, () =>
         {

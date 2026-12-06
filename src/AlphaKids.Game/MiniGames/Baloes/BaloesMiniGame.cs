@@ -285,8 +285,12 @@ public sealed class BaloesMiniGame : MiniGameBase
             IconLibrary.Draw(Exercise.ImageKey, picCenter, 72f, Time);
 
             var speakerCenter = new Vector2(674f, 221f);
-            if (Widgets.SpeakerButton(speakerCenter, 32f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(speakerCenter, 32f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
 
             Text.DrawCentered("Ouvir", 738f, 221f, 20f, Theme.PrimaryDark, bold: true);
         }
@@ -296,8 +300,12 @@ public sealed class BaloesMiniGame : MiniGameBase
             var card = new Rectangle(535f, 178f, 210f, 76f);
             Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), Theme.Primary.WithAlpha(0.55f), 0.42f, 2.5f);
 
-            if (Widgets.SpeakerButton(new Vector2(584f, 216f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(584f, 216f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
 
             Text.DrawCentered("Ouvir som", 674f, 216f, 22f, Theme.PrimaryDark, bold: true);
         }

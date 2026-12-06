@@ -26,6 +26,8 @@ public sealed class LegalTermsScene(
     private bool _acceptedCheckbox;
     private string? _notice;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _scrollY = 0f;
@@ -55,7 +57,7 @@ public sealed class LegalTermsScene(
 
     protected override void OnDraw()
     {
-        WorldBackgrounds.Draw(WorldTheme.Praia, Time);
+        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.86f));
 
         // Main clean legal sheet
@@ -78,9 +80,11 @@ public sealed class LegalTermsScene(
             bold: true);
 
         // Speaker button for accessible spoken summary
-        if (Widgets.SpeakerButton(new Vector2(sheet.X + sheet.Width - 46f, sheet.Y + 50f), 26f, Services.Speech.IsSpeaking, Time))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(sheet.X + sheet.Width - 46f, sheet.Y + 50f), 26f, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (muted) Services.ToggleNarration();
             Services.Speech.Speak(LegalDocuments.SpokenSummary, interrupt: true);
         }
 

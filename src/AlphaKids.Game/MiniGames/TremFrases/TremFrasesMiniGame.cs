@@ -140,7 +140,10 @@ public sealed class TremFrasesMiniGame : MiniGameBase
                     else
                     {
                         Services.Speech.Speak(opt.Speech ?? opt.Text.ToLowerInvariant(), interrupt: true);
-                        FeedbackBanner = $"Muito bem! Falta {Exercise.TargetSequence.Count - _placedWords.Count} vagão(ões)!";
+                        var rem = Exercise.TargetSequence.Count - _placedWords.Count;
+                        FeedbackBanner = rem == 1
+                            ? "Muito bem! Falta só 1 vagão!"
+                            : $"Muito bem! Faltam {rem} vagões!";
                         FeedbackColor = Theme.Green;
                         MascotMood = MascotMood.Celebrating;
                     }

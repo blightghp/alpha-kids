@@ -34,9 +34,10 @@ flowchart TB
   E2["ETAPA 2 (v1.4.0 — Onda 1) — CONCLUÍDA & AUDITADA<br/>• Fixed-Timestep Accumulator + Q16.16/IEEE-754 + SoAVisualWorld Zero-Alloc (SIMD)<br/>• SDF 2D (smin + fwidth AA) + Single-Biome Atlas (BCF1) + Retained Cache (-75% CPU)<br/>• Inercialização Criticamente Amortecida + AdaptiveFramePacer (EWMA + --perf HUD)<br/>• Sistema Avançado de Cartas Táteis 3D (CardDeckRenderer) & Rework de Ilustrações"]
   E3["ETAPA 3 (v1.5.0 — Onda 2) — CONCLUÍDA & AUDITADA<br/>• Domínio: Grafo de Fases e Trilhas por Ilha (IslandStageMap, 35 fases) + IslandMapScene<br/>• Mapa Panorâmico de Estações/Trilhas Bézier, Bandeiras, Desvios Bônus & Avatar<br/>• 2-Bone IK + FABRIK (Lalá apontando dicas, pés no terreno)<br/>• XPBD 4-Substeps (bandeirinhas, balões, pontes) + Flow Fields O(1) & RC 2D"]
   E35["ETAPA 3.5 (v1.5.5 — Onda 2.5) — CONCLUÍDA & AUDITADA (ADR-0011)<br/>• Nivelamento Gráfico 5-Perfis: Automático / Baixo / Médio (8 GB iGPU) / Alto / Ultra<br/>• Auto-Detecção GPU Local (GL_RENDERER/VENDOR) + Governador Dinâmico Performance-First<br/>• Repaginação Artística dos 5 Fundos em Dioramas 6-Camadas (RetainedBackdropCache, Sombras, Reflexos)<br/>• Nova Tela Principal Cinematográfica (SplashScene v2) coerente com preferência de cenário"]
-  E4["ETAPA 4 (v1.6.0 — Onda 3) — Aguardando Sinal Verde<br/>• Malhas 3D Esculpidas com Vértices Compactos 16 B (Octahedral Normals)<br/>• Shader 3D PBR-Toon + Harmônicos Esféricos L2 (108 B/ilha) + Oceano Gerstner<br/>• Vento Botânico 100% Vertex Shader (0 ms CPU) + Dual Quaternion Skinning + XPBD Baú<br/>• Culling Frustum/Cone/Hi-Z + Anel Triplo UMA + TAA 3D escalonado em Baixo/Médio/Alto/Ultra"]
-  E5["ETAPA 5 (v1.8.0 — Onda 4) — Planejada<br/>• +6 Novos Sistemas de Exercícios (10 → 16 Minijogos)<br/>• Utility AI (IAUS) + HTN Pedagógico (< 0,03 ms) + Micro-MLP INT8 Puro (< 1 KB)<br/>• Motor Híbrido BKT + Elo/IRT (Pelánek) + Detecção Precoce de Fadiga Disléxica<br/>• Google Gemma 3 270M Local (Q4_K_M, auto-descarga 90s, SHA-256, Guardrails)"]
-  E6["ETAPA 6 (v2.0.0 — Onda 4) — Planejada<br/>• Profiler --perf (EWMA/P95/0 B GC) + Replay Determinístico Golden Frame<br/>• Validação 60 FPS iGPU nos perfis Baixo/Médio/Alto/Ultra (Médio ≤ 6 ms GPU, ≤ 30 MB VRAM)<br/>• Gerenciador Local (Gemma/Piper SHA-256) + Auditoria BDA/WCAG AAA & Release v2.0.0"]
+  E4["ETAPA 4 (v1.6.0 — Onda 3) — CONCLUÍDA & AUDITADA<br/>• Malhas 3D Esculpidas com Vértices Compactos 16 B (Octahedral Normals)<br/>• Shader 3D PBR-Toon + Harmônicos Esféricos L2 (108 B/ilha) + Oceano Gerstner<br/>• Vento Botânico 100% Vertex Shader (0 ms CPU) + Dual Quaternion Skinning + XPBD Baú<br/>• Culling Frustum/Cone/Hi-Z + Anel Triplo UMA + TAA 3D escalonado em Baixo/Médio/Alto/Ultra"]
+  E5["ETAPA 5 (v1.8.0 — Onda 4A) — CONCLUÍDA & AUDITADA<br/>• +6 Novos Sistemas de Exercícios (10 → 16 Minijogos)<br/>• Utility AI (IAUS) + HTN Pedagógico (< 0,03 ms) + Micro-MLP INT8 Puro (< 1 KB)<br/>• Motor Híbrido BKT + Elo/IRT (Pelánek) + Detecção Precoce de Fadiga Disléxica<br/>• Google Gemma 3 270M Local (Q4_K_M, auto-descarga 90s, SHA-256, Guardrails)"]
+  E6["ETAPA 6 (v2.0.0 — Onda 4B) — CONCLUÍDA & AUDITADA<br/>• Profiler --perf (EWMA/P95/0 B GC) + Replay Determinístico Golden Frame Q16.16<br/>• Instalador/Desinstalador Windows (Inno Setup 6), Pasta Oculta .alphakids & Update Check<br/>• Gerenciador Local (Gemma/ONNX SHA-256) + Auditoria BDA/WCAG AAA & Release v2.0.0"]
+  E7["REVISÃO v2.1.0 — CONCLUÍDA & AUDITADA<br/>• Vozes Naturais pt-BR (DSP 0% distorção, normalizador fônico, fix taxa SAPI5)<br/>• Legendas Globais Sincronizadas WCAG AAA (~14:1) em 16 Cenas e 16 Minijogos<br/>• 5 Trilhas Brasileiras Atmosféricas (< 1 MB/bioma) + Voice Ducking Automático<br/>• Auditoria Ponto a Ponto, 2-Bone IK 16/16, Revisão Gramatical & Instalador v2.1.0"]
 
   E1 --> E2
   E1 --> E3
@@ -47,6 +48,7 @@ flowchart TB
   E35 --> E5
   E4 --> E6
   E5 --> E6
+  E6 --> E7
 ```
 
 ---
@@ -219,6 +221,14 @@ flowchart TB
 - **Auditoria Final de Acessibilidade (BDA / WCAG AAA), AppSec (`SEC-32`–`SEC-35`) & Validação Empírica (`v2.0.0`):**
   - `AccessibilityContrastAudit` validando WCAG AAA (`>= 7,0:1`) em texto principal sobre creme suave (`#FBF5E6`/`#FFFDF7`, sem branco puro `#FFFFFF`) e elevando `Theme.SyllableB` de `#D93B3B` (`4,45:1`) para **`#C62828` (`~5,5:1` WCAG AA+)**; tipografia Lexend 100% fora do passe TAA; zero timers punitivos nos 16 minijogos.
   - **231 / 231 testes aprovados** (`168 Domain + 15 Application + 48 Infrastructure`, 0 warnings, 0 vulnerabilidades NuGet, 0 blocos `unsafe`, 0 menções a terceiros); benchmark real 7,8 GB RAM + Intel UHD: `Splash Auto/Médio` = **`138,3–140,7 MB`** RAM privada média (`4,6–5,3%` CPU), `Map3D Médio` = **`138,5 MB`** (`4,5%` CPU), `Educator Sistema & IA Médio` = **`137,6 MB`** (`5,3%` CPU), instalador final **`AlphaKids-Setup-v2.0.0-win-x64.exe` = `38,09 MB`**.
+
+---
+
+### REVISÃO PÓS-v2.0 — Revitalização Vocal, Legendas WCAG AAA, 5 Trilhas Brasileiras & Auditoria Ponto a Ponto *(v2.1.0 — CONCLUÍDA E AUDITADA)*
+- **Vozes Naturais & DSP Limpo (`VoicePersonaCatalog`, `SsmlProsodyBuilder`, `VoiceProsodyDsp`, `Sapi5SpeechBackend`):** recalibração natural de pitch/ritmo das 3 personas pt-BR, separação `PreprocessForSpeech` vs `BuildDisplaySubtitle`, normalização fônica pt-BR zero-regex, encurtamento de pausas mortas > 340 ms, limitador *soft-knee* com 0% distorção vocálica e correção da taxa dupla SAPI5.
+- **Legendas Globais Sincronizadas WCAG AAA (`SubtitleOverlayRenderer`):** pill não-intrusivo (`~14:1` contraste) ativo em 100% das 16 cenas e 16 minijogos (mesmo no modo mudo), com 4 modos de ancoragem anti-sobreposição, persistência de `SubtitlesEnabled` e `MusicEnabled` no perfil + Registro Windows.
+- **5 Trilhas Musicais Atmosféricas Brasileiras + *Voice Ducking* (`BrazilianMusicComposer`, `ProceduralAudio`):** Bossa Nova/MPB Praiana (*Praia*), MPB Amazônica/Choro (*Floresta*), Baião/Xote/Samba-de-Roda (*Arraial*), Samba-Canção (*Rio*) e Rock Nacional Acústico/Folk Brasileiro (*Folclore*), sob *Single-Biome Audio Residency* (`< 1 MB`/bioma, 100% C# seguro, síntese assíncrona) e atenuação automática para `34%` durante qualquer fala.
+- **Auditoria Ponto a Ponto & Revisão Gramatical pt-BR:** cobertura total de narração e botões Ouvir, 2-Bone IK em **16/16 minijogos**, correção da 4ª linha do *Adivinha do Saci*, remoção de spoilers/duplicidades em `PhonemeBlend`/`WordLadder`, revisão ortográfica/concordância/pluralização em 100% dos bancos e telas, **243 / 243 testes aprovados** (0 warnings, 0 CVEs), benchmark empírico `138,5–146,3 MB` RAM privada em `Médio` (7,8 GB RAM + Intel UHD) e instalador oficial **`AlphaKids-Setup-v2.1.0-win-x64.exe` (`38,07 MB`)**.
 
 ---
 

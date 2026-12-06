@@ -269,9 +269,9 @@ public static class DevAppServices
             Skill = new SkillId("F.COMPREENSAO"),
             Difficulty = difficulty,
             Instruction = "Leia a adivinha do Saci e descubra a resposta:",
-            PromptText = "Tem coroa de folhas verdes e é docinho por dentro.\nNasce no Brasil e dá um suco bem fresquinho!",
-            Question = "O QUE É, O QUE É?",
-            PromptSpeech = "Tem coroa de folhas verdes e é docinho por dentro. Nasce no Brasil e dá um suco bem fresquinho! O que é, o que é?",
+            PromptText = "TENHO COROA NA CABEÇA,\nMAS NÃO SOU NENHUM REI.\nSOU DOCINHO E AMARELO,\nNO VERÃO TE REFRESQUEI!",
+            Question = "O QUE SOU EU?",
+            PromptSpeech = "Tenho coroa na cabeça, mas não sou nenhum rei. Sou docinho e amarelo, no verão te refresquei! O que sou eu?",
             ShowSyllableColors = true,
             Focus = "ABACAXI",
             Options =

@@ -7,7 +7,7 @@
     <AssemblyName>AlphaKids</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AlphaKids.ico</ApplicationIcon>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Company>Lexikognos Apoio A Educacao LTDA</Company>
     <Copyright>Copyright (c) 2026 Lexikognos Apoio A Educacao LTDA (CNPJ 68.352.391/0001-47)</Copyright>
   </PropertyGroup>

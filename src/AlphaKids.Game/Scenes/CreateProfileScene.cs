@@ -28,6 +28,8 @@ public sealed class CreateProfileScene(GameServices services) : Scene(services)
     private float _avatarBounce = 1f;
     private bool _created;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _name = "";
@@ -35,6 +37,11 @@ public sealed class CreateProfileScene(GameServices services) : Scene(services)
         _avatarBounce = 1f;
         _created = false;
         Services.Speech.Speak("Qual é o seu nome? Digite o nome e escolha um amigo brasileiro!", interrupt: true);
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -60,9 +67,11 @@ public sealed class CreateProfileScene(GameServices services) : Scene(services)
 
         Text.Draw("Nova Criança", 112, 34, 40f, Theme.PrimaryDark, bold: true);
 
-        if (Widgets.SpeakerButton(new Vector2(1216, 54), 32, Services.Speech.IsSpeaking, Time))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(1216, 54), 32, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (muted) Services.ToggleNarration();
             Services.Speech.Speak("Digite o nome da criança e escolha um amigo para começar a aventura!", interrupt: true);
         }
 

@@ -56,7 +56,7 @@ public static class GemmaModelManifest
     public static PinnedModelSpec Gemma3_1B { get; } = new(
         ModelId: "gemma-3-1b-it-q4_k_m",
         FileName: "gemma-3-1b-it-q4_k_m.gguf",
-        DisplayName: "Gemma 3 1B-it (Q4_K_M • ≥12 GB RAM)",
+        DisplayName: "Gemma 3 1B-it (Q4_K_M • >= 12 GB RAM)",
         MinBytes: 550_000_000L,
         MaxBytes: 1_100_000_000L,
         Requires12GbRam: true,

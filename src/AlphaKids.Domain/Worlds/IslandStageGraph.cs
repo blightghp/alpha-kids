@@ -393,7 +393,7 @@ public static class IslandStageCatalog
     {
         List<StageNode> nodes =
         [
-            new("a1_cvcv", 3, 1, "Barraquinha CVCV", "Lendo palavras de 2 sílabas", StageNodeKind.Regular,
+            new("a1_cvcv", 3, 1, "Barraquinha das Palavras", "Lendo palavras de 2 sílabas", StageNodeKind.Regular,
                 V(0.11f, 0.66f), [S("W.CVCV")], ExerciseType.WordBuild),
             new("a2_cvcvcv", 3, 2, "Quadrilha das Palavras", "Palavras de 3 sílabas!", StageNodeKind.Regular,
                 V(0.29f, 0.42f), [S("W.CVCVCV")], ExerciseType.WordRead),
@@ -434,7 +434,7 @@ public static class IslandStageCatalog
                 V(0.48f, 0.66f), [S("G.SS"), S("G.QU_GU")], ExerciseType.WordListen),
             new("r4_nasais", 4, 4, "Lagoa dos Sons Nasais", "Ã, ÃO, AN, EN, IN, ON, UN", StageNodeKind.Regular,
                 V(0.62f, 0.34f), [S("C.NASAL")], ExerciseType.WordBuild),
-            new("r5_encontros", 4, 5, "Cachoeira CVC e CCV", "Encontros consonantais", StageNodeKind.Regular,
+            new("r5_encontros", 4, 5, "Cachoeira dos Encontros", "Encontros consonantais", StageNodeKind.Regular,
                 V(0.76f, 0.64f), [S("C.CVC"), S("C.CCV")], ExerciseType.WordRead),
             new("r_bonus_botos", 4, 6, "Memória dos Botos", "Pares de ouro no rio!", StageNodeKind.Bonus,
                 V(0.72f, 0.16f), [S("G.CH"), S("G.LH"), S("G.NH"), S("C.NASAL")], ExerciseType.MemoryMatch, RequiredStarsToUnlock: 6),

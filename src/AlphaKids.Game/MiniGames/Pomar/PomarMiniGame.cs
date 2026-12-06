@@ -200,6 +200,17 @@ public sealed class PomarMiniGame : MiniGameBase
         RecordWrong(fruit.Option.Text, fruit.Option.Id);
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var f in _fruits)
+        {
+            if (f.Option.IsCorrect && f.State == FruitState.Hanging && !EliminatedOptionIds.Contains(f.Option.Id))
+                return f.CurrentPos;
+        }
+
+        return null;
+    }
+
     protected override void OnRevealAnswer()
     {
         foreach (var f in _fruits)
@@ -317,12 +328,16 @@ public sealed class PomarMiniGame : MiniGameBase
 
         // Big inviting speaker button
         var speakerPos = new Vector2(signRect.X + (signRect.Width / 2f), signRect.Y + 68f);
-        var clickedSpeaker = Widgets.SpeakerButton(speakerPos, 35f, Services.Speech.IsSpeaking, Time, Theme.Orange);
+        var muted = !Services.Speech.Enabled;
+        var clickedSpeaker = Widgets.SpeakerButton(speakerPos, 35f, Services.Speech.IsSpeaking, Time, Theme.Orange, muted: muted);
 
         Text.DrawCentered("Ouvir sílaba", signRect.X + (signRect.Width / 2f), signRect.Y + 128f, 23f, Theme.Wood.Darken(0.35f), bold: true);
 
         if (clickedSpeaker || Input.ClickedIn(signRect))
+        {
+            if (muted) Services.ToggleNarration();
             ReplayAudio();
+        }
     }
 
     private void DrawFruit(FruitItem f)

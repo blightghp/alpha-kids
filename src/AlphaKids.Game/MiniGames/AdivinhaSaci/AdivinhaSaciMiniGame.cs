@@ -58,7 +58,11 @@ public sealed class AdivinhaSaciMiniGame : MiniGameBase
 
     protected override void ActivateHint()
     {
-        base.ActivateHint();
+        if (IsCompleting) return;
+        HintActive = true;
+        HintUsed = true;
+        Services.Sfx.Play(SfxId.Sparkle);
+        MascotMood = MascotMood.Encouraging;
         var hint = Services.GenerativeAi.BuildRiddleHint(new RiddleHintRequest(
             Services.CurrentProfile?.Name ?? "amiguinho",
             Exercise.Focus,
@@ -78,6 +82,8 @@ public sealed class AdivinhaSaciMiniGame : MiniGameBase
 
         if (Input.ClickedIn(_scrollSpeakerRect))
         {
+            if (!Services.Speech.Enabled)
+                Services.ToggleNarration();
             _saciCapSpin = 1f;
             Services.Sfx.Play(SfxId.Click);
             MascotMood = MascotMood.Talking;
@@ -129,26 +135,29 @@ public sealed class AdivinhaSaciMiniGame : MiniGameBase
         // Procedural Saci Red Cap & Swirling Leaf Emblem on left side of the scroll
         DrawSaciCapEmblem(new Vector2(204f, 268f), 1.0f, Time + (_saciCapSpin * 2.2f));
 
-        // Crisp rhyming riddle lines & bold question (clean dyslexia spacing!)
+        // Crisp rhyming riddle lines (all 4 verses visible!) & bold question
         var rawLines = (Exercise.PromptText ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var lineY = 200f;
-        for (var i = 0; i < rawLines.Length && i < 3; i++)
+        var lineCount = Math.Min(rawLines.Length, 4);
+        var fontSize = lineCount >= 4 ? 20.5f : 23f;
+        var lineStep = lineCount >= 4 ? 30f : 38f;
+        var lineY = lineCount >= 4 ? 184f : 200f;
+        for (var i = 0; i < lineCount; i++)
         {
             Text.DrawInRect(
                 Text.FormatReading(rawLines[i]),
-                new Rectangle(276f, lineY, 646f, 38f),
-                23f,
+                new Rectangle(274f, lineY, 678f, lineStep),
+                fontSize,
                 Theme.Text,
                 bold: false);
-            lineY += 38f;
+            lineY += lineStep;
         }
 
         if (!string.IsNullOrWhiteSpace(Exercise.Question))
         {
             Text.DrawInRect(
                 Text.FormatReading(Exercise.Question),
-                new Rectangle(276f, 306f, 646f, 44f),
-                26f,
+                new Rectangle(274f, 312f, 678f, 42f),
+                24f,
                 Theme.Hex(0x8E3B18),
                 bold: true);
         }

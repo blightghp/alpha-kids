@@ -54,7 +54,7 @@ public static class NeuroLiteracyInsights
             "Por que quase toda criança confunde B com D e P com Q?",
             "Nosso cérebro evoluiu para reconhecer um rosto ou um animal olhando para a esquerda ou direita. Para ler, ele precisa 'desaprender' a simetria em espelho e perceber que a direção da letra muda o som!",
             "Neurociência Visual • Invariância em Espelho",
-            "A Lagoa Espelhada e a Areia Mágica foram desenhadas exatamente para ajudar o cérebro a vencer o espelhamento sem stress.",
+            "A Lagoa Espelhada e a Areia Mágica foram desenhadas exatamente para ajudar o cérebro a vencer o espelhamento sem estresse.",
             "bola",
             ["mirror", "world_3", "dyslexia", "educator"]),
         new(
@@ -126,7 +126,7 @@ public static class NeuroLiteracyInsights
             "O erro NÃO é inimigo — para o cérebro, errar é o motor do aprendizado!",
             "O cérebro aprende comparando sua previsão com o retorno recebido. Porém, punição e medo bloqueiam a aprendizagem; feedback gentil e imediato multiplica as sinapses.",
             "Ciência Cognitiva • Retorno sobre o Erro",
-            "Aqui nunca existe 'game over': a Lalá acolhe cada tentativa, oferece dica brilhante e comemora o avanço.",
+            "Aqui nunca existe 'fim de jogo': a Lalá acolhe cada tentativa, oferece dica brilhante e comemora o avanço.",
             "tucano",
             ["general", "educator", "dyslexia"]),
         new(
@@ -340,7 +340,7 @@ public static class NeuroLiteracyInsights
             "O português brasileiro mistura raízes europeias, indígenas e africanas!",
             "Palavras deliciosas como abacaxi, tatu, jacaré, caju e pipoca vêm do tupi; já samba, moleque e caçula têm raízes africanas. Ler em português é celebrar toda a riqueza do Brasil!",
             "História da Língua Portuguesa no Brasil",
-            "Nosso banco de mais de 300 palavras celebra essa cultura viva para engajar a criança desde a primeira sílaba.",
+            "Nosso banco de mais de 200 palavras celebra essa cultura viva para engajar a criança desde a primeira sílaba.",
             "tatu",
             ["world_2", "world_3", "world_4", "history"]),
 

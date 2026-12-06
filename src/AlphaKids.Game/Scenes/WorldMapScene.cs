@@ -29,6 +29,8 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     private string _mascotMessage = "";
     private bool _lockedMessageActive;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
@@ -50,6 +52,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             _selectedWorldId = unlockedId;
             _map3D.TriggerUnlockRise(unlockedId);
             var unlockedWorld = WorldCatalog.Get(unlockedId);
+            Services.Sfx.SetMusicTheme(unlockedWorld.Theme);
             _mascotMessage = $"Uau! Nova ilha desbloqueada: {unlockedWorld.Name}! {unlockedWorld.Welcome}";
             Services.Sfx.Play(SfxId.Unlock);
             Services.Speech.Speak($"Uau! Uma nova ilha surgiu no mar! {unlockedWorld.Welcome}", interrupt: true);
@@ -64,6 +67,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         else
         {
             var world = WorldCatalog.Get(_selectedWorldId);
+            Services.Sfx.SetMusicTheme(world.Theme);
             _mascotMessage = world.Welcome;
             Services.Speech.Speak($"Olá, {_profile.Name}! Escolha uma ilha no mapa! {world.Welcome}", interrupt: true);
         }
@@ -71,6 +75,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
 
     public override void Exit()
     {
+        Services.Speech.Stop();
         _map3D.Dispose();
     }
 
@@ -269,6 +274,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
                     _selectedWorldId = world.Id;
                     _lockedMessageActive = false;
                     _mascotMessage = world.Welcome;
+                    Services.Sfx.SetMusicTheme(world.Theme);
                     Particles.BurstSparkles(basePos, Theme.Yellow, 14, 110f);
                     Services.Speech.Speak(world.Welcome, interrupt: true);
                 }

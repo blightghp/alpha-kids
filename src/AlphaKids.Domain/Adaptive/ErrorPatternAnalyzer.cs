@@ -154,7 +154,7 @@ public static class ErrorPatternAnalyzer
                     examples[pattern] = exList;
                 }
 
-                string sample = $"{answer.Expected} → {wrong}";
+                string sample = $"{answer.Expected} > {wrong}";
                 if (exList.Count < 5 && !exList.Contains(sample, StringComparer.OrdinalIgnoreCase))
                     exList.Add(sample);
 

@@ -46,6 +46,8 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
     private bool _savedFlash;
     private float _savedFlashTimer;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomLeft;
+
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
@@ -174,57 +176,66 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         var card = new Rectangle(32, 144, 594, 464);
         Shapes.DrawCard(card, Theme.Panel, Theme.Primary.WithAlpha(0.42f), 0.08f, 2.5f, shadow: true);
 
-        Text.Draw("Leitura e Acessibilidade", card.X + 24f, card.Y + 18f, 22f, Theme.PrimaryDark, bold: true);
+        Text.Draw("Leitura e Acessibilidade", card.X + 24f, card.Y + 16f, 22f, Theme.PrimaryDark, bold: true);
 
         // 1. Letter Case selector
-        Text.Draw("Tipo de letra nos exercícios:", card.X + 24f, card.Y + 56f, 18f, Theme.Text, bold: true);
+        Text.Draw("Tipo de letra nos exercícios:", card.X + 24f, card.Y + 50f, 17f, Theme.Text, bold: true);
         var upperActive = settings.LetterCase == LetterCase.Upper;
         if (Widgets.Button(
-            new Rectangle(card.X + 24f, card.Y + 84f, 266f, 50f),
+            new Rectangle(card.X + 24f, card.Y + 76f, 266f, 46f),
             "MAIÚSCULA (Bastão)",
             upperActive ? Theme.Primary : Theme.Background,
             upperActive ? Color.White : Theme.Text,
-            fontSize: 18f))
+            fontSize: 17.5f))
         {
             settings.LetterCase = LetterCase.Upper;
             ApplyAndPersist(settings);
         }
 
         if (Widgets.Button(
-            new Rectangle(card.X + 304f, card.Y + 84f, 266f, 50f),
+            new Rectangle(card.X + 304f, card.Y + 76f, 266f, 46f),
             "minúscula",
             !upperActive ? Theme.Primary : Theme.Background,
             !upperActive ? Color.White : Theme.Text,
-            fontSize: 20f))
+            fontSize: 19f))
         {
             settings.LetterCase = LetterCase.Lower;
             ApplyAndPersist(settings);
         }
 
         // 2. Always Show Syllable Colors toggle
-        Text.Draw("Sempre colorir sílabas (azul / vermelho):", card.X + 24f, card.Y + 154f, 18f, Theme.Text, bold: true);
-        Text.Draw("Ajuda na segmentação silábica para crianças com dislexia.", card.X + 24f, card.Y + 180f, 14f, Theme.TextSoft);
-        if (Widgets.Toggle(new Rectangle(card.X + 486f, card.Y + 154f, 84f, 40f), settings.AlwaysShowSyllableColors))
+        Text.Draw("Sempre colorir sílabas (azul / vermelho):", card.X + 24f, card.Y + 136f, 17f, Theme.Text, bold: true);
+        Text.Draw("Ajuda na segmentação silábica para crianças com dislexia.", card.X + 24f, card.Y + 160f, 13.5f, Theme.TextSoft);
+        if (Widgets.Toggle(new Rectangle(card.X + 486f, card.Y + 138f, 84f, 38f), settings.AlwaysShowSyllableColors))
         {
             settings.AlwaysShowSyllableColors = !settings.AlwaysShowSyllableColors;
             ApplyAndPersist(settings);
         }
 
         // Live Typography Preview box
-        var previewBox = new Rectangle(card.X + 24f, card.Y + 214f, card.Width - 48f, 82f);
+        var previewBox = new Rectangle(card.X + 24f, card.Y + 186f, card.Width - 48f, 68f);
         Shapes.DrawCard(previewBox, Theme.Background, Theme.Primary.WithAlpha(0.3f), 0.25f, 2f, shadow: false);
-        Text.Draw("Prévia:", previewBox.X + 16f, previewBox.Y + 30f, 16f, Theme.TextSoft, bold: true);
+        Text.Draw("Prévia:", previewBox.X + 16f, previewBox.Y + 24f, 15.5f, Theme.TextSoft, bold: true);
         Text.DrawSyllablesCentered(
             PreviewSyllables,
-            new Vector2(previewBox.X + (previewBox.Width * 0.56f), previewBox.Y + 41f),
-            44f,
+            new Vector2(previewBox.X + (previewBox.Width * 0.56f), previewBox.Y + 34f),
+            40f,
             settings.AlwaysShowSyllableColors,
             Theme.Text,
             bold: true);
 
-        // 3. Session Length selector (6, 8, 10, 12)
-        Text.Draw("Desafios por sessão:", card.X + 24f, card.Y + 318f, 18f, Theme.Text, bold: true);
-        Text.Draw("Recomendamos 8 desafios (cerca de 8–10 minutos diários).", card.X + 24f, card.Y + 344f, 14f, Theme.TextSoft);
+        // 3. Global Synchronized WCAG AAA Subtitles toggle
+        Text.Draw("Legendas na tela (acessibilidade):", card.X + 24f, card.Y + 268f, 17f, Theme.Text, bold: true);
+        Text.Draw("Exibe todas as falas em legendas sincronizadas.", card.X + 24f, card.Y + 292f, 13.5f, Theme.TextSoft);
+        if (Widgets.Toggle(new Rectangle(card.X + 486f, card.Y + 270f, 84f, 38f), settings.SubtitlesEnabled))
+        {
+            settings.SubtitlesEnabled = !settings.SubtitlesEnabled;
+            ApplyAndPersist(settings);
+        }
+
+        // 4. Session Length selector (6, 8, 10, 12)
+        Text.Draw("Desafios por sessão:", card.X + 24f, card.Y + 332f, 17f, Theme.Text, bold: true);
+        Text.Draw("Recomendamos 8 desafios (cerca de 8–10 minutos diários).", card.X + 24f, card.Y + 356f, 13.5f, Theme.TextSoft);
 
         const float optW = 126f;
         const float optGap = 14f;
@@ -232,13 +243,13 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         {
             var len = SessionLengthOptions[i];
             var selected = settings.SessionLength == len;
-            var rect = new Rectangle(card.X + 24f + (i * (optW + optGap)), card.Y + 374f, optW, 50f);
+            var rect = new Rectangle(card.X + 24f + (i * (optW + optGap)), card.Y + 386f, optW, 48f);
             if (Widgets.Button(
                 rect,
                 len.ToString(),
                 selected ? Theme.Orange : Theme.Background,
                 selected ? Color.White : Theme.Text,
-                fontSize: 22f))
+                fontSize: 21f))
             {
                 settings.SessionLength = len;
                 ApplyAndPersist(settings);
@@ -276,7 +287,7 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         }
 
         // 2. Three Natural Youthful pt-BR Voice Persona Cards
-        Text.Draw("Escolha o tipo de voz (3 vozes jovens e fluidas):", card.X + 24f, card.Y + 114f, 16.5f, Theme.Text, bold: true);
+        Text.Draw("Escolha o tipo de voz (3 vozes naturais e claras):", card.X + 24f, card.Y + 114f, 16.5f, Theme.Text, bold: true);
 
         const float vW = 174f;
         const float vH = 94f;
@@ -391,10 +402,10 @@ public sealed class SettingsScene(GameServices services, int initialTab = 0) : S
         }
 
         Text.Draw("Música:", card.X + 486f, card.Y + 392f, 15.5f, Theme.Text, bold: true);
-        if (Widgets.Toggle(new Rectangle(card.X + 486f, card.Y + 414f, 84f, 36f), Services.Sfx.MusicEnabled))
+        if (Widgets.Toggle(new Rectangle(card.X + 486f, card.Y + 414f, 84f, 36f), settings.MusicEnabled))
         {
-            Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
-            Services.Sfx.Play(SfxId.Click);
+            settings.MusicEnabled = !settings.MusicEnabled;
+            ApplyAndPersist(settings);
         }
     }
 

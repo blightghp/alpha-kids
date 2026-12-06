@@ -1,11 +1,14 @@
 using System.Buffers.Binary;
+using AlphaKids.Domain.Worlds;
+using AlphaKids.Infrastructure.Audio;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Audio;
 
 /// <summary>
-/// Synthesizes warm, child-friendly procedural sound effects and a soothing 12-second
-/// pentatonic bossa-lullaby background loop directly into in-memory 16-bit mono WAV buffers.
+/// Synthesizes warm, child-friendly procedural sound effects and drives strict Single-Biome Residency
+/// Brazilian atmospheric background themes (<see cref="BrazilianMusicComposer"/>) with smooth crossfades
+/// and automatic voice ducking when narration speaks.
 /// Gracefully becomes a no-op if the Raylib audio device is not ready.
 /// </summary>
 public sealed class ProceduralAudio : ISoundEffects
@@ -15,12 +18,21 @@ public sealed class ProceduralAudio : ISoundEffects
 
     private readonly Dictionary<SfxId, Sound> _sounds = [];
     private readonly bool _ready;
-    private readonly bool _hasBgMusic;
-    private readonly Sound _bgMusic;
+    private readonly object _swapLock = new();
+
+    private bool _hasBgMusic;
+    private Sound _bgMusic;
+    private WorldTheme _activeTheme = WorldTheme.Praia;
+    private WorldTheme _requestedTheme = WorldTheme.Praia;
+    private byte[]? _pendingThemeWav;
+    private WorldTheme _pendingThemeId;
+    private bool _synthesizingTheme;
 
     private float _effectsVolume = 0.8f;
     private float _musicVolume = 0.35f;
     private bool _musicEnabled = true;
+    private float _duckGain = 1f;
+    private float _transitionGain = 1f;
     private bool _disposed;
 
     public ProceduralAudio()
@@ -44,13 +56,11 @@ public sealed class ProceduralAudio : ISoundEffects
         LoadSfx(SfxId.Fanfare, SynthFanfare());
         LoadSfx(SfxId.Unlock, SynthUnlock());
 
-        if (TryLoadSound(SynthBackgroundLoop(), out var bgSound))
-        {
-            _bgMusic = bgSound;
-            _hasBgMusic = true;
-            Raylib.SetSoundVolume(_bgMusic, _musicVolume);
-        }
+        // Start asynchronously synthesizing the default Praia Bossa Nova theme so startup is instant
+        BeginAsyncThemeSynthesis(WorldTheme.Praia);
     }
+
+    public WorldTheme ActiveMusicTheme => _requestedTheme;
 
     public float EffectsVolume
     {
@@ -81,7 +91,7 @@ public sealed class ProceduralAudio : ISoundEffects
                 return;
             }
 
-            Raylib.SetSoundVolume(_bgMusic, _musicVolume);
+            ApplyEffectiveMusicVolume();
             if (_musicVolume <= 0.01f && IsSoundPlaying(_bgMusic))
             {
                 Raylib.StopSound(_bgMusic);
@@ -107,6 +117,22 @@ public sealed class ProceduralAudio : ISoundEffects
         }
     }
 
+    public void SetMusicTheme(WorldTheme theme)
+    {
+        if (_requestedTheme == theme && (_hasBgMusic || _synthesizingTheme))
+        {
+            return;
+        }
+
+        _requestedTheme = theme;
+        if (!_ready || _disposed || !IsAudioReady())
+        {
+            return;
+        }
+
+        BeginAsyncThemeSynthesis(theme);
+    }
+
     public void Play(SfxId sfx)
     {
         if (!_ready || _disposed || _effectsVolume <= 0.001f || !IsAudioReady())
@@ -121,9 +147,70 @@ public sealed class ProceduralAudio : ISoundEffects
         }
     }
 
-    public void Update()
+    public void Update(float dt = 1f / 60f, bool voiceActive = false)
     {
-        if (!_ready || _disposed || !_hasBgMusic || !IsAudioReady())
+        if (!_ready || _disposed || !IsAudioReady())
+        {
+            return;
+        }
+
+        dt = Math.Clamp(dt, 0.001f, 0.1f);
+
+        // 1. Smooth automatic voice ducking (drops music gently to 34% while Lalá speaks, swells back warmly)
+        var targetDuck = voiceActive ? 0.34f : 1.0f;
+        var duckRate = voiceActive ? 6.5f : 1.85f;
+        _duckGain += (targetDuck - _duckGain) * MathF.Min(1f, dt * duckRate);
+
+        // 2. Strict Single-Biome Audio Residency crossfade swap
+        var wantSwap = _requestedTheme != _activeTheme || !_hasBgMusic;
+        if (wantSwap)
+        {
+            if (_hasBgMusic && _transitionGain > 0.02f)
+            {
+                // Smooth 220 ms fade-out before unloading previous biome theme
+                _transitionGain = MathF.Max(0f, _transitionGain - (dt * 4.5f));
+            }
+            else
+            {
+                byte[]? readyWav = null;
+                WorldTheme readyId = _activeTheme;
+                lock (_swapLock)
+                {
+                    if (_pendingThemeWav is not null && _pendingThemeId == _requestedTheme)
+                    {
+                        readyWav = _pendingThemeWav;
+                        readyId = _pendingThemeId;
+                        _pendingThemeWav = null;
+                    }
+                }
+
+                if (readyWav is not null)
+                {
+                    if (_hasBgMusic)
+                    {
+                        if (IsSoundPlaying(_bgMusic))
+                            Raylib.StopSound(_bgMusic);
+                        Raylib.UnloadSound(_bgMusic);
+                        _hasBgMusic = false;
+                    }
+
+                    if (TryLoadSound(readyWav, out var newSound))
+                    {
+                        _bgMusic = newSound;
+                        _hasBgMusic = true;
+                        _activeTheme = readyId;
+                        _transitionGain = 0f;
+                    }
+                }
+            }
+        }
+        else if (_transitionGain < 1f)
+        {
+            // Smooth 320 ms fade-in for the newly loaded Brazilian biome theme
+            _transitionGain = MathF.Min(1f, _transitionGain + (dt * 3.1f));
+        }
+
+        if (!_hasBgMusic)
         {
             return;
         }
@@ -131,15 +218,59 @@ public sealed class ProceduralAudio : ISoundEffects
         var shouldPlay = _musicEnabled && _musicVolume > 0.01f;
         var playing = IsSoundPlaying(_bgMusic);
 
-        if (shouldPlay && !playing)
+        if (shouldPlay)
         {
-            Raylib.SetSoundVolume(_bgMusic, _musicVolume);
-            Raylib.PlaySound(_bgMusic);
+            ApplyEffectiveMusicVolume();
+            if (!playing)
+            {
+                Raylib.PlaySound(_bgMusic);
+            }
         }
-        else if (!shouldPlay && playing)
+        else if (playing)
         {
             Raylib.StopSound(_bgMusic);
         }
+    }
+
+    private void ApplyEffectiveMusicVolume()
+    {
+        if (!_hasBgMusic) return;
+        var eff = Math.Clamp(_musicVolume * _duckGain * _transitionGain * 0.82f, 0f, 1f);
+        Raylib.SetSoundVolume(_bgMusic, eff);
+    }
+
+    private void BeginAsyncThemeSynthesis(WorldTheme theme)
+    {
+        lock (_swapLock)
+        {
+            _synthesizingTheme = true;
+            _pendingThemeWav = null;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var wav = BrazilianMusicComposer.ComposeThemeWav(theme);
+                lock (_swapLock)
+                {
+                    if (!_disposed && theme == _requestedTheme)
+                    {
+                        _pendingThemeWav = wav;
+                        _pendingThemeId = theme;
+                    }
+
+                    _synthesizingTheme = false;
+                }
+            }
+            catch
+            {
+                lock (_swapLock)
+                {
+                    _synthesizingTheme = false;
+                }
+            }
+        });
     }
 
     public void Dispose()
@@ -462,88 +593,6 @@ public sealed class ProceduralAudio : ISoundEffects
 
         ApplyEdgeFade(samples, 0.004, 0.040);
         return EncodeWav(samples, gain: 0.95);
-    }
-
-    /// <summary>
-    /// Soothing, seamless 12-second looping C-major pentatonic bossa-lullaby marimba melody
-    /// (4 bars of 4/4 at 80 BPM) with warm gentle bass pulse and seamless harmonic pad.
-    /// </summary>
-    private static byte[] SynthBackgroundLoop()
-    {
-        const double loopSec = 12.0; // 4 bars x 3.0s (80 BPM: 1 beat = 0.75s, 1 eighth = 0.375s)
-        var samples = CreateBuffer(loopSec);
-
-        // Whisper-soft warm C-major pad using frequencies quantized to exact integer cycles over 12 s
-        var padC4 = Math.Round(261.63 * loopSec) / loopSec;
-        var padE4 = Math.Round(329.63 * loopSec) / loopSec;
-        var padG4 = Math.Round(392.00 * loopSec) / loopSec;
-
-        for (var i = 0; i < samples.Length; i++)
-        {
-            var t = (double)i / SampleRate;
-            var breath = 0.85 + (0.15 * Math.Sin(TwoPi * (2.0 / loopSec) * t)); // 2 slow breaths per loop
-            var pad = (Math.Sin(TwoPi * padC4 * t)
-                + (0.75 * Math.Sin(TwoPi * padE4 * t))
-                + (0.65 * Math.Sin(TwoPi * padG4 * t))) * 0.028 * breath;
-            samples[i] = pad;
-        }
-
-        // Gentle bossa-lullaby bass pulse (wrapped seamlessly modulo loop length)
-        ReadOnlySpan<(double Start, double Freq)> bassPattern =
-        [
-            // Bar 1 (C)
-            (0.000, 130.81), (1.125, 196.00), (1.500, 130.81), (2.625, 196.00),
-            // Bar 2 (Am / C pentatonic)
-            (3.000, 110.00), (4.125, 164.81), (4.500, 110.00), (5.625, 164.81),
-            // Bar 3 (Fadd9 / C pentatonic)
-            (6.000, 146.83), (7.125, 196.00), (7.500, 146.83), (8.625, 196.00),
-            // Bar 4 (G6 -> C turnaround)
-            (9.000, 196.00), (10.125, 146.83), (10.500, 196.00), (11.625, 130.81),
-        ];
-
-        foreach (var (start, freq) in bassPattern)
-        {
-            AddTone(samples, start, durationSec: 0.72, freq, amplitude: 0.11,
-                attackSec: 0.018, decayRate: 3.4, harm2: 0.14, harm3: 0.0, wrapLoop: true);
-        }
-
-        // Warm C-major pentatonic marimba melody (C4, D4, E4, G4, A4, C5, D5, E5)
-        ReadOnlySpan<(double Start, double Freq, double Amp)> melody =
-        [
-            // Bar 1
-            (0.000, 659.25, 0.15), // E5
-            (0.750, 392.00, 0.12), // G4
-            (1.125, 523.25, 0.14), // C5
-            (1.875, 440.00, 0.12), // A4
-            (2.250, 392.00, 0.13), // G4
-            // Bar 2
-            (3.000, 440.00, 0.14), // A4
-            (3.750, 523.25, 0.13), // C5
-            (4.125, 587.33, 0.15), // D5
-            (4.875, 523.25, 0.13), // C5
-            (5.250, 440.00, 0.12), // A4
-            // Bar 3
-            (6.000, 392.00, 0.13), // G4
-            (6.750, 440.00, 0.13), // A4
-            (7.125, 523.25, 0.14), // C5
-            (7.875, 659.25, 0.15), // E5
-            (8.250, 587.33, 0.13), // D5
-            // Bar 4
-            (9.000, 523.25, 0.14), // C5
-            (9.750, 440.00, 0.13), // A4
-            (10.125, 392.00, 0.13), // G4
-            (10.875, 329.63, 0.12), // E4
-            (11.250, 293.66, 0.12), // D4
-        ];
-
-        foreach (var (start, freq, amp) in melody)
-        {
-            AddTone(samples, start, durationSec: 0.95, freq, amp,
-                attackSec: 0.010, decayRate: 4.8, harm2: 0.18, harm3: 0.03, wrapLoop: true);
-        }
-
-        // Keep background loop gentle so TTS voice always stands out clearly
-        return EncodeWav(samples, gain: 0.85);
     }
 
     // -------------------------------------------------------------------------

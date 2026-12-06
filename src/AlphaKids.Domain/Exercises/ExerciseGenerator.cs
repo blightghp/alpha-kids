@@ -638,7 +638,7 @@ public static class ExerciseGenerator
 
         var cue = Lexicon.TryGetLetterCue(target);
         string promptSpeech = cue is not null
-            ? $"letra {target}, de {cue.KeyWord.ToLowerInvariant()}"
+            ? $"letra {Lexicon.LetterSpeech(target)}, de {cue.KeyWord.ToLowerInvariant()}"
             : $"letra {Lexicon.LetterSpeech(target)}";
 
         return new Exercise
@@ -1001,7 +1001,7 @@ public static class ExerciseGenerator
                 w.ImageKey))
             .ToList();
 
-        var spokenChunks = string.Join("... ", chunks.Select(c => c.ToLowerInvariant()));
+        var spokenChunks = string.Join("... ", chunks.Select(c => c.Length == 1 ? Lexicon.LetterSpeech(c) : c.ToLowerInvariant()));
         return new Exercise
         {
             Id = NextGuid(rng),
@@ -1011,7 +1011,7 @@ public static class ExerciseGenerator
             Instruction = "Junte os sons da fábrica e descubra a palavra:",
             PromptText = target.Word,
             PromptSyllables = target.Syllables,
-            PromptSpeech = $"{spokenChunks}... {target.Word.ToLowerInvariant()}",
+            PromptSpeech = spokenChunks,
             TargetSequence = chunks,
             ShowSyllableColors = true,
             Options = options,
@@ -1341,7 +1341,7 @@ public static class ExerciseGenerator
             PromptText = pair.StartWord,
             Question = pair.TargetWord,
             PromptSyllables = targetEntry?.Syllables ?? [],
-            PromptSpeech = $"Troque uma letra de {pair.StartWord.ToLowerInvariant()} para formar {pair.TargetWord.ToLowerInvariant()}",
+            PromptSpeech = $"Qual letra muda em {pair.StartWord.ToLowerInvariant()} para formar {pair.TargetWord.ToLowerInvariant()}?",
             ImageKey = pair.TargetImageKey ?? pair.StartImageKey,
             TargetSequence = [pair.StartWord, pair.TargetWord, pair.DiffIndex.ToString(), targetLetter],
             ShowSyllableColors = difficulty <= 3,

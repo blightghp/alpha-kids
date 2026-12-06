@@ -30,9 +30,13 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
     private float _stickerScale;
     private bool _openedOnce;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
+        var worldTheme = WorldCatalog.Get(Math.Clamp(_summary.WorldId, 1, 5)).Theme;
+        Services.Sfx.SetMusicTheme(worldTheme);
         _newStickers.Clear();
         foreach (var key in _summary.NewStickers)
         {
@@ -70,6 +74,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
 
     public override void Exit()
     {
+        Services.Speech.Stop();
         _chest.Dispose();
     }
 
@@ -136,7 +141,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
 
     private void DrawTopBanner()
     {
-        var childName = _profile?.Name ?? "campeão";
+        var childName = _profile?.Name ?? "amiguinho";
 
         if (_summary.LevelUp)
         {
@@ -197,7 +202,8 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
         var pillX = card.X + 28f;
         var starPill = new Rectangle(pillX, card.Y + 100f, 178f, 38f);
         Shapes.DrawCard(starPill, Theme.Yellow.WithAlpha(0.28f), Theme.Orange, 0.5f, 1.5f, shadow: false);
-        Text.DrawInRect($"+{_summary.Stars} estrelas", starPill, 19f, Theme.Text, bold: true);
+        var starWord = _summary.Stars == 1 ? "estrela" : "estrelas";
+        Text.DrawInRect($"+{_summary.Stars} {starWord}", starPill, 19f, Theme.Text, bold: true);
 
         if (_summary.SkillsMastered.Count > 0)
         {
@@ -210,9 +216,11 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
         }
 
         // Speaker button top-right inside reward card
-        if (Widgets.SpeakerButton(new Vector2(card.X + card.Width - 46f, card.Y + 46f), 28f, Services.Speech.IsSpeaking, Time))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(card.X + card.Width - 46f, card.Y + 46f), 28f, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (muted) Services.ToggleNarration();
             SpeakCelebration();
         }
 
@@ -349,8 +357,9 @@ public sealed class ResultScene(GameServices services, SessionSummary summary) :
 
     private void SpeakCelebration()
     {
-        var name = _profile?.Name ?? "campeão";
-        var parts = new List<string> { $"Parabéns, {name}! Você ganhou {_summary.Stars} estrelas!" };
+        var name = _profile?.Name ?? "amiguinho";
+        var starWord = _summary.Stars == 1 ? "estrela" : "estrelas";
+        var parts = new List<string> { $"Parabéns, {name}! Você ganhou {_summary.Stars} {starWord}!" };
 
         if (_summary.LevelUp)
             parts.Add($"Incrível! Você subiu de nível e agora é {_summary.LevelAfter.ChildTitle()}!");

@@ -130,8 +130,8 @@ public sealed class SimulationMathTests
             var normal = VoicePersonaCatalog.ComputeEffectiveRate(desc.Persona, SpeechSpeed.Normal);
             var fast = VoicePersonaCatalog.ComputeEffectiveRate(desc.Persona, SpeechSpeed.Fast);
 
-            Assert.True(slow >= 0.90f, $"Slow rate for {desc.ShortName} should be crisp, not dragged ({slow})");
-            Assert.True(normal >= 1.08f, $"Normal rate for {desc.ShortName} should be fluent human pace ({normal})");
+            Assert.True(slow >= 0.85f, $"Slow rate for {desc.ShortName} should be calm yet clear ({slow})");
+            Assert.True(normal >= 1.00f && normal <= 1.12f, $"Normal rate for {desc.ShortName} should be natural human pt-BR pace ({normal})");
             Assert.True(fast > normal && normal > slow);
             Assert.False(string.IsNullOrWhiteSpace(desc.PreviewPhrase));
         }

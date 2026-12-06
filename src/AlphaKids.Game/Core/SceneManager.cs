@@ -26,6 +26,9 @@ public abstract class Scene(GameServices services) : IScene
 
     protected Animation.ParticleSystem Particles { get; } = new();
 
+    /// <summary>Preferred non-overlapping dock zone for the global WCAG AAA subtitle overlay.</summary>
+    public virtual Rendering.SubtitleDockMode SubtitleDock => Rendering.SubtitleDockMode.BottomCenter;
+
     public virtual void Enter()
     {
     }

@@ -104,7 +104,7 @@ public sealed class GameServices
     public IUserRegistryStore RegistryStore { get; init; } = new WindowsUserRegistryStore();
 
     /// <summary>Stage 6 Privacy-preserving, read-only online release update checker.</summary>
-    public IUpdateCheckService UpdateChecker { get; init; } = new GitHubUpdateCheckService("2.0.0");
+    public IUpdateCheckService UpdateChecker { get; init; } = new GitHubUpdateCheckService("2.1.0");
 
     /// <summary>Canonical semantic version of the running Alpha Kids binary.</summary>
     public string AppVersion { get; } = ReadAppVersion();
@@ -120,6 +120,15 @@ public sealed class GameServices
 
     /// <summary>Toggles the live developer/QA performance telemetry HUD (--perf or F3).</summary>
     public bool ShowPerfOverlay { get; set; }
+
+    /// <summary>Global WCAG AAA closed-caption visibility (persisted per profile &amp; HKCU registry).</summary>
+    public bool SubtitlesEnabled { get; private set; } = true;
+
+    /// <summary>
+    /// Current frame's active minigame speech-bubble banner (reset each frame by <see cref="GameApp"/>),
+    /// used by <see cref="SubtitleOverlayRenderer"/> to avoid duplicate text and dodge the bubble cleanly.
+    /// </summary>
+    public string? ActiveMinigameBannerText { get; internal set; }
 
     /// <summary>Notifies <see cref="GameApp"/> when the render scale should be rebuilt cleanly between frames.</summary>
     internal Action<float>? OnRenderScaleRequested { get; set; }
@@ -154,6 +163,7 @@ public sealed class GameServices
     public void SetPreferredTheme(WorldTheme theme)
     {
         _sessionPreferredTheme = theme;
+        Sfx.SetMusicTheme(theme);
         if (CurrentProfile is not null)
         {
             CurrentProfile.Settings.PreferredTheme = theme;
@@ -184,8 +194,10 @@ public sealed class GameServices
         Speech.Speed = settings.SpeechSpeed;
         Speech.Persona = settings.VoicePersona;
         Speech.Enabled = settings.NarrationEnabled;
+        SubtitlesEnabled = settings.SubtitlesEnabled;
         Sfx.EffectsVolume = settings.EffectsVolume;
         Sfx.MusicVolume = settings.MusicVolume;
+        Sfx.MusicEnabled = settings.MusicEnabled;
 
         var requestedTier = Options.QualityOverride ?? settings.GraphicsQuality;
         ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, requestedTier);
@@ -261,6 +273,44 @@ public sealed class GameServices
         return next;
     }
 
+    /// <summary>Toggles global synchronized WCAG AAA subtitles and persists on the active profile.</summary>
+    public bool ToggleSubtitles()
+    {
+        var next = !SubtitlesEnabled;
+        SubtitlesEnabled = next;
+        _activeSettings.SubtitlesEnabled = next;
+        if (CurrentProfile is not null)
+        {
+            CurrentProfile.Settings.SubtitlesEnabled = next;
+            SaveProfile();
+        }
+        else if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+        {
+            RegistryStore.SyncPreferences(null, _activeSettings, AppVersion, UserDataRoot);
+        }
+
+        return next;
+    }
+
+    /// <summary>Toggles background Brazilian atmospheric music and persists on the active profile.</summary>
+    public bool ToggleMusic()
+    {
+        var next = !Sfx.MusicEnabled;
+        Sfx.MusicEnabled = next;
+        _activeSettings.MusicEnabled = next;
+        if (CurrentProfile is not null)
+        {
+            CurrentProfile.Settings.MusicEnabled = next;
+            SaveProfile();
+        }
+        else if (!UsingDevServices && !Options.IsScreenshotMode && !Options.Hidden)
+        {
+            RegistryStore.SyncPreferences(null, _activeSettings, AppVersion, UserDataRoot);
+        }
+
+        return next;
+    }
+
     /// <summary>Persists the current profile (if any).</summary>
     public void SaveProfile()
     {
@@ -275,6 +325,6 @@ public sealed class GameServices
     private static string ReadAppVersion()
     {
         var v = typeof(GameServices).Assembly.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.0.0";
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "2.1.0";
     }
 }

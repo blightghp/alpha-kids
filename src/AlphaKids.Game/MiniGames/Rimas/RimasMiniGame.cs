@@ -286,6 +286,17 @@ public sealed class RimasMiniGame : MiniGameBase
         Particles.BurstBubbles(_frogStartPos, Theme.Sky.Lighten(0.3f), 10);
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var p in _pads)
+        {
+            if (p.Option.IsCorrect && !p.IsSubmerging && !EliminatedOptionIds.Contains(p.Option.Id))
+                return p.CurrentPosition;
+        }
+
+        return null;
+    }
+
     protected override void OnRevealAnswer()
     {
         foreach (var p in _pads)
@@ -374,8 +385,12 @@ public sealed class RimasMiniGame : MiniGameBase
             else
                 Text.DrawCentered(displayWord, wordCenter, fontSize, Theme.Text, bold: true);
 
-            if (Widgets.SpeakerButton(new Vector2(374f, 239f), 26f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(374f, 239f), 26f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
         }
         else
         {
@@ -386,8 +401,12 @@ public sealed class RimasMiniGame : MiniGameBase
             else
                 Text.DrawCentered(displayWord, wordCenter, fontSize, Theme.Text, bold: true);
 
-            if (Widgets.SpeakerButton(new Vector2(368f, 239f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(368f, 239f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
         }
     }
 

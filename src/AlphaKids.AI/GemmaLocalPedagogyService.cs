@@ -288,12 +288,12 @@ public sealed class GemmaLocalPedagogyService : IGenerativePedagogyService
         // Targeted dyslexia-friendly phonological guidance first when an error pattern is present
         if (pattern.Contains("b/d") || pattern.Contains("espelho") || pattern.Contains("p/q"))
         {
-            return $"Olha o formato da letra com calma, {name}: barriguinha pra frente ou pra trás faz cada som brilhar!";
+            return $"Olhe o formato da letra com calma, {name}: barriguinha para frente ou para trás faz cada som brilhar!";
         }
 
         if (pattern.Contains("surd") || pattern.Contains("sonor") || pattern.Contains("f/v") || pattern.Contains("p/b") || pattern.Contains("t/d"))
         {
-            return $"Sente a garganta vibrar juntinho comigo, {name}! Vamos escutar esse som bem devagar.";
+            return $"Sinta a garganta vibrar juntinho comigo, {name}! Vamos escutar esse som bem devagar.";
         }
 
         if (pattern.Contains("digraf") || pattern.Contains("dígraf"))
@@ -306,15 +306,15 @@ public sealed class GemmaLocalPedagogyService : IGenerativePedagogyService
             TutorAction.CelebrateAndChallenge =>
                 $"Uau, {name}! Que leitura brilhante! Você mandou super bem!",
             TutorAction.EnableSyllableColors =>
-                $"Coloquei as sílabas coloridas pra ajudar seus olhos, {name}. Olhe cada pedacinho com calma!",
+                $"Coloquei as sílabas coloridas para ajudar seus olhos, {name}. Olhe cada pedacinho com calma!",
             TutorAction.ReplaySlowAudioCue =>
                 $"Vamos ouvir bem devagarinho, {name}! Escute o primeiro som com atenção.",
             TutorAction.SlowDownAndFocus =>
-                $"Respira fundo comigo, {name}! Não precisa de pressa — olhe todas as cartas antes de tocar.",
+                $"Respire fundo comigo, {name}! Não precisa de pressa — olhe todas as cartas antes de tocar.",
             TutorAction.PointWithIkHint =>
-                string.IsNullOrEmpty(target)
-                    ? $"Olha pra onde a minha asinha está apontando, {name}! Vamos juntos!"
-                    : $"Olha a dica da minha asinha, {name}! Começa com {target[0]}!",
+                string.IsNullOrEmpty(target) || !char.IsLetter(target[0])
+                    ? $"Olhe para onde a minha asinha está apontando, {name}! Vamos juntos!"
+                    : $"Olhe a dica da minha asinha, {name}! Começa com a letra {target[0]}!",
             TutorAction.SuggestGentleBreak =>
                 $"Você já brilhou muito hoje, {name}! Que tal descansar os olhinhos e tomar uma água?",
             _ => req.CognitiveState switch

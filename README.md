@@ -6,13 +6,13 @@
 
   <p>
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
+      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.1.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-231%20Aprovados-1E6FD9?style=for-the-badge" alt="231 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-243%20Aprovados-1E6FD9?style=for-the-badge" alt="243 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,17 +40,17 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Instalador Oficial v2.0.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.0.0 (Programa v2.0 Completo — Instalador Windows x64)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Instalador Oficial v2.1.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.1.0 (Vozes Naturais, Legendas WCAG AAA, 5 Trilhas Brasileiras & Auditoria Completa)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.0.0-win-x64.exe`** (~38,1 MB):
+1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.1.0-win-x64.exe`** (~38,1 MB):
    - Instala automaticamente em **`Arquivos de Programas\Alpha Kids`** com desinstalador nativo integrado;
    - Cria ícone no **Menu Iniciar** e pergunta ao final (caixa de checagem) se deseja criar **ícone na Área de Trabalho**;
    - Detecta versões já instaladas permitindo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** mantendo todos os perfis salvos;
    - Na desinstalação, permite escolher entre **remover apenas o software** (mantendo progresso) ou **desinstalar tudo** (incluindo pasta oculta de perfis, registros e temporários);
    - Avisa discretamente quando houver conexão com a internet e uma nova versão disponível para baixar (zero coleta de dados pessoais!).
-2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.0.0-SHA256.txt`**.
+2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.1.0-SHA256.txt`**.
 
-*(Novidades **v2.0.0 — Release Final Programa v2.0**: **Instalador & Desinstalador Oficial para Windows**, armazenamento em **pasta oculta `%USERPROFILE%\.alphakids` + Registro `HKCU\Software\Lexikognos\AlphaKids` + `%TEMP%\AlphaKids`**, **Checagem Online Privada de Atualizações**, **Aba `Sistema & IA`** no Painel do Educador com **Gerenciador Local SHA-256 (Gemma 3 / Vozes ONNX)** e **Replay Determinístico "Golden Frame" Q16.16**, auditoria **WCAG AAA / BDA**, **16 modelos de exercícios**, **IA Determinística INT8 (< 12 KB, 0 B GC)**, **3D Estilizado em iGPU** e **5 Dioramas em 4 perfis gráficos** — rodando liso em **~138–141 MB de RAM privada** no perfil `Médio` em PCs de 8 GB sem placa de vídeo dedicada!)*
+*(Novidades **v2.1.0 — Revitalização Sonora, Legendas, Trilhas Brasileiras & Auditoria Ponto a Ponto**: **3 vozes naturais pt-BR recalibradas** com DSP limpo de 0% distorção vocálica e pronúncia fônica natural; **Legendas Globais Sincronizadas WCAG AAA** em todas as telas e minijogos — ativas inclusive no modo silencioso; **5 Trilhas Musicais Atmosféricas Brasileiras** — Bossa Nova/MPB, MPB Amazônica/Choro, Baião/Xote/Samba-de-Roda, Samba-Canção e Rock Nacional Acústico — com **atenuação automática (*voice ducking*)** durante toda narração e `< 1 MB` por bioma; **2-Bone IK em 16/16 minijogos**, revisão gramatical e ortográfica integral de 100% das telas e bancos pedagógicos, **243 testes aprovados** e funcionamento liso em **~138–146 MB de RAM privada** no perfil `Médio` em PCs de 8 GB sem placa de vídeo dedicada!)*
 
 ---
 
@@ -59,12 +59,32 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/menu.png" alt="Nova Tela Principal Cinematográfica Alpha Kids (Diorama Praia)" />
-      <br /><sub><strong>Nova Tela Principal Diorama (v1.5.5)</strong> — Farol, reflexos solares, mirante em madeira com sombras, XPBD e seletor de cenário ao vivo</sub>
+      <img src="docs/screenshots/v21_splash_subtitles.png" alt="Tela Principal Cinematográfica Alpha Kids v2.1.0 com Legendas WCAG AAA" />
+      <br /><sub><strong>Tela Principal Diorama &amp; Legendas WCAG AAA (v2.1.0)</strong> — Farol, reflexos solares, mirante em madeira, trilha Bossa Nova/MPB e legenda sincronizada</sub>
     </td>
     <td width="50%" align="center">
+      <img src="docs/screenshots/v21_settings_subtitles.png" alt="Configurações de Vozes Naturais, Legendas e Trilha Brasileira (v2.1.0)" />
+      <br /><sub><strong>Vozes Naturais, Legendas &amp; Música Brasileira (v2.1.0)</strong> — 3 personas recalibradas com DSP limpo, legenda global ON/OFF e controle de trilha</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v21_worldmap_subtitles.png" alt="Mapa 3D do Arquipélago Brasileiro com 5 Trilhas Temáticas e Legendas (v2.1.0)" />
+      <br /><sub><strong>Mapa 3D Estilizado &amp; 5 Trilhas ao Vivo (v2.1.0)</strong> — Crossfade entre Bossa Nova, Choro, Baião, Samba-Canção e Rock Nacional ao explorar as ilhas</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v21_adivinha_saci_4lines.png" alt="Adivinha do Saci com 4 versos legíveis e legenda sincronizada (v2.1.0)" />
+      <br /><sub><strong>Adivinha do Saci — 4 Versos &amp; Dica 2-Bone IK (v2.1.0)</strong> — Pergaminho folclórico revisado, vaga-lumes RC 2D, voz natural e legenda sincronizada</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
       <img src="docs/screenshots/settings_graphics.png" alt="Painel de Nivelamento Gráfico 5-Perfis e GPU Local" />
-      <br /><sub><strong>Nivelamento Gráfico &amp; GPU Local (v1.5.5)</strong> — Leitura automática da GPU, perfis Baixo/Médio/Alto/Ultra, chaves finas e Proteção 60 FPS</sub>
+      <br /><sub><strong>Nivelamento Gráfico &amp; GPU Local</strong> — Leitura automática da GPU, perfis Baixo/Médio/Alto/Ultra, chaves finas e Proteção 60 FPS</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v21_educator_panel.png" alt="Painel do Educador com Síntese Pedagógica Inteligente e Botão Ouvir (v2.1.0)" />
+      <br /><sub><strong>Painel do Educador &amp; Síntese Narrada (v2.1.0)</strong> — Perfil cognitivo INT8, calibração Elo/IRT, micro-arco HTN, botão Ouvir e relatório HTML</sub>
     </td>
   </tr>
   <tr>
@@ -159,12 +179,12 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/educator_panel.png" alt="Painel do Educador com Síntese Pedagógica Inteligente Offline" />
-      <br /><sub><strong>Painel do Educador &amp; Síntese Inteligente (v2.0.0)</strong> — Perfil cognitivo INT8, calibração Elo/IRT, micro-arco HTN e relatório HTML</sub>
-    </td>
-    <td width="50%" align="center">
       <img src="docs/screenshots/educator_system.png" alt="Painel do Educador — Aba Sistema & IA (Gerenciador Local SHA-256 e Golden Frame)" />
       <br /><sub><strong>Gerenciador Local, Atualizações &amp; Golden Frame (v2.0.0)</strong> — Pacotes Gemma 3 / ONNX (SHA-256), pasta oculta, Registro Windows e teste Q16.16</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/menu.png" alt="Tela Principal Diorama Praia das Vogais" />
+      <br /><sub><strong>Diorama Praia das Vogais</strong> — Seletor ao vivo dos 5 biomas coerente com a preferência do usuário</sub>
     </td>
   </tr>
 </table>
@@ -180,7 +200,7 @@ O Alpha Kids está evoluindo em **etapas grandes e em cascata (`1 → 2 → 3 �
 - **[Síntese Científica Gráfica e Física](docs/RESEARCH_SYNTHESIS_GRAPHICS_PHYSICS.md)** — Tradução aplicada dos artigos de compressão neural com decoder compartilhado (BCF1 / AMD / Hypernetworks) e física variacional desacoplada (Dojo / OrbiSim).
 - **[Especificação Matemática e de Sistemas](docs/MATH_AND_SYSTEMS_SPEC.md)** — Equações formais de DSP vocal, integradores variacionais, curvas Bézier LUT, SDF, SH L2, RC 2D, XPBD, IK, IA INT8 e Gemma 3 270M local.
 - **[Benchmark & Orçamento 8 GB RAM / Vídeo Integrado](docs/PERFORMANCE_BENCHMARK_8GB_IGPU.md)** — Análise matemática e empírica de FLOPs, VRAM e RAM garantindo **60 FPS constantes em 8 GB RAM sem GPU dedicada** (Intel UHD / AMD Vega).
-- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / OWASP LLM / LGPD Art. 14 com **35 remediações aplicadas e testadas** (Etapas 1 a 6).
+- **[Relatório de Auditoria AppSec & LGPD](docs/APPSEC_AUDIT_REPORT.md)** — Revisão completa OWASP / CWE / OWASP LLM / LGPD Art. 14 com **36 remediações aplicadas e testadas** (v1.3 a v2.1).
 - **[Architecture Decision Records (ADRs 0001–0011)](docs/adr/)** — Decisões arquiteturais registradas.
 
 ---
@@ -195,7 +215,7 @@ Toda a experiência segue rigorosamente evidências científicas ([docs/PEDAGOGY
   - Tipografia **Lexend** (OFL) com espaçamento ampliado (+8 %) para leitura + **Fredoka** (OFL) para títulos lúdicos.
   - Paleta acolhedora em creme (`#FBF5E6`) com alto contraste suave (`#2B2B2B`), sem itálico e sem texto justificado.
   - **Letra bastão (MAIÚSCULA)** por padrão (alternável para minúscula pelo educador) e **coloração alternada de sílabas** (azul/vermelho).
-  - **100 % narrado em pt-BR**, alvos táteis 3D grandes (≥ 96 px), sem cronômetro regressivo e política de andaimes (*scaffolding*) em 3 etapas.
+  - **100 % narrado em pt-BR com Legendas Globais WCAG AAA**, 5 trilhas musicais atmosféricas brasileiras com *voice ducking* automático, alvos táteis 3D grandes (≥ 96 px), sem cronômetro regressivo e política de andaimes (*scaffolding*) em 3 etapas com dica física 2-Bone IK em 16/16 minijogos.
 - **Telas de Carregamento Educativas (42 Cartões Curados)**: animações temáticas acompanhadas de insights sobre neurociência do cérebro leitor, ciência da aprendizagem, afetividade e autonomia na alfabetização, história da escrita na humanidade, neurodiversidade na dislexia e dicas práticas para família e escola.
 
 ---
@@ -211,18 +231,24 @@ Implementado em domínio puro (`AlphaKids.Domain`, zero dependências externas �
 5. **Repetição Espaçada (`LeitnerScheduler`)**: 5 caixas de revisão (`1, 2, 4, 8, 16` sessões).
 6. **Analisador de Padrões de Erro Disléxicos (`ErrorPatternAnalyzer`)**: detecta *Espelhamento* (`B/D/P/Q`, `N/U`, `M/W`), *Surdas/Sonoras* (`P/B`, `T/D`, `F/V`, `C/G`, `S/Z`, `X/J`), *Vogais*, *Ordem de Sílabas* e *Dígrafos*, inserindo atividades de reforço e relatando evidências no **Painel do Educador** e no **Relatório HTML imprimível**.
 
-### Os 9 Minijogos Brasileiros
+### Os 15 Minijogos Brasileiros (16 Modelos de Exercícios)
 | Minijogo | Habilidade / Mecânica |
 |---|---|
-| **Balões da Lalá** | Associação som-letra na praia |
+| **Balões da Lalá** | Associação som-letra na praia com cordas elásticas XPBD |
 | **Pomar do Cajueiro** | Caça às sílabas em frutas tropicais |
 | **Trem das Sílabas** | Montagem de palavras na Maria-fumaça (clique ou arraste) |
 | **Sapo da Lagoa** | Consciência fonológica de rimas e som inicial |
 | **Tambor do Boi-Bumbá** | Contagem rítmica de sílabas com o Boi-Bumbá |
 | **Lagoa Espelhada** | Discriminação visual de letras espelhadas (`b/d/p/q`) |
 | **Pescaria Junina** | Leitura auditiva e pares mínimos (`PATO × BATO`, `FACA × VACA`) |
-| **Livro Mágico** | Leitura silenciosa de palavras (com ilustrações) e compreensão de frases |
-| **Areia Mágica** | Traçado multissensorial A–Z na areia da praia |
+| **Livro Mágico** | Leitura silenciosa de palavras (ilustradas) e compreensão de frases |
+| **Areia Mágica** | Traçado multissensorial A–Z na areia da praia com Spatial Hashing $O(1)$ |
+| **Fábrica de Sons da Capivara** | Síntese fonêmica / junção de sons com bolhas clicáveis |
+| **Ponte das Sílabas** | Completar sílaba faltante na ponte pênsil sobre o riacho |
+| **Memória da Floresta** | Pares palavra ↔ figura com sílabas coloridas e zero timer punitivo |
+| **Adivinha do Saci** | Leitura compreensiva de 20 charadas rimadas culturais brasileiras |
+| **Trem das Frases** | Ordenação sintática de frases nos vagões da locomotiva |
+| **Escada Mágica** | Transformação letra a letra em 20 pares mínimos (`PATO → GATO`) |
 
 ---
 
@@ -260,11 +286,14 @@ cd alpha-kids
 # Compilar em Release (0 avisos, 0 erros)
 dotnet build AlphaKids.sln -c Release
 
-# Rodar todos os 138 testes automatizados
+# Rodar todos os 243 testes automatizados
 dotnet test AlphaKids.sln -c Release
 
 # Executar o jogo
 dotnet run --project src/AlphaKids.Game -c Release
+
+# Gerar o Instalador Oficial Windows x64 (Inno Setup 6)
+powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1
 ```
 
 ### Atalhos de Desenvolvimento & QA
@@ -285,14 +314,17 @@ dotnet run --project src/AlphaKids.Game -- --scene map --dev-services --seed 42
 
 ```text
 src/
-  AlphaKids.Domain/          Regras pedagógicas, 306 palavras, 57 habilidades, triagem, aparato legal e 42 cartões neurocientíficos
+  AlphaKids.Domain/          Regras pedagógicas, 306 palavras, 57 habilidades, 16 exercícios, IA determinística INT8/Utility/HTN/Elo, física Q16.16/XPBD/IK e 42 cartões neurocientíficos
   AlphaKids.Application/     Casos de uso e serviços (perfis, onboarding/LGPD, avaliação, sessões, relatórios)
-  AlphaKids.Infrastructure/  Persistência JSON atômica + quarentena, TTS pt-BR (System.Speech) e exportador HTML5
-  AlphaKids.Game/            Cliente desktop Raylib-cs (identidade visual 2D/3D, áudio procedural, arte, 14 telas e 9 minijogos)
+  AlphaKids.AI/              Camada opcional de IA local (Google Gemma 3 270M/1B com SHA-256, OWASP LLM01/LLM05 e auto-descarga 90 s)
+  AlphaKids.Infrastructure/  Persistência JSON atômica + pasta oculta `.alphakids` + Registro Windows, TTS pt-BR natural (OneCore/SAPI5 + DSP), compositor de 5 trilhas brasileiras, update check privado e exportador HTML5
+  AlphaKids.Game/            Cliente desktop Raylib-cs (dioramas 2D SDF/RC2D, 3D estilizado SH-L2/Gerstner/TAA, legendas WCAG AAA, 16 telas e 15 minijogos)
+installer/
+  AlphaKids.iss              Instalador e desinstalador oficial Windows x64 (Inno Setup 6)
 tests/
-  AlphaKids.Domain.Tests/          96 testes unitários
-  AlphaKids.Application.Tests/     14 testes de aplicação
-  AlphaKids.Infrastructure.Tests/  28 testes de infraestrutura
+  AlphaKids.Domain.Tests/          175 testes unitários
+  AlphaKids.Application.Tests/     15 testes de aplicação
+  AlphaKids.Infrastructure.Tests/  53 testes de infraestrutura
 ```
 
 - [Roadmap de Engenharia](docs/ROADMAP.md) • [Arquitetura](docs/ARCHITECTURE.md) • [Pedagogia](docs/PEDAGOGY.md) • [Game Design](docs/GAME_DESIGN.md) • [ADRs](docs/adr/) • [Checklist QA](docs/QA_CHECKLIST.md) • [Changelog](CHANGELOG.md) • [Contribuir](CONTRIBUTING.md)
@@ -303,7 +335,7 @@ tests/
 
 - **Titularidade**: **Lexikognos Apoio A Educacao LTDA** — CNPJ **`68.352.391/0001-47`** (Marca **Léxikognos**).
 - **Licença de Uso**: Gratuito para uso domiciliar, familiar, escolar e AEE. Consulte os termos completos de direitos autorais, autorização de reprodução e restrições comerciais em [LICENSE](LICENSE) e na tela de primeiro acesso do jogo.
-- **Privacidade Infantil (LGPD Art. 14 & ECA)**: Armazenamento 100 % local em `%LOCALAPPDATA%\AlphaKids`, sem envio à internet, com verificação de data de nascimento e autorização obrigatória de responsável legal maior de 18 anos no acesso infantil. Consulte [SECURITY.md](SECURITY.md).
+- **Privacidade Infantil (LGPD Art. 14 & ECA)**: Armazenamento 100 % local na pasta oculta `%USERPROFILE%\.alphakids` (com preferências não-PII em `HKCU\Software\Lexikognos\AlphaKids` e temporários em `%TEMP%\AlphaKids`), zero envio de dados pessoais à internet, checagem opcional somente leitura de versão no GitHub Releases sem PII, verificação de data de nascimento e autorização obrigatória de responsável legal maior de 18 anos no acesso infantil. Consulte [SECURITY.md](SECURITY.md).
 - **Fontes e Bibliotecas**: Lexend & Fredoka (SIL OFL 1.1), Raylib-cs (Zlib), .NET 9 (MIT).
 
 <div align="center">

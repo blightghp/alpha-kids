@@ -225,7 +225,7 @@ public static class SessionPlanner
         if (examples.Count == 0)
             return null;
 
-        int arrow = examples[0].IndexOf('→');
+        int arrow = examples[0].IndexOfAny(['>', '→']);
         if (arrow <= 0)
             return null;
 

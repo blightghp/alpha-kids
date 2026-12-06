@@ -52,7 +52,7 @@ public abstract class MiniGameBase : IMiniGame
         "Você conseguiu!",
         "Que leitura linda!",
         "Mandou muito bem!",
-        "Parabéns, campeão!",
+        "Você brilhou!",
     ];
 
     private static readonly string[] TryAgainLines =
@@ -71,8 +71,8 @@ public abstract class MiniGameBase : IMiniGame
 
     protected float Time { get; private set; }
     protected int Errors { get; private set; }
-    protected bool HintActive { get; private set; }
-    protected bool HintUsed { get; private set; }
+    protected bool HintActive { get; set; }
+    protected bool HintUsed { get; set; }
     protected bool RevealedAnswer { get; private set; }
     protected bool IsCompleting { get; private set; }
     protected HashSet<string> EliminatedOptionIds { get; } = [];
@@ -246,11 +246,53 @@ public abstract class MiniGameBase : IMiniGame
         HintUsed = true;
         Services.Sfx.Play(SfxId.Sparkle);
         MascotMood = MascotMood.Encouraging;
-        FeedbackBanner = "Olha a dica brilhando!";
+        FeedbackBanner = "Olhe a dica brilhando!";
         FeedbackColor = Theme.Orange;
 
-        if (!string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+        if (Exercise.Type == ExerciseType.PhonemeBlend && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+        {
+            Services.Speech.Speak($"{Exercise.PromptSpeech}... {Exercise.Focus.ToLowerInvariant()}", interrupt: true);
+        }
+        else if (!string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
+        {
             Services.Speech.Speak(Exercise.PromptSpeech, interrupt: true);
+        }
+    }
+
+    /// <summary>Builds an accurate, warm 3rd-error reveal banner and speech tailored to the exercise type.</summary>
+    protected virtual (string Banner, string Speech) BuildRevealMessage()
+    {
+        var correctOption = Exercise.Options.FirstOrDefault(o => o.IsCorrect);
+        return Exercise.Type switch
+        {
+            ExerciseType.SyllableCount =>
+                ($"{Text.FormatReading(Exercise.Focus)} tem {correctOption?.Text ?? "?"} sílabas!",
+                 $"Olhe só, {Exercise.Focus.ToLowerInvariant()} tem {correctOption?.Text ?? ""} sílabas. Muito bem por tentar!"),
+            ExerciseType.Rhyme =>
+                ($"Rima com {Text.FormatReading(Exercise.Focus)}: {Text.FormatReading(correctOption?.Text ?? Exercise.Focus)}!",
+                 $"Olhe só, {correctOption?.Text.ToLowerInvariant() ?? Exercise.Focus.ToLowerInvariant()} rima com {Exercise.Focus.ToLowerInvariant()}. Muito bem por tentar!"),
+            ExerciseType.SyllableCloze =>
+                ($"A sílaba é {Text.FormatReading(correctOption?.Text ?? "")} ({Text.FormatReading(Exercise.Focus)})!",
+                 $"Olhe só, a sílaba é {correctOption?.Speech ?? correctOption?.Text.ToLowerInvariant()}, formando {Exercise.Focus.ToLowerInvariant()}. Muito bem por tentar!"),
+            ExerciseType.SentenceBuild =>
+                ("Veja a frase montada! Vamos ler juntos!",
+                 $"Olhe só a frase completa: {Exercise.PromptText}. Muito bem por tentar!"),
+            ExerciseType.MemoryMatch =>
+                ("Veja todos os pares abertos! Muito bem por tentar!",
+                 "Olhe todos os pares combinados! Muito bem por tentar!"),
+            ExerciseType.WordLadder =>
+                ($"A letra é {Text.FormatReading(correctOption?.Text ?? "")} ({Text.FormatReading(Exercise.Focus)})!",
+                 $"Olhe só, trocando pela letra {correctOption?.Speech ?? correctOption?.Text}, formamos {Exercise.Focus.ToLowerInvariant()}. Muito bem por tentar!"),
+            ExerciseType.RiddleRead =>
+                ($"A resposta da adivinha é: {Text.FormatReading(Exercise.Focus)}!",
+                 $"Olhe só, a resposta da adivinha é {Exercise.Focus.ToLowerInvariant()}. Muito bem por tentar!"),
+            ExerciseType.PhonemeBlend =>
+                ($"Os sons formam: {Text.FormatReading(Exercise.Focus)}!",
+                 $"Juntando os sons, formamos {Exercise.Focus.ToLowerInvariant()}. Muito bem por tentar!"),
+            _ =>
+                ($"A resposta é: {Text.FormatReading(Exercise.Focus)}! Vamos juntos!",
+                 $"Olhe só, a resposta é {Exercise.PromptSpeech ?? Exercise.Focus}. Muito bem por tentar!"),
+        };
     }
 
     /// <summary>
@@ -289,7 +331,7 @@ public abstract class MiniGameBase : IMiniGame
             HintActive = true;
             HintUsed = true;
             var decision = EvaluateAutonomousTutor(responseText, isStallCheck: false);
-            var msg = BuildTutorSpeech(responseText, decision) ?? "Olha a dica! Vamos tentar juntos!";
+            var msg = BuildTutorSpeech(responseText, decision) ?? "Olhe a dica! Vamos tentar juntos!";
             FeedbackBanner = msg;
             FeedbackColor = Theme.Orange;
             Services.Sfx.Play(SfxId.Sparkle);
@@ -304,9 +346,10 @@ public abstract class MiniGameBase : IMiniGame
         RevealedAnswer = true;
         HintActive = true;
         IsCompleting = true;
-        FeedbackBanner = $"A resposta é: {Text.FormatReading(Exercise.Focus)}! Vamos juntos!";
+        var (revealBanner, defaultRevealSpeech) = BuildRevealMessage();
+        FeedbackBanner = revealBanner;
         FeedbackColor = Theme.Primary;
-        var speech = revealSpeech ?? $"Olha só, a resposta é {Exercise.PromptSpeech ?? Exercise.Focus}. Muito bem por tentar!";
+        var speech = revealSpeech ?? defaultRevealSpeech;
         Services.Speech.Speak(speech, interrupt: true);
         OnRevealAnswer();
         Timeline.After(1.9f, FinishNow);
@@ -360,8 +403,14 @@ public abstract class MiniGameBase : IMiniGame
             _aiForcedSyllableColors = true;
             if (isStallCheck)
             {
-                FeedbackBanner = decision.GentleBannerPtBr ?? "Ativei as sílabas coloridas pra ajudar!";
+                var stallMsg = decision.GentleBannerPtBr ?? "Ativei as sílabas coloridas para ajudar!";
+                FeedbackBanner = stallMsg;
                 FeedbackColor = Theme.Primary;
+                if (!Services.Speech.IsSpeaking)
+                {
+                    MascotMood = MascotMood.Talking;
+                    Services.Speech.Speak(stallMsg, interrupt: false);
+                }
             }
         }
 
@@ -370,8 +419,14 @@ public abstract class MiniGameBase : IMiniGame
             HintActive = true;
             HintUsed = true;
             Services.Sfx.Play(SfxId.Sparkle);
-            FeedbackBanner = decision.GentleBannerPtBr ?? "Olha a dica da minha asinha!";
+            var ikMsg = decision.GentleBannerPtBr ?? "Olhe a dica da minha asinha!";
+            FeedbackBanner = ikMsg;
             FeedbackColor = Theme.Orange;
+            if (isStallCheck && !Services.Speech.IsSpeaking)
+            {
+                MascotMood = MascotMood.Encouraging;
+                Services.Speech.Speak(ikMsg, interrupt: false);
+            }
         }
         else if (isStallCheck && decision.ShouldReplayAudio && !Services.Speech.IsSpeaking && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
         {
@@ -429,11 +484,30 @@ public abstract class MiniGameBase : IMiniGame
         var hintTarget = HintActive && !IsCompleting ? GetHintTargetPosition() : null;
         MascotRenderer.Draw(new Vector2(88, 632), 0.78f, MascotMood, Time, flipX: false, pointTarget: hintTarget);
 
+        Services.ActiveMinigameBannerText = FeedbackBanner;
+
         if (!string.IsNullOrEmpty(FeedbackBanner))
         {
             var bubble = new Rectangle(162, 622, 620, 68);
             Shapes.DrawSpeechBubble(bubble, new Vector2(142, 650), Theme.Panel, FeedbackColor);
-            Text.DrawInRect(FeedbackBanner, bubble, 24f, FeedbackColor.Darken(0.15f), bold: true);
+            var textW = bubble.Width - 36f;
+            var measured = Text.Measure(FeedbackBanner, 22f, bold: true).X;
+            if (measured <= textW)
+            {
+                Text.DrawInRect(FeedbackBanner, bubble, 22f, FeedbackColor.Darken(0.15f), bold: true);
+            }
+            else
+            {
+                var fSize = FeedbackBanner.Length > 72 ? 15.5f : 17.5f;
+                var lines = Text.WrapLines(FeedbackBanner, textW, fSize, bold: true);
+                var lineStep = fSize * 1.18f;
+                var totalH = Math.Min(lines.Count, 2) * lineStep;
+                var startY = bubble.Y + ((bubble.Height - totalH) * 0.5f);
+                for (var i = 0; i < lines.Count && i < 2; i++)
+                {
+                    Text.DrawCentered(lines[i], bubble.X + (bubble.Width * 0.5f), startY + (i * lineStep) + (lineStep * 0.5f), fSize, FeedbackColor.Darken(0.15f), bold: true);
+                }
+            }
         }
     }
 }

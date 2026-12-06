@@ -56,6 +56,8 @@ public sealed class EducatorPanelScene(
     private bool _checkingUpdateNow;
     private string? _systemNotice;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomLeft;
+
     public override void Enter()
     {
         _profile = _explicitProfile ?? Services.CurrentProfile;
@@ -76,6 +78,11 @@ public sealed class EducatorPanelScene(
         _confirmRetakePlacement = false;
         _systemNotice = null;
         RefreshLocalPackageStatus();
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -268,10 +275,11 @@ public sealed class EducatorPanelScene(
             Theme.Purple);
 
         var mins = Math.Max(1, (int)Math.Round(report.TotalPlayTime.TotalMinutes));
+        var sessText = report.SessionsCompleted == 1 ? "1 sessão" : $"{report.SessionsCompleted} sessões";
         DrawKpiCard(
             new Rectangle(marginX + ((kpiW + gap) * 2f), topY, kpiW, kpiH),
             "Sessões e Tempo",
-            $"{report.SessionsCompleted} sessões",
+            sessText,
             $"Tempo total: {mins} min",
             Theme.Sea);
 
@@ -285,7 +293,7 @@ public sealed class EducatorPanelScene(
 
         // Split bottom area: Left = Error Patterns, Right = Recommendations + Recent Sessions
         var bodyY = topY + kpiH + 18f;
-        var bodyH = VirtualScreen.Height - bodyY - 22f;
+        var bodyH = VirtualScreen.Height - bodyY - 32f;
 
         DrawErrorPatternsColumn(report, new Rectangle(marginX, bodyY, 616f, bodyH));
         DrawRecommendationsColumn(report, new Rectangle(marginX + 636f, bodyY, VirtualScreen.Width - (marginX * 2f) - 636f, bodyH));
@@ -346,7 +354,8 @@ public sealed class EducatorPanelScene(
 
             var countBadge = new Rectangle(itemRect.X + itemRect.Width - 146f, itemRect.Y + 10f, 132f, 28f);
             Shapes.DrawCard(countBadge, Theme.Red.WithAlpha(0.16f), Theme.Red, 0.5f, 1.5f, shadow: false);
-            Text.DrawInRect($"{p.Occurrences} ocorrências", countBadge, 14f, Theme.Red.Darken(0.15f), bold: true);
+            var occLabel = p.Occurrences == 1 ? "1 ocorrência" : $"{p.Occurrences} ocorrências";
+            Text.DrawInRect(occLabel, countBadge, 14f, Theme.Red.Darken(0.15f), bold: true);
 
             Text.DrawWrapped(p.Description, new Vector2(itemRect.X + 16f, itemRect.Y + 42f), itemRect.Width - 32f, 15f, Theme.Text, lineSpacing: 1.2f);
             if (p.Examples.Count > 0)
@@ -361,7 +370,7 @@ public sealed class EducatorPanelScene(
         VirtualScreen.EndClip();
     }
 
-    private static void DrawRecommendationsColumn(EducatorReport report, Rectangle box)
+    private void DrawRecommendationsColumn(EducatorReport report, Rectangle box)
     {
         Shapes.DrawCard(box, Theme.Panel, Theme.Primary.WithAlpha(0.42f), 0.08f, 2.5f, shadow: true);
         Text.Draw("Recomendações Pedagógicas", box.X + 20f, box.Y + 16f, 20f, Theme.PrimaryDark, bold: true);
@@ -370,19 +379,27 @@ public sealed class EducatorPanelScene(
         var y = box.Y + 52f;
         if (!string.IsNullOrWhiteSpace(report.GenerativeNarrative))
         {
-            var aiCard = new Rectangle(box.X + 18f, y, box.Width - 36f, 124f);
+            var aiCard = new Rectangle(box.X + 18f, y, box.Width - 36f, 134f);
             Shapes.DrawCard(aiCard, Theme.Primary.WithAlpha(0.09f), Theme.Primary.WithAlpha(0.55f), 0.14f, 2f, shadow: false);
 
             var cogTag = string.IsNullOrWhiteSpace(report.CognitiveStateLabel) ? "Fluxo Ideal" : report.CognitiveStateLabel;
             var thetaTag = $"Elo/IRT {report.ChildTheta:+0.00;-0.00;0.00}";
             Text.Draw($"Síntese Inteligente (Offline)  •  {cogTag}  •  {thetaTag}", aiCard.X + 14f, aiCard.Y + 10f, 14.5f, Theme.PrimaryDark, bold: true);
-            Text.DrawWrapped(report.GenerativeNarrative, new Vector2(aiCard.X + 14f, aiCard.Y + 34f), aiCard.Width - 28f, 14.5f, Theme.Text, lineSpacing: 1.22f);
+            Text.DrawWrapped(report.GenerativeNarrative, new Vector2(aiCard.X + 14f, aiCard.Y + 34f), aiCard.Width - 72f, 13.8f, Theme.Text, lineSpacing: 1.22f);
+
+            var mutedAi = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(aiCard.X + aiCard.Width - 28f, aiCard.Y + 62f), 20f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: mutedAi))
+            {
+                Services.Sfx.Play(SfxId.Click);
+                if (mutedAi) Services.ToggleNarration();
+                Services.Speech.Speak(report.GenerativeNarrative, interrupt: true);
+            }
 
             var engineLine = !string.IsNullOrWhiteSpace(report.AiEngineSummary)
                 ? report.AiEngineSummary
                 : "Offline • Camada 1 Determinística ativa (INT8 + IAUS + HTN)";
-            Text.Draw(engineLine, aiCard.X + 14f, aiCard.Y + aiCard.Height - 22f, 12.5f, Theme.TextSoft);
-            y += 134f;
+            Text.Draw(engineLine, aiCard.X + 14f, aiCard.Y + aiCard.Height - 20f, 12.2f, Theme.TextSoft);
+            y += 144f;
         }
 
         var recs = report.Recommendations.Count > 0

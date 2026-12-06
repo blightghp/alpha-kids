@@ -36,6 +36,8 @@ public sealed class WindowsSpeechService : ISpeechService
     private VoicePersona _persona = VoicePersona.LalaJovem;
     private float _volume = 1f;
     private bool _enabled = true;
+    private string? _currentSubtitle;
+    private long _subtitleSequence;
     private volatile bool _isSpeaking;
     private volatile bool _disposed;
 
@@ -169,49 +171,93 @@ public sealed class WindowsSpeechService : ISpeechService
         }
     }
 
+    public string? CurrentSubtitle
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _currentSubtitle;
+            }
+        }
+    }
+
+    public long SubtitleSequence
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _subtitleSequence;
+            }
+        }
+    }
+
     public void Speak(string text, bool interrupt = true)
     {
-        if (!IsAvailable || _disposed || string.IsNullOrWhiteSpace(text))
+        if (_disposed || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        var display = SsmlProsodyBuilder.BuildDisplaySubtitle(text);
+        if (display.Length == 0)
         {
             return;
         }
 
         VoicePersona persona;
         SpeechSpeed speed;
+        bool shouldSpeakAudio;
         lock (_sync)
         {
-            if (!_enabled || _disposed)
+            if (_disposed)
             {
                 return;
             }
 
+            // Always update synchronized subtitle even when muted or TTS backend is unavailable
+            _currentSubtitle = display;
+            _subtitleSequence++;
+            shouldSpeakAudio = IsAvailable && _enabled;
             persona = _persona;
             speed = _speed;
         }
 
-        EnqueueRequest(text, persona, speed, interrupt);
+        if (shouldSpeakAudio)
+        {
+            EnqueueRequest(text, display, persona, speed, interrupt);
+        }
     }
 
     public void SpeakPreview(VoicePersona persona, bool forceWhenMuted = true)
     {
-        if (!IsAvailable || _disposed)
+        if (_disposed)
         {
             return;
         }
 
+        var descriptor = VoicePersonaCatalog.Get(persona);
+        var display = SsmlProsodyBuilder.BuildDisplaySubtitle(descriptor.PreviewPhrase);
         SpeechSpeed speed;
+        bool shouldSpeakAudio;
         lock (_sync)
         {
-            if (_disposed || (!forceWhenMuted && !_enabled))
+            if (_disposed)
             {
                 return;
             }
 
+            _currentSubtitle = display;
+            _subtitleSequence++;
+            shouldSpeakAudio = IsAvailable && (forceWhenMuted || _enabled);
             speed = _speed;
         }
 
-        var descriptor = VoicePersonaCatalog.Get(persona);
-        EnqueueRequest(descriptor.PreviewPhrase, persona, speed, interrupt: true);
+        if (shouldSpeakAudio)
+        {
+            EnqueueRequest(descriptor.PreviewPhrase, display, persona, speed, interrupt: true);
+        }
     }
 
     public void Stop()
@@ -228,6 +274,7 @@ public sealed class WindowsSpeechService : ISpeechService
             oldCts = _utteranceCts;
             _utteranceCts = new CancellationTokenSource();
             _isSpeaking = false;
+            _currentSubtitle = null;
         }
 
         try
@@ -300,9 +347,9 @@ public sealed class WindowsSpeechService : ISpeechService
         }
     }
 
-    private void EnqueueRequest(string text, VoicePersona persona, SpeechSpeed speed, bool interrupt)
+    private void EnqueueRequest(string rawText, string displaySubtitle, VoicePersona persona, SpeechSpeed speed, bool interrupt)
     {
-        var clean = SsmlProsodyBuilder.PreprocessForSpeech(text);
+        var clean = SsmlProsodyBuilder.PreprocessForSpeech(rawText);
         if (clean.Length == 0)
         {
             return;
@@ -327,7 +374,7 @@ public sealed class WindowsSpeechService : ISpeechService
                 _queue.Dequeue();
             }
 
-            _queue.Enqueue(new UtteranceRequest(clean, persona, speed, _utteranceCts.Token));
+            _queue.Enqueue(new UtteranceRequest(clean, displaySubtitle, persona, speed, _utteranceCts.Token));
         }
 
         if (toCancel is not null)
@@ -392,7 +439,12 @@ public sealed class WindowsSpeechService : ISpeechService
 
             try
             {
-                _isSpeaking = true;
+                lock (_sync)
+                {
+                    _currentSubtitle = next.DisplaySubtitle;
+                    _isSpeaking = true;
+                }
+
                 var wav = GetOrSynthesizeProcessedWav(next.Text, next.Persona, next.Speed);
                 if (wav is not null && !_disposed && !next.Token.IsCancellationRequested)
                 {
@@ -501,7 +553,7 @@ public sealed class WindowsSpeechService : ISpeechService
         return null;
     }
 
-    private sealed record UtteranceRequest(string Text, VoicePersona Persona, SpeechSpeed Speed, CancellationToken Token);
+    private sealed record UtteranceRequest(string Text, string DisplaySubtitle, VoicePersona Persona, SpeechSpeed Speed, CancellationToken Token);
     private readonly record struct CacheKey(string Text, VoicePersona Persona, SpeechSpeed Speed);
     private readonly record struct CacheEntry(CacheKey Key, byte[] WavBytes);
 }

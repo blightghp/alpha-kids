@@ -446,8 +446,10 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         Raylib.DrawRectangleRounded(qBox, 0.16f, 10, Theme.Primary.WithAlpha(0.08f));
 
         var speakerPos = new Vector2(qBox.X + 34f, qBox.Y + (qBox.Height / 2f));
-        if (Widgets.SpeakerButton(speakerPos, 24f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(speakerPos, 24f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
         {
+            if (muted) Services.ToggleNarration();
             Services.Sfx.Play(SfxId.Click);
             MascotMood = MascotMood.Talking;
             Services.Speech.Speak(question, interrupt: true);

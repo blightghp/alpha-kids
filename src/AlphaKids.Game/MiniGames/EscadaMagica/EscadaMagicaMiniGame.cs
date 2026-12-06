@@ -18,6 +18,7 @@ namespace AlphaKids.Game.MiniGames.EscadaMagica;
 [MiniGame(ExerciseType.WordLadder)]
 public sealed class EscadaMagicaMiniGame : MiniGameBase
 {
+    private static readonly Rectangle TargetMedallionRect = new(946f, 188f, 156f, 146f);
     private readonly List<Rectangle> _optionRects = [];
     private string _startWord = "";
     private string _targetWord = "";
@@ -66,6 +67,12 @@ public sealed class EscadaMagicaMiniGame : MiniGameBase
         return null;
     }
 
+    protected override void SpeakInitial()
+    {
+        // Avoid repeating Instruction + PromptSpeech redundantly
+        Services.Speech.Speak(Exercise.Instruction, interrupt: true);
+    }
+
     protected override void OnRevealAnswer()
     {
         _transformed = true;
@@ -81,6 +88,14 @@ public sealed class EscadaMagicaMiniGame : MiniGameBase
         }
 
         if (IsCompleting) return;
+
+        if (!string.IsNullOrWhiteSpace(Exercise.ImageKey) && Input.ClickedIn(TargetMedallionRect))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            MascotMood = MascotMood.Talking;
+            Services.Speech.Speak(_targetWord.ToLowerInvariant(), interrupt: true);
+            return;
+        }
 
         for (var i = 0; i < Exercise.Options.Count && i < _optionRects.Count; i++)
         {
@@ -134,11 +149,11 @@ public sealed class EscadaMagicaMiniGame : MiniGameBase
             new Vector2(656f, 312f + arrowPulse),
             _transformed ? Theme.Green : Theme.Yellow);
 
-        // Target Illustrated Medallion mounted gracefully to the right of the top rung
+        // Target Illustrated Medallion mounted gracefully to the right of the top rung (clickable to hear word!)
         if (!string.IsNullOrWhiteSpace(Exercise.ImageKey))
         {
-            var medPanel = new Rectangle(946f, 188f, 156f, 146f);
-            Shapes.DrawCard(medPanel, Theme.Panel.WithAlpha(0.96f), Theme.Yellow, 0.25f, 3f);
+            var medHover = !IsCompleting && Input.IsHover(TargetMedallionRect);
+            Shapes.DrawCard(TargetMedallionRect, medHover ? Theme.Hex(0xFFFBE6) : Theme.Panel.WithAlpha(0.96f), medHover ? Theme.Orange : Theme.Yellow, 0.25f, medHover ? 3.8f : 3f);
             CardDeckRenderer.DrawIllustratedMedallion(Exercise.ImageKey, new Vector2(1024f, 250f), 96f, Theme.Orange, Vector2.Zero, Time);
             Text.DrawCentered(
                 _transformed ? Text.FormatReading(_targetWord) : "NOVA PALAVRA",

@@ -47,6 +47,12 @@ public interface ISpeechService : IDisposable
     /// <summary>Volume 0..1.</summary>
     float Volume { get; set; }
 
+    /// <summary>Clean pt-BR subtitle text for the most recent spoken utterance (updated even when muted so closed captions always work).</summary>
+    string? CurrentSubtitle { get; }
+
+    /// <summary>Monotonically increasing counter incremented on each new spoken utterance (for subtitle animation &amp; decay).</summary>
+    long SubtitleSequence { get; }
+
     /// <summary>Speaks text asynchronously when <see cref="Enabled"/> is true. When <paramref name="interrupt"/> is true,
     /// current speech is cancelled first; otherwise the text is queued.</summary>
     void Speak(string text, bool interrupt = true);

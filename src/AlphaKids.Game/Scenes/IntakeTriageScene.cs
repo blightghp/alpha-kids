@@ -29,12 +29,23 @@ public sealed class IntakeTriageScene(
     private int _questionIndex;
     private TriageEvaluation? _evaluation;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _questionIndex = 0;
         _evaluation = initialEvaluation;
         if (_evaluation is null)
+        {
             SpeakCurrentQuestion();
+        }
+        else
+        {
+            Services.Sfx.SetMusicTheme(_evaluation.Profile.FavoriteTheme);
+            Services.Speech.Speak(
+                $"Plano personalizado de {profile.Name}. {_evaluation.Profile.StartHeadline}.",
+                interrupt: true);
+        }
     }
 
     public override void Exit()
@@ -48,7 +59,7 @@ public sealed class IntakeTriageScene(
 
     protected override void OnDraw()
     {
-        var theme = _evaluation?.Profile.FavoriteTheme ?? WorldTheme.Praia;
+        var theme = _evaluation?.Profile.FavoriteTheme ?? Services.ActivePreferredTheme;
         WorldBackgrounds.Draw(theme, Time);
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.78f));
 
@@ -87,9 +98,11 @@ public sealed class IntakeTriageScene(
             Theme.Primary,
             $"Pergunta {_questionIndex + 1} de {questions.Count}");
 
-        if (Widgets.SpeakerButton(new Vector2(1218, 52), 28, Services.Speech.IsSpeaking, Time))
+        var mutedQ = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(1218, 52), 28, Services.Speech.IsSpeaking, Time, muted: mutedQ))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (mutedQ) Services.ToggleNarration();
             SpeakCurrentQuestion();
         }
 
@@ -193,9 +206,11 @@ public sealed class IntakeTriageScene(
         Text.Draw($"Plano Personalizado de {profile.Name}", new Vector2(164, 30), 26f, Theme.GreenDark, bold: true);
         Text.Draw(tp.StartHeadline, new Vector2(164, 62), 20f, Theme.PrimaryDark, bold: true);
 
-        if (Widgets.SpeakerButton(new Vector2(1192, 62), 26, Services.Speech.IsSpeaking, Time))
+        var mutedR = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(1192, 62), 26, Services.Speech.IsSpeaking, Time, muted: mutedR))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (mutedR) Services.ToggleNarration();
             Services.Speech.Speak($"{tp.StartHeadline}. {string.Join(" ", tp.GuidanceSteps)}", interrupt: true);
         }
 
@@ -317,6 +332,12 @@ public sealed class IntakeTriageScene(
         ExerciseType.WordRead => "Livro Mágico",
         ExerciseType.SentenceRead => "Leitura de Frases",
         ExerciseType.LetterTrace => "Areia Mágica",
-        _ => type.ToString(),
+        ExerciseType.PhonemeBlend => "Fábrica de Sons",
+        ExerciseType.SyllableCloze => "Ponte das Sílabas",
+        ExerciseType.MemoryMatch => "Memória da Floresta",
+        ExerciseType.RiddleRead => "Adivinha do Saci",
+        ExerciseType.SentenceBuild => "Trem das Frases",
+        ExerciseType.WordLadder => "Escada Mágica",
+        _ => "Desafio de Leitura",
     };
 }

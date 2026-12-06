@@ -63,6 +63,8 @@ public sealed class IslandMapScene(
     private string? _statusWhisper;
     private float _whisperTimer;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
@@ -77,8 +79,9 @@ public sealed class IslandMapScene(
         _unlockedIds = _map.GetUnlockedStageIds(_profile);
         _recommendedStageId = _map.GetRecommendedStageId(_profile);
 
-        // Pre-ensure Single-Biome BCF1 atlas is loaded for this island
+        // Pre-ensure Single-Biome BCF1 atlas & matching Brazilian atmospheric music for this island
         Services.BiomeAtlas.EnsureBiomeLoaded(_map.Theme, Services.IsEcoMode && !Services.Options.IsScreenshotMode);
+        Services.Sfx.SetMusicTheme(_map.Theme);
 
         // Build arc-length Bézier LUT curves for every edge
         _edgeCurves.Clear();
@@ -160,6 +163,11 @@ public sealed class IslandMapScene(
 
             Services.Speech.Speak($"Bem-vindo ao mapa de {_world.Name}! Toque em uma estação ou clique em Jogar Etapa para começar!", interrupt: true);
         }
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)

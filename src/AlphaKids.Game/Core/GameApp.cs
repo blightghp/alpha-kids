@@ -24,6 +24,7 @@ public sealed class GameApp(LaunchOptions options)
     private RenderTexture2D _target;
     private float _pendingRenderScale;
     private readonly PerfOverlayRenderer _perfOverlay = new();
+    private readonly SubtitleOverlayRenderer _subtitleOverlay = new();
 
     public void Run()
     {
@@ -87,6 +88,7 @@ public sealed class GameApp(LaunchOptions options)
 
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
             services.SelectProfile(null);
+            services.Sfx.SetMusicTheme(services.ActivePreferredTheme);
             services.Scenes.Go(CreateInitialScene(services));
 
             var screenshotIndex = 0;
@@ -132,7 +134,8 @@ public sealed class GameApp(LaunchOptions options)
 
                 var letterbox = ComputeLetterbox(out var windowToVirtual);
                 Input.Update(letterbox, windowToVirtual);
-                services.Sfx.Update();
+                services.ActiveMinigameBannerText = null;
+                services.Sfx.Update(simDt, services.Speech.IsSpeaking);
                 services.Scenes.Update(simDt);
 
                 VirtualScreen.ActiveHostTarget = _target;
@@ -140,6 +143,7 @@ public sealed class GameApp(LaunchOptions options)
                 Raylib.ClearBackground(Theme.Background);
                 Raylib.BeginMode2D(VirtualScreen.Camera2D);
                 services.Scenes.Draw();
+                _subtitleOverlay.UpdateAndDraw(services, simDt);
                 _perfOverlay.Draw(services);
                 Raylib.EndMode2D();
                 Raylib.EndTextureMode();
@@ -214,7 +218,7 @@ public sealed class GameApp(LaunchOptions options)
         var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
         var generativeAi = new GemmaLocalPedagogyService(initialProfile, UserDataPaths.GetModelsDirectory(dataRoot));
         var registryStore = new WindowsUserRegistryStore();
-        var appVer = typeof(GameApp).Assembly.GetName().Version is { } av ? $"{av.Major}.{av.Minor}.{Math.Max(0, av.Build)}" : "2.0.0";
+        var appVer = typeof(GameApp).Assembly.GetName().Version is { } av ? $"{av.Major}.{av.Minor}.{Math.Max(0, av.Build)}" : "2.1.0";
         IUpdateCheckService updateChecker = options.SimulatedUpdateVersion is { } simVer
             ? new SimulatedUpdateCheckService(appVer, simVer)
             : new GitHubUpdateCheckService(appVer, registryStore);

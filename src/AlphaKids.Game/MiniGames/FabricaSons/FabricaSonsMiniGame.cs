@@ -143,7 +143,10 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
                 Services.Sfx.Play(SfxId.Pop);
                 var c = new Vector2(_bubbleRects[i].X + (_bubbleRects[i].Width * 0.5f), _bubbleRects[i].Y + (_bubbleRects[i].Height * 0.5f));
                 Particles.BurstSparkles(c, Theme.Yellow, 10, 85f);
-                Services.Speech.Speak(chunksNow[i].ToLowerInvariant(), interrupt: true);
+                var spokenChunk = chunksNow[i].Length == 1
+                    ? Domain.Curriculum.Lexicon.LetterSpeech(chunksNow[i])
+                    : chunksNow[i].ToLowerInvariant();
+                Services.Speech.Speak(spokenChunk, interrupt: true);
                 return;
             }
         }
@@ -321,7 +324,12 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         _sequenceIndex = 0;
         _sequenceTimer = 0.06f;
         if (speak && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
-            Services.Speech.Speak(Exercise.PromptSpeech, interrupt: true);
+        {
+            var text = HintActive
+                ? $"{Exercise.PromptSpeech}... {Exercise.Focus.ToLowerInvariant()}"
+                : Exercise.PromptSpeech;
+            Services.Speech.Speak(text, interrupt: true);
+        }
     }
 
     private static void DrawCapybaraEngineer(Vector2 center, float scale, float time)

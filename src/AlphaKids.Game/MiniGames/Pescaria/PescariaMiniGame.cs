@@ -238,6 +238,17 @@ public sealed class PescariaMiniGame : MiniGameBase
         DrawFishingPoleAndHook();
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        foreach (var fish in _fishes)
+        {
+            if (fish.Option.IsCorrect && !EliminatedOptionIds.Contains(fish.Option.Id))
+                return fish.Position;
+        }
+
+        return null;
+    }
+
     protected override void OnRevealAnswer()
     {
         for (var i = 0; i < _fishes.Count; i++)

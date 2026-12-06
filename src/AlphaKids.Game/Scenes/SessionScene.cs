@@ -27,6 +27,8 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     private bool _confirmExit;
     private bool _completed;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.MinigameSafe;
+
     public override void Enter()
     {
         var profile = Services.CurrentProfile;
@@ -38,6 +40,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
         _world = WorldCatalog.Get(_worldId);
         _stageNode = IslandStageCatalog.FindStage(_worldId, _stageId);
+        Services.Sfx.SetMusicTheme(_world.Theme);
         _session = _stageNode is not null
             ? Services.App.Learning.StartStage(profile, _worldId, _stageNode.Id)
             : Services.App.Learning.Start(profile, _worldId);
@@ -46,6 +49,11 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         _completed = false;
 
         LoadNextExercise();
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -169,7 +177,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         var musicCol = Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray;
         if (Widgets.Button(new Rectangle(1106, 15, 152, 44), musicText, musicCol, Color.White, fontSize: 15f, enabled: !_confirmExit))
         {
-            Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
+            Services.ToggleMusic();
             Services.Sfx.Play(SfxId.Click);
         }
     }

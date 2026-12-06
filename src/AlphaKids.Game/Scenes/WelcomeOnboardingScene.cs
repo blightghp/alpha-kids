@@ -42,6 +42,9 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
     private string? _errorMessage;
     private bool _hasExistingProfiles;
 
+    public override SubtitleDockMode SubtitleDock =>
+        _selectedRole is null ? SubtitleDockMode.BottomCenter : SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _errorMessage = null;
@@ -49,7 +52,7 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         if (_selectedRole is null)
         {
             Services.Speech.Speak(
-                "Olá! Bem-vindo ao Alpha Kids! Me conta: quem está acessando agora? Criança, responsável ou professor?",
+                "Olá! Bem-vindo ao Alpha Kids! Conte para mim: quem está acessando agora? Criança, responsável ou professor?",
                 interrupt: true);
         }
         else
@@ -84,7 +87,7 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
     protected override void OnDraw()
     {
-        WorldBackgrounds.Draw(WorldTheme.Praia, Time);
+        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.76f));
 
         if (_selectedRole is null)
@@ -323,9 +326,11 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         Text.Draw(title, new Vector2(106, 24), 30f, Theme.PrimaryDark, bold: true);
         Text.Draw(subtitle, new Vector2(106, 62), 18f, Theme.TextSoft);
 
-        if (Widgets.SpeakerButton(new Vector2(1220, 56), 28, Services.Speech.IsSpeaking, Time))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(1220, 56), 28, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (muted) Services.ToggleNarration();
             if (_selectedRole is { } role) SpeakRolePrompt(role);
         }
     }

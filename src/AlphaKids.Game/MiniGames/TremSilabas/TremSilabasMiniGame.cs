@@ -345,6 +345,18 @@ public sealed class TremSilabasMiniGame : MiniGameBase
         RecordCorrect(trainCenter);
     }
 
+    protected override Vector2? GetHintTargetPosition()
+    {
+        if (_nextSlot < _targetSequence.Count)
+        {
+            var crate = FindHintCrateForSyllable(_targetSequence[_nextSlot]);
+            if (crate is not null)
+                return crate.Position;
+        }
+
+        return null;
+    }
+
     protected override void OnRevealAnswer()
     {
         _draggedCrate = null;
@@ -446,8 +458,12 @@ public sealed class TremSilabasMiniGame : MiniGameBase
             Raylib.DrawCircleLinesV(picCenter, 38f, Theme.Orange.WithAlpha(0.65f));
             IconLibrary.Draw(Exercise.ImageKey, picCenter, 72f, Time);
 
-            if (Widgets.SpeakerButton(new Vector2(636f, 221f), 31f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(636f, 221f), 31f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
 
             Text.DrawCentered("Ouvir palavra", 738f, 221f, 21f, Theme.PrimaryDark, bold: true);
         }
@@ -456,8 +472,12 @@ public sealed class TremSilabasMiniGame : MiniGameBase
             var card = new Rectangle(510f, 178f, 260f, 78f);
             Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), Theme.Primary.WithAlpha(0.5f), 0.4f, 2.5f);
 
-            if (Widgets.SpeakerButton(new Vector2(558f, 217f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+            var muted = !Services.Speech.Enabled;
+            if (Widgets.SpeakerButton(new Vector2(558f, 217f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+            {
+                if (muted) Services.ToggleNarration();
                 ReplayAudio();
+            }
 
             Text.DrawCentered("Ouvir palavra", 672f, 217f, 22f, Theme.PrimaryDark, bold: true);
         }

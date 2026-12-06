@@ -19,9 +19,16 @@ public sealed class MiniGameHarnessScene(GameServices services, ExerciseType ini
     private IMiniGame _current = null!;
     private string _status = "";
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.MinigameSafe;
+
     public override void Enter()
     {
         LoadCurrent();
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -71,6 +78,7 @@ public sealed class MiniGameHarnessScene(GameServices services, ExerciseType ini
             ExerciseType.SentenceRead or ExerciseType.RiddleRead or ExerciseType.SentenceBuild => WorldTheme.Folclore,
             _ => WorldTheme.Praia,
         };
+        Services.Sfx.SetMusicTheme(theme);
         _current = MiniGameRegistry.Create(_type);
         _current.Start(ex, new MiniGameContext(Services, theme));
     }

@@ -36,6 +36,9 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
     private ReadingLevel _resultLevel = ReadingLevel.PreSilabico;
     private float _revealPop;
 
+    public override SubtitleDockMode SubtitleDock =>
+        _phase == Phase.Playing ? SubtitleDockMode.MinigameSafe : SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
@@ -49,10 +52,16 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         _currentMiniGame = null;
         _phase = Phase.Intro;
         _revealPop = 0f;
+        Services.Sfx.SetMusicTheme(Services.ActivePreferredTheme);
 
         Services.Speech.Speak(
             $"Oi, {_profile.Name}! Antes de viajar pelo Brasil, vamos fazer uma pequena aventura para eu conhecer o que você já sabe!",
             interrupt: true);
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -92,7 +101,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
 
     private void DrawIntro()
     {
-        WorldBackgrounds.Draw(WorldTheme.Praia, Time);
+        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.55f));
 
         // Discreet top-right educator skip / early finish button
@@ -113,9 +122,11 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         Text.DrawInRect("Aventura de Boas-Vindas!", header, 36f, Theme.PrimaryDark, bold: true);
 
         // Speaker button
-        if (Widgets.SpeakerButton(new Vector2(card.X + 74, card.Y + 58), 28, Services.Speech.IsSpeaking, Time))
+        var mutedIntro = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(card.X + 74, card.Y + 58), 28, Services.Speech.IsSpeaking, Time, muted: mutedIntro))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (mutedIntro) Services.ToggleNarration();
             Services.Speech.Speak(
                 $"Oi, {_profile!.Name}! Antes de viajar pelo Brasil, vamos fazer uma pequena aventura para eu conhecer o que você já sabe!",
                 interrupt: true);
@@ -178,7 +189,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
 
     private void DrawComplete()
     {
-        WorldBackgrounds.Draw(WorldTheme.Praia, Time);
+        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.55f));
 
         var scale = Math.Clamp(_revealPop, 0.25f, 1.03f);
@@ -225,9 +236,11 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
             lineSpacing: 1.32f);
 
         // Speaker replay button
-        if (Widgets.SpeakerButton(new Vector2(card.X + card.Width - 54f, card.Y + 52f), 28, Services.Speech.IsSpeaking, Time))
+        var mutedDone = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(card.X + card.Width - 54f, card.Y + 52f), 28, Services.Speech.IsSpeaking, Time, muted: mutedDone))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (mutedDone) Services.ToggleNarration();
             Services.Speech.Speak(
                 $"Parabéns, {_profile.Name}! Você é {_resultLevel.ChildTitle()}! Vamos explorar o mapa do Brasil!",
                 interrupt: true);
@@ -251,8 +264,10 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
             return;
         }
 
+        var exTheme = ThemeForExercise(exercise.Type);
+        Services.Sfx.SetMusicTheme(exTheme);
         _currentMiniGame = MiniGameRegistry.Create(exercise.Type);
-        _currentMiniGame.Start(exercise, new MiniGameContext(Services, ThemeForExercise(exercise.Type), IsPlacement: true));
+        _currentMiniGame.Start(exercise, new MiniGameContext(Services, exTheme, IsPlacement: true));
     }
 
     private void FinishPlacement()
@@ -275,11 +290,11 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
 
     private static WorldTheme ThemeForExercise(ExerciseType type) => type switch
     {
-        ExerciseType.LetterSound or ExerciseType.Rhyme or ExerciseType.LetterTrace => WorldTheme.Praia,
-        ExerciseType.SyllableHunt or ExerciseType.SyllableCount => WorldTheme.Floresta,
-        ExerciseType.WordBuild or ExerciseType.WordListen or ExerciseType.MirrorLetters => WorldTheme.Arraial,
+        ExerciseType.LetterSound or ExerciseType.Rhyme or ExerciseType.LetterTrace or ExerciseType.PhonemeBlend => WorldTheme.Praia,
+        ExerciseType.SyllableHunt or ExerciseType.SyllableCount or ExerciseType.SyllableCloze or ExerciseType.MemoryMatch => WorldTheme.Floresta,
+        ExerciseType.WordBuild or ExerciseType.WordListen or ExerciseType.MirrorLetters or ExerciseType.WordLadder => WorldTheme.Arraial,
         ExerciseType.WordRead => WorldTheme.Rio,
-        ExerciseType.SentenceRead => WorldTheme.Folclore,
+        ExerciseType.SentenceRead or ExerciseType.RiddleRead or ExerciseType.SentenceBuild => WorldTheme.Folclore,
         _ => WorldTheme.Praia,
     };
 }

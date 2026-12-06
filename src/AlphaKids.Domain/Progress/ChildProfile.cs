@@ -220,6 +220,10 @@ public sealed class ProfileSettings
     public VoicePersona VoicePersona { get; set; } = VoicePersona.LalaJovem;
     /// <summary>When false, all voice narration is silenced while SFX and music remain independent.</summary>
     public bool NarrationEnabled { get; set; } = true;
+    /// <summary>When true, displays high-contrast WCAG AAA synchronized subtitles for every spoken cue (v2.1).</summary>
+    public bool SubtitlesEnabled { get; set; } = true;
+    /// <summary>When true, plays Brazilian atmospheric background music (persisted across restarts, v2.1).</summary>
+    public bool MusicEnabled { get; set; } = true;
     /// <summary>Exercises per session (6..12).</summary>
     public int SessionLength { get; set; } = 8;
     public float MusicVolume { get; set; } = 0.35f;

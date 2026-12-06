@@ -37,6 +37,8 @@ public sealed class LoadingTransitionScene : Scene
     private bool _transitioned;
     private float _sparkleTimer;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public LoadingTransitionScene(
         GameServices services,
         Func<IScene> nextFactory,
@@ -73,8 +75,9 @@ public sealed class LoadingTransitionScene : Scene
         _sparkleTimer = 0f;
 
         PickNextInsight();
-        // Pre-decode destination biome BCF1 Shared-Decoder atlas (< 8 ms) hidden seamlessly behind the animated loading screen!
+        // Pre-decode destination biome BCF1 Shared-Decoder atlas (< 8 ms) & begin smooth Brazilian music crossfade!
         Services.BiomeAtlas.EnsureBiomeLoaded(_theme, ecoMode: Services.IsEcoMode && !Services.Options.IsScreenshotMode);
+        Services.Sfx.SetMusicTheme(_theme);
         Timeline.Tween(0.55f, t => _cardAppear = t, Easing.OutBack, delaySeconds: 0.05f);
         Services.Sfx.Play(SfxId.Sparkle);
     }

@@ -1,13 +1,15 @@
 using System.Globalization;
 using System.Security;
 using System.Text;
+using AlphaKids.Domain.Curriculum;
 using AlphaKids.Domain.Progress;
 
 namespace AlphaKids.Infrastructure.Speech;
 
 /// <summary>
-/// Preprocesses Brazilian Portuguese text for natural speech fluency and constructs W3C SSML 1.1 documents
-/// tuned per <see cref="VoicePersona"/> and <see cref="SpeechSpeed"/>.
+/// Preprocesses Brazilian Portuguese text for natural speech fluency, produces clean synchronized
+/// closed-caption subtitles, and constructs W3C SSML 1.1 documents tuned per <see cref="VoicePersona"/>
+/// and <see cref="SpeechSpeed"/>.
 /// </summary>
 public static class SsmlProsodyBuilder
 {
@@ -16,12 +18,30 @@ public static class SsmlProsodyBuilder
     /// <summary>Maximum allowed characters per spoken utterance (CWE-770 memory/audio DoS bound).</summary>
     public const int MaxSpeechLength = 600;
 
+    private static readonly Dictionary<string, string> UpperDigraphNamesPtBr = new(StringComparer.Ordinal)
+    {
+        ["CH"] = "cê agá",
+        ["LH"] = "éle agá",
+        ["NH"] = "éne agá",
+        ["RR"] = "érre érre",
+        ["SS"] = "ésse ésse",
+        ["QU"] = "quê u",
+        ["GU"] = "gê u",
+    };
+
+    private static readonly Dictionary<string, string> AcronymPronunciationsPtBr = new(StringComparer.Ordinal)
+    {
+        ["LGPD"] = "éle gê pê dê",
+        ["AEE"] = "á é é",
+        ["ECA"] = "éca",
+        ["ZDP"] = "zê dê pê",
+    };
+
     /// <summary>
-    /// Normalizes whitespace, strips illegal XML 1.0 control characters (CWE-91), clamps length,
-    /// and converts ALL-CAPS literacy tokens (e.g. "BOLA", "SAPO") to lowercase pt-BR
-    /// so speech engines read them as natural words instead of spelling them letter by letter.
+    /// Builds clean, grammatically faithful pt-BR display text for synchronized on-screen subtitles:
+    /// strips illegal control characters, collapses whitespace, and preserves natural spelling and punctuation.
     /// </summary>
-    public static string PreprocessForSpeech(string text)
+    public static string BuildDisplaySubtitle(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -29,103 +49,84 @@ public static class SsmlProsodyBuilder
         }
 
         var trimmed = text.Trim();
-        var normalized = new StringBuilder(Math.Min(trimmed.Length, MaxSpeechLength));
+        var sb = new StringBuilder(Math.Min(trimmed.Length, MaxSpeechLength));
         var prevSpace = false;
 
         foreach (var ch in trimmed)
         {
-            if (normalized.Length >= MaxSpeechLength)
+            if (sb.Length >= MaxSpeechLength)
             {
                 break;
             }
 
             if (char.IsWhiteSpace(ch))
             {
-                if (!prevSpace && normalized.Length > 0)
+                if (!prevSpace && sb.Length > 0)
                 {
-                    normalized.Append(' ');
+                    sb.Append(' ');
                     prevSpace = true;
                 }
 
                 continue;
             }
 
-            // Strip XML 1.0 illegal control characters and non-character codepoints
+            // Strip XML 1.0 illegal control characters and non-character codepoints (CWE-91)
             if (ch < 0x20 || ch == 0x7F || ch is '\uFFFE' or '\uFFFF')
             {
                 continue;
             }
 
-            normalized.Append(ch);
+            sb.Append(ch);
             prevSpace = false;
         }
 
-        var clean = normalized.ToString().Trim();
+        var clean = sb.ToString().Trim();
+        return clean;
+    }
+
+    /// <summary>
+    /// Normalizes whitespace, strips illegal XML 1.0 control characters (CWE-91), clamps length,
+    /// fixes pt-BR phonics pronunciation traps (e.g. "E de elefante" -> "É, de elefante",
+    /// "O de ovo" -> "Ó, de ovo", digraph names CH/LH/NH/RR/SS, cloze masks "___"),
+    /// and converts ALL-CAPS literacy words (e.g. "BOLA", "SAPO") to lowercase pt-BR
+    /// so speech engines read them fluidly instead of spelling them letter by letter.
+    /// </summary>
+    public static string PreprocessForSpeech(string text)
+    {
+        var clean = BuildDisplaySubtitle(text);
         if (clean.Length == 0)
         {
             return string.Empty;
         }
 
-        var hasLetter = false;
-        var hasLower = false;
-        foreach (var ch in clean)
+        // Replace cloze blank masks ("___" or "__") so TTS never reads "underline"
+        if (clean.Contains('_'))
         {
-            if (char.IsLetter(ch))
+            clean = ReplaceClozeMasks(clean);
+            if (clean.Length == 0)
             {
-                hasLetter = true;
-                if (char.IsLower(ch))
-                {
-                    hasLower = true;
-                    break;
-                }
+                return string.Empty;
             }
         }
 
-        if (hasLetter && !hasLower)
+        // Replace slash pairs like "QU/GU", "P/B", "B/D" into smooth spoken pt-BR "e"
+        if (clean.Contains('/'))
         {
-            return clean.ToLower(PtBrCulture);
+            clean = NormalizeSlashPairs(clean);
         }
 
-        var result = new StringBuilder(clean.Length);
-        var i = 0;
-        while (i < clean.Length)
+        // If the entire utterance is a single Latin letter (e.g. "E", "O", "B", "H"), speak its clear pt-BR name!
+        if (clean.Length == 1 && IsAsciiLetter(clean[0]))
         {
-            if (!char.IsLetter(clean[i]))
-            {
-                result.Append(clean[i]);
-                i++;
-                continue;
-            }
-
-            var start = i;
-            var allUpper = true;
-            while (i < clean.Length && char.IsLetter(clean[i]))
-            {
-                if (!char.IsUpper(clean[i]))
-                {
-                    allUpper = false;
-                }
-
-                i++;
-            }
-
-            var length = i - start;
-            var word = clean.AsSpan(start, length);
-            if (allUpper && length >= 2)
-            {
-                result.Append(word.ToString().ToLower(PtBrCulture));
-            }
-            else
-            {
-                result.Append(word);
-            }
+            return Lexicon.LetterSpeech(clean);
         }
 
-        return result.ToString();
+        // Token-aware pt-BR literacy normalization (O(N), zero regex backtracking)
+        return NormalizeTokensForPtBrSpeech(clean);
     }
 
     /// <summary>
-    /// Builds a W3C SSML 1.1 document with natural pt-BR phrasing breaks and persona-specific rate/pitch prosody.
+    /// Builds a W3C SSML 1.1 document with natural pt-BR phrasing breaks and optional rate/pitch prosody.
     /// </summary>
     public static string BuildSsml(
         string text,
@@ -164,31 +165,277 @@ public static class SsmlProsodyBuilder
         return sb.ToString();
     }
 
-    /// <summary>Maps <see cref="SpeechSpeed"/> to crisp, non-dragged SAPI5 integer rates (-10..+10).</summary>
+    /// <summary>
+    /// Maps <see cref="SpeechSpeed"/> to natural, non-dragged SAPI5 integer rates (-10..+10)
+    /// used ONLY in plain-text fallback when SSML prosody is not active (prevents double-rate speeding).
+    /// </summary>
     public static int MapSapi5Rate(VoicePersona persona, SpeechSpeed speed)
     {
         var baseOffset = persona switch
         {
-            VoicePersona.LalaJovem => 2,
-            VoicePersona.LucasJovem => 2,
-            VoicePersona.BiaSuave => 1,
-            _ => 2,
+            VoicePersona.LalaJovem => 1,
+            VoicePersona.LucasJovem => 1,
+            VoicePersona.BiaSuave => 0,
+            _ => 1,
         };
 
         return speed switch
         {
-            SpeechSpeed.Slow => Math.Clamp(baseOffset - 2, -1, 6),   // 0 (clear, never dragged)
-            SpeechSpeed.Normal => Math.Clamp(baseOffset, 1, 6),      // +1..+2 (fluid human pace)
-            SpeechSpeed.Fast => Math.Clamp(baseOffset + 2, 2, 6),    // +3..+4 (energetic)
+            SpeechSpeed.Slow => Math.Clamp(baseOffset - 1, -1, 4),
+            SpeechSpeed.Normal => Math.Clamp(baseOffset, 0, 4),
+            SpeechSpeed.Fast => Math.Clamp(baseOffset + 1, 1, 4),
             _ => baseOffset,
         };
     }
 
+    private static string ReplaceClozeMasks(string input)
+    {
+        var sb = new StringBuilder(input.Length);
+        var i = 0;
+        while (i < input.Length)
+        {
+            if (input[i] == '_')
+            {
+                while (i < input.Length && input[i] == '_')
+                {
+                    i++;
+                }
+
+                if (sb.Length > 0 && sb[^1] != ' ')
+                {
+                    sb.Append(' ');
+                }
+
+                continue;
+            }
+
+            sb.Append(input[i]);
+            i++;
+        }
+
+        return BuildDisplaySubtitle(sb.ToString());
+    }
+
+    private static string NormalizeSlashPairs(string input)
+    {
+        var sb = new StringBuilder(input.Length + 16);
+        for (var i = 0; i < input.Length; i++)
+        {
+            if (input[i] == '/' && i > 0 && i + 1 < input.Length && char.IsLetter(input[i - 1]) && char.IsLetter(input[i + 1]))
+            {
+                sb.Append(", ");
+            }
+            else
+            {
+                sb.Append(input[i]);
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static string NormalizeTokensForPtBrSpeech(string clean)
+    {
+        // Detect if the entire sentence is ALL-CAPS (e.g. "O SAPO PULA.") so normal words don't get spelled out
+        var hasLetter = false;
+        var hasLower = false;
+        foreach (var ch in clean)
+        {
+            if (char.IsLetter(ch))
+            {
+                hasLetter = true;
+                if (char.IsLower(ch))
+                {
+                    hasLower = true;
+                    break;
+                }
+            }
+        }
+
+        var entireInputAllCaps = hasLetter && !hasLower;
+
+        // Parse into alternating letter-word tokens and separator chunks
+        var tokens = new List<(string Text, bool IsWord)>();
+        var idx = 0;
+        while (idx < clean.Length)
+        {
+            var isWord = char.IsLetter(clean[idx]);
+            var start = idx;
+            while (idx < clean.Length && char.IsLetter(clean[idx]) == isWord)
+            {
+                idx++;
+            }
+
+            tokens.Add((clean[start..idx], isWord));
+        }
+
+        var sb = new StringBuilder(clean.Length + 24);
+        string? prevWordLower = null;
+
+        for (var t = 0; t < tokens.Count; t++)
+        {
+            var (tok, isWord) = tokens[t];
+            if (!isWord)
+            {
+                sb.Append(tok);
+                continue;
+            }
+
+            var nextWordLower = FindNextWordLower(tokens, t);
+            var isAllUpperToken = IsAllUpper(tok);
+
+            // 1. Standalone phonics letter cues: "A de abacaxi", "E de elefante", "O de ovo", "B de bola"
+            if (tok.Length == 1 && IsAsciiLetter(tok[0]))
+            {
+                var isKeywordCue = string.Equals(nextWordLower, "de", StringComparison.Ordinal)
+                    && (prevWordLower is null || prevWordLower is "letra" or "vogal" or "consoante" or "som" or "com");
+                var isAfterLetterCue = prevWordLower is "letra" or "vogal" or "consoante"
+                    || (prevWordLower == "com" && t >= 2 && IsPreviousWord(tokens, t, "começa"));
+                var isExplicitUpperInMixedSentence = !entireInputAllCaps
+                    && char.IsUpper(tok[0])
+                    && (IsFollowedByCommaOrConjunctionLetter(tokens, t)
+                        || (tok[0] is not ('A' or 'E' or 'O') && t > 0));
+
+                if (isKeywordCue)
+                {
+                    sb.Append(Lexicon.LetterSpeech(tok));
+                    sb.Append(',');
+                    prevWordLower = tok.ToLower(PtBrCulture);
+                    continue;
+                }
+
+                if (isAfterLetterCue || isExplicitUpperInMixedSentence)
+                {
+                    sb.Append(Lexicon.LetterSpeech(tok));
+                    prevWordLower = tok.ToLower(PtBrCulture);
+                    continue;
+                }
+            }
+
+            // 2. Standalone uppercase Brazilian digraph names in mixed-case UI prompts (e.g. "CH e LH", "Dígrafo NH")
+            if (!entireInputAllCaps && isAllUpperToken && UpperDigraphNamesPtBr.TryGetValue(tok, out var digraphSpoken))
+            {
+                sb.Append(digraphSpoken);
+                prevWordLower = tok.ToLower(PtBrCulture);
+                continue;
+            }
+
+            // 3. Known institutional/pedagogical acronyms
+            if (isAllUpperToken && AcronymPronunciationsPtBr.TryGetValue(tok, out var acronymSpoken))
+            {
+                sb.Append(acronymSpoken);
+                prevWordLower = tok.ToLower(PtBrCulture);
+                continue;
+            }
+
+            // 4. Lowercase ALL-CAPS literacy words (length >= 2) or entire ALL-CAPS sentences so TTS reads them fluidly
+            if (entireInputAllCaps || (isAllUpperToken && tok.Length >= 2))
+            {
+                sb.Append(tok.ToLower(PtBrCulture));
+            }
+            else
+            {
+                sb.Append(tok);
+            }
+
+            prevWordLower = tok.ToLower(PtBrCulture);
+        }
+
+        return sb.ToString();
+    }
+
+    private static string? FindNextWordLower(List<(string Text, bool IsWord)> tokens, int currentIndex)
+    {
+        for (var i = currentIndex + 1; i < tokens.Count; i++)
+        {
+            if (tokens[i].IsWord)
+            {
+                return tokens[i].Text.ToLower(PtBrCulture);
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsPreviousWord(List<(string Text, bool IsWord)> tokens, int currentIndex, string expectedLower)
+    {
+        var wordsSeen = 0;
+        for (var i = currentIndex - 1; i >= 0; i--)
+        {
+            if (!tokens[i].IsWord)
+            {
+                continue;
+            }
+
+            wordsSeen++;
+            if (wordsSeen == 2)
+            {
+                return string.Equals(tokens[i].Text.ToLower(PtBrCulture), expectedLower, StringComparison.Ordinal);
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsFollowedByCommaOrConjunctionLetter(List<(string Text, bool IsWord)> tokens, int currentIndex)
+    {
+        // Matches patterns like "A e E", "B, D, P e Q", "F, V, M e N"
+        if (currentIndex + 2 < tokens.Count)
+        {
+            var sep = tokens[currentIndex + 1].Text;
+            var nextTok = tokens[currentIndex + 2];
+            if (nextTok.IsWord && nextTok.Text.Length == 1 && char.IsUpper(nextTok.Text[0]) && sep.Contains(','))
+            {
+                return true;
+            }
+
+            if (nextTok.IsWord && string.Equals(nextTok.Text, "e", StringComparison.Ordinal)
+                && currentIndex + 4 < tokens.Count
+                && tokens[currentIndex + 4].IsWord
+                && tokens[currentIndex + 4].Text.Length == 1
+                && char.IsUpper(tokens[currentIndex + 4].Text[0]))
+            {
+                return true;
+            }
+        }
+
+        // Also match the trailing letter in "... e Q" or "... e U"
+        if (currentIndex >= 4
+            && tokens[currentIndex - 2].IsWord
+            && string.Equals(tokens[currentIndex - 2].Text, "e", StringComparison.Ordinal)
+            && tokens[currentIndex - 4].IsWord
+            && tokens[currentIndex - 4].Text.Length == 1
+            && char.IsUpper(tokens[currentIndex - 4].Text[0]))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsAllUpper(string token)
+    {
+        foreach (var ch in token)
+        {
+            if (char.IsLetter(ch) && !char.IsUpper(ch))
+            {
+                return false;
+            }
+        }
+
+        return token.Length > 0;
+    }
+
+    private static bool IsAsciiLetter(char ch) =>
+        (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+
     private static string InsertNaturalBreaks(string xmlEscaped)
     {
-        // Replace long pauses (" — " and "...") with crisp, human-length micro-breaks instead of robotic dead pauses.
-        var s = xmlEscaped.Replace(" — ", "<break time='130ms'/>", StringComparison.Ordinal);
-        s = s.Replace("...", "<break time='140ms'/>", StringComparison.Ordinal);
+        // Replace dashes, ellipses and colons with crisp, human-length prosody micro-breaks
+        var s = xmlEscaped.Replace(" — ", "<break time='115ms'/>", StringComparison.Ordinal);
+        s = s.Replace("...", "<break time='130ms'/>", StringComparison.Ordinal);
+        s = s.Replace(": ", ":<break time='85ms'/> ", StringComparison.Ordinal);
+        s = s.Replace("; ", ";<break time='100ms'/> ", StringComparison.Ordinal);
         return s;
     }
 }

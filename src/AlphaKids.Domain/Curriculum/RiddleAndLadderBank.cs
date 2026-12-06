@@ -56,7 +56,7 @@ public static class RiddleAndLadderBank
             "TUCANO", "tucano",
             [("ARARA", "arara"), ("BOTO", "boto"), ("PEIXE", "peixe")]),
         new(
-            "NADO FELIZ NO RIO VERDE,\nTENHO COR COR-DE-ROSA.\nDOU SALTOS PELO AR\nNUMA DANÇA CHARMOSA!",
+            "NADO FELIZ NO RIO VERDE,\nSOU TODO COR-DE-ROSA.\nDOU SALTOS PELO AR\nNUMA DANÇA CHARMOSA!",
             "QUEM SOU EU?",
             "BOTO", "boto",
             [("PEIXE", "peixe"), ("FOCA", "foca"), ("JACARÉ", "jacare")]),
@@ -76,7 +76,7 @@ public static class RiddleAndLadderBank
             "ABELHA", "abelha",
             [("FLOR", "flor"), ("SAPO", "sapo"), ("ARARA", "arara")]),
         new(
-            "VOO NO VENTO COM RABO,\nPRESO POR UMA LINHA.\nSUBO ALTO NO AZUL\nBRINCANDO COM A TURMINHA!",
+            "VOO NO VENTO COM RABO,\nPRESA POR UMA LINHA.\nSUBO ALTO NO AZUL\nBRINCANDO COM A TURMINHA!",
             "O QUE SOU EU?",
             "PIPA", "pipa",
             [("BOLA", "bola"), ("PETECA", "peteca"), ("BONECA", "boneca")]),
@@ -86,7 +86,7 @@ public static class RiddleAndLadderBank
             "ONÇA", "onca",
             [("GATO", "gato"), ("ZEBRA", "zebra"), ("MACACO", "macaco")]),
         new(
-            "PULO MUITO NA PANELA,\nFAÇO PÓC-PÓC SEM PARAR.\nNO ARRAIAL OU NO CINEMA\nTODO MUNDO VAI AMAR!",
+            "PULO MUITO NA PANELA,\nFAÇO PLOC-PLOC SEM PARAR.\nNO ARRAIAL OU NO CINEMA\nTODO MUNDO VAI AMAR!",
             "O QUE SOU EU?",
             "PIPOCA", "pipoca",
             [("MILHO", "milho"), ("QUEIJO", "queijo"), ("PÃO", "pao")]),
@@ -106,12 +106,12 @@ public static class RiddleAndLadderBank
             "TATU", "tatu",
             [("JACARÉ", "jacare"), ("RATO", "rato"), ("MACACO", "macaco")]),
         new(
-            "SOU AMARELA E CURVADA,\nFICO PRESA EM UM CACHO.\nO MACACO ME ADORA\nE ME COME NUM DESPACHO!",
+            "SOU AMARELA E CURVADA,\nFICO PRESA EM UM CACHO.\nO MACACO ME ADORA\nDO TOPO ATÉ EMBAIXO!",
             "O QUE SOU EU?",
             "BANANA", "banana",
             [("ABACAXI", "abacaxi"), ("CAJU", "caju"), ("MILHO", "milho")]),
         new(
-            "TENHO LISTRAS PRETO E BRANCO,\nPARECENDO UM PIJAMA.\nCORRO LIVRE PELO CAMPO\nONDE CRESCE MUITA GRAMA!",
+            "TENHO LISTRAS PRETAS E BRANCAS,\nPARECENDO UM PIJAMA.\nCORRO LIVRE PELO CAMPO\nONDE CRESCE MUITA GRAMA!",
             "QUEM SOU EU?",
             "ZEBRA", "zebra",
             [("VACA", "vaca"), ("ONÇA", "onca"), ("ELEFANTE", "elefante")]),
@@ -154,6 +154,6 @@ public static class RiddleAndLadderBank
         new("CASA", "casa", "CAPA", null, 2, 'P', "mirror"),
         new("LUA", "lua", "RUA", null, 0, 'R', "vowels"),
         new("PÃO", "pao", "MÃO", null, 0, 'M', "nasal"),
-        new("PIPA", "pipa", "PIPO", null, 3, 'O', "mirror"),
+        new("BOLA", "bola", "BOLO", null, 3, 'O', "vowels"),
     ];
 }

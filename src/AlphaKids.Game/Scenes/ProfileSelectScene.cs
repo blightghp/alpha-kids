@@ -25,17 +25,25 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     private string? _notice;
     private float _noticeTimer;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _profiles = Services.App.Profiles.ListProfiles();
         _page = 0;
         _notice = null;
         _noticeTimer = 0f;
+        Services.Sfx.SetMusicTheme(Services.ActivePreferredTheme);
 
         if (_profiles.Count == 0)
             Services.Speech.Speak("Olá! Eu sou a Lalá! Vamos criar o primeiro perfil para começar a brincar?", interrupt: true);
         else
             Services.Speech.Speak("Quem vai brincar hoje? Toque no seu perfil!", interrupt: true);
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -80,9 +88,11 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         }
 
         // Speaker button
-        if (Widgets.SpeakerButton(new Vector2(126, 56), 28, Services.Speech.IsSpeaking, Time))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(126, 56), 28, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (muted) Services.ToggleNarration();
             var msg = _profiles.Count == 0
                 ? "Olá! Eu sou a Lalá! Toque em Nova Criança para começar!"
                 : "Quem vai brincar hoje? Escolha seu perfil ou crie uma nova criança!";
@@ -99,7 +109,7 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         var musicCol = Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray;
         if (Widgets.Button(new Rectangle(872, 26, 178, 56), musicLabel, musicCol, Color.White, fontSize: 20f))
         {
-            Services.Sfx.MusicEnabled = !Services.Sfx.MusicEnabled;
+            Services.ToggleMusic();
             Services.Sfx.Play(SfxId.Click);
         }
 

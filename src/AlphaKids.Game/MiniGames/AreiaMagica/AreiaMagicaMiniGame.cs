@@ -260,6 +260,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
             MascotMood = MascotMood.Happy;
             FeedbackBanner = $"Ótimo traço! Agora o traço {_currentStrokeIndex + 1}!";
             FeedbackColor = Theme.Green;
+            Services.Speech.Speak(FeedbackBanner, interrupt: true);
 
             Timeline.After(1.0f, () =>
             {
@@ -322,8 +323,12 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
         // Generous speaker replay button at bottom of keyword card
         var speakerPos = new Vector2(cx, KeywordCardRect.Y + KeywordCardRect.Height - 36f);
-        if (Widgets.SpeakerButton(speakerPos, 26f, Services.Speech.IsSpeaking, Time, Theme.Primary))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(speakerPos, 26f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
+        {
+            if (muted) Services.ToggleNarration();
             ReplayAudio();
+        }
     }
 
     private void DrawBeachSandTray()

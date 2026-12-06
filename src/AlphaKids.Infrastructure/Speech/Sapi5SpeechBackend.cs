@@ -110,7 +110,8 @@ public sealed class Sapi5SpeechBackend : IVoiceSynthesizerBackend
                     _synth.SelectVoice(voice.Name);
                 }
 
-                _synth.Rate = SsmlProsodyBuilder.MapSapi5Rate(persona, speed);
+                // Keep SAPI5 base Rate = 0 when SSML <prosody rate=...> is used so speaking speed is NEVER double-applied!
+                _synth.Rate = 0;
                 _synth.Volume = 100;
 
                 using var ms = new MemoryStream();
@@ -125,12 +126,14 @@ public sealed class Sapi5SpeechBackend : IVoiceSynthesizerBackend
                     }
                     else
                     {
+                        _synth.Rate = SsmlProsodyBuilder.MapSapi5Rate(persona, speed);
                         _synth.Speak(clean);
                     }
                 }
                 catch
                 {
                     ms.SetLength(0);
+                    _synth.Rate = SsmlProsodyBuilder.MapSapi5Rate(persona, speed);
                     _synth.Speak(clean);
                 }
 

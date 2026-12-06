@@ -19,6 +19,7 @@ namespace AlphaKids.Game.MiniGames.PonteSilabas;
 [MiniGame(ExerciseType.SyllableCloze)]
 public sealed class PonteSilabasMiniGame : MiniGameBase
 {
+    private static readonly Rectangle WordCrestRect = new(486f, 174f, 308f, 108f);
     private readonly List<Rectangle> _plankSlotRects = [];
     private readonly List<Rectangle> _optionRects = [];
     private int _missingIndex;
@@ -93,6 +94,12 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
 
         if (IsCompleting) return;
 
+        if (Input.ClickedIn(WordCrestRect))
+        {
+            ReplayAudio();
+            return;
+        }
+
         for (var i = 0; i < Exercise.Options.Count && i < _optionRects.Count; i++)
         {
             var opt = Exercise.Options[i];
@@ -127,9 +134,9 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
     {
         DrawInstructionBar();
 
-        // Storybook illustrated word medallion crest above the bridge (y = 172..282)
-        var crestRect = new Rectangle(486f, 174f, 308f, 108f);
-        Shapes.DrawCard(crestRect, Theme.Panel.WithAlpha(0.96f), Theme.Hex(0x2E8B57), 0.32f, 3f);
+        // Storybook illustrated word medallion crest above the bridge (clickable to hear word!)
+        var crestHover = !IsCompleting && Input.IsHover(WordCrestRect);
+        Shapes.DrawCard(WordCrestRect, crestHover ? Theme.Hex(0xFFFBE6) : Theme.Panel.WithAlpha(0.96f), crestHover ? Theme.Orange : Theme.Hex(0x2E8B57), 0.32f, crestHover ? 3.8f : 3f);
         CardDeckRenderer.DrawIllustratedMedallion(
             Exercise.ImageKey,
             new Vector2(552f, 228f),

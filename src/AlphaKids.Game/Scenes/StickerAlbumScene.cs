@@ -25,6 +25,8 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
     private string? _whisper;
     private float _whisperTimer;
 
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
     public override void Enter()
     {
         _profile = Services.CurrentProfile;
@@ -43,8 +45,13 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         Services.Speech.Speak(
             count == 0
                 ? "Este é o seu álbum de figurinhas do Brasil! Complete desafios nas ilhas para colecionar!"
-                : $"Olha o seu álbum! Você já tem {count} de {StickerCatalog.All.Count} figurinhas! Toque em uma figurinha para ouvir uma curiosidade!",
+                : $"Olhe o seu álbum! Você já tem {count} de {StickerCatalog.All.Count} figurinhas! Toque em uma figurinha para ouvir uma curiosidade!",
             interrupt: true);
+    }
+
+    public override void Exit()
+    {
+        Services.Speech.Stop();
     }
 
     protected override void OnUpdate(float dt)
@@ -72,6 +79,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
                 if (Input.ClickedInCircle(speakerCenter, 32f))
                 {
                     Services.Sfx.Play(SfxId.Click);
+                    if (!Services.Speech.Enabled) Services.ToggleNarration();
                     Services.Speech.Speak($"{sticker.Name}. {sticker.Fact}", interrupt: true);
                     return;
                 }
@@ -149,9 +157,11 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         Shapes.DrawCard(sectionPill, Theme.Panel, Theme.Primary.WithAlpha(0.5f), 0.45f, 2f, shadow: false);
         Text.DrawInRect(sectionLabel, sectionPill, 20f, Theme.PrimaryDark, bold: true);
 
-        if (Widgets.SpeakerButton(new Vector2(1222, 48), 28, Services.Speech.IsSpeaking, Time))
+        var muted = !Services.Speech.Enabled;
+        if (Widgets.SpeakerButton(new Vector2(1222, 48), 28, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
+            if (muted) Services.ToggleNarration();
             Services.Speech.Speak("Toque em uma figurinha colorida para conhecer uma curiosidade brasileira!", interrupt: true);
         }
     }
@@ -277,6 +287,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
                 Services.Sfx.Play(SfxId.Click);
                 _whisper = "Continue brincando nas ilhas para ganhar esta figurinha!";
                 _whisperTimer = 2.8f;
+                Services.Speech.Speak(_whisper, interrupt: true);
             }
         }
     }
@@ -359,7 +370,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         // Lalá + Speaker replay button + Close button (clicks handled in OnUpdate)
         var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
         MascotRenderer.Draw(new Vector2(card.X + 108f, card.Y + 390f), 0.86f, mood, Time);
-        Widgets.SpeakerButton(new Vector2(card.X + 214f, card.Y + 390f), 32f, Services.Speech.IsSpeaking, Time);
+        Widgets.SpeakerButton(new Vector2(card.X + 214f, card.Y + 390f), 32f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled);
         Widgets.Button(new Rectangle(card.X + 390f, card.Y + 356f, 240f, 68f), "Fechar", Theme.Green, Color.White, fontSize: 28f);
     }
 
