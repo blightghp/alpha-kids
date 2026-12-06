@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "tile_convention": "1.0 world unit = 1 logical tile (32x32 px)",
+  "sources": {
+    "kaykit_hex": {
+      "repo": "KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "branch": "main",
+      "author": "Kay Lousberg (www.kaylousberg.com)",
+      "license": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "kenney_plat": {
+      "repo": "KenneyNL/Starter-Kit-3D-Platformer",
+      "branch": "main",
+      "author": "Kenney (kenney.nl)",
+      "license": "MIT License",
+      "license_url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "assets": [
+    {
+      "id": "praia_farol_torre",
+      "category": "ilha1_marco",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_tower_A_red.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_tower_A_red.bin",
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/hexagons_medieval.png"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_tower_A_red.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 3.2,
+      "wind_mode": "none"
+    },
+    {
+      "id": "praia_barraquinha",
+      "category": "ilha1_marco",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_market_red.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_market_red.bin"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/red/building_market_red.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 2.2,
+      "wind_mode": "none"
+    },
+    {
+      "id": "praia_ponte",
+      "category": "ilha1_marco",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_bridge_A.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_bridge_A.bin",
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/hexagons_medieval.png"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_bridge_A.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 2.4,
+      "wind_mode": "none"
+    },
+    {
+      "id": "praia_rocha_a",
+      "category": "natureza",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_A.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_A.bin",
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/hexagons_medieval.png"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_A.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 1.4,
+      "wind_mode": "none"
+    },
+    {
+      "id": "praia_rocha_b",
+      "category": "natureza",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_B.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_B.bin"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/rock_single_B.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 1.15,
+      "wind_mode": "none"
+    },
+    {
+      "id": "tropical_arvore",
+      "category": "natureza",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/tree_single_A.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/tree_single_A.bin"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/tree_single_A.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 2.1,
+      "wind_mode": "foliage"
+    },
+    {
+      "id": "floresta_vitoria_regia",
+      "category": "ilha2_ilha4",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/waterlily_A.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/waterlily_A.bin"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/waterlily_A.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 1.4,
+      "wind_mode": "grass"
+    },
+    {
+      "id": "arraial_casinha",
+      "category": "ilha3_marco",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/yellow/building_home_A_yellow.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/yellow/building_home_A_yellow.bin",
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/yellow/hexagons_medieval.png"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/yellow/building_home_A_yellow.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 2.0,
+      "wind_mode": "none"
+    },
+    {
+      "id": "folclore_moinho",
+      "category": "ilha5_marco",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_watermill_blue.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_watermill_blue.bin",
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/hexagons_medieval.png"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/building_watermill_blue.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 2.3,
+      "wind_mode": "none"
+    },
+    {
+      "id": "mundo_nuvem",
+      "category": "atmosfera",
+      "source_key": "kaykit_hex",
+      "source_pack": "KayKit Medieval Hexagon Pack 1.0",
+      "author": "Kay Lousberg",
+      "license": "CC0-1.0",
+      "upstream_path": "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/cloud_big.gltf",
+      "extra_files": [
+        "addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/cloud_big.bin"
+      ],
+      "local_path": "kaykit_hex/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/nature/cloud_big.gltf",
+      "upstream_url": "https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0",
+      "tile_scale": 2.2,
+      "wind_mode": "cloud"
+    },
+    {
+      "id": "plat_bloco_base",
+      "category": "v4_plataforma",
+      "source_key": "kenney_plat",
+      "source_pack": "Kenney Starter Kit 3D Platformer",
+      "author": "Kenney",
+      "license": "MIT",
+      "upstream_path": "models/platform.glb",
+      "extra_files": [],
+      "local_path": "kenney_plat/models/platform.glb",
+      "upstream_url": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+      "tile_scale": 1.0,
+      "wind_mode": "none",
+      "tint_override": [224, 174, 108]
+    },
+    {
+      "id": "plat_bloco_largo",
+      "category": "v4_plataforma",
+      "source_key": "kenney_plat",
+      "source_pack": "Kenney Starter Kit 3D Platformer",
+      "author": "Kenney",
+      "license": "MIT",
+      "upstream_path": "models/platform-large.glb",
+      "extra_files": [],
+      "local_path": "kenney_plat/models/platform-large.glb",
+      "upstream_url": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+      "tile_scale": 3.0,
+      "wind_mode": "none",
+      "tint_override": [224, 174, 108]
+    },
+    {
+      "id": "plat_ilha_redonda",
+      "category": "v4_plataforma",
+      "source_key": "kenney_plat",
+      "source_pack": "Kenney Starter Kit 3D Platformer",
+      "author": "Kenney",
+      "license": "MIT",
+      "upstream_path": "models/platform-grass-large-round.glb",
+      "extra_files": [],
+      "local_path": "kenney_plat/models/platform-grass-large-round.glb",
+      "upstream_url": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+      "tile_scale": 3.4,
+      "wind_mode": "none"
+    },
+    {
+      "id": "plat_bandeira",
+      "category": "v4_checkpoint",
+      "source_key": "kenney_plat",
+      "source_pack": "Kenney Starter Kit 3D Platformer",
+      "author": "Kenney",
+      "license": "MIT",
+      "upstream_path": "models/flag.glb",
+      "extra_files": [],
+      "local_path": "kenney_plat/models/flag.glb",
+      "upstream_url": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+      "tile_scale": 1.8,
+      "wind_mode": "flag",
+      "tint_override": [255, 199, 51]
+    },
+    {
+      "id": "plat_grama",
+      "category": "natureza",
+      "source_key": "kenney_plat",
+      "source_pack": "Kenney Starter Kit 3D Platformer",
+      "author": "Kenney",
+      "license": "MIT",
+      "upstream_path": "models/grass.glb",
+      "extra_files": [],
+      "local_path": "kenney_plat/models/grass.glb",
+      "upstream_url": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+      "tile_scale": 0.9,
+      "wind_mode": "grass",
+      "tint_override": [60, 163, 87]
+    },
+    {
+      "id": "plat_moeda_estrela",
+      "category": "v4_colecionavel",
+      "source_key": "kenney_plat",
+      "source_pack": "Kenney Starter Kit 3D Platformer",
+      "author": "Kenney",
+      "license": "MIT",
+      "upstream_path": "models/coin.glb",
+      "extra_files": [],
+      "local_path": "kenney_plat/models/coin.glb",
+      "upstream_url": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+      "tile_scale": 0.75,
+      "wind_mode": "none",
+      "tint_override": [255, 199, 51]
+    }
+  ]
+}

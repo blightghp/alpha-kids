@@ -97,6 +97,15 @@ public sealed class GameServices
     /// <summary>Stage 4 3D-Only Variance-Clipped TAA + 5-tap CAS pass (High/Ultra only; 0 B VRAM on Low/Medium; 2D text outside TAA).</summary>
     public Taa3DPass Taa3D { get; init; } = new();
 
+    /// <summary>Stage P-03 3D-Only AMD FSR 1.0 (EASU + RCAS) pass (Low/Medium only; 0 B VRAM on High/Ultra; 2D text 1.0× native).</summary>
+    public Fsr1Upscaler3DPass Fsr13D { get; init; } = new();
+
+    /// <summary>Stage P-03 lightweight 5-pass RenderPassGraph coordinating 3D Perspective / 2.5D Orthographic passes and VRAM aliasing.</summary>
+    public RenderPassGraph PassGraph { get; init; } = new();
+
+    /// <summary>Stage P-03 conditioned CC0/MIT 3D mesh pack loader (.akpak, 4 QEM LODs, CompactVertex16).</summary>
+    public MeshPackLoader MeshPack { get; init; } = new();
+
     /// <summary>Stage 5 Offline-Only Pedagogical Synthesis Service (Layer 1 deterministic pt-BR + optional SHA-256 verified Gemma 3 270M/1B).</summary>
     public IGenerativePedagogyService GenerativeAi { get; init; } = new GemmaLocalPedagogyService();
 
@@ -304,7 +313,13 @@ public sealed class GameServices
         else
             Radiance2D.ConfigureQuality(0, 0, 0);
 
-        Taa3D.Configure(EffectiveFeatures.Enable3DTaa, VirtualScreen.Dynamic3DScale);
+        PassGraph.ConfigureForFeatures(
+            EffectiveFeatures,
+            Fsr13D,
+            Taa3D,
+            VirtualScreen.Dynamic3DScale,
+            screenshotMode: Options.IsScreenshotMode);
+        MeshPack.EnsureUploadedForTier(EffectiveFeatures.EffectiveTier);
     }
 
     /// <summary>Marks that settings were explicitly customized on the Splash/device level prior to profile login.</summary>

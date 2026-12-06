@@ -7,6 +7,7 @@ obj/
 *.cache
 TestResults/
 publish/
+.staging/
 /screenshots/
 *.log
 !docs/screenshots/

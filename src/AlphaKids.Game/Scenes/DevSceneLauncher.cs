@@ -63,6 +63,9 @@ public static class DevSceneLauncher
             "educator_system" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSystemTab: true)),
             "settings" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 0)),
             "settings_graphics" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 1)),
+            "style_pilot" => CreateWithProfile(services, () => new StyleGuidePilotScene(services, initialTab: 0)),
+            "style_pilot_cast" => CreateWithProfile(services, () => new StyleGuidePilotScene(services, initialTab: 1)),
+            "style_pilot_palette" => CreateWithProfile(services, () => new StyleGuidePilotScene(services, initialTab: 2)),
             _ => null,
         };
 

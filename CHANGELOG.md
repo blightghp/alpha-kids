@@ -4,9 +4,29 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
-### Planned (Polishing Roadmap `v2.3.0 → v3.0.0`)
-- **P-03 / P-04 (`v2.3–v2.4`)**: Revisão da ADR-0003 (`ADR-0012`), pacotes de meshes 3D CC0 condicionados + shader Toon Ink, FrameGraph + FSR 1.0, Lalá voando e piloto do mapa-terreno da *Praia das Vogais*.
-- **P-05 / P-06 (`v2.5–v3.0`)**: Escala das Ilhas 2–5, dígrafos & 150 frases revisadas por psicopedagoga/AEE, cobertura completa de cenas/minijogos e refatoração modular.
+### Planned (Polishing Roadmap `v2.4.0 → v3.0.0` + Expansão `v4.0 → v4.1`)
+- **P-04 (`v2.4.0`)**: Piloto completo da Ilha 1 (*Praia das Vogais*) sem painel flutuante, Lalá voando (Lie Groups + 10 poses + XPBD/FABRIK), Lucas como corpo visível da voz masculina, Tico Tucano anfitrião e 12 princípios de animação.
+- **P-05 (`v2.5.0`)**: Escala das Ilhas 2–5 sob *Pindorama Sonora*, elenco completo, música em 3 stems, dígrafos & 150 frases revisadas por psicopedagoga/AEE.
+- **P-06 (`v3.0.0`)**: Cobertura headless completa de cenas/minijogos, refatoração modular, contratos de encaixe da `v4.0` e User Testing v2.
+- **Expansão `v4.0` (6 fases-pilares) → `v4.1` (18 fases & 11 vilões)**: Fases extras de plataforma 2D e narrativa episódica *As Ilhas de Pindorama Sonora*.
+
+## [2.3.0] - 2026-12-06 (Etapa P-03 — Fundação de Renderização RenderPassGraph + FSR 1.0, Pipeline de Meshes CC0/MIT `.akpak`, Shader Toon-Ink & Guia de Estilo Pindorama Sonora)
+
+### Added & Improved
+- **Arquitetura de Renderização em 5 Passes (`RenderPassGraph`, `Fsr1Upscaler3DPass`, Hinted GC — ADR-0015):**
+  - Introduzido o **`RenderPassGraph`** (5 passes, `0 B/frame` GC) coordenando *aliasing* mútuo de VRAM entre **`Fsr1Upscaler3DPass`** (`Low 0,67× EASU` / `Medium 0,75× EASU+RCAS`) e **`Taa3DPass`** (`High`/`Ultra`), mantendo a **Zona A de tipografia Lexend `1,0×` nativa 100% fora de qualquer upscaler ou TAA**.
+  - Adicionado suporte nativo a **câmera Ortográfica 2.5D** (`CreateOrthographic25DCamera`) alinhada à convenção `1 unidade = 1 tile (32×32 px)` preparando a base da futura `v4.0`.
+  - Implantado ***Hinted GC*** não-bloqueante em `LoadingTransitionScene.Enter()`, evitando pausas de coleta durante exercícios.
+- **Shader Unificado *Gouache-Toon 3-Bandas + Contorno de Tinta* (`Stylized3DShaderLibrary`):**
+  - Evoluído para 3 bandas pictóricas + sombra colorida por bioma + passo *Inverted-Hull Cartoon Ink-Outline* (`GL_FRONT` culling) com contorno quente `#2A2238` (nunca preto puro), atenuação inteligente em folhas finas de coqueiro e acoplamento 1:1 ao vento GPU.
+  - Adicionados os uniforms opcionais `uColorWaveOrigin`, `uColorWaveRadius` e `uWaveSoftness` para a transformação ***Borrão Cinzento → Onda de Cor*** (suave e segura contra fotossensibilidade, custo zero quando inativa).
+  - Mapa-Múndi 3D (`BrazilianMap3D`) migrado para `RenderPassGraph` + *Cartoon Ink-Outline* (`~6,7 MB VRAM`, `9,5 MB Heap` em `Medium`).
+- **Pipeline Offline de Meshes 3D CC0/MIT & Runtime `.akpak` (`tools/asset-pipeline`, `MeshPackFormat`, `MeshPackLoader` — ADR-0012):**
+  - Pipeline determinístico em Python 3.13 + NumPy (`condition_meshes.py` + `scripts/build-mesh-pack.ps1`) ingerindo **16 ativos oficiais verificados** sob licença **CC0 1.0** (*KayKit Medieval Hexagon Pack 1.0*) e **MIT** (*KenneyNL Starter Kit 3D Platformer*), com saneamento topológico, harmonização na **Paleta Gouache Pindorama**, *Vertex AO*, normais suavizadas de contorno, **decimação QEM em 4 LODs (`LOD0..LOD3`)**, particionamento espacial em **meshlets** (`≤ 96` tris) e empacotamento `CompactVertex16` + ZLib + **SHA-256** em `pindorama_meshes.akpak` (**`300,9 KB`**).
+  - Rastreabilidade legal completa com commits upstream e SHA-256 registrada em **`THIRD_PARTY_ASSETS.md`**; leitor runtime `MeshPackFormat` blindado contra CWE-20/400/409 (zero `unsafe`).
+- **Guia de Estilo Validável & Auditoria de Daltonismo (`StyleGuidePilotScene`, `ColorAccessibilityAudit`, `PindoramaPalette`, `docs/STYLE_GUIDE_PINDORAMA_SONORA.md`):**
+  - Nova cena interativa acessível pelo Painel do Educador (*Guia de Estilo — Piloto P-03*) ou `--scene style_pilot`, com 3 abas: (1) Piloto 3D Toon da *Praia das Vogais* com toggle **3D Perspectiva ↔ 2.5D Ortográfica**, *Contorno Ink*, *Onda de Cor* e ciclo de LOD; (2) Folhas de Personagem com **Teste de Silhueta** e 5 expressões de **Lalá, Lucas, Bia e Tico Tucano**; (3) Simulação matemática de **Protanopia, Deuteranopia e Tritanopia** (Brettel/Viénot) + validação automática **WCAG AAA (`14,1:1` na Zona A)**.
+  - **274 / 274 testes automatizados aprovados** (`0` avisos, `0` CVEs NuGet, `--golden-replay` 100% determinístico).
 
 ## [2.2.0] - 2026-12-06 (Etapa P-02 — Acesso às Configurações, Volume da Narração, Correção da 2ª Voz, -16 LUFS & Arquitetura Vocal em 3 Camadas)
 

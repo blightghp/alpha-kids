@@ -764,6 +764,12 @@ public sealed class EducatorPanelScene(
             _systemNotice = _goldenVerified ? "Golden Frame verificado com sucesso (SHA-256 idêntico)!" : "Falha na verificação Golden Frame.";
         }
 
+        if (Widgets.Button(new Rectangle(goldenBox.X + 278f, goldenBox.Y + 90f, 266f, 40f), "Guia de Estilo (Piloto P-03)", Theme.Sea, Color.White, fontSize: 15f, enabled: !_confirmRetakePlacement))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Go(new StyleGuidePilotScene(Services, initialTab: 0));
+        }
+
         if (!string.IsNullOrWhiteSpace(_systemNotice))
             Text.Draw(_systemNotice, rightBox.X + 20f, rightBox.Y + rightBox.Height - 24f, 13.5f, Theme.GreenDark, bold: true);
     }

@@ -6,13 +6,13 @@
 
   <p>
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.2.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
+      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v2.3.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-261%20Aprovados-1E6FD9?style=for-the-badge" alt="261 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-274%20Aprovados-1E6FD9?style=for-the-badge" alt="274 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -40,23 +40,33 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ## Download Rápido (Windows)
 
-> **Instalador Oficial v2.2.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.2.0 (Configurações na Home/Ilha, Volume da Narração, Correção 2ª Voz, -16 LUFS & Voz em 3 Camadas)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
+> **Instalador Oficial v2.3.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v2.3.0 (RenderPassGraph + FSR 1.0, Meshes 3D CC0 `.akpak`, Shader Toon-Ink & Guia de Estilo Pindorama Sonora)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):
 
-1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.2.0-win-x64.exe`** (~38,1 MB):
+1. **Instalador Oficial do Windows (Recomendado):** baixe e execute **`AlphaKids-Setup-v2.3.0-win-x64.exe`** (~38,5 MB):
    - Instala automaticamente em **`Arquivos de Programas\Alpha Kids`** com desinstalador nativo integrado;
    - Cria ícone no **Menu Iniciar** e pergunta ao final (caixa de checagem) se deseja criar **ícone na Área de Trabalho**;
    - Detecta versões já instaladas permitindo **Reparar**, **Instalar novamente** ou **Atualizar e substituir** mantendo todos os perfis salvos;
    - Na desinstalação, permite escolher entre **remover apenas o software** (mantendo progresso) ou **desinstalar tudo** (incluindo pasta oculta de perfis, registros e temporários);
    - Avisa discretamente quando houver conexão com a internet e uma nova versão disponível para baixar (zero coleta de dados pessoais!).
-2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.2.0-SHA256.txt`**.
+2. **Verificação de integridade:** confira o checksum oficial em **`AlphaKids-v2.3.0-SHA256.txt`**.
 
-*(Novidades **v2.2.0 — Etapa P-02: Configurações Universais & Revitalização Vocal pt-BR**: botão de engrenagem **Ajustes** acessível na Tela Principal e no Mapa da Ilha sob Portão Parental com configurações em 2 níveis — Schema v6; separação clara de controles infantis vs. adulto; slider independente de **Volume da Narração** com prévia ao vivo; correção definitiva da persistência da 2ª voz e exposição apenas de vozes reais distintas; ritmo padrão `1,00×`, normalização perceptual **ITU-R BS.1770-4 (`-16,0 LUFS`)**, sidechain ducking `-10 dB`, pronúncia fônica clara para sílabas isoladas/dígrafos (`BA`, `LHA`, `NHA`, `CHA`...) e arquitetura vocal híbrida em 3 camadas — Banco `.akvox` + Piper ONNX offline + fallback Windows — **261 / 261 testes aprovados**!)*
+*(Novidades **v2.3.0 — Etapa P-03: Motor Gráfico `RenderPassGraph` + `FSR 1.0`, Pipeline de Meshes 3D CC0/MIT & Guia de Estilo Pindorama Sonora**: renderização 3D-only com **AMD FSR 1.0 (EASU+RCAS)** em `Baixo`/`Médio` preservando tipografia Lexend `1,0×` nativa, **Hinted GC** em telas de carregamento, shader **Gouache-Toon 3-Bandas + Contorno de Tinta (`Inverted-Hull`)** com uniforms de **Borrão Cinzento → Onda de Cor**, pipeline offline QEM de 4 LODs + meshlets empacotando 16 meshes CC0 1.0/MIT em `pindorama_meshes.akpak` (`300,9 KB`) auditados em `THIRD_PARTY_ASSETS.md`, e cena interativa **Guia de Estilo Pindorama** com Piloto 3D/2.5D Ortográfico, Folhas de Personagem de Lalá/Lucas/Bia/Tico e Simulador de Daltonismo WCAG AAA — **274 / 274 testes aprovados**!)*
 
 ---
 
 ## Galeria do Jogo
 
 <table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v23_style_pilot_3d.png" alt="Piloto 3D Toon-Ink Pindorama Sonora com Meshes CC0 e Zona A BDA (v2.3.0)" />
+      <br /><sub><strong>Piloto 3D Toon-Ink &amp; Meshes CC0 (v2.3.0)</strong> — Farol do A-E-I-O-U, shader Gouache 3-bandas + Contorno Ink, Onda de Cor e Zona A Lexend 1,0×</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/v23_style_pilot_cast.png" alt="Folhas de Personagem Pindorama Sonora: Lalá, Lucas, Bia e Tico Tucano (v2.3.0)" />
+      <br /><sub><strong>Guia de Estilo &amp; Folhas de Personagem (v2.3.0)</strong> — Lalá, Lucas, Bia e Tico Tucano com teste de silhueta e 5 expressões canônicas</sub>
+    </td>
+  </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/v21_splash_subtitles.png" alt="Tela Principal Cinematográfica Alpha Kids v2.1.0 com Legendas WCAG AAA" />

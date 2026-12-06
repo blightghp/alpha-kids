@@ -239,4 +239,137 @@ public static class CastRenderer
         Raylib.DrawRectangleRoundedLinesEx(rect, 0.26f, 10, 2.2f, Color.White.WithAlpha(0.75f));
         Text.DrawDisplayCentered(letter, p + new Vector2(0f, -1f), size * 0.62f, Color.White);
     }
+
+    /// <summary>
+    /// Draws <b>Lucas</b> (O Menino Explorador das Trilhas — Stage P-03 Character Sheet &amp; future visible male guide):
+    /// sun-warm skin, grandpa's oversized explorer hat with island pins, canvas backpack straps, and expressive eyes.
+    /// Supports <paramref name="silhouetteOnly"/> for black-silhouette readability testing!
+    /// </summary>
+    public static void DrawLucasExplorador(Vector2 pos, float scale, float time, bool silhouetteOnly = false, int expression = 0)
+    {
+        var s = scale;
+        var bob = MathF.Sin(time * 2.4f) * 3f * s;
+        var c = pos + new Vector2(0f, bob);
+        var ink = silhouetteOnly ? Theme.Hex(0x161925) : Theme.Hex(0x2A2238);
+        var skin = silhouetteOnly ? ink : Theme.Hex(0xC98856);
+        var shirt = silhouetteOnly ? ink : Theme.Hex(0x2E8C57);
+        var strap = silhouetteOnly ? ink : Theme.Hex(0x8C582B);
+        var hat = silhouetteOnly ? ink : Theme.Hex(0xD9A45B);
+        var hatBand = silhouetteOnly ? ink : Theme.Hex(0xD94336);
+        var hair = silhouetteOnly ? ink : Theme.Hex(0x3B2418);
+
+        if (!silhouetteOnly)
+            VectorArt.SoftShadow(pos + new Vector2(0f, 56f * s), 34f * s, 9f * s);
+
+        // Canvas explorer backpack peeking behind shoulders
+        Raylib.DrawRectangleRounded(new Rectangle(c.X - 30f * s, c.Y + 4f * s, 60f * s, 38f * s), 0.32f, 8, strap);
+
+        // Torso / shirt + backpack straps + emergency pacoca pocket
+        Raylib.DrawEllipseV(c + new Vector2(0f, 26f * s), 26f * s, 26f * s, shirt);
+        if (!silhouetteOnly)
+        {
+            VectorArt.Capsule(c + new Vector2(-14f * s, 8f * s), c + new Vector2(-12f * s, 44f * s), 3.4f * s, strap);
+            VectorArt.Capsule(c + new Vector2(14f * s, 8f * s), c + new Vector2(12f * s, 44f * s), 3.4f * s, strap);
+            // Yellow pacoca emblem pinned on strap
+            Raylib.DrawCircleV(c + new Vector2(-13f * s, 26f * s), 4.5f * s, Theme.Yellow);
+        }
+
+        // Head + ears + curly hair tuft
+        Raylib.DrawCircleV(c + new Vector2(-24f * s, -8f * s), 7f * s, skin);
+        Raylib.DrawCircleV(c + new Vector2(24f * s, -8f * s), 7f * s, skin);
+        Raylib.DrawCircleV(c + new Vector2(0f, -10f * s), 25f * s, skin);
+        Raylib.DrawCircleV(c + new Vector2(-18f * s, -22f * s), 9f * s, hair);
+        Raylib.DrawCircleV(c + new Vector2(18f * s, -22f * s), 9f * s, hair);
+
+        // Grandpa's oversized explorer hat (slightly tilted for charm!)
+        var hatLift = expression == 1 ? -6f * s : 0f;
+        Raylib.DrawEllipseV(c + new Vector2(0f, (-30f * s) + hatLift), 40f * s, 11f * s, hat);
+        Raylib.DrawEllipseV(c + new Vector2(0f, (-40f * s) + hatLift), 24f * s, 15f * s, hat);
+        if (!silhouetteOnly)
+        {
+            Raylib.DrawRectangleRounded(new Rectangle(c.X - 23f * s, c.Y - (37f * s) + hatLift, 46f * s, 7f * s), 0.4f, 6, hatBand);
+            // 3 colorful island pins on the hat band
+            Raylib.DrawCircleV(c + new Vector2(-10f * s, (-33.5f * s) + hatLift), 3.6f * s, Theme.Yellow);
+            Raylib.DrawCircleV(c + new Vector2(0f, (-33.5f * s) + hatLift), 3.6f * s, Theme.Sea);
+            Raylib.DrawCircleV(c + new Vector2(10f * s, (-33.5f * s) + hatLift), 3.6f * s, Theme.Green);
+        }
+
+        if (silhouetteOnly) return;
+
+        // Expressive eyes + cheeks + mouth by canonical expression (0=Neutral, 1=Joy, 2=GentleDoubt, 3=Encouraging, 4=Speaking)
+        VectorArt.CuteEye(c + new Vector2(-9f * s, -12f * s), 5.6f * s, 0.1f, -0.1f);
+        VectorArt.CuteEye(c + new Vector2(9f * s, -12f * s), 5.6f * s, 0.1f, -0.1f);
+        VectorArt.Cheek(c + new Vector2(-15f * s, -3f * s), 4.5f * s, 3f * s);
+        VectorArt.Cheek(c + new Vector2(15f * s, -3f * s), 4.5f * s, 3f * s);
+
+        if (expression == 4)
+            Raylib.DrawEllipseV(c + new Vector2(0f, 1f * s), 7f * s, 5.5f * s, Theme.Hex(0x8C2A32));
+        else if (expression == 2)
+            VectorArt.Capsule(c + new Vector2(-5f * s, 2f * s), c + new Vector2(5f * s, 0f), 2.2f * s, ink);
+        else
+            VectorArt.Smile(c + new Vector2(0f, -2f * s), expression == 1 ? 11f * s : 8.5f * s, 6f * s, 2.5f * s, ink);
+    }
+
+    /// <summary>
+    /// Draws <b>Bia</b> (A Contadora de Histórias do Caderno-Semente — Stage P-03 Character Sheet &amp; future 3rd voice guide):
+    /// cheerful gap-tooth smile, fabric hair ribbons, pencil behind ear, and her glowing <i>Caderno-Semente</i> notebook.
+    /// </summary>
+    public static void DrawBiaContadora(Vector2 pos, float scale, float time, bool silhouetteOnly = false, int expression = 0)
+    {
+        var s = scale;
+        var bob = MathF.Sin((time * 2.5f) + 1.1f) * 3f * s;
+        var c = pos + new Vector2(0f, bob);
+        var ink = silhouetteOnly ? Theme.Hex(0x161925) : Theme.Hex(0x2A2238);
+        var skin = silhouetteOnly ? ink : Theme.Hex(0xB8734B);
+        var hair = silhouetteOnly ? ink : Theme.Hex(0x2B1B18);
+        var ribbon = silhouetteOnly ? ink : Theme.Hex(0xF28430);
+        var dress = silhouetteOnly ? ink : Theme.Hex(0x7C4DDB);
+        var book = silhouetteOnly ? ink : Theme.Hex(0xF7C927);
+
+        if (!silhouetteOnly)
+            VectorArt.SoftShadow(pos + new Vector2(0f, 56f * s), 34f * s, 9f * s);
+
+        // Hair puffs tied with fabric ribbons
+        Raylib.DrawCircleV(c + new Vector2(-28f * s, -22f * s), 15f * s, hair);
+        Raylib.DrawCircleV(c + new Vector2(28f * s, -22f * s), 15f * s, hair);
+        Raylib.DrawCircleV(c + new Vector2(-19f * s, -26f * s), 5.5f * s, ribbon);
+        Raylib.DrawCircleV(c + new Vector2(19f * s, -26f * s), 5.5f * s, ribbon);
+
+        // Pencil balanced behind right ear!
+        VectorArt.Capsule(c + new Vector2(16f * s, -26f * s), c + new Vector2(36f * s, -36f * s), 2.8f * s, silhouetteOnly ? ink : Theme.Yellow);
+
+        // Torso / dress + Caderno-Semente held warmly at side
+        Raylib.DrawEllipseV(c + new Vector2(0f, 26f * s), 25f * s, 26f * s, dress);
+        Raylib.DrawRectangleRounded(new Rectangle(c.X + 12f * s, c.Y + 12f * s, 22f * s, 26f * s), 0.2f, 6, book);
+        if (!silhouetteOnly)
+        {
+            // Glowing ink sprout emerging from Caderno-Semente
+            VectorArt.Capsule(c + new Vector2(23f * s, 12f * s), c + new Vector2(25f * s, 1f * s), 2.2f * s, Theme.Green);
+            Raylib.DrawCircleV(c + new Vector2(28f * s, 0f), 4.2f * s, Theme.Green.Lighten(0.2f));
+        }
+
+        // Head + hair crown
+        Raylib.DrawCircleV(c + new Vector2(0f, -12f * s), 25f * s, hair);
+        Raylib.DrawCircleV(c + new Vector2(0f, -8f * s), 23.5f * s, skin);
+        Raylib.DrawEllipseV(c + new Vector2(0f, -26f * s), 22f * s, 9f * s, hair);
+
+        if (silhouetteOnly) return;
+
+        VectorArt.CuteEye(c + new Vector2(-8.5f * s, -10f * s), 5.6f * s, 0.1f, -0.1f);
+        VectorArt.CuteEye(c + new Vector2(8.5f * s, -10f * s), 5.6f * s, 0.1f, -0.1f);
+        VectorArt.Cheek(c + new Vector2(-14f * s, -2f * s), 4.5f * s, 3f * s);
+        VectorArt.Cheek(c + new Vector2(14f * s, -2f * s), 4.5f * s, 3f * s);
+
+        if (expression == 4)
+            Raylib.DrawEllipseV(c + new Vector2(0f, 2f * s), 6.5f * s, 5.2f * s, Theme.Hex(0x8C2A32));
+        else if (expression == 2)
+            VectorArt.Capsule(c + new Vector2(-4f * s, 3f * s), c + new Vector2(5f * s, 1f * s), 2.2f * s, ink);
+        else
+        {
+            VectorArt.Smile(c + new Vector2(0f, -1f * s), expression == 1 ? 11.5f * s : 9f * s, 6f * s, 2.6f * s, ink);
+            // Cute gap-tooth highlight
+            Raylib.DrawRectangle((int)(c.X - 4f * s), (int)(c.Y + 2f * s), (int)(3f * s), (int)(3f * s), Color.White);
+            Raylib.DrawRectangle((int)(c.X + 1.5f * s), (int)(c.Y + 2f * s), (int)(3f * s), (int)(3f * s), Color.White);
+        }
+    }
 }

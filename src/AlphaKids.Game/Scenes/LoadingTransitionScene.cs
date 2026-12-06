@@ -75,8 +75,10 @@ public sealed class LoadingTransitionScene : Scene
         _sparkleTimer = 0f;
 
         PickNextInsight();
-        // Pre-decode destination biome BCF1 Shared-Decoder atlas (< 8 ms) & begin smooth Brazilian music crossfade!
+        // Pre-decode destination biome BCF1 Shared-Decoder atlas (< 8 ms), run non-blocking Hinted GC (ADR-0015),
+        // and begin smooth Brazilian music crossfade!
         Services.BiomeAtlas.EnsureBiomeLoaded(_theme, ecoMode: Services.IsEcoMode && !Services.Options.IsScreenshotMode);
+        GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: false);
         Services.Sfx.SetMusicTheme(_theme);
         Timeline.Tween(0.55f, t => _cardAppear = t, Easing.OutBack, delaySeconds: 0.05f);
         Services.Sfx.Play(SfxId.Sparkle);

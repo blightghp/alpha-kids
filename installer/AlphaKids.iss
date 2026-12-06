@@ -75,6 +75,8 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 
 [Files]
 Source: "{#PublishDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\Assets\Packs\pindorama_meshes.akpak"; DestDir: "{app}\Assets\Packs"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\THIRD_PARTY_ASSETS.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_ASSETS.txt"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\src\AlphaKids.Game\Assets\AlphaKids.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\src\AlphaKids.Game\Assets\Fonts\OFL.txt"; DestDir: "{app}"; DestName: "OFL-Lexend.txt"; Flags: ignoreversion skipifsourcedoesntexist

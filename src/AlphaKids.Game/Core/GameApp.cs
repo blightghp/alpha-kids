@@ -78,7 +78,14 @@ public sealed class GameApp(LaunchOptions options)
                 initialProfile.BaseFeatures.RadianceCascadeCount);
             services.Shaders3D.Load();
             services.Taa3D.Initialize();
-            services.Taa3D.Configure(initialProfile.BaseFeatures.Enable3DTaa, 1.0f);
+            services.Fsr13D.Initialize();
+            services.PassGraph.ConfigureForFeatures(
+                initialProfile.BaseFeatures,
+                services.Fsr13D,
+                services.Taa3D,
+                dynamic3DScale: 1.0f,
+                screenshotMode: options.IsScreenshotMode);
+            services.MeshPack.TryLoadDefaultPack(initialProfile.EffectiveTier);
 
             ShaderLibrary.Active = services.Shaders;
             SingleBiomeAtlasManager.Active = services.BiomeAtlas;
@@ -87,6 +94,9 @@ public sealed class GameApp(LaunchOptions options)
             RadianceCascades2D.Active = services.Radiance2D;
             Stylized3DShaderLibrary.Active = services.Shaders3D;
             Taa3DPass.Active = services.Taa3D;
+            Fsr1Upscaler3DPass.Active = services.Fsr13D;
+            RenderPassGraph.Active = services.PassGraph;
+            MeshPackLoader.Active = services.MeshPack;
 
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
             services.SelectProfile(null);
@@ -185,6 +195,8 @@ public sealed class GameApp(LaunchOptions options)
             services.UpdateChecker.Dispose();
             if (!options.Hidden && !options.IsScreenshotMode && !options.DevServices)
                 UserDataPaths.CleanupTransientTempFiles();
+            services.MeshPack.Dispose();
+            services.Fsr13D.Dispose();
             services.Taa3D.Dispose();
             services.Shaders3D.Dispose();
             services.Radiance2D.Dispose();

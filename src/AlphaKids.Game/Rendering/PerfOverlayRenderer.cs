@@ -68,6 +68,8 @@ public sealed class PerfOverlayRenderer
             + services.BackdropCache.ResidentVramBytes
             + services.Radiance2D.ResidentVramBytes
             + services.Taa3D.ResidentVramBytes
+            + services.Fsr13D.ResidentVramBytes
+            + services.MeshPack.ResidentVramBytes
             + GraphicsQualityRuntime.Last3DMeshVramBytes) / (1024.0 * 1024.0);
         var feat = services.EffectiveFeatures;
         var tierName = Domain.Progress.HardwareTierAdvisor.GetTierShortName(feat.EffectiveTier);
@@ -75,10 +77,11 @@ public sealed class PerfOverlayRenderer
         var rcTag = feat.RadianceCascadesEnabled && services.Radiance2D.IsShaderReady
             ? $"RC2D:{services.Radiance2D.ActiveWidth}x{services.Radiance2D.ActiveHeight}({services.Radiance2D.ActiveCascadeCount}c)"
             : "RC2D:OFF";
-        var taaTag = services.Taa3D.IsActive
-            ? $"TAA3D:{services.Taa3D.ActiveWidth}x{services.Taa3D.ActiveHeight}"
-            : "TAA3D:OFF";
-        var sh3dTag = services.Shaders3D.IsStylizedReady ? "SH-L2:ON" : "SH-L2:FB";
+        var upTag = services.PassGraph.FormatPerfTag();
+        var sh3dTag = services.Shaders3D.IsStylizedReady
+            ? (services.Shaders3D.IsOutlineReady ? "TOON+INK" : "SH-L2:ON")
+            : "SH-L2:FB";
+        var pakTag = services.MeshPack.IsLoaded ? $"PAK:{services.MeshPack.AssetCount}" : "PAK:0";
 
         _line1 = string.Create(
             CultureInfo.InvariantCulture,
@@ -96,6 +99,6 @@ public sealed class PerfOverlayRenderer
             $"VRAM {vramMb:0.0}MB | Heap {heapMb:0.0}MB | Tiles {services.IllustrationCache.CachedTileCount} | {aiTag} | F3");
         _line5 = string.Create(
             CultureInfo.InvariantCulture,
-            $"3D {sh3dTag} {taaTag} | {GraphicsQualityRuntime.Last3DTriangles} tris / {GraphicsQualityRuntime.Last3DDrawCalls} DC | Culled {GraphicsQualityRuntime.Last3DCulledObjects} | Oct {feat.MaxOceanOctaves} | UMA {GraphicsQualityRuntime.Last3DUmaRingUsedBytes / 1024.0:0.0}KB");
+            $"3D {sh3dTag} {upTag} {pakTag} | {GraphicsQualityRuntime.Last3DTriangles} tris / {GraphicsQualityRuntime.Last3DDrawCalls} DC | Culled {GraphicsQualityRuntime.Last3DCulledObjects}");
     }
 }

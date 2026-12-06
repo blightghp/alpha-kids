@@ -177,11 +177,11 @@ public sealed class BrazilianMap3D : IDisposable
         _umaRing.BeginFrame();
         UpdateLeapingBotoDqsMesh();
 
-        // Execute entire 3D archipelago pass through 3D-Only TAA when High/Ultra is active (2D HUD stays 100% outside TAA!)
-        var taa = Taa3DPass.Active;
-        if (taa is not null)
+        // Execute entire 3D archipelago pass through RenderPassGraph (FSR 1.0 on Low/Medium, TAA 3D on High/Ultra; 2D Lexend stays 1.0x native!)
+        var passGraph = RenderPassGraph.Active;
+        if (passGraph is not null)
         {
-            taa.Execute3DPass(
+            passGraph.ExecuteWorld3DPass(
                 _camera,
                 () => Draw3DArchipelago(unlockedWorlds, recommendedWorldId, selectedWorldId, hoveredWorldId, features),
                 drawSkyBackdrop2D: DrawTropicalSkyBackdrop2D);
@@ -292,6 +292,7 @@ public sealed class BrazilianMap3D : IDisposable
                 continue;
             }
 
+            var useLowRimInk = features.EffectiveTier <= GraphicsQualityTier.Low;
             if (hasStylized)
             {
                 shaders3D!.ConfigureStylizedPass(
@@ -306,12 +307,21 @@ public sealed class BrazilianMap3D : IDisposable
                     windStrength: unlocked ? 0.088f : 0.032f,
                     metallic: 0f,
                     emissiveBoost: 0f,
-                    desaturate: unlocked ? 0f : 0.56f);
+                    desaturate: unlocked ? 0f : 0.56f,
+                    rimInkStrength: useLowRimInk ? 0.35f : 0f);
+                drawCalls += shaders3D.DrawMeshToonInk(
+                    _islandMeshes[i].Mesh,
+                    MakeRaylibTransform(pos),
+                    enableInvertedHullOutline: !useLowRimInk,
+                    outlineWidth: 0.54f);
+            }
+            else
+            {
+                Raylib.DrawMesh(_islandMeshes[i].Mesh, styMat, MakeRaylibTransform(pos));
+                drawCalls++;
             }
 
-            Raylib.DrawMesh(_islandMeshes[i].Mesh, styMat, MakeRaylibTransform(pos));
             tris += _islandMeshes[i].TriangleCount;
-            drawCalls++;
 
             // Animated Arraial Campfire Flame (Island 3)
             if (worldId == 3 && _flameMesh.IsValid)
