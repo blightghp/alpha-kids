@@ -38,6 +38,16 @@ Combinando gráficos e animações **2D e 3D** (Raylib-cs), narração nativa em
 
 ---
 
+## Programa Toon 2D (em andamento)
+
+O Alpha Kids está sendo repaginado para **animação 2D de cartum clássico**, fiel às pranchas de [`docs/toons/`](docs/toons/), com acabamento escalonável do notebook escolar sem GPU dedicada até máquinas de vitrine. O plano completo — carta do programa, bíblia de arte, arquitetura, matriz de tiers, UX/UI, lições redesenhadas, pipeline de assets, roadmap em pacotes auditáveis e gates de qualidade — está em **[docs/toon2d](docs/toon2d/README.md)**. Primeiro pacote entregue: **TA-01 (fundação)**, visível no laboratório `--scene toon_lab` e, no jogo, com a flag `--toon`.
+
+<p align="center">
+  <img src="docs/screenshots/toon2d/ta01_kit_ui.png" alt="Laboratório Toon 2D — kit de UI fiel à prancha PR-G3 (pacote TA-01)" width="720" />
+</p>
+
+---
+
 ## Download Rápido (Windows)
 
 > **Instalador Oficial v3.0.0 — Pronto para instalar!** Baixe diretamente na barra lateral direita em **[Releases → v3.0.0 (Maturidade Industrial, Cobertura Headless SwiftHand 16 Cenas / 16 Minijogos, Refatoração Modular, CI Completo & Contratos v4.0)](https://github.com/blightghp/alpha-kids/releases/latest)** (não precisa instalar .NET separadamente):

@@ -1,0 +1,1340 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "chr_lala_idle",
+      "kind": "character",
+      "board_ref": "PR-RIG-LALA",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth",
+        "wing_r",
+        "wing_l"
+      ],
+      "work_package": "TA-13",
+      "notes": "Respiração em dois (12/s); pose neutra da prancha de rigging."
+    },
+    {
+      "id": "chr_lala_expressions",
+      "kind": "character",
+      "board_ref": "PR-ELENCO",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Conjunto indexado das 6 expressões canônicas (ToonExpression)."
+    },
+    {
+      "id": "chr_lala_mouths",
+      "kind": "character",
+      "board_ref": "PR-SPR-ELENCO",
+      "status": "planned",
+      "frames": 8,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Visemas para lip-sync (conjunto indexado, socket 'mouth')."
+    },
+    {
+      "id": "chr_lala_celebrate",
+      "kind": "character",
+      "board_ref": "PR-RIG-LALA",
+      "status": "planned",
+      "frames": 12,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Vitória/celebração (acerto, fim de lição)."
+    },
+    {
+      "id": "chr_lala_walk",
+      "kind": "character",
+      "board_ref": "PR-RIG-LALA",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Caminhada no mapa de ilhas e na Fase B."
+    },
+    {
+      "id": "chr_lala_jump",
+      "kind": "character",
+      "board_ref": "PR-RIG-LALA",
+      "status": "planned",
+      "frames": 6,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-05",
+      "notes": "Antecipação, subida, queda e pouso (Fase B)."
+    },
+    {
+      "id": "chr_lucas_idle",
+      "kind": "character",
+      "board_ref": "PR-RIG-LUCAS",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth",
+        "hand_r",
+        "hat"
+      ],
+      "work_package": "TA-13",
+      "notes": "Respiração em dois (12/s); pose neutra da prancha de rigging."
+    },
+    {
+      "id": "chr_lucas_expressions",
+      "kind": "character",
+      "board_ref": "PR-ELENCO",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Conjunto indexado das 6 expressões canônicas (ToonExpression)."
+    },
+    {
+      "id": "chr_lucas_mouths",
+      "kind": "character",
+      "board_ref": "PR-SPR-ELENCO",
+      "status": "planned",
+      "frames": 8,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Visemas para lip-sync (conjunto indexado, socket 'mouth')."
+    },
+    {
+      "id": "chr_lucas_celebrate",
+      "kind": "character",
+      "board_ref": "PR-RIG-LUCAS",
+      "status": "planned",
+      "frames": 12,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Vitória/celebração (acerto, fim de lição)."
+    },
+    {
+      "id": "chr_lucas_walk",
+      "kind": "character",
+      "board_ref": "PR-RIG-LUCAS",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Caminhada no mapa de ilhas e na Fase B."
+    },
+    {
+      "id": "chr_lucas_jump",
+      "kind": "character",
+      "board_ref": "PR-RIG-LUCAS",
+      "status": "planned",
+      "frames": 6,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-05",
+      "notes": "Antecipação, subida, queda e pouso (Fase B)."
+    },
+    {
+      "id": "chr_bia_idle",
+      "kind": "character",
+      "board_ref": "PR-RIG-BIA",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth",
+        "hand_r",
+        "glasses"
+      ],
+      "work_package": "TA-13",
+      "notes": "Respiração em dois (12/s); pose neutra da prancha de rigging."
+    },
+    {
+      "id": "chr_bia_expressions",
+      "kind": "character",
+      "board_ref": "PR-ELENCO",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Conjunto indexado das 6 expressões canônicas (ToonExpression)."
+    },
+    {
+      "id": "chr_bia_mouths",
+      "kind": "character",
+      "board_ref": "PR-SPR-ELENCO",
+      "status": "planned",
+      "frames": 8,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Visemas para lip-sync (conjunto indexado, socket 'mouth')."
+    },
+    {
+      "id": "chr_bia_celebrate",
+      "kind": "character",
+      "board_ref": "PR-RIG-BIA",
+      "status": "planned",
+      "frames": 12,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Vitória/celebração (acerto, fim de lição)."
+    },
+    {
+      "id": "chr_bia_walk",
+      "kind": "character",
+      "board_ref": "PR-RIG-BIA",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Caminhada no mapa de ilhas e na Fase B."
+    },
+    {
+      "id": "chr_bia_jump",
+      "kind": "character",
+      "board_ref": "PR-RIG-BIA",
+      "status": "planned",
+      "frames": 6,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-05",
+      "notes": "Antecipação, subida, queda e pouso (Fase B)."
+    },
+    {
+      "id": "chr_tico_idle",
+      "kind": "character",
+      "board_ref": "PR-RIG-TICO",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth",
+        "wing_r",
+        "scarf"
+      ],
+      "work_package": "TA-13",
+      "notes": "Respiração em dois (12/s); pose neutra da prancha de rigging."
+    },
+    {
+      "id": "chr_tico_expressions",
+      "kind": "character",
+      "board_ref": "PR-ELENCO",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Conjunto indexado das 6 expressões canônicas (ToonExpression)."
+    },
+    {
+      "id": "chr_tico_mouths",
+      "kind": "character",
+      "board_ref": "PR-SPR-ELENCO",
+      "status": "planned",
+      "frames": 8,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-13",
+      "notes": "Visemas para lip-sync (conjunto indexado, socket 'mouth')."
+    },
+    {
+      "id": "chr_tico_celebrate",
+      "kind": "character",
+      "board_ref": "PR-RIG-TICO",
+      "status": "planned",
+      "frames": 12,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Vitória/celebração (acerto, fim de lição)."
+    },
+    {
+      "id": "chr_tico_walk",
+      "kind": "character",
+      "board_ref": "PR-RIG-TICO",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-14",
+      "notes": "Caminhada no mapa de ilhas e na Fase B."
+    },
+    {
+      "id": "chr_tico_jump",
+      "kind": "character",
+      "board_ref": "PR-RIG-TICO",
+      "status": "planned",
+      "frames": 6,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-05",
+      "notes": "Antecipação, subida, queda e pouso (Fase B)."
+    },
+    {
+      "id": "chr_lala_fly",
+      "kind": "character",
+      "board_ref": "PR-RIG-LALA",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth",
+        "wing_r",
+        "wing_l"
+      ],
+      "work_package": "TA-14",
+      "notes": "Voo/planeio da Lalá (mapa e Fase B)."
+    },
+    {
+      "id": "chr_caju_sapo_idle",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-15",
+      "notes": "Anfitrião: repouso + fala."
+    },
+    {
+      "id": "chr_caju_sapo_expressions",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-15"
+    },
+    {
+      "id": "chr_dona_capivara_idle",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-15",
+      "notes": "Anfitrião: repouso + fala."
+    },
+    {
+      "id": "chr_dona_capivara_expressions",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-15"
+    },
+    {
+      "id": "chr_pipoca_idle",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-15",
+      "notes": "Anfitrião: repouso + fala."
+    },
+    {
+      "id": "chr_pipoca_expressions",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-15"
+    },
+    {
+      "id": "chr_saci_idle",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-15",
+      "notes": "Anfitrião: repouso + fala."
+    },
+    {
+      "id": "chr_saci_expressions",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-15"
+    },
+    {
+      "id": "chr_boi_estrela_idle",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-15",
+      "notes": "Anfitrião: repouso + fala."
+    },
+    {
+      "id": "chr_boi_estrela_expressions",
+      "kind": "character",
+      "board_ref": "PR-ANF",
+      "status": "planned",
+      "frames": 6,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-15"
+    },
+    {
+      "id": "chr_beto_betoneira_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CAP",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_ze_faisca_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CAP",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_tio_tedio_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CAP",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_nando_nuvem_suja_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CAP",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_zuzu_zumbido_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CAP",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_murilo_muro_alto_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_coronel_bento_bauxita_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_condessa_clotilde_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_capitao_escoria_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_dr_espelho_torto_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_barao_aurelio_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF-FINAL",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "chr_cofre_aranha_idle_talk",
+      "kind": "character",
+      "board_ref": "PR-SPR-CHF-FINAL",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "sockets": [
+        "mouth"
+      ],
+      "work_package": "TA-22",
+      "notes": "Vinheta cômica do BossGate (idle/talk)."
+    },
+    {
+      "id": "ui_btn_round_wood",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Botão circular aro de madeira + face creme. Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_btn_round_green",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Botão de ação primária (aro dourado, face verde). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_btn_round_teal",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Botão de ação secundária (aro dourado, face azul-petróleo). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_btn_pill",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Botão em pílula com rótulo (9-slice). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_portrait_frame",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Aro dourado do retrato circular. Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_portrait_lock",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Retrato bloqueado com cadeado. Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_hud_tray",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Bandeja de coletáveis em madeira (9-slice). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_pill_counter",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Contador em pílula (9-slice). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_speech_balloon",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Balão de fala (9-slice + cauda). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_wood_panel",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Placa/moldura de madeira (9-slice). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_icons",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "placeholder",
+      "frames": 12,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Ícones indexados (ToonIcon). Provisório procedural em ToonUiKit (TA-01)."
+    },
+    {
+      "id": "ui_portraits_cast",
+      "kind": "ui",
+      "board_ref": "PR-G3",
+      "status": "planned",
+      "frames": 4,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-03",
+      "notes": "Bustos dos 4 protagonistas já recortados para o aro."
+    },
+    {
+      "id": "vfx_burst_star",
+      "kind": "vfx",
+      "board_ref": "PR-G2",
+      "status": "planned",
+      "frames": 6,
+      "fps": 24,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-08",
+      "notes": "Explosão de estrelas (acerto)."
+    },
+    {
+      "id": "vfx_burst_confetti",
+      "kind": "vfx",
+      "board_ref": "PR-G2",
+      "status": "planned",
+      "frames": 8,
+      "fps": 24,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-08",
+      "notes": "Confete (celebração)."
+    },
+    {
+      "id": "vfx_dust_puff",
+      "kind": "vfx",
+      "board_ref": "PR-G2",
+      "status": "planned",
+      "frames": 6,
+      "fps": 24,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-08",
+      "notes": "Poeira de pouso/corrida."
+    },
+    {
+      "id": "vfx_sparkle",
+      "kind": "vfx",
+      "board_ref": "PR-G2",
+      "status": "planned",
+      "frames": 6,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-08",
+      "notes": "Brilho de destaque/dica."
+    },
+    {
+      "id": "vfx_color_wave",
+      "kind": "vfx",
+      "board_ref": "PR-G2",
+      "status": "planned",
+      "frames": 8,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-08",
+      "notes": "Onda de cor (BossGate vencido)."
+    },
+    {
+      "id": "prop_collectibles",
+      "kind": "prop",
+      "board_ref": "PR-G1",
+      "status": "planned",
+      "frames": 8,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-08",
+      "notes": "Coletáveis do kit universal (conjunto indexado)."
+    },
+    {
+      "id": "prop_checkpoint",
+      "kind": "prop",
+      "board_ref": "PR-G1",
+      "status": "planned",
+      "frames": 6,
+      "fps": 12,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-07",
+      "notes": "Checkpoint animado (Fase B)."
+    },
+    {
+      "id": "tile_universal_blocks",
+      "kind": "tileset",
+      "board_ref": "PR-G1",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Blocos universais 32×32."
+    },
+    {
+      "id": "bg_ilha1_parallax",
+      "kind": "backdrop",
+      "board_ref": "PR-PLX-1",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-10",
+      "notes": "Camadas L0–L5 conforme prancha; T0 usa 2, T3 usa 6."
+    },
+    {
+      "id": "tile_ilha1",
+      "kind": "tileset",
+      "board_ref": "PR-B1",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Kit modular 32×32 da ilha (Fase B)."
+    },
+    {
+      "id": "bg_ilha2_parallax",
+      "kind": "backdrop",
+      "board_ref": "PR-PLX-2",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-10",
+      "notes": "Camadas L0–L5 conforme prancha; T0 usa 2, T3 usa 6."
+    },
+    {
+      "id": "tile_ilha2",
+      "kind": "tileset",
+      "board_ref": "PR-B2",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Kit modular 32×32 da ilha (Fase B)."
+    },
+    {
+      "id": "bg_ilha3_parallax",
+      "kind": "backdrop",
+      "board_ref": "PR-PLX-3",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-10",
+      "notes": "Camadas L0–L5 conforme prancha; T0 usa 2, T3 usa 6."
+    },
+    {
+      "id": "tile_ilha3",
+      "kind": "tileset",
+      "board_ref": "PR-B3",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Kit modular 32×32 da ilha (Fase B)."
+    },
+    {
+      "id": "bg_ilha4_parallax",
+      "kind": "backdrop",
+      "board_ref": "PR-PLX-4",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-10",
+      "notes": "Camadas L0–L5 conforme prancha; T0 usa 2, T3 usa 6."
+    },
+    {
+      "id": "tile_ilha4",
+      "kind": "tileset",
+      "board_ref": "PR-B4",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Kit modular 32×32 da ilha (Fase B)."
+    },
+    {
+      "id": "bg_ilha5_parallax",
+      "kind": "backdrop",
+      "board_ref": "PR-PLX-5",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-10",
+      "notes": "Camadas L0–L5 conforme prancha; T0 usa 2, T3 usa 6."
+    },
+    {
+      "id": "tile_ilha5",
+      "kind": "tileset",
+      "board_ref": "PR-B5",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Kit modular 32×32 da ilha (Fase B)."
+    },
+    {
+      "id": "bg_ilha6_parallax",
+      "kind": "backdrop",
+      "board_ref": "PR-PLX-6",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TA-10",
+      "notes": "Camadas L0–L5 conforme prancha; T0 usa 2, T3 usa 6."
+    },
+    {
+      "id": "tile_ilha6",
+      "kind": "tileset",
+      "board_ref": "PR-B6",
+      "status": "planned",
+      "frames": 1,
+      "fps": 0,
+      "variants": [
+        1,
+        1.5,
+        2,
+        3
+      ],
+      "work_package": "TB-04",
+      "notes": "Kit modular 32×32 da ilha (Fase B)."
+    }
+  ]
+}

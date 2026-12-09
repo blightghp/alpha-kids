@@ -1,0 +1,215 @@
+# 07 — Roadmap e Pacotes de Trabalho
+
+> **Donos:** PO (A) e Tech Lead (R) · **Modelo de pacote:** `.github/ISSUE_TEMPLATE/toon2d_work_package.md`
+> · **Gates:** [08](08_GATES_DE_QUALIDADE_E_DOD.md)
+
+## 1. Como ler este roadmap
+
+Um **pacote** (`TA-nn` na Fase A, `TB-nn` na Fase B) é a menor unidade auditável do programa: cabe em até duas
+semanas, gera um PR principal, tem entregáveis e critérios de aceite fechados antes de começar e termina com
+evidências anexadas (capturas, testes, relatório de benchmark).
+
+**Tamanhos:** **P** ≤ 3 dias · **M** ≤ 1 semana · **G** ≤ 2 semanas. Pacote que não cabe em G é dividido.
+
+Cada pacote abaixo traz: objetivo · entradas (pranchas e pacotes) · entregáveis · aceite · tamanho.
+
+## 2. Marcos
+
+| Marco | Nome | Pacotes | Saída verificável |
+|-------|------|---------|-------------------|
+| **A0** | Fundação | TA-00…TA-06 | Laboratório com arte real, palco em camadas e benchmark por tier |
+| **A1** | Casca do jogo | TA-07…TA-12 | Todas as telas fora das lições no visual Toon (com `--toon`) |
+| **A2** | Elenco animado | TA-13…TA-15 | Protagonistas e anfitriões animados em flipbook |
+| **A3** | Lições | TA-16…TA-22 | Os 15 minijogos repaginados, áudio sincronizado e vinhetas dos chefes |
+| **A4** | Lançamento da repaginação | TA-23, TA-24 | Visual Toon como padrão; testes com usuários; versão pública |
+| **B0** | História e mapa | TB-01, TB-02 | Roteiro aprovado e mapa de fases navegável |
+| **B1** | Plataforma — fatia vertical | TB-03…TB-08 | Ilha 1 jogável em plataforma (fases 1-A a 1-C) |
+| **B2** | Chefes e ilhas 2–5 | TB-09, TB-10 | Campanha das ilhas 1–5 |
+| **B3** | Final | TB-11 | Ilha 6 e desfecho |
+
+```mermaid
+flowchart LR
+    TA00[TA-00 pranchas] --> TA02
+    TA01[TA-01 fundação ✅] --> TA02[TA-02 atlas e flipbook]
+    TA01 --> TA04[TA-04 Zona A cartum]
+    TA02 --> TA03[TA-03 kit de UI final]
+    TA02 --> TA05[TA-05 palco em camadas]
+    TA05 --> TA06[TA-06 benchmark]
+    TA02 --> TA13[TA-13 protagonistas I]
+    TA13 --> TA14[TA-14 protagonistas II]
+    TA13 --> TA15[TA-15 anfitriões]
+    TA03 --> A1[TA-07…TA-12 casca]
+    TA05 --> A1
+    TA04 --> TA16[TA-16 moldura da lição]
+    A1 --> TA16
+    TA16 --> LOTES[TA-17…TA-20 lotes de minijogos]
+    TA15 --> TA22[TA-22 vinhetas dos chefes]
+    LOTES --> TA23[TA-23 virada]
+    TA22 --> TA23
+    TA23 --> TA24[TA-24 lançamento]
+    TA24 --> B[Fase B]
+```
+
+**Linha do tempo indicativa** (equipe de 2 desenvolvedores, 1 ilustrador(a), 1 animador(a), 1 artista técnico(a);
+sprints de 2 semanas): A0 ≈ 3 sprints · A1 ≈ 3 sprints (em paralelo com A2 na arte) · A2 ≈ 3 sprints · A3 ≈ 4
+sprints · A4 ≈ 2 sprints → **Fase A em cerca de 6 meses**. Recalibrar ao fim de A0 com a velocidade real.
+
+## 3. Pacotes da Fase A
+
+### Marco A0 — Fundação
+
+**TA-00 — Higiene das pranchas** · P
+* Objetivo: eliminar a divergência entre extensão e formato real das pranchas (DEC-02).
+* Entradas: [06 §2](06_PIPELINE_DE_ASSETS.md#2-higiene-das-pranchas); aprovação do dono das pranchas.
+* Entregáveis: 25 arquivos renomeados para `.webp` sem reconversão; `ToonBoardRegistry` atualizado; teste exigindo
+  zero pranchas com extensão errada.
+* Aceite: teste de repositório verde; hashes dos arquivos idênticos aos originais.
+
+**TA-01 — Fundação Toon** · G · ✅ **entregue**
+* Domínio: `ToonCastCatalog`, `ToonBoardRegistry` + `ToonImageSignature`, `ToonPaletteTokens`,
+  `ToonRenderProfiles`, `CartoonMotion`, `ToonAssetManifest` + validador.
+* Jogo: `ToonPalette`, `ToonShapes`, `ToonUiKit`, `IrisTransition`, laboratório `toon_lab` (3 abas), flag `--toon`
+  com íris no `SceneManager`.
+* Arte: manifesto inicial com 79 assets; Bíblia de Arte; documentação do programa; ADRs 0023–0027.
+* Testes: 53 de domínio + 15 de jogo (headless).
+* Evidências: [kit de UI](../screenshots/toon2d/ta01_kit_ui.png) · [movimento](../screenshots/toon2d/ta01_movimento.png)
+  · [paleta e tiers](../screenshots/toon2d/ta01_paleta_tiers.png) · [íris](../screenshots/toon2d/ta01_iris.png)
+
+**TA-02 — Atlas, flipbook e sockets** · G
+* Objetivo: tocar arte real com fallback procedural.
+* Entradas: TA-01; DEC-07 (onde guardar masters).
+* Entregáveis: `ToonAtlas` (escolha de escala por tier, regiões, pivôs, sockets), `FlipbookClip`, `FlipbookPlayer`,
+  `SocketRig`, empacotador de atlas (ferramenta de linha de comando), um asset real de exemplo no laboratório.
+* Aceite: 0 B alocados por quadro ao tocar flipbooks; descarregamento sem vazamento; asset ausente cai no
+  placeholder; testes de seleção de escala e de leitura de regiões.
+
+**TA-03 — Kit de UI final (PR-G3)** · M
+* Objetivo: trocar os placeholders procedurais do kit por arte final, mantendo a API do `ToonUiKit`.
+* Entradas: PR-G3; TA-02; DEC-08.
+* Entregáveis: assets `ui_*` em `final` (9-slice onde couber); fonte display só no logotipo.
+* Aceite: captura do laboratório lado a lado com PR-G3 aprovada pela DA; contrastes do [01 §3.2](01_BIBLIA_DE_ARTE_TOON2D.md#32-regras-de-uso) mantidos.
+
+**TA-04 — Zona A cartum** · M
+* Objetivo: componentes de leitura no novo visual sem tocar nas invariantes.
+* Entradas: TA-01; [01 §10](01_BIBLIA_DE_ARTE_TOON2D.md#10-zona-a--invariantes-de-leitura).
+* Entregáveis: cartão de leitura (moldura de madeira por fora, creme por dentro), balão com texto, legendas no
+  estilo do kit.
+* Aceite: testes de invariantes (cores, fonte, ausência de pós-processo); revisão da Pedagogia.
+
+**TA-05 — Palco em camadas, papel e pós-processo** · G
+* Objetivo: `ToonStage` com parallax, câmera 2D e cosméticos por tier dentro do `RenderPassGraph`.
+* Entradas: TA-02; [02 §4](02_ARQUITETURA_TOON2D.md#4-pipeline-de-renderização); DEC-06.
+* Entregáveis: `ToonStage`, `ParallaxBackdrop`, textura de papel (Pass 1), grão e vinheta (Pass 3.5), perfil
+  efetivo nos serviços, preferência de conforto persistida (configurações schema v7), ADR-0022 registrado.
+* Aceite: Zona A comprovadamente fora do pós-processo; conforto desliga tremor, fervura, grão e vinheta.
+
+**TA-06 — Benchmark de tiers** · M
+* Objetivo: medir e calibrar a matriz de tiers.
+* Entradas: TA-05; [03 §7](03_MATRIZ_DE_TIERS_E_BENCHMARK.md#7-protocolo-de-benchmark).
+* Entregáveis: cenas `toon_bench_*`, coleta de métricas, relatórios das máquinas H0–H3, comparação perceptual de
+  capturas, emenda ao ADR-0026.
+* Aceite: metas de [03 §8](03_MATRIZ_DE_TIERS_E_BENCHMARK.md#8-critérios-de-aceite-por-tier-metas-iniciais)
+  atingidas (ou revisadas com justificativa).
+
+### Marco A1 — Casca do jogo
+
+**TA-07 — Tela inicial** · M — `SplashScene`: palco com cortina, logotipo, elenco em idle, abertura em íris, botão
+"Jogar". Entradas: PR-ELENCO, PR-G3, TA-03, TA-05. Aceite: [04 §2](04_UX_UI_ESPECIFICACAO.md#2-inventário-de-telas-e-tratamento-toon) item 1.
+
+**TA-08 — Transições, carregamento e VFX globais** · M — íris como padrão do modo Toon, `ToonVfx` (estrelas,
+confete, poeira, brilho), `LoadingTransitionScene`. Entradas: PR-G2, TA-05. Aceite: nenhum efeito pisca mais de
+3 vezes por segundo; partículas dentro do limite do tier.
+
+**TA-09 — Perfis, boas-vindas, termos e portão parental** · M — cinco cenas. Entradas: PR-G3, TA-03, TA-04.
+Aceite: navegação sem leitura; testes headless existentes verdes.
+
+**TA-10 — Arquipélago 2D** · G — `WorldMapScene` com ilhas em diorama 2D, parallax PR-PLX-1…6, Lalá voando entre
+ilhas, ilhas bloqueadas. Entradas: PR-PLX-1…6, TA-05, TA-14 (placeholder aceito). Aceite: T0 dentro do orçamento;
+tokens `bg.ilhaN.*` registrados.
+
+**TA-11 — Mapas de fases das ilhas** · G — `IslandMapScene` nas cinco ilhas (e silhueta da sexta) sobre os kits
+PR-B1…B6: nós, caminho pontilhado, estrelas, cadeados e portão do chefe. Entradas: TA-10. Aceite: mesmos
+desbloqueios do `IslandStageGraph`.
+
+**TA-12 — Configurações, álbum, triagem e painel do educador** · M — variante sóbria nas áreas adultas; seletor
+de tier com prévia; modo conforto. Entradas: TA-03, TA-05. Aceite: [04 §10](04_UX_UI_ESPECIFICACAO.md#10-áreas-adultas).
+
+### Marco A2 — Elenco animado
+
+**TA-13 — Protagonistas I** · G — idle, seis expressões e visemas de Lalá, Lucas, Bia e Tico. Entradas:
+PR-ELENCO, PR-RIG-*, PR-SPR-ELENCO, TA-02. Aceite: lip-sync existente dirigindo o socket `mouth`; assets em
+`review` ou `final`.
+
+**TA-14 — Protagonistas II** · G — celebrar, caminhar e voar (Lalá). Entradas: TA-13. Aceite: timing conforme
+guias de animação.
+
+**TA-15 — Anfitriões das ilhas** · G — Caju Sapo, Dona Capivara, Pipoca, Saci, Boi Estrela (idle, fala,
+expressões); paletas medidas (DEC-03). Entradas: PR-ANF, TA-13.
+
+### Marco A3 — Lições
+
+**TA-16 — Moldura da lição e resultado** · G — `SessionScene`, `PlacementScene` e `ResultScene` conforme
+[05 §2](05_LICOES_REDESENHADAS.md#2-moldura-comum-da-lição). Entradas: TA-04, TA-08. Aceite: dica em três níveis;
+nenhum cronômetro; testes headless verdes.
+
+**TA-17 — Lote 1 de minijogos (Ilha 1)** · G — Balões, Sapo da Lagoa, Tambor do Boi-Bumbá, Fábrica de Sons,
+Areia Mágica. Entradas: TA-16, prancha do lote (DEC-09).
+
+**TA-18 — Lote 2** · G — Pomar do Cajueiro, Lagoa Espelhada, Ponte das Sílabas.
+
+**TA-19 — Lote 3** · G — Trem das Sílabas, Pescaria Junina, Memória da Floresta.
+
+**TA-20 — Lote 4** · G — Livro Mágico, Adivinha do Saci, Trem das Frases, Escada Mágica.
+
+Aceite dos lotes: checklist de [05 §5](05_LICOES_REDESENHADAS.md#5-lotes-e-critérios-de-aceite).
+
+**TA-21 — Áudio cartum sincronizado** · M — sons disparados no desenho de contato; volumes abaixo da voz.
+Entradas: TA-08, TA-13.
+
+**TA-22 — Vinhetas dos chefes no portão** · M — idle/fala dos cinco chefes e do Barão; vinheta cômica do
+`BossLoreCatalog` ao vencer cada ilha (sem combate na Fase A). Entradas: PR-CHF, PR-SPR-CHF, TA-11, TA-15.
+
+### Marco A4 — Lançamento da repaginação
+
+**TA-23 — Virada** · M — `--toon` vira o padrão; `--classic` por uma versão; aposentar o piloto 3D; tirar
+`Map3D/` do caminho padrão. Aceite: suíte completa verde; nenhuma cena de produto sem desenho Toon.
+
+**TA-24 — Polimento, testes com usuários e vitrine** · G — auditoria completa de acessibilidade, teste de apelo
+com crianças (meta média ≥ 4,2 na escala de carinhas), kit de imprensa com capturas e vídeo gravado do jogo,
+versão pública (DEC-04).
+
+## 4. Pacotes da Fase B (planejados)
+
+| Pacote | Tamanho | Objetivo | Entradas |
+|--------|---------|----------|----------|
+| **TB-01** Bíblia narrativa e roteiro | M | Arco das seis ilhas, falas, papel de cada vilão; fecha DEC-01 | Lore existente, pranchas de fase |
+| **TB-02** Mapa de fases em vista superior | G | Caminhos, fases secretas e saídas alternativas; implementa `IStoryUnlockPolicy` | TA-11, TB-01 |
+| **TB-03** Motor de plataforma 2D | G | Personagem determinístico em passo fixo (ADR-0009), *coyote time*, buffer de pulo, blocos de 32 px, câmera; **modo assistido** (flutuar em bolha ao cair, sem "fim de jogo"); implementa `IPlatformerLauncher` | Medidas de `ToonCastCatalog` |
+| **TB-04** Tilesets e editor de fases | G | Kits PR-B1…B6 e PR-G1; formato JSON de fase (160 × 24 blocos) com validador | TB-03 |
+| **TB-05** Animação de plataforma | G | Correr, pular, cair, planar/voar (Lalá) | TA-14 |
+| **TB-06** Inimigos e capangas | G | Inimigos comuns e projéteis (PR-BLOCO-C), capangas (PR-CAP, PR-SPR-CAP) com padrões legíveis | TB-03 |
+| **TB-07** Checkpoints, coletáveis e portões de leitura | M | A leitura abre caminhos; portões **nunca** cronometrados | TB-03, TA-16 |
+| **TB-08** Fatia vertical da Ilha 1 | G | Fases 1-A, 1-B e 1-C; implementa `IPlatformerStageCatalog` | TB-03…TB-07 |
+| **TB-09** Chefes vencidos por leitura | G | Padrões de chefe intercalados com momentos de leitura, sem reflexo cronometrado | PR-CHF, PR-SPR-CHF, TB-08 |
+| **TB-10** Ilhas 2 a 5 | 4 × G | Doze fases em lotes de três | TB-08, TB-09 |
+| **TB-11** Ilha 6 e final | G | Fases 6-A e 6-B (pranchas a encomendar, DEC-05), 6-C, Barão Aurélio e Cofre-Aranha | PR-CHF-FINAL, PR-F6C |
+
+Regra da Fase B herdada da Fase A: **a leitura nunca tem relógio.** Desafios de plataforma têm modo assistido e
+nunca bloqueiam o progresso de leitura.
+
+## 5. Cadência
+
+* **Planejamento do sprint:** só entram pacotes *Ready* ([08 §1](08_GATES_DE_QUALIDADE_E_DOD.md#1-definition-of-ready)).
+* **Revisão de arte semanal:** prancha e captura lado a lado, por tier.
+* **Demonstração quinzenal:** build jogável com `--toon`.
+* **Retrospectiva por marco** e revisão deste roadmap (tamanhos, ordem, riscos).
+
+## 6. Estado atual
+
+| Pacote | Estado |
+|--------|--------|
+| TA-01 | ✅ Entregue (fundação, laboratório, documentação, ADRs) |
+| TA-00 | Aguardando aprovação do dono das pranchas (DEC-02) |
+| TA-02, TA-04 | Prontos para *Ready* — podem correr em paralelo |
+| TA-05 | Começa assim que a TA-02 entregar o atlas |
+| Demais | Planejados |
