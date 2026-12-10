@@ -24,3 +24,22 @@ Before marking any task done:
 - [ ] Text uses `Rendering.Text` (Lexend font, +8 % letter spacing, respects `LetterCase` setting, no italics).
 - [ ] Interactive targets are large (≥ 96 px for child actions) with no punitive timers or buzzers.
 - [ ] Minigames follow the 3-step scaffolding policy (fade wrong → highlight hint → gentle reveal).
+
+## 4. Toon 2D repaint program (art & UI work)
+The visual repaint is planned in [docs/toon2d/](docs/toon2d/README.md) (pt-BR).
+* Work is split into small, auditable work packages (`TA-nn` in Phase A, `TB-nn` in Phase B). Open one with the
+  **Pacote de Trabalho Toon 2D** issue template; every PR fills the gates G1–G7 of the pull request template
+  ([docs/toon2d/08_GATES_DE_QUALIDADE_E_DOD.md](docs/toon2d/08_GATES_DE_QUALIDADE_E_DOD.md)).
+* New visuals land scene by scene behind the `--toon` flag (ADR-0027), in partial files `XxxScene.Toon.cs`.
+  Never duplicate scene logic: `OnUpdate` stays shared and keeps the headless tests valid.
+* Measurable visual rules (palette, tiers, motion curves, cast, boards, manifest) belong in
+  `src/AlphaKids.Domain/Toon/` as pure, tested code. Drawing code reads only the effective `ToonRenderProfile`
+  — no scattered tier checks.
+* Every asset is registered in `art/manifest/toon_assets.json` with its source board (`board_ref`) and work
+  package. Reference boards in `docs/toons/` are registered in `ToonBoardRegistry` and are never overwritten.
+* Zone A (reading surfaces) is untouchable: cream `#FBF5E6`, text `#2B2B2B`, syllables `#1E6FD9`/`#C62828`,
+  Lexend, no post-processing and no motion while the child reads.
+* Attach deterministic screenshots (`--screenshot <file> --seed 7 --quality low|ultra`) next to the board crop for
+  every visual change.
+* Do not name third-party games, studios or apps in docs or code (a compliance test scans the repository);
+  describe styles generically.
