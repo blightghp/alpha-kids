@@ -4,6 +4,22 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Programa de Repaginação Toon 2D (pacote `TA-01`, flag `--toon`)
+- **Fundação de domínio `AlphaKids.Domain.Toon` (C# puro, testada):** `ToonCastCatalog` (21 personagens, 6 ilhas, 18 fases e medidas de plataforma), `ToonBoardRegistry` + `ToonImageSignature` (60 pranchas com formato real detectado pelos primeiros bytes), `ToonPaletteTokens` (24 tokens medidos nas pranchas + invariantes da Zona A), `ToonRenderProfiles` (tiers T0 Essencial → T3 Vitrine, downshift gradual 0–4, modo conforto), `CartoonMotion` (achatar/esticar com área preservada, animação em dois, antecipação e exagero, mola amortecida, arco, linha fervendo determinística, íris, mancha de velocidade) e `ToonAssetManifest` + validador (schema v1).
+- **Camada de desenho `AlphaKids.Game.Toon`:** `ToonPalette`, `ToonShapes` (contorno de tinta proporcional, triângulos com recuo exato, linha fervendo), `ToonUiKit` (botões redondos madeira/verde/azul-petróleo, botões com rótulo, retratos com aro dourado, bandeja de coletáveis, contadores em pílula, balão de fala, placa de madeira, 12 ícones; alvo de toque ≥ 96 px) e `IrisTransition`.
+- **Laboratório `toon_lab`** (`--scene toon_lab | toon_lab_motion | toon_lab_palette`): kit de UI fiel à prancha PR-G3, demonstrações de movimento, paleta canônica, matriz de tiers e contrastes WCAG medidos; teclas `1`–`3`, `C` (conforto), `I` (íris), `Esc`.
+- **Flag `--toon`** (migração estranguladora, ADR-0027): o `SceneManager` usa a transição de íris cartum no lugar do fade escuro.
+- **Manifesto de arte** `art/manifest/toon_assets.json` com 79 assets planejados (elenco, UI, VFX, parallax e tilesets), cada um ligado a uma prancha e a um pacote de trabalho.
+- **Documentação do programa** em `docs/toon2d/` (carta, bíblia de arte, arquitetura, tiers e benchmark, UX/UI, lições redesenhadas, pipeline de assets, roadmap `TA-00…TA-24` / `TB-01…TB-11`, gates G1–G7), **ADRs 0023–0027**, índice de ADRs, modelo de PR e modelo de issue de pacote de trabalho.
+- **Testes:** 68 novos (53 de domínio e 15 de jogo, headless), incluindo a conformidade do registro de pranchas com o disco e a validade do manifesto.
+
+### Changed
+- Planejamento `v4.0`: a repaginação visual passa a seguir o Programa Toon 2D; a engine 2D esquelética prevista dá lugar à animação *flipbook* em dois com sockets e deformação em tempo real (ADR-0024). Proposta de versão em aberto (DEC-04): `v4.0.0` = repaginação; fases jogáveis a partir da `v4.1.0`.
+
+### Known issues
+- 40 pranchas de `docs/toons/` são WebP com extensão `.jpg`/`.jpeg`; o registro guarda o formato real e a correção está proposta no pacote TA-00 (DEC-02).
+- Os ADRs 0016–0022 citados no código não existem no repositório (DEC-06).
+
 ### Planned (Programa de Expansão `v4.0 → v4.1` — *As Ilhas de Pindorama Sonora*)
 - **Expansão `v4.0.0` (Rework Visual Geral `docs/toons/` + Engine 2D Esquelética/XPBD/Atlas + 6 Fases-Pilares)** → **`v4.1.0` (Campanha Completa — 18 Fases Extras & 11 Vilões)**: liberada formalmente após a conclusão do marco `v3.0.0`.
 

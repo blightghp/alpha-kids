@@ -18,6 +18,7 @@ namespace AlphaKids.Game.Core;
 /// --perf                                         show live Stage 2/6 performance &amp; memory telemetry HUD (F3 toggles)
 /// --quality auto|low|medium|high|ultra|eco       override graphics tier for deterministic QA benchmarking
 /// --theme praia|floresta|arraial|rio|folclore    override preferred scenic biome for splash/menu QA
+/// --toon                                         Toon 2D visual preview (ADR-0027 strangler flag; TA-01: iris transitions)
 /// </code>
 /// In screenshot mode the game runs with a fixed timestep of 1/60 s.
 /// </summary>
@@ -37,6 +38,12 @@ public sealed class LaunchOptions
     public string? SimulatedUpdateVersion { get; private set; }
     public Domain.Progress.GraphicsQualityTier? QualityOverride { get; private set; }
     public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
+
+    /// <summary>
+    /// Prévia do visual Toon 2D (flag de migração estranguladora, ADR-0027). Cada pacote de trabalho da Fase A só troca
+    /// o visual de uma tela quando esta flag está ligada, até a tela passar nos portões e virar padrão.
+    /// </summary>
+    public bool ToonPreview { get; private set; }
 
     public bool IsScreenshotMode => ScreenshotPath is not null && ScreenshotFrames.Count > 0;
 
@@ -102,6 +109,9 @@ public sealed class LaunchOptions
 
                 case "--hidden":
                     o.Hidden = true;
+                    break;
+                case "--toon":
+                    o.ToonPreview = true;
                     break;
                 case "--dev":
                 case "--dev-services":

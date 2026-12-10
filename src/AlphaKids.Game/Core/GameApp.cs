@@ -299,7 +299,8 @@ public sealed class GameApp(LaunchOptions options)
             usingDev = true;
         }
 
-        var scenes = new SceneManager();
+        // ADR-0027: com --toon, as transições usam a íris cartum no lugar do fade escuro.
+        var scenes = new SceneManager(options.ToonPreview ? Toon.IrisTransition.DrawOverlay : null);
         scenes.OnSceneTransition = static (action, sceneName) =>
             CrashFlightRecorder.Instance.RecordEvent($"Scene.{action}", sceneName);
 
