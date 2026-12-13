@@ -190,6 +190,46 @@ public sealed class ToonAtlasLibrary : IDisposable
         }
     }
 
+    /// <summary>Snapshot dos nomes de contextos atualmente residentes e não descartados.</summary>
+    internal List<string> GetLoadedContextNames()
+    {
+        var names = new List<string>(_entries.Count);
+        foreach (var kv in _entries)
+        {
+            if (!kv.Value.Atlas.IsDisposed)
+                names.Add(kv.Key);
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Carrega um contexto a partir de um documento e páginas já lidos em RAM pelo
+    /// <see cref="ToonAtlasPreloadCoordinator"/> (zero leitura de disco no perfil MUITO ALTO — Micro-Fase A.3).
+    /// </summary>
+    internal ToonAtlasLoadResult LoadFromStaged(
+        string context,
+        ToonAtlasDocument preValidatedDoc,
+        IReadOnlyDictionary<string, byte[]> stagedPages,
+        ToonRenderProfile profile,
+        float renderScale)
+    {
+        ArgumentNullException.ThrowIfNull(preValidatedDoc);
+        ArgumentNullException.ThrowIfNull(stagedPages);
+        ArgumentNullException.ThrowIfNull(profile);
+        _profile = profile;
+        var name = context ?? string.Empty;
+
+        try
+        {
+            return LoadWithDocument(name, preValidatedDoc, stagedPages, profile, renderScale);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return Fail(ToonAtlasLoadStatus.Invalid, name, 0f, "erro ao ativar atlas pré-carregado: " + ex.Message);
+        }
+    }
+
     /// <summary>Procura o atlas carregado do contexto.</summary>
     public bool TryGetAtlas(string context, out ToonAtlas atlas)
     {
@@ -299,6 +339,29 @@ public sealed class ToonAtlasLibrary : IDisposable
         if (!string.Equals(doc.Context, context, StringComparison.Ordinal))
             return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, $"o arquivo declara o contexto '{doc.Context}'.");
 
+        return LoadWithDocument(context, doc, stagedPages: null, profile, renderScale);
+    }
+
+    private ToonAtlasLoadResult LoadWithDocument(
+        string context,
+        ToonAtlasDocument doc,
+        IReadOnlyDictionary<string, byte[]>? stagedPages,
+        ToonRenderProfile profile,
+        float renderScale)
+    {
+        if (_disposed)
+            return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, "a biblioteca de atlas já foi descartada.");
+
+        if (!ToonAtlasNaming.IsValidId(context))
+            return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, "nome de contexto inválido (use snake_case ASCII).");
+
+        _entries.TryGetValue(context, out var current);
+        if (current is not null && current.Atlas.IsDisposed)
+        {
+            _entries.Remove(context);
+            current = null;
+        }
+
         var infos = doc.GetVariantInfos();
         var available = new float[infos.Count];
         for (var i = 0; i < available.Length; i++)
@@ -348,9 +411,9 @@ public sealed class ToonAtlasLibrary : IDisposable
             current.Atlas.Dispose();
         }
 
-        if (!TryLoadPages(layout, out var atlas, out var pageError) || atlas is null)
+        if (!TryLoadPages(layout, stagedPages, out var atlas, out var pageError) || atlas is null)
         {
-            if (previousLayout is not null && TryLoadPages(previousLayout, out var restored, out _) && restored is not null)
+            if (previousLayout is not null && TryLoadPages(previousLayout, null, out var restored, out _) && restored is not null)
                 _entries[context] = new Entry(restored, previousLayout);
 
             return Fail(ToonAtlasLoadStatus.Invalid, context, wanted, pageError);
@@ -360,11 +423,16 @@ public sealed class ToonAtlasLibrary : IDisposable
         return new ToonAtlasLoadResult(status, context, chosen.Scale, wanted, atlas.ResidentBytes, reason);
     }
 
-    private bool TryLoadPages(ToonAtlasLayout layout, out ToonAtlas? atlas, out string error)
+    private bool TryLoadPages(
+        ToonAtlasLayout layout,
+        IReadOnlyDictionary<string, byte[]>? stagedPages,
+        out ToonAtlas? atlas,
+        out string error)
     {
         atlas = null;
         error = string.Empty;
         var handles = new List<ToonPageHandle>(layout.Pages.Count);
+        var memorySource = _pages as IMemoryToonPageSource;
 
         foreach (var page in layout.Pages)
         {
@@ -375,13 +443,22 @@ public sealed class ToonAtlasLibrary : IDisposable
                 return false;
             }
 
-            var path = Path.Combine(_directory, page.File);
             ToonPageHandle handle;
             string pageError;
             bool ok;
             try
             {
-                ok = _pages.TryLoad(path, page.Width, page.Height, out handle, out pageError);
+                if (memorySource is not null
+                    && stagedPages is not null
+                    && stagedPages.TryGetValue(page.File, out var rawBytes))
+                {
+                    ok = memorySource.TryLoadFromMemory(page.File, rawBytes, page.Width, page.Height, out handle, out pageError);
+                }
+                else
+                {
+                    var path = Path.Combine(_directory, page.File);
+                    ok = _pages.TryLoad(path, page.Width, page.Height, out handle, out pageError);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException)
             {

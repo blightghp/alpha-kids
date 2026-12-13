@@ -35,11 +35,20 @@ internal interface IToonPageSource
 }
 
 /// <summary>
+/// Extensão opcional de <see cref="IToonPageSource"/> capaz de carregar páginas diretamente de buffers
+/// pré-carregados em RAM (zero leitura de disco no perfil MUITO ALTO — Micro-Fase A.3).
+/// </summary>
+internal interface IMemoryToonPageSource : IToonPageSource
+{
+    bool TryLoadFromMemory(string fileName, ReadOnlySpan<byte> bytes, int width, int height, out ToonPageHandle page, out string error);
+}
+
+/// <summary>
 /// Fonte padrão: <c>LoadTexture</c> do Raylib (bilinear, <c>Clamp</c>, sem mipmaps — o atlas já traz extrusão de 1 px).
 /// <b>Headless:</b> sem janela (<see cref="Raylib.IsWindowReady"/> falso) a página é validada pelo cabeçalho do PNG e aceita sem
 /// textura, de modo que cenas e testes dirigidos por <c>OnUpdate</c> funcionam sem OpenGL.
 /// </summary>
-internal sealed class RaylibPageSource : IToonPageSource
+internal sealed class RaylibPageSource : IMemoryToonPageSource
 {
     private const int PngHeaderBytes = 24;
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -112,6 +121,65 @@ internal sealed class RaylibPageSource : IToonPageSource
         {
             Raylib.UnloadTexture(texture);
             error = "o tamanho da textura carregada difere do declarado no atlas.";
+            return false;
+        }
+
+        Raylib.SetTextureFilter(texture, TextureFilter.Bilinear);
+        Raylib.SetTextureWrap(texture, TextureWrap.Clamp);
+        page = new ToonPageHandle(unchecked((int)texture.Id), texture, width, height);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryLoadFromMemory(string fileName, ReadOnlySpan<byte> bytes, int width, int height, out ToonPageHandle page, out string error)
+    {
+        page = default;
+        error = string.Empty;
+
+        if (bytes.Length < PngHeaderBytes)
+        {
+            error = "buffer em RAM curto demais para um PNG válido.";
+            return false;
+        }
+
+        if (!TryParsePngHeader(bytes, out var fileWidth, out var fileHeight))
+        {
+            error = "os bytes em RAM não formam um PNG válido.";
+            return false;
+        }
+
+        if (fileWidth != width || fileHeight != height)
+        {
+            error = $"tamanho do PNG em RAM ({fileWidth}x{fileHeight}) difere do declarado no atlas ({width}x{height}).";
+            return false;
+        }
+
+        if (!Raylib.IsWindowReady())
+        {
+            page = new ToonPageHandle(0, default, width, height);
+            return true;
+        }
+
+        var image = Raylib.LoadImageFromMemory(".png", bytes.ToArray());
+        if (!Raylib.IsImageValid(image))
+        {
+            error = "o Raylib não conseguiu decodificar o PNG pré-carregado em RAM.";
+            return false;
+        }
+
+        var texture = Raylib.LoadTextureFromImage(image);
+        Raylib.UnloadImage(image);
+
+        if (!Raylib.IsTextureValid(texture))
+        {
+            error = "o Raylib não conseguiu criar a textura a partir do buffer em RAM.";
+            return false;
+        }
+
+        if (texture.Width != width || texture.Height != height)
+        {
+            Raylib.UnloadTexture(texture);
+            error = "o tamanho da textura carregada da RAM difere do declarado no atlas.";
             return false;
         }
 

@@ -202,6 +202,7 @@ public sealed class GameApp(LaunchOptions options)
             services.UpdateChecker.Dispose();
             if (!options.Hidden && !options.IsScreenshotMode && !options.DevServices)
                 UserDataPaths.CleanupTransientTempFiles();
+            services.AtlasPreload.Dispose();
             services.MeshPack.Dispose();
             services.Fsr13D.Dispose();
             services.Taa3D.Dispose();
