@@ -305,7 +305,10 @@ public sealed class StageP06SwiftHandScenesAndMinigamesTests : IDisposable
         _ => new SkillId("L.A"),
     };
 
-    internal static GameServices CreateHeadlessServices(int seed, bool toonPreview = false)
+    internal static GameServices CreateHeadlessServices(
+        int seed,
+        bool toonPreview = false,
+        HardwareCapabilities? hardware = null)
     {
         var rng = new Random(seed);
         string[] args = toonPreview
@@ -319,6 +322,7 @@ public sealed class StageP06SwiftHandScenesAndMinigamesTests : IDisposable
             Scenes = new SceneManager(drawFadeOverlay: _ => { }),
             Options = LaunchOptions.Parse(args),
             Random = rng,
+            Hardware = hardware ?? new HardwareCapabilities(8.0, Math.Max(1, Environment.ProcessorCount), ""),
             UsingDevServices = true,
         };
     }
