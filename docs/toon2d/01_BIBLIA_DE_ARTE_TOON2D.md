@@ -1,7 +1,7 @@
 # 01 — Bíblia de Arte Toon 2D
 
-> **Dono:** Direção de Arte · **Fonte de verdade visual:** pranchas em [`docs/toons/`](../toons/) (registro
-> `ToonBoardRegistry`, 45 pranchas) · **Fonte de verdade em código:** `src/AlphaKids.Domain/Toon/`
+> **Dono:** Direção de Arte · **Fonte de verdade visual:** pranchas locais em `docs/toons/` (registro
+> `ToonBoardRegistry`, 76 pranchas canônicas, fora do remoto via `.gitignore`) · **Fonte de verdade em código:** `src/AlphaKids.Domain/Toon/`
 >
 > Quando este texto e uma prancha divergirem, vale a prancha — e a divergência é registrada como decisão
 > em [00 §9](00_CARTA_DO_PROGRAMA.md#9-decisões-abertas).
@@ -117,9 +117,9 @@ Fonte: `ToonCastCatalog` (21 personagens), validado por teste contra o registro 
 | `pipoca` | Pipoca — boto-cor-de-rosa | Anfitrião | 4 | — | — | — | PR-ANF |
 | `saci` | Saci — contador de adivinhas | Anfitrião | 5 | — | — | — | PR-ANF |
 | `boi_estrela` | Boi Estrela — boi-bumbá | Anfitrião | 5 | — | — | — | PR-ANF |
-| `beto_betoneira` | Beto Betoneira | Sub-chefe | 1 | — | — | — | PR-CAP, PR-SPR-CAP, PR-BLOCO-C |
-| `ze_faisca` | Zé Faísca | Sub-chefe | 2 | — | — | — | PR-CAP, PR-SPR-CAP, PR-BLOCO-C |
-| `tio_tedio` | Tio Tédio — o fiscal do psiu | Sub-chefe | 3 | — | — | — | PR-CAP, PR-SPR-CAP, PR-BLOCO-C |
+| `beto_betoneira` | Beto Betoneira | Sub-chefe | 1 | — | — | — | PR-CAP, PR-SPR-CAP, PR-C1-INIMIGOS |
+| `ze_faisca` | Zé Faísca | Sub-chefe | 2 | — | — | — | PR-CAP, PR-SPR-CAP, PR-C2-INIMIGOS |
+| `tio_tedio` | Tio Tédio — o fiscal do psiu | Sub-chefe | 3 | — | — | — | PR-CAP, PR-SPR-CAP, PR-C3-INIMIGOS |
 | `nando_nuvem_suja` | Nando Nuvem-Suja | Sub-chefe | 4 | — | — | — | PR-CAP, PR-SPR-CAP |
 | `zuzu_zumbido` | Zuzu Zumbido | Sub-chefe | 5 | — | — | — | PR-CAP, PR-SPR-CAP |
 | `murilo_muro_alto` | Murilo Muro-Alto | Chefe | 1 | — | — | — | PR-CHF, PR-SPR-CHF |

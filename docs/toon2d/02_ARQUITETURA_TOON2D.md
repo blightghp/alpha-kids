@@ -52,12 +52,14 @@ flowchart TB
         Profiles[ToonRenderProfiles]
         Motion[CartoonMotion]
         Manifest[ToonAssetManifest + Validator]
+        AtlasDoc["ToonAtlasDocument + Validator + ScalePolicy + Packer"]
+        FlipLogic["ToonFlipbook + ToonSocketMath"]
     end
     subgraph Game["AlphaKids.Game/Toon (Raylib)"]
         Kit[ToonUiKit / ToonShapes / ToonPalette]
         Iris[IrisTransition]
-        Atlas["ToonAtlas (TA-02)"]
-        Flip["FlipbookPlayer + SocketRig (TA-02)"]
+        Atlas["ToonAtlasLibrary + ToonAtlas + ToonSprite"]
+        Flip["FlipbookPlayer + SocketRig"]
         Stage["ToonStage: camadas e parallax (TA-05)"]
         Fx["ToonVfx (TA-08)"]
     end
@@ -67,10 +69,14 @@ flowchart TB
         Classic["Desenho clássico (até TA-23)"]
     end
     Profiles --> Stage
+    Profiles --> Atlas
+    Profiles --> Flip
     Palette --> Kit
     Motion --> Kit
-    Motion --> Flip
-    Manifest --> Atlas
+    Motion --> FlipLogic
+    Manifest -.->|"rastreabilidade (G6)"| AtlasDoc
+    AtlasDoc --> Atlas
+    FlipLogic --> Flip
     Cast --> Flip
     Kit --> ToonView
     Iris --> ToonView
@@ -82,21 +88,26 @@ flowchart TB
     Logic --> Classic
 ```
 
-### 3.1 Tipos entregues (TA-01) e planejados
+### 3.1 Tipos entregues (TA-01, TA-02) e planejados
 
 | Tipo | Camada | Estado | Responsabilidade |
 |------|--------|--------|------------------|
 | `ToonCastCatalog` | Domínio | ✅ TA-01 | 21 personagens, 6 ilhas, 18 fases, papéis e medidas |
-| `ToonBoardRegistry`, `ToonImageSignature` | Domínio | ✅ TA-01 | 45 pranchas com formato real detectado por *magic bytes* |
+| `ToonBoardRegistry`, `ToonImageSignature` | Domínio | ✅ TA-00/01 | 76 pranchas canônicas em JPEG real (`IsMislabeled == false` em todas; pasta local `docs/toons/` no `.gitignore`), incluindo 6 wallpapers animados, 11 modelos repaginados de telas e 6-A/6-B |
 | `ToonPaletteTokens` | Domínio | ✅ TA-01 | 24 tokens medidos + invariantes de leitura |
 | `ToonRenderProfiles` | Domínio | ✅ TA-01 | Matriz T0–T3, downshift e conforto ([03](03_MATRIZ_DE_TIERS_E_BENCHMARK.md)) |
 | `CartoonMotion` | Domínio | ✅ TA-01 | Achatar/esticar, desenho em dois, antecipação, mola, arco, fervura, íris, mancha |
 | `ToonAssetManifest`, `ToonAssetManifestValidator` | Domínio | ✅ TA-01 | Manifesto JSON (schema v1) e suas regras ([06](06_PIPELINE_DE_ASSETS.md)) |
 | `ToonPalette`, `ToonShapes`, `ToonUiKit` | Jogo | ✅ TA-01 | Cores Raylib, formas com tinta, componentes de UI procedurais |
 | `IrisTransition` | Jogo | ✅ TA-01 | Transição de íris compatível com o `SceneManager` |
-| `ToonStyleLabScene` | Jogo | ✅ TA-01 | Laboratório `toon_lab` (kit, movimento, paleta e tiers) |
-| `ToonAtlas`, `ToonSprite` | Jogo | TA-02 | Carregar atlas na escala do tier, regiões, pivôs e sockets |
-| `FlipbookClip`, `FlipbookPlayer`, `SocketRig` | Jogo | TA-02 | Tocar desenhos por tempo quantizado; prender boca, olhos e acessórios |
+| `ToonStyleLabScene` | Jogo | ✅ TA-01/02 | Laboratório `toon_lab` (kit, movimento, paleta/tiers e aba 4 do atlas real `toon_lab`) |
+| `ToonAtlasDocument`, `ToonAtlasDocumentValidator`, `ToonAtlasNaming`, `ToonAtlasLimits` | Domínio | ✅ TA-02 | Arquivo de regiões `<contexto>.atlas.json` (schema v1): variantes, desenhos com pivô, sockets e retângulos, clipes; validação nos estágios *job* e *packed*; nomes de arquivo seguros |
+| `ToonAtlasScalePolicy` | Domínio | ✅ TA-02 | Variante do atlas por tier (menor ≥ `RenderScale`, limitada por `AtlasScale`) e orçamento de textura em bytes RGBA8 |
+| `ToonAtlasPacker` | Domínio | ✅ TA-02 | Empacotamento MaxRects determinístico, sem rotação, páginas de lado potência de dois até 4096 px |
+| `ToonFlipbook`, `ToonSocketMath` | Domínio | ✅ TA-02 | Tempo → desenho (`once`, `loop`, `ping_pong`; 12 e 24 desenhos/s) e posição/rotação dos sockets com espelho |
+| `ToonAtlas`, `ToonAtlasLibrary`, `ToonSprite`, `ToonPlaceholder` | Jogo | ✅ TA-02 | Carregar atlas por contexto na escala do tier dentro do orçamento, regiões e pivôs, descarregar sem vazar, arte de substituição quando falta arte |
+| `FlipbookClip`, `FlipbookPlayer`, `SocketRig` | Jogo | ✅ TA-02 | Tocar desenhos por tempo quantizado com 0 B por quadro; prender boca, olhos e acessórios |
+| `ToonZoneA` | Jogo | ✅ TA-04 | Cartões de leitura (madeira por fora, `#FBF5E6` por dentro), balões com quebra à esquerda/sílabas e pílula de legenda WCAG AAA no estilo do kit |
 | `ToonStage`, `ParallaxBackdrop` | Jogo | TA-05 | Pilha de camadas, câmera 2D, papel, grão e vinheta |
 | `ToonVfx` | Jogo | TA-08 | Explosões de estrelas, confete, poeira e brilho limitados pelo tier |
 
@@ -120,11 +131,17 @@ contexto mantêm as trocas de textura dentro do orçamento de *draw calls* do ti
 ## 5. Runtime de animação
 
 * **Flipbook primeiro** (ADR-0024): cada ação é uma sequência de desenhos autorados "em dois" (12/s). O
-  `FlipbookPlayer` converte tempo em índice com `CartoonMotion.FrameIndex` e respeita `CharacterFps` do perfil.
+  `FlipbookPlayer` converte tempo em índice com `ToonFlipbook.FrameAt` (sobre `CartoonMotion.DrawingStep`): a
+  cadência efetiva é `min(fps do clipe, teto do perfil)` — `CharacterFps` para personagens, `EffectsFps` para
+  efeitos — e a duração de uma passada é sempre a autorada, em qualquer tier. Clipes de 24 desenhos/s guardam a base
+  "em dois" nos índices pares; nos tiers de 12/s só os pares aparecem. O modo conforto **não** pausa flipbooks
+  (são estado do desenho, não movimento de câmera). Em `Update`, nos acessores e no desenho: **0 B por quadro**.
 * **Conjuntos indexados** (`fps = 0` no manifesto): expressões, visemas e ícones são escolhidos por estado, não por
   tempo.
 * **Sockets:** pontos nomeados por desenho (`mouth`, `hand_r`, `wing_l`, `hat`…) onde se prendem boca, acessórios e
-  efeitos; a boca recebe os visemas do lip-sync existente.
+  efeitos; a boca recebe os visemas do lip-sync existente. Cada socket tem posição e rotação (graus, sentido
+  horário) relativas ao canto superior esquerdo do desenho — o mesmo referencial do pivô —, e o `SocketRig` os
+  leva ao mundo: `pivô_mundo + R(rotação) · (escala ⊙ (socket − pivô))`, com espelho X (θ → 180° − θ) e Y (θ → −θ).
 * **Deformação de cartum em tempo real:** achatar/esticar (escala anisotrópica com área preservada, pivô na base),
   antecipação/exagero e mancha de velocidade são transformações sobre o desenho — não exigem quadros extras.
 * **Movimento secundário:** lenço, penas e caudas via `XpbdSolver2D`, ligado só quando
@@ -158,8 +175,15 @@ stateDiagram-v2
   `lesson_<minijogo>`. Carregados na `LoadingTransitionScene`, descarregados ao sair do contexto.
 * **Escala do atlas:** a menor variante disponível que seja ≥ `RenderScale`, limitada por
   `ToonRenderProfile.AtlasScale` (1×, 1,5×, 2×, 3×).
-* **Orçamento de textura** por tier (96 / 192 / 384 / 768 MB); o carregador recusa exceder e cai para a variante
-  menor.
+* **Orçamento de textura** por tier (96 / 192 / 384 / 768 MB), contado em bytes RGBA8 (`largura × altura × 4`) sobre
+  **todos** os atlas residentes; o carregador (`ToonAtlasLibrary`) recusa exceder e cai para a variante menor
+  (`FellBackToSmallerVariant`). Se nenhuma cabe, devolve `OverBudget`, descarrega a variante residente daquele
+  contexto e os sprites passam a mostrar a arte de substituição. Arquivo ausente ou inválido nunca lança exceção:
+  vira `NotFound`/`Invalid`, é registrado **uma única vez** e o jogo segue com a arte de substituição (P6).
+* **Descarregar:** `Unload`/`UnloadAll` liberam as texturas e devolvem os bytes liberados; sprites e clipes que
+  apontavam para o atlas viram *no-ops* (sem exceção, sem tocar textura liberada). O chamador sugere o GC logo
+  depois (`ToonAtlasLibrary.SuggestGcAfterUnload`, ADR-0015). Depois de trocar o tier, recarregue o contexto e
+  busque de novo os sprites e clipes: cada recarga cria um atlas novo (outra `Generation`).
 * **GC sugerido nas transições** (ADR-0015) logo após descarregar atlas.
 * **Texto:** atlas de fonte Lexend gerado por tamanho efetivo; nunca escalonar bitmap de texto de leitura.
 

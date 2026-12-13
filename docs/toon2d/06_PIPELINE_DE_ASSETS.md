@@ -24,23 +24,21 @@ Estados no manifesto: `planned` → `placeholder` → `in_progress` → `review`
 
 ## 2. Higiene das pranchas
 
-O `ToonBoardRegistry` registra as 45 pranchas de [`docs/toons/`](../toons/) com o **formato real** detectado pelos
-primeiros bytes do arquivo (`ToonImageSignature`), independentemente da extensão. Um teste de repositório
-(`Repository_BoardRegistryMatchesFilesOnDiskAndTheirRealFormats`) garante que:
+O `ToonBoardRegistry` registra as 76 pranchas canônicas de `docs/toons/` (mantidas localmente via `.gitignore`, fora do repositório remoto/CI) com o **formato real** detectado pelos
+primeiros bytes do arquivo (`ToonImageSignature`), além da conferência da extensão (`IsMislabeled`). Um teste de repositório
+(`Repository_BoardRegistryMatchesFilesOnDiskAndTheirRealFormats`) garante, sempre que `docs/toons/` está presente localmente, que:
 
 * todo arquivo em `docs/toons/` está registrado (com normalização Unicode NFC do nome);
 * todo registro existe no disco;
 * o formato real do arquivo bate com o registrado.
 
-**Achado (dívida TA-00 / DEC-02):** 25 pranchas são **WebP salvas com extensão `.jpg`/`.jpeg`** — as pranchas
-globais PR-G1…G3, os kits PR-B1…B6, o Bloco C e as fases 1-A a 5-C. Ferramentas que confiam na extensão podem
-falhar ou reconverter com perda. Procedimento recomendado para a TA-00:
+**Higiene concluída (TA-00 / DEC-02):** todas as antigas pranchas WebP salvas com extensão `.jpg`/`.jpeg` foram
+substituídas por pranchas JPEG reais de alta resolução (`2720×1530` / `2752×1536`), corrigindo também a rotulagem da
+Ilha 1 na `Prancha C1` e adicionando `PR-PAISAGEM-1…6`, `PR-C6-INIMIGOS`, `PR-UI-CONFIG`, `PR-UI-MAPA-ILHAS`,
+`PR-UI-ILHA-1…6`, `PR-UI-PREMIO-BAU`, `PR-UI-EDUCADOR-RESUMO`, `PR-UI-EDUCADOR-IA` e os esquemas `PR-F6A`/`PR-F6B` (DEC-05).
+O teste `Boards_IdsAndFileNamesAreUnique` exige `IsMislabeled == false` para **todas** as pranchas.
 
-1. Renomear para `.webp` **sem reconverter** (os bytes originais são preservados).
-2. Atualizar `FileName` no registro; o teste passa a exigir `IsMislabeled == false` para todas.
-3. Nunca sobrescrever uma prancha original: versões revisadas entram como arquivo novo com sufixo `_v2`.
-
-Novas pranchas só entram no repositório já registradas (mesmo PR).
+Novas pranchas só entram no repositório já registradas (mesmo PR) e sem divergir entre extensão e conteúdo real.
 
 ## 3. Nomenclatura e IDs
 
@@ -67,7 +65,9 @@ Novas pranchas só entram no repositório já registradas (mesmo PR).
 * Linha desenhada no master com a espessura de [01 §2](01_BIBLIA_DE_ARTE_TOON2D.md#2-linha-e-forma) × 3.
 * **Variantes exportadas:** 1×, 1,5×, 2× e 3× (`ToonRenderProfiles.AtlasScales`). A 1× é obrigatória para
   qualquer asset; `final` exige as quatro.
-* Redução com filtro de boa qualidade e **alfa pré-multiplicado**; revisar a legibilidade do contorno em 1×.
+* Redução com filtro de boa qualidade e **alfa pré-multiplicado** (só durante o reamostragem: as páginas do atlas
+  guardam alfa direto, com *bleed* — [ADR-0028](../adr/0028-toon-atlas-regions-flipbook-sampling-and-sockets.md));
+  revisar a legibilidade do contorno em 1×.
 * Camadas de parallax são exportadas também na versão "fundida" para os tiers com menos camadas
   ([01 §7](01_BIBLIA_DE_ARTE_TOON2D.md#7-cenários-e-parallax)).
 
@@ -145,9 +145,12 @@ existentes).
 
 * Qualquer editor raster com camadas e linha do tempo serve, desde que exporte PNG com alfa e as marcações de
   socket; o formato de troca é **PNG + JSON**.
-* Masters ficam fora do build. Onde guardá-los (Git LFS no repositório ou repositório de arte separado) é a
-  decisão **DEC-07**, fechada na TA-02.
-* Exportações e atlas são **artefatos gerados**: o empacotador os recria a partir dos masters e do manifesto.
+* Masters ficam fora do build. A decisão **DEC-07** foi **Aceita** no
+  [ADR-0029](../adr/0029-art-masters-storage-dec-07.md) (Opção B): repositório de arte separado com Git LFS. Este
+  repositório guarda o manifesto, os **jobs** de empacotamento (`art/jobs/`), as ferramentas e os **atlas de runtime**
+  já empacotados (`src/AlphaKids.Game/Assets/Toon/atlas/`), de modo que build e CI nunca precisam de LFS nem dos masters.
+* Exportações (`art/export/`) e pastas de trabalho do empacotador (`art/atlas/`) são **artefatos gerados** e ficam fora
+  do Git: o empacotador os recria a partir dos masters, do job e do manifesto.
 
 ## 10. Licenças e autoria
 
