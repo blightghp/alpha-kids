@@ -30,6 +30,7 @@
     <EmbeddedResource Include="Assets\Fonts\*.ttf" LogicalName="AlphaKids.Assets.Fonts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\AlphaKids_icon.png" LogicalName="AlphaKids.Assets.AlphaKids_icon.png" />
     <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\assets\audio\audio_manifest.json" Link="Assets\Audio\audio_manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\assets\audio\audio_manifest.json')" />
   </ItemGroup>
 
 </Project>

@@ -11,6 +11,7 @@ using AlphaKids.Game.Animation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Debug;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Infrastructure.Audio;
 using AlphaKids.Infrastructure.Diagnostics;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Reports;
@@ -146,6 +147,8 @@ public sealed class GameApp(LaunchOptions options)
                 var letterbox = ComputeLetterbox(out var windowToVirtual);
                 Input.Update(letterbox, windowToVirtual);
                 services.ActiveMinigameBannerText = null;
+                if (services.Speech is ManifestSpeechService manifestSpeech)
+                    manifestSpeech.Update(simDt);
                 Art.MascotRenderer.LiveSpeechAmplitude = services.Speech.CurrentSpeechAmplitude;
                 services.Sfx.Update(simDt, services.Speech.IsSpeaking);
                 for (var s = 0; s < fixedSteps; s++)
@@ -252,9 +255,10 @@ public sealed class GameApp(LaunchOptions options)
         var quiet = options.Hidden || options.IsScreenshotMode;
         var initialProfile = HardwareTierAdvisor.Resolve(hardwareCaps, options.QualityOverride ?? GraphicsQualityTier.Auto);
         var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
-        ISpeechService speech = quiet || !OperatingSystem.IsWindows()
+        var audioCatalog = AudioManifestCatalog.LoadDefault(options.Seed ?? 42);
+        ISpeechService speech = quiet
             ? new SilentSpeechService()
-            : new WindowsSpeechService(dataRoot);
+            : new ManifestSpeechService(audioCatalog);
         var devicePrefsStore = new DevicePreferencesStore(dataRoot);
         var deviceSettings = options.DevServices || options.IsScreenshotMode
             ? new ProfileSettings()
@@ -313,8 +317,9 @@ public sealed class GameApp(LaunchOptions options)
         return new GameServices
         {
             App = app,
+            AudioManifest = audioCatalog,
             Speech = speech,
-            Sfx = SoundEffects.Create(),
+            Sfx = SoundEffects.Create(audioCatalog),
             Scenes = scenes,
             Options = options,
             Random = random,
