@@ -1,0 +1,513 @@
+{
+  "schema_version": 1,
+  "context": "splash_fx",
+  "variants": [
+    {
+      "scale": 0.5,
+      "pages": [
+        {
+          "file": "splash_fx@0.5x_0.png",
+          "width": 128,
+          "height": 64,
+          "bc7_file": "splash_fx@0.5x_0.bc7.dds"
+        }
+      ]
+    },
+    {
+      "scale": 1,
+      "pages": [
+        {
+          "file": "splash_fx@1x_0.png",
+          "width": 128,
+          "height": 128,
+          "bc7_file": "splash_fx@1x_0.bc7.dds"
+        }
+      ]
+    },
+    {
+      "scale": 1.5,
+      "pages": [
+        {
+          "file": "splash_fx@1.5x_0.png",
+          "width": 128,
+          "height": 256,
+          "bc7_file": "splash_fx@1.5x_0.bc7.dds"
+        }
+      ]
+    },
+    {
+      "scale": 2,
+      "pages": [
+        {
+          "file": "splash_fx@2x_0.png",
+          "width": 256,
+          "height": 256,
+          "bc7_file": "splash_fx@2x_0.bc7.dds"
+        }
+      ]
+    },
+    {
+      "scale": 3,
+      "pages": [
+        {
+          "file": "splash_fx@3x_0.png",
+          "width": 512,
+          "height": 256,
+          "bc7_file": "splash_fx@3x_0.bc7.dds"
+        }
+      ]
+    }
+  ],
+  "drawings": [
+    {
+      "id": "prop_lantern_glow_00",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 32,
+          "height": 32
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 4,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 5,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 7,
+          "y": 7,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_seashell_00",
+      "width": 36,
+      "height": 28,
+      "pivot_x": 18,
+      "pivot_y": 14,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 39,
+          "y": 3,
+          "width": 18,
+          "height": 14
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 75,
+          "width": 36,
+          "height": 28
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 158,
+          "width": 54,
+          "height": 42
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 145,
+          "width": 72,
+          "height": 56
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 311,
+          "y": 111,
+          "width": 108,
+          "height": 84
+        }
+      ]
+    },
+    {
+      "id": "vfx_breeze_sparkle_00",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 39,
+          "y": 21,
+          "width": 12,
+          "height": 12
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 43,
+          "y": 71,
+          "width": 24,
+          "height": 24
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 205,
+          "width": 36,
+          "height": 36
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 83,
+          "y": 139,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 427,
+          "y": 7,
+          "width": 72,
+          "height": 72
+        }
+      ]
+    },
+    {
+      "id": "vfx_breeze_sparkle_01",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 47,
+          "y": 37,
+          "width": 12,
+          "height": 12
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 43,
+          "y": 99,
+          "width": 24,
+          "height": 24
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 45,
+          "y": 205,
+          "width": 36,
+          "height": 36
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 83,
+          "y": 193,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 427,
+          "y": 87,
+          "width": 72,
+          "height": 72
+        }
+      ]
+    },
+    {
+      "id": "vfx_breeze_sparkle_02",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 55,
+          "y": 21,
+          "width": 12,
+          "height": 12
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 71,
+          "y": 75,
+          "width": 24,
+          "height": 24
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 86,
+          "y": 158,
+          "width": 36,
+          "height": 36
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 137,
+          "y": 145,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 427,
+          "y": 167,
+          "width": 72,
+          "height": 72
+        }
+      ]
+    },
+    {
+      "id": "vfx_breeze_sparkle_03",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 61,
+          "y": 3,
+          "width": 12,
+          "height": 12
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 99,
+          "y": 75,
+          "width": 24,
+          "height": 24
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 86,
+          "y": 199,
+          "width": 36,
+          "height": 36
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 137,
+          "y": 199,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 335,
+          "y": 7,
+          "width": 72,
+          "height": 72
+        }
+      ]
+    },
+    {
+      "id": "vfx_note_beamed_00",
+      "width": 40,
+      "height": 32,
+      "pivot_x": 20,
+      "pivot_y": 16,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 39,
+          "width": 20,
+          "height": 16
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 71,
+          "y": 3,
+          "width": 40,
+          "height": 32
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 105,
+          "width": 60,
+          "height": 48
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 139,
+          "y": 5,
+          "width": 80,
+          "height": 64
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 207,
+          "y": 7,
+          "width": 120,
+          "height": 96
+        }
+      ]
+    },
+    {
+      "id": "vfx_note_eighth_00",
+      "width": 32,
+      "height": 32,
+      "pivot_x": 16,
+      "pivot_y": 16,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 27,
+          "y": 39,
+          "width": 16,
+          "height": 16
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 71,
+          "y": 39,
+          "width": 32,
+          "height": 32
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 69,
+          "y": 105,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 139,
+          "y": 75,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 207,
+          "y": 111,
+          "width": 96,
+          "height": 96
+        }
+      ]
+    }
+  ],
+  "clips": [
+    {
+      "id": "prop_lantern_glow",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "prop_lantern_glow_00"
+      ]
+    },
+    {
+      "id": "prop_seashell",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "prop_seashell_00"
+      ]
+    },
+    {
+      "id": "vfx_breeze_sparkle",
+      "fps": 12,
+      "loop": "loop",
+      "cadence": "effect",
+      "frames": [
+        "vfx_breeze_sparkle_00",
+        "vfx_breeze_sparkle_01",
+        "vfx_breeze_sparkle_02",
+        "vfx_breeze_sparkle_03"
+      ]
+    },
+    {
+      "id": "vfx_note_beamed",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "vfx_note_beamed_00"
+      ]
+    },
+    {
+      "id": "vfx_note_eighth",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "vfx_note_eighth_00"
+      ]
+    }
+  ]
+}
