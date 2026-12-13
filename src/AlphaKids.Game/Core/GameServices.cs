@@ -4,6 +4,7 @@ using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Common;
+using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
@@ -23,6 +24,10 @@ public static class GraphicsQualityRuntime
 {
     public static GraphicsFeatureSet Features { get; internal set; } =
         HardwareTierAdvisor.BuildPresetFeatures(GraphicsQualityTier.Medium, isIntegratedOrSoftwareGpu: true);
+
+    /// <summary>Zero-allocation read-only view of the active 4-profile strict quality specification (T-GDD §3 / A.1).</summary>
+    public static GraphicsQualityProfile ActiveProfile { get; internal set; } =
+        GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.Medium);
 
     /// <summary>Zero-allocation per-frame 3D telemetry reported by <c>BrazilianMap3D</c> / <c>TreasureChest3D</c> to <c>PerfOverlayRenderer</c>.</summary>
     public static int Last3DTriangles { get; internal set; }
@@ -47,6 +52,7 @@ public static class GraphicsQualityRuntime
 public sealed class GameServices
 {
     private ProfileSettings _activeSettings = new();
+    private HardwareCapabilities _hardware = new(8.0, Math.Max(1, Environment.ProcessorCount), "");
     private int _lastAppliedPacerLevel = -1;
     private WorldTheme? _sessionPreferredTheme;
     private bool _sessionVoiceModifiedBeforeProfile;
@@ -60,7 +66,19 @@ public sealed class GameServices
     public required Random Random { get; init; }
 
     /// <summary>Detected host hardware profile (RAM, CPU cores, local OpenGL GPU renderer/vendor).</summary>
-    public HardwareCapabilities Hardware { get; init; } = new(8.0, Math.Max(1, Environment.ProcessorCount), "");
+    public HardwareCapabilities Hardware
+    {
+        get => _hardware;
+        init
+        {
+            _hardware = value ?? throw new ArgumentNullException(nameof(value));
+            QualityManager.SetHardware(_hardware);
+        }
+    }
+
+    /// <summary>Unified 4-profile hardware quality manager (LOW / MÉDIO / ALTO / MUITO ALTO — T-GDD §3 / A.1).</summary>
+    public GraphicsQualityManager QualityManager { get; } =
+        new(new HardwareCapabilities(8.0, Math.Max(1, Environment.ProcessorCount), ""));
 
     /// <summary>Currently active resolved hardware profile for rendering and future AI budgets.</summary>
     public ResolvedHardwareProfile ActiveHardwareProfile { get; private set; } =
@@ -224,6 +242,7 @@ public sealed class GameServices
             profile.Settings.MasterVolume = DeviceSettings.MasterVolume;
             profile.Settings.GraphicsQuality = DeviceSettings.GraphicsQuality;
             profile.Settings.DynamicPerformanceProtection = DeviceSettings.DynamicPerformanceProtection;
+            profile.Settings.VisualComfortMode = DeviceSettings.VisualComfortMode;
             profile.Settings.MusicEnabled = DeviceSettings.MusicEnabled;
             profile.Settings.SubtitlesEnabled = DeviceSettings.SubtitlesEnabled;
             _sessionDeviceSettingsModifiedBeforeProfile = false;
@@ -272,6 +291,11 @@ public sealed class GameServices
 
         var requestedTier = Options.QualityOverride ?? settings.GraphicsQuality;
         ActiveHardwareProfile = HardwareTierAdvisor.Resolve(Hardware, requestedTier);
+        QualityManager.Configure(
+            requestedMode: requestedTier,
+            visualComfortMode: settings.VisualComfortMode,
+            dynamicGovernorEnabled: settings.DynamicPerformanceProtection && !Options.IsScreenshotMode);
+        GraphicsQualityRuntime.ActiveProfile = QualityManager.ActiveProfile;
         GenerativeAi.Configure(ActiveHardwareProfile, settings.LocalGenerativeAiEnabled);
         IllustrationCache.Configure(IsEcoMode && !Options.IsScreenshotMode);
         _lastAppliedPacerLevel = -1; // Force immediate EffectiveFeatures refresh
@@ -294,6 +318,7 @@ public sealed class GameServices
     /// </summary>
     internal void RefreshDynamicFeatures()
     {
+        GraphicsQualityRuntime.ActiveProfile = QualityManager.ActiveProfile;
         var pacerLevel = Options.IsScreenshotMode ? 0 : FramePacer.QualityLevel;
         if (pacerLevel == _lastAppliedPacerLevel)
             return;
@@ -482,6 +507,7 @@ public sealed class GameServices
         target.SpeechSpeed = source.SpeechSpeed;
         target.GraphicsQuality = source.GraphicsQuality;
         target.DynamicPerformanceProtection = source.DynamicPerformanceProtection;
+        target.VisualComfortMode = source.VisualComfortMode;
         target.PreferredTheme = source.PreferredTheme;
         target.LocalGenerativeAiEnabled = source.LocalGenerativeAiEnabled;
     }
