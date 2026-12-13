@@ -1,11 +1,13 @@
 using System.Numerics;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.MiniGames;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -29,6 +31,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     private bool _completed;
     private BossLoreVignette? _bossVignette;
     private bool _showBossIntro;
+    private readonly LalaTutorStageView _bossTutorView = new();
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.MinigameSafe;
 
@@ -77,6 +80,18 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         // Stage P-05: Comedic zero-violence BossGate villain intro vignette
         if (_showBossIntro && _bossVignette is not null)
         {
+            var profile = Services.QualityManager.ActiveProfile;
+            var bossExpr = Services.Speech.IsSpeaking ? LalaExpression.Speaking : LalaExpression.Encouraging;
+            _bossTutorView.Update(
+                dt,
+                perchAnchor: new Vector2(386f, 510f),
+                scale: 1.50f,
+                theme: _world.Theme,
+                expression: bossExpr,
+                speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
+                profile: profile,
+                plaqueLabel: "desafio");
+
             if (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space) || Input.ClickedIn(BossStartRect))
             {
                 Services.Sfx.Play(SfxId.Sparkle);
@@ -144,6 +159,9 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
     protected override void OnDraw()
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         if (_showBossIntro && _bossVignette is not null)
         {
             WorldBackgrounds.Draw(_world.Theme, Time);
@@ -164,63 +182,39 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
     private void DrawSessionHud(ILearningSession session)
     {
-        // Strictly within y: 0..74 so MiniGameBase.DrawInstructionBar (y: 86) has clean breathing space
-        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, 74, Theme.Panel.WithAlpha(0.95f));
-        Raylib.DrawLineEx(new Vector2(0, 74), new Vector2(VirtualScreen.Width, 74), 2.5f, Theme.Primary.WithAlpha(0.32f));
+        var profile = Services.QualityManager.ActiveProfile;
+        var motionAmp = Math.Clamp(profile.MotionAmplitude, 0f, 1f);
+        var total = Math.Max(1, session.Total);
+        var currentNum = Math.Min(session.Answered + 1, total);
+        var badgeLabel = _stageNode is not null ? _stageNode.Title : _world.Name;
+        var earnedVisualStars = session.Answered == 0
+            ? 0
+            : Math.Clamp((int)Math.Ceiling((double)_firstTryCount / total * 3.0), 1, 3);
 
-        // Compact Back button
-        if (Widgets.CircleButton(
-            new Vector2(44, 37),
-            26,
-            Theme.Background,
-            (p, sz) => Shapes.DrawBackArrow(p, sz, Theme.Text),
-            enabled: !_confirmExit))
+        var actions = LessonHudKit.DrawSessionTopBar(
+            stageTitle: badgeLabel,
+            currentChallenge: currentNum,
+            totalChallenges: total,
+            earnedStars: earnedVisualStars,
+            speechEnabled: Services.Speech.Enabled,
+            musicEnabled: Services.Sfx.MusicEnabled,
+            interactive: !_confirmExit,
+            time: Time,
+            motionAmplitude: motionAmp);
+
+        if (actions.BackClicked)
         {
             Services.Sfx.Play(SfxId.Click);
             _confirmExit = true;
         }
 
-        // World / Stage name pill
-        var worldBadge = new Rectangle(86, 15, 272, 44);
-        var accent = AccentForTheme(_world.Theme);
-        Shapes.DrawCard(worldBadge, accent.WithAlpha(0.16f), accent.WithAlpha(0.55f), 0.45f, 1.5f, shadow: false);
-        var badgeLabel = _stageNode is not null ? _stageNode.Title : _world.Name;
-        Text.DrawInRect(badgeLabel, worldBadge, 18f, accent.Darken(0.25f), bold: true);
-
-        // Progress bar centered
-        var total = Math.Max(1, session.Total);
-        var currentNum = Math.Min(session.Answered + 1, total);
-        var progress = (float)session.Answered / total;
-        Widgets.ProgressBar(
-            new Rectangle(376, 17, 424, 40),
-            progress,
-            Theme.Green,
-            $"Desafio {currentNum} de {total}");
-
-        // Effort stars indicator on the right (always encouraging!)
-        var earnedVisualStars = session.Answered == 0
-            ? 0
-            : Math.Clamp((int)Math.Ceiling((double)_firstTryCount / total * 3.0), 1, 3);
-        for (var i = 0; i < 3; i++)
-        {
-            var starCenter = new Vector2(834f + (i * 40f), 37f);
-            var lit = i < earnedVisualStars;
-            Shapes.DrawStar(starCenter, 16f, lit ? Theme.Yellow : Theme.Gray.Lighten(0.25f), outlineOnly: !lit);
-        }
-
-        // Quick narration ON/OFF toggle
-        var vozText = Services.Speech.Enabled ? "Voz: ON" : "Voz: OFF";
-        var vozCol = Services.Speech.Enabled ? Theme.Primary : Theme.Gray;
-        if (Widgets.Button(new Rectangle(960, 15, 136, 44), vozText, vozCol, Color.White, fontSize: 15f, enabled: !_confirmExit))
+        if (actions.VoiceToggled)
         {
             Services.Sfx.Play(SfxId.Click);
             Services.ToggleNarration();
         }
 
-        // Quick music toggle on far right
-        var musicText = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
-        var musicCol = Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray;
-        if (Widgets.Button(new Rectangle(1106, 15, 152, 44), musicText, musicCol, Color.White, fontSize: 15f, enabled: !_confirmExit))
+        if (actions.MusicToggled)
         {
             Services.ToggleMusic();
             Services.Sfx.Play(SfxId.Click);
@@ -233,67 +227,75 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
     private void DrawBossIntroModal(BossLoreVignette vignette)
     {
-        Widgets.DimBackdrop(0.42f);
+        if (!Raylib.IsWindowReady())
+            return;
 
+        Widgets.DimBackdrop(0.45f);
+
+        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         var accent = Theme.Hex(vignette.AccentColorHex);
         var card = new Rectangle(240, 128, 800, 466);
-        Shapes.DrawCard(card, Theme.Panel, accent, 0.10f, 4.5f, shadow: true);
+        ToonUiKit.WoodPanel(card, readingSurface: true);
 
-        var badge = new Rectangle(card.X + 260, card.Y + 20, 280, 34);
-        Shapes.DrawCard(badge, accent.WithAlpha(0.18f), accent, 0.5f, 2f, shadow: false);
-        Text.DrawInRect("PORTÃO MESTRE • DESAFIO", badge, 15f, accent.Darken(0.24f), bold: true);
+        var badge = new Rectangle(card.X + 260, card.Y + 24, 280, 34);
+        ToonShapes.InkRoundedRect(badge, 0.5f, ToonPalette.GoldLight, 2f);
+        Text.DrawInRect("PORTÃO MESTRE • DESAFIO", badge, 14.5f, ToonPalette.ReadText, bold: true);
 
-        // Comedic cartoon villain portrait + friendly active companion guide ready to help!
-        var villainCenter = new Vector2(card.X + 148f, card.Y + 214f);
-        Raylib.DrawCircleV(villainCenter, 82f, accent.WithAlpha(0.14f));
-        Raylib.DrawCircleLinesV(villainCenter, 82f, accent.WithAlpha(0.55f));
-        CastRenderer.DrawBossVillainPortrait(vignette.VillainKey, villainCenter, 1.38f, Time);
+        // Retrato cômico do chefe + Lalá Rig 2D pousada pronta para ajudar!
+        var villainCenter = new Vector2(card.X + 146f, card.Y + 158f);
+        Raylib.DrawCircleV(villainCenter, 66f, accent.WithAlpha(0.14f));
+        Raylib.DrawCircleLinesV(villainCenter, 66f, ToonPalette.Ink.WithAlpha(0.55f));
+        CastRenderer.DrawBossVillainPortrait(vignette.VillainKey, villainCenter, 1.14f, Time);
 
-        Text.Draw(vignette.VillainName, card.X + 266f, card.Y + 84f, 34f, accent.Darken(0.22f), bold: true);
+        Text.Draw(vignette.VillainName, card.X + 266f, card.Y + 84f, 34f, ToonPalette.ReadText, bold: true);
         Text.Draw(vignette.VillainTitle, card.X + 266f, card.Y + 126f, 17f, Theme.TextSoft, bold: true);
 
+        // Caixa de narrativa em Zona A (#FBF5E6 / #2B2B2B)
         var storyBox = new Rectangle(card.X + 266f, card.Y + 162f, 496f, 168f);
-        Shapes.DrawCard(storyBox, Theme.Background, accent.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
+        ToonShapes.InkRoundedRect(storyBox, 0.14f, ToonPalette.ReadBackground, 2.2f);
         Text.DrawWrapped(
             vignette.IntroBanner,
             new Vector2(storyBox.X + 20f, storyBox.Y + 20f),
             storyBox.Width - 40f,
-            22f,
-            Theme.Text,
+            21f,
+            ToonPalette.ReadText,
             bold: true,
-            lineSpacing: 1.32f);
+            lineSpacing: 1.35f);
 
-        CompanionRenderer.DrawActiveGuide(
+        _bossTutorView.Draw(
             Services.Speech.Persona,
-            new Vector2(card.X + 148f, card.Y + 382f),
-            0.76f,
             Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Encouraging,
             Time,
-            speechAmplitude: Services.Speech.CurrentSpeechAmplitude);
+            Services.Speech.CurrentSpeechAmplitude,
+            feedbackBanner: null);
 
-        Widgets.Button(BossStartRect, "Vamos Lá!", Theme.Green, Color.White, fontSize: 30f);
+        ToonUiKit.LabelButton(BossStartRect, "Vamos Lá!", ToonButtonStyle.ActionGreen, Time, fontSize: 28f, motionAmplitude: motionAmp);
     }
 
     private void DrawExitConfirmModal()
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         Widgets.DimBackdrop(0.5f);
 
+        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         var card = new Rectangle(370, 210, 540, 286);
-        Shapes.DrawCard(card, Theme.Panel, Theme.Primary, 0.16f, 4f, shadow: true);
+        ToonUiKit.WoodPanel(card, readingSurface: true);
 
-        Text.DrawCentered("Voltar para o mapa?", 640f, 266f, 34f, Theme.PrimaryDark, bold: true);
+        Text.DrawCentered("Voltar para o mapa?", 640f, 266f, 32f, ToonPalette.ReadText, bold: true);
         Text.DrawWrapped(
             "Você está indo super bem! Quer continuar brincando ou voltar ao mapa agora?",
-            new Vector2(card.X + 44f, 314f),
-            card.Width - 88f,
-            22f,
-            Theme.Text,
-            lineSpacing: 1.32f,
+            new Vector2(card.X + 46f, 314f),
+            card.Width - 92f,
+            21f,
+            ToonPalette.ReadText,
+            lineSpacing: 1.35f,
             centerLines: true);
 
-        // Clicks handled in OnUpdate so the minigame drawn beneath cannot intercept input
-        Widgets.Button(ExitContinueRect, "Continuar", Theme.Green, Color.White, fontSize: 24f);
-        Widgets.Button(ExitMapRect, "Ir ao Mapa", Theme.Orange, Color.White, fontSize: 24f);
+        // Cliques tratados em OnUpdate para manter isolamento de entrada sobre o minijogo abaixo
+        ToonUiKit.LabelButton(ExitContinueRect, "Continuar", ToonButtonStyle.ActionGreen, Time, fontSize: 23f, motionAmplitude: motionAmp);
+        ToonUiKit.LabelButton(ExitMapRect, "Ir ao Mapa", ToonButtonStyle.Wood, Time, fontSize: 23f, motionAmplitude: motionAmp);
     }
 
     private void LoadNextExercise()
@@ -319,14 +321,4 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         Services.SaveProfile();
         Services.Scenes.Go(new ResultScene(Services, summary));
     }
-
-    private static Color AccentForTheme(WorldTheme theme) => theme switch
-    {
-        WorldTheme.Praia => Theme.Orange,
-        WorldTheme.Floresta => Theme.Forest,
-        WorldTheme.Arraial => Theme.Red,
-        WorldTheme.Rio => Theme.Pink,
-        WorldTheme.Folclore => Theme.Purple,
-        _ => Theme.Primary,
-    };
 }
