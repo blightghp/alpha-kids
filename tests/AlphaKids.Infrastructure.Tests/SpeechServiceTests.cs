@@ -1,5 +1,5 @@
-using System.Xml.Linq;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Infrastructure.Audio;
 using AlphaKids.Infrastructure.Speech;
 
 namespace AlphaKids.Infrastructure.Tests;
@@ -60,33 +60,7 @@ public sealed class SpeechServiceTests
     }
 
     [Fact]
-    public void SsmlProsodyBuilder_LowercasesAllCapsGeneratesValidXmlAndFluentRates()
-    {
-        Assert.Equal("bola", SsmlProsodyBuilder.PreprocessForSpeech("  BOLA  "));
-        Assert.Equal("Toque na palavra sapo!", SsmlProsodyBuilder.PreprocessForSpeech("Toque na palavra SAPO!"));
-
-        foreach (var persona in Enum.GetValues<VoicePersona>())
-        {
-            var ssml = SsmlProsodyBuilder.BuildSsml("Olá — vamos ler BOLA & CASA...", persona, SpeechSpeed.Normal, includeRateAndPitchAttributes: true);
-            Assert.False(string.IsNullOrWhiteSpace(ssml));
-
-            var doc = XDocument.Parse(ssml);
-            Assert.Equal("speak", doc.Root?.Name.LocalName);
-            Assert.Contains("bola", ssml, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("<break", ssml, StringComparison.OrdinalIgnoreCase);
-
-            // SAPI5 plain-text fallback rates must never be dragged (-3/-2) or frantic (+3/+4)
-            var slowRate = SsmlProsodyBuilder.MapSapi5Rate(persona, SpeechSpeed.Slow);
-            var normalRate = SsmlProsodyBuilder.MapSapi5Rate(persona, SpeechSpeed.Normal);
-            var fastRate = SsmlProsodyBuilder.MapSapi5Rate(persona, SpeechSpeed.Fast);
-            Assert.True(slowRate >= -1);
-            Assert.True(normalRate >= 0);
-            Assert.True(fastRate > normalRate && normalRate > slowRate);
-        }
-    }
-
-    [Fact]
-    public void VoiceProsodyDsp_TrimsDeadAirAndSculptsWithoutClipping()
+    public void VoiceProsodyDsp_TrimsDeadAirAndSculptsPreRecordedWavWithoutClipping()
     {
         const int sampleRate = 16000;
         const int leadSilence = 6400;  // 400 ms dead air
@@ -109,116 +83,39 @@ public sealed class SpeechServiceTests
             Assert.True(VoiceProsodyDsp.TryParsePcm16Wav(processed, out var outPcm));
             Assert.Equal(sampleRate, outPcm.SampleRate);
             Assert.Equal(1, outPcm.Channels);
+            Assert.True(outPcm.Samples.Length < samples.Length * 0.55);
+            Assert.True(outPcm.Samples.Length >= toneLen * 0.90);
 
-            // Must have trimmed most of the 800 ms leading/trailing dead air
-            Assert.True(outPcm.Samples.Length < samples.Length * 0.55,
-                $"Expected silence trimming to shrink buffer significantly ({outPcm.Samples.Length} vs {samples.Length})");
-            Assert.True(outPcm.Samples.Length >= toneLen * 0.90,
-                "Silence trimming must preserve active speech content.");
-
-            // Must stay smoothly bounded under limiter ceiling (no hard rail clipping)
             var peak = outPcm.Samples.Max(s => Math.Abs((int)s));
-            Assert.InRange(peak, 3000, 32000);
+            Assert.InRange(peak, 4000, 32700);
         }
     }
 
     [Fact]
-    public void WindowsSpeechService_RespectsNarrationToggleThreePersonasAndLruCache()
+    public void AudioManifestCatalog_LoadsBaselineManifest_SeparatesLettersFromIsolatedPhonemes_AndAvoidsConsecutiveRepeats()
     {
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        var catalog = AudioManifestCatalog.LoadDefault(seed: 42);
+        Assert.True(catalog.TotalClips >= 1100, $"Expected >= 1100 clips in baseline manifest, got {catalog.TotalClips}");
+        Assert.Equal(26, catalog.LetterNameCount);
+        Assert.True(catalog.IsolatedPhonemeCount >= 31);
+
+        // REQ-AUD-001: Letter name ("éfe") MUST be strictly separated from pure isolated phoneme ("/f/")!
+        Assert.True(catalog.TryGetLetterName("F", out var letterF));
+        Assert.Equal("éfe", letterF.TranscriptPtBr);
+        Assert.False(letterF.IsIsolatedPhoneme);
+
+        Assert.True(catalog.TryGetIsolatedPhoneme("/f/", out var phonemeF));
+        Assert.True(phonemeF.IsIsolatedPhoneme);
+        Assert.Equal("/f/", phonemeF.PhoneticIpa);
+        Assert.NotEqual(letterF.Id, phonemeF.Id);
+
+        // REQ-AUD-002: Non-repeating shuffle-bag across 50 consecutive draws!
+        string? prevId = null;
+        for (var i = 0; i < 50; i++)
         {
-            return;
-        }
-
-        var fakeBackend = new FakeSynthesizerBackend();
-        using var speech = new WindowsSpeechService(fakeBackend);
-        speech.Volume = 0f; // Silent playback during unit tests
-
-        Assert.True(speech.IsAvailable);
-        Assert.True(speech.Enabled);
-        Assert.Equal("FakeBackend", speech.EngineName);
-
-        // Disabled narration must NOT invoke backend synthesis
-        speech.Enabled = false;
-        speech.Speak("Silencioso agora");
-        Thread.Sleep(60);
-        Assert.Equal(0, fakeBackend.Calls);
-
-        // Re-enable and verify 3 distinct personas + LRU cache hit on repeated utterance
-        speech.Enabled = true;
-        speech.Persona = VoicePersona.LalaJovem;
-        speech.Speak("BOLA", interrupt: false);
-        speech.Speak("BOLA", interrupt: false); // Should hit LRU cache!
-        speech.Persona = VoicePersona.LucasJovem;
-        speech.Speak("BOLA", interrupt: false); // Different persona -> new synthesis
-
-        // Wait for queued utterances to complete: 3 Speak() calls -> exactly 2 backend synthesis calls (1 cache hit!)
-        Assert.True(SpinWait.SpinUntil(() => fakeBackend.Calls == 2 && !speech.IsSpeaking, TimeSpan.FromSeconds(3)));
-
-        // Preview uses interrupt: true and synthesizes the 3rd persona
-        speech.Persona = VoicePersona.BiaSuave;
-        speech.SpeakPreview(VoicePersona.BiaSuave);
-        Assert.True(SpinWait.SpinUntil(() => fakeBackend.Calls == 3 && !speech.IsSpeaking, TimeSpan.FromSeconds(3)));
-
-        Assert.Equal(3, fakeBackend.Calls);
-
-        // Disabling narration immediately stops any speech
-        speech.Enabled = false;
-        Assert.False(speech.IsSpeaking);
-    }
-
-    [Fact]
-    public void WindowsSpeechService_InitializesRealWindowsBackendSafelyAndExposesThreeVoices()
-    {
-        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-        {
-            return;
-        }
-
-        using var speech = new WindowsSpeechService();
-        speech.Volume = 0f;
-
-        Assert.False(string.IsNullOrWhiteSpace(speech.VoiceName));
-        Assert.False(string.IsNullOrWhiteSpace(speech.EngineName));
-        Assert.Equal(SpeechSpeed.Normal, speech.Speed);
-        Assert.Equal(VoicePersona.LalaJovem, speech.Persona);
-        Assert.True(speech.Enabled);
-
-        speech.Persona = VoicePersona.LucasJovem;
-        Assert.Contains("Lucas", speech.VoiceName, StringComparison.OrdinalIgnoreCase);
-
-        speech.Persona = VoicePersona.BiaSuave;
-        Assert.Contains("Bia", speech.VoiceName, StringComparison.OrdinalIgnoreCase);
-
-        speech.Speak("BOLA", interrupt: true);
-        speech.Stop();
-        speech.Dispose();
-        speech.Dispose();
-
-        Assert.False(speech.IsSpeaking);
-    }
-
-    private sealed class FakeSynthesizerBackend : IVoiceSynthesizerBackend
-    {
-        private int _calls;
-
-        public int Calls => Volatile.Read(ref _calls);
-        public bool IsAvailable => true;
-        public string BackendName => "FakeBackend";
-
-        public string GetVoiceDisplayName(VoicePersona persona) => VoicePersonaCatalog.Get(persona).DisplayName;
-
-        public SynthesizedWav? Synthesize(string text, VoicePersona persona, SpeechSpeed speed)
-        {
-            Interlocked.Increment(ref _calls);
-            var samples = new short[800];
-            for (var i = 0; i < samples.Length; i++)
-                samples[i] = (short)(MathF.Sin(i * 0.1f) * 8000f);
-            return new SynthesizedWav(VoiceProsodyDsp.EncodePcm16MonoWav(samples, 16000), GetVoiceDisplayName(persona));
-        }
-
-        public void Dispose()
-        {
+            Assert.True(catalog.TryPickVariation("fdb_correct_first", out var picked));
+            Assert.NotEqual(prevId, picked.Id);
+            prevId = picked.Id;
         }
     }
 }

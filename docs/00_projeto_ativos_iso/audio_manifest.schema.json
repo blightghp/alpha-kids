@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://alphakids.local/schemas/audio_manifest.schema.json",
+  "title": "Alpha Kids Pindorama Sonora — Pre-Recorded Audio Manifest Schema",
+  "description": "Contrato normativo ISO (REQ-ARC-002 / REQ-AUD-001..005) para carregamento 100% baseado em arquivos pré-gravados de vozes, fonemas, sílabas, léxico, feedbacks, SFX e trilhas adaptativas, com suporte a lip-sync 60 Hz pré-calculado e fallback seguro.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "baselineTag",
+    "generatedAtUtc",
+    "loudnessStandards",
+    "buses",
+    "characters",
+    "clips"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "description": "Versão semântica do contrato do manifesto (ex.: 1.0.0)."
+    },
+    "baselineTag": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "description": "Identificador da baseline de ativos (ex.: baseline-ativos-1.0.0)."
+    },
+    "generatedAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "loudnessStandards": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voiceTargetLufs",
+        "sfxTargetLufs",
+        "musicTargetLufs",
+        "ambienceTargetLufs",
+        "maxTruePeakDbtp",
+        "musicDuckingDbOnVoice"
+      ],
+      "properties": {
+        "voiceTargetLufs": { "type": "number", "const": -16.0 },
+        "sfxTargetLufs": { "type": "number", "const": -18.0 },
+        "musicTargetLufs": { "type": "number", "const": -23.0 },
+        "ambienceTargetLufs": { "type": "number", "const": -28.0 },
+        "maxTruePeakDbtp": { "type": "number", "maximum": -1.0 },
+        "musicDuckingDbOnVoice": { "type": "number", "minimum": -18.0, "maximum": -6.0 }
+      }
+    },
+    "buses": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["busId", "defaultVolume", "maxPolyphony"],
+        "properties": {
+          "busId": {
+            "type": "string",
+            "enum": ["Voice", "Sfx", "Music", "Ambience"]
+          },
+          "defaultVolume": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          },
+          "maxPolyphony": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["characterCode", "displayName", "vocalProfilePtBr"],
+        "properties": {
+          "characterCode": {
+            "type": "string",
+            "enum": ["LALA", "LUCAS", "BIA", "TICO", "CAJU", "CAPI", "PIPO", "SACI", "BOI", "CHEF", "NARR", "NONE"]
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "vocalProfilePtBr": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 240
+          }
+        }
+      }
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/audioClipEntry"
+      }
+    }
+  },
+  "$defs": {
+    "audioClipEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "subcategory",
+        "bus",
+        "character",
+        "relativePath",
+        "format",
+        "loadStrategy",
+        "sampleRateHz",
+        "channels",
+        "durationMs",
+        "priority",
+        "interruptPolicy",
+        "triggerEvent"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(VOX|SFX|AMB|MUS)-[A-Z0-9]+-[A-Z0-9_-]+$",
+          "description": "Identificador único imutável do clipe (ex.: VOX-FON-010, VOX-LET-F, VOX-UI-001, SFX-UI-001)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "A_CharacterVoice",
+            "B_PhoneticsAndLexicon",
+            "C_FeedbackVariation",
+            "D_SfxAmbienceMusic"
+          ]
+        },
+        "subcategory": {
+          "type": "string",
+          "enum": [
+            "ui_onboarding",
+            "maps_story",
+            "minigame_instruction",
+            "sticker_album",
+            "letter_name",
+            "isolated_phoneme",
+            "phonics_cue",
+            "simple_syllable",
+            "complex_syllable",
+            "lexicon_word",
+            "sentence",
+            "comprehension_question",
+            "riddle",
+            "feedback_variation",
+            "sfx_ui",
+            "sfx_pedagogical",
+            "sfx_minigame",
+            "sfx_platformer",
+            "ambience_loop",
+            "music_stem"
+          ]
+        },
+        "bus": {
+          "type": "string",
+          "enum": ["Voice", "Sfx", "Music", "Ambience"]
+        },
+        "character": {
+          "type": "string",
+          "enum": ["LALA", "LUCAS", "BIA", "TICO", "CAJU", "CAPI", "PIPO", "SACI", "BOI", "CHEF", "NARR", "NONE"]
+        },
+        "relativePath": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+(/[a-z0-9_.-]+)+\\.(ogg|wav)$",
+          "description": "Caminho relativo seguro dentro de /assets/audio/ (sem '..' ou barras invertidas)."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Hash SHA-256 do arquivo físico masterizado (opcional enquanto status='pending_recording')."
+        },
+        "productionStatus": {
+          "type": "string",
+          "enum": ["mastered", "placeholder_dev", "pending_recording"],
+          "default": "mastered"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["wav_pcm16", "ogg_vorbis"]
+        },
+        "loadStrategy": {
+          "type": "string",
+          "enum": ["resident_ram", "stream_disk"],
+          "description": "resident_ram para fonemas e SFX (<1.5s, latência <5ms); stream_disk para falas longas, músicas e ambiências."
+        },
+        "sampleRateHz": {
+          "type": "integer",
+          "enum": [44100, 48000]
+        },
+        "channels": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 300000
+        },
+        "integratedLufs": {
+          "type": "number",
+          "minimum": -45.0,
+          "maximum": -10.0
+        },
+        "truePeakDbtp": {
+          "type": "number",
+          "minimum": -30.0,
+          "maximum": -1.0
+        },
+        "transcriptPtBr": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Texto exato exibido na legenda acessível WCAG AAA (obrigatório quando bus='Voice')."
+        },
+        "phoneticIpa": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Notação fonética IPA obrigatória para fonemas isolados (ex.: /f/, /v/, /ʒ/)."
+        },
+        "isIsolatedPhoneme": {
+          "type": "boolean",
+          "default": false,
+          "description": "Quando true, proíbe estritamente substituição pelo nome da letra (REQ-AUD-001)."
+        },
+        "actingDirection": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "triggerEvent": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "variationGroup": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Identificador do grupo anti-repetição (shuffle bag de 3 a 5 variações)."
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "0=Ambient/Idle, 1=Feedback, 2=PedagogicalPrompt, 3=CriticalNavigation."
+        },
+        "interruptPolicy": {
+          "type": "string",
+          "enum": ["cancel_previous_fade15ms", "enqueue_if_busy", "drop_if_busy", "overlap_polyphonic"]
+        },
+        "debounceMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000,
+          "default": 180
+        },
+        "lipSyncEnvelope60Hz": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "Bytes uint8 (0..255) amostrados a 60 Hz representando abertura de boca/bico pré-calculada offline."
+        },
+        "subtitleSpans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["word", "startMs", "endMs"],
+            "properties": {
+              "word": { "type": "string", "minLength": 1 },
+              "startMs": { "type": "integer", "minimum": 0 },
+              "endMs": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "loopPointsSamples": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["loopStartSample", "loopEndSample"],
+          "properties": {
+            "loopStartSample": { "type": "integer", "minimum": 0 },
+            "loopEndSample": { "type": "integer", "minimum": 1 }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "bus": { "const": "Voice" } }
+          },
+          "then": {
+            "required": ["transcriptPtBr"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "subcategory": { "const": "isolated_phoneme" } }
+          },
+          "then": {
+            "required": ["phoneticIpa", "isIsolatedPhoneme"],
+            "properties": { "isIsolatedPhoneme": { "const": true } }
+          }
+        }
+      ]
+    }
+  }
+}

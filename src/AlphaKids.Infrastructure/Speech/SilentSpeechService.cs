@@ -1,11 +1,12 @@
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Infrastructure.Audio;
 
 namespace AlphaKids.Infrastructure.Speech;
 
 /// <summary>
-/// Silent speech service used when no OS TTS voice exists (and in tests / headless runs).
-/// Still tracks synchronized <see cref="CurrentSubtitle"/> and <see cref="SubtitleSequence"/>
+/// Silent speech service used in quiet/headless screenshot runs and unit tests.
+/// Tracks synchronized <see cref="CurrentSubtitle"/> and <see cref="SubtitleSequence"/>
 /// so closed captions and accessibility features work seamlessly everywhere.
 /// </summary>
 public sealed class SilentSpeechService : ISpeechService
@@ -21,7 +22,7 @@ public sealed class SilentSpeechService : ISpeechService
     public bool Enabled { get; set; } = true;
     public VoicePersona Persona { get; set; } = VoicePersona.LalaJovem;
     public IReadOnlyList<VoicePersona> AvailableDistinctPersonas => DefaultDistinct;
-    public string VoiceName => "(sem voz)";
+    public string VoiceName => "(modo silencioso)";
     public string EngineName => "Silencioso";
     public SpeechSpeed Speed { get; set; } = SpeechSpeed.Normal;
     public float CurrentSpeechAmplitude => 0f;
@@ -29,7 +30,7 @@ public sealed class SilentSpeechService : ISpeechService
     public long SubtitleSequence => _subtitleSequence;
 
     public SpeechDiagnosticsSnapshot GetDiagnostics() =>
-        new("Silencioso", 0, 0, false, "(não instalado)", 0);
+        new("Silencioso", 0, 0, false, "(desativado)", 0);
 
     public float Volume
     {
@@ -39,7 +40,7 @@ public sealed class SilentSpeechService : ISpeechService
 
     public void Speak(string text, bool interrupt = true)
     {
-        var display = SsmlProsodyBuilder.BuildDisplaySubtitle(text);
+        var display = SubtitleTextSanitizer.SanitizeDisplaySubtitle(text);
         if (display.Length == 0)
         {
             return;

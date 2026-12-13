@@ -7,6 +7,8 @@ obj/
 *.cache
 TestResults/
 publish/
+__pycache__/
+*.py[cod]
 .staging/
 /screenshots/
 *.log
@@ -20,3 +22,9 @@ publish/
 /art/atlas/
 /art/masters/
 /docs/toons/
+
+# ISO Fase 0 — Caixas de entrada locais para arquivos brutos não-masterizados (WAV 24-bit/48kHz, PSD/KRA):
+/assets/audio/_inbox_raw/*
+!/assets/audio/_inbox_raw/README.md
+/assets/art/_inbox_raw/*
+!/assets/art/_inbox_raw/README.md

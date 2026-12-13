@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using System.Xml.Linq;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Infrastructure.Audio;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Reports;
 using AlphaKids.Infrastructure.Speech;
@@ -32,20 +32,21 @@ public sealed class AppSecHardeningTests : IDisposable
     }
 
     [Fact]
-    public void SsmlProsodyBuilder_StripsIllegalXmlControlCharsAndClampsLength()
+    public void SubtitleAndManifestSecurity_StripsControlCharsClampsLengthAndBlocksPathTraversal()
     {
         var hostileInput = "Olá\0\x01\x07\x0B\x1F <script>alert(1)</script> " + new string('A', 2000);
-        var clean = SsmlProsodyBuilder.PreprocessForSpeech(hostileInput);
+        var clean = SubtitleTextSanitizer.SanitizeDisplaySubtitle(hostileInput);
 
-        Assert.True(clean.Length <= SsmlProsodyBuilder.MaxSpeechLength);
+        Assert.True(clean.Length <= SubtitleTextSanitizer.MaxSubtitleLength);
         Assert.DoesNotContain('\0', clean);
         Assert.DoesNotContain('\x01', clean);
         Assert.DoesNotContain('\x1F', clean);
 
-        var ssml = SsmlProsodyBuilder.BuildSsml(hostileInput, VoicePersona.LucasJovem, SpeechSpeed.Normal);
-        var parsed = XDocument.Parse(ssml); // Must be strictly valid XML 1.0!
-        Assert.Equal("speak", parsed.Root?.Name.LocalName);
-        Assert.DoesNotContain("<script>", ssml, StringComparison.OrdinalIgnoreCase);
+        // CWE-22 path traversal rejection on AudioManifestCatalog
+        Assert.False(AudioManifestCatalog.IsSafeRelativePath("../../Windows/System32/cmd.exe"));
+        Assert.False(AudioManifestCatalog.IsSafeRelativePath("vozes\\..\\evil.wav"));
+        Assert.False(AudioManifestCatalog.IsSafeRelativePath("C:/evil.ogg"));
+        Assert.True(AudioManifestCatalog.IsSafeRelativePath("vozes/ui_onboarding/vox_ui_001.ogg"));
     }
 
     [Theory]
