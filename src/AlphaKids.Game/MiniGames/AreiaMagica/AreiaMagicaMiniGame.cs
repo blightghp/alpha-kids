@@ -7,6 +7,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -294,7 +295,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
     private void DrawKeywordCard()
     {
-        Shapes.DrawCard(KeywordCardRect, Theme.Panel, Theme.Sea.Darken(0.10f), 0.16f, 3.5f, shadow: true);
+        LessonHudKit.DrawToonReadingCard(KeywordCardRect, highlighted: HintActive);
 
         var cx = KeywordCardRect.X + (KeywordCardRect.Width / 2f);
 

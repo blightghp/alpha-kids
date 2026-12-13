@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -331,7 +332,7 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
     {
         var hasPicture = !string.IsNullOrWhiteSpace(Exercise.ImageKey);
         var card = new Rectangle(430f, 172f, 420f, 88f);
-        Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.97f), Theme.Orange.WithAlpha(0.65f), 0.35f, 3f);
+        LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
         if (hasPicture)
         {

@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -363,7 +364,7 @@ public sealed class RimasMiniGame : MiniGameBase
     private void DrawReferenceWordCard()
     {
         var card = new Rectangle(82f, 182f, 330f, 114f);
-        Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.97f), Theme.Sea.Darken(0.12f), 0.28f, 3f);
+        LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
         var hasPicture = !string.IsNullOrWhiteSpace(Exercise.ImageKey);
         var displayWord = Text.FormatReading(Exercise.PromptText ?? Exercise.Focus);
