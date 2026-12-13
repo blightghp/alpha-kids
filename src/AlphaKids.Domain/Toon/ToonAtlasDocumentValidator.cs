@@ -214,8 +214,8 @@ public static class ToonAtlasDocumentValidator
             return;
         }
 
-        // Índices das variantes de escala válida (primeira ocorrência de cada escala; no máximo 4 = AtlasScales).
-        var usable = new List<int>(ToonRenderProfiles.AtlasScales.Count);
+        // Índices das variantes de escala válida (primeira ocorrência de cada escala; até SupportedPackScales).
+        var usable = new List<int>(ToonRenderProfiles.SupportedPackScales.Count);
         var hasBaseScale = false;
         var previousScale = 0f;
         var orderReported = false;
@@ -230,9 +230,9 @@ public static class ToonAtlasDocumentValidator
             }
 
             var scaleLabel = Inv($"variante {variant.Scale}x");
-            if (!ToonRenderProfiles.AtlasScales.Contains(variant.Scale))
+            if (!ToonRenderProfiles.SupportedPackScales.Contains(variant.Scale))
             {
-                sink.Add($"{scaleLabel}: escala fora de {{1; 1,5; 2; 3}}.");
+                sink.Add($"{scaleLabel}: escala fora de {{0,5; 1; 1,5; 2; 3}}.");
             }
             else
             {
@@ -277,6 +277,14 @@ public static class ToonAtlasDocumentValidator
                 sink.Add($"{pageLabel}: arquivo {Q(page.File)} inválido (use só o nome de um arquivo .png, sem diretório, '..', unidade nem caracteres de controle).");
             else if (!pageFiles.Add(page.File))
                 sink.Add($"{pageLabel}: arquivo {Q(page.File)} repetido em outra página.");
+
+            if (page.Bc7File is not null)
+            {
+                if (!ToonAtlasNaming.IsPlainBc7FileName(page.Bc7File))
+                    sink.Add($"{pageLabel}: sidecar BC7 {Q(page.Bc7File)} inválido (use só o nome de um arquivo .bc7.dds, sem diretório, '..', unidade nem caracteres de controle).");
+                else if (!pageFiles.Add(page.Bc7File))
+                    sink.Add($"{pageLabel}: sidecar BC7 {Q(page.Bc7File)} repetido em outra página.");
+            }
 
             if (page.Width is < 1 or > ToonAtlasLimits.MaxPageSize)
                 sink.Add(Inv($"{pageLabel}: largura {page.Width} fora do intervalo 1..{ToonAtlasLimits.MaxPageSize}."));

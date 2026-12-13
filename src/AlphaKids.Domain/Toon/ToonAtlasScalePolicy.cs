@@ -17,10 +17,23 @@ public static class ToonAtlasScalePolicy
     /// Memória de uma página RGBA8 sem mipmaps (<c>largura × altura × 4</c>) em aritmética de 64 bits, saturada em
     /// <see cref="long.MaxValue"/>. Dimensão ≤ 0 conta como 0 byte.
     /// </summary>
-    public static long PageBytes(int width, int height)
+    public static long PageBytes(int width, int height) => PageBytes(width, height, compressedBc7: false);
+
+    /// <summary>
+    /// Memória de uma página em VRAM sem mipmaps: RGBA8 (<c>w × h × 4</c>) ou BC7 (<c>ceil(w/4) × ceil(h/4) × 16</c>, 8 bpp = 4:1).
+    /// </summary>
+    public static long PageBytes(int width, int height, bool compressedBc7)
     {
         if (width <= 0 || height <= 0)
             return 0L;
+
+        if (compressedBc7)
+        {
+            var blocksX = ((long)width + 3L) / 4L;
+            var blocksY = ((long)height + 3L) / 4L;
+            var blocks = blocksX * blocksY;
+            return blocks > long.MaxValue / 16L ? long.MaxValue : blocks * 16L;
+        }
 
         var pixels = (long)width * height; // ≤ 2^62: não estoura
         return pixels > long.MaxValue / ToonAtlasLimits.BytesPerPixel

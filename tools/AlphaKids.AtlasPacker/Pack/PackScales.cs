@@ -6,8 +6,8 @@ namespace AlphaKids.AtlasPacker;
 internal static class PackScales
 {
     /// <summary>
-    /// Interpreta <c>1,1.5,2,3</c> (qualquer subconjunto que inclua <c>1</c>): só valores de
-    /// <see cref="ToonRenderProfiles.AtlasScales"/>, sem repetição; devolve em ordem crescente.
+    /// Interpreta <c>0.5,1,1.5,2,3</c> (qualquer subconjunto que inclua <c>1</c>): só valores de
+    /// <see cref="ToonRenderProfiles.SupportedPackScales"/>, sem repetição; devolve em ordem crescente.
     /// </summary>
     /// <exception cref="CliUsageException">Valor desconhecido, repetido ou lista sem a escala 1.</exception>
     public static IReadOnlyList<float> Parse(string text)
@@ -36,7 +36,7 @@ internal static class PackScales
         return scales;
     }
 
-    /// <summary>Texto das escalas aceitas (<c>1, 1.5, 2, 3</c>).</summary>
+    /// <summary>Texto das escalas aceitas (<c>0.5, 1, 1.5, 2, 3</c>).</summary>
     public static string AllowedText() =>
-        string.Join(", ", ToonRenderProfiles.AtlasScales.Select(static s => ToonAtlasNaming.ScaleText(s)));
+        string.Join(", ", ToonRenderProfiles.SupportedPackScales.Select(static s => ToonAtlasNaming.ScaleText(s)));
 }
