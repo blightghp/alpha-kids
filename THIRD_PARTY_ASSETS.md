@@ -39,3 +39,12 @@
 - **KenneyNL/Starter-Kit-3D-Platformer**: commit `3fa8a04b1c01ab23db43123d4ce814a34c3fc7f0` (MIT License - https://opensource.org/licenses/MIT)
 - **KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0**: commit `84fa4e91af6a88989be7c99e0891cede11f2ca38` (CC0 1.0 Universal - https://creativecommons.org/publicdomain/zero/1.0/)
 
+
+## 4. Obras Derivadas (arte 2D produzida a partir dos ativos acima)
+
+As imagens desta secao sao **obras derivadas** de ativos da secao 2 e mantem a atribuicao e a licenca da origem. Sao rascunhos funcionais do pacote TA-02 (atlas, flipbook e sockets) do Programa Toon 2D, a serem substituidos pela arte final.
+
+| ID no Alpha Kids | Derivado de | Autor original | Licenca da origem | Processo | Saida versionada |
+|---|---|---|---|---|---|
+| `prop_star_coin` | `plat_moeda_estrela` (Kenney Starter Kit 3D Platformer) | Kenney | **MIT** | Bake offline por rasterizacao em CPU (`tools/AlphaKids.ArtBake`, verbo `spin`): 8 quadros de giro com contorno de tinta e bandas chapadas em 1x, 1.5x, 2x e 3x | `art/jobs/toon_lab.job.json`, `src/AlphaKids.Game/Assets/Toon/atlas/toon_lab.atlas.json` e paginas `toon_lab@<escala>x_<n>.png` |
+| `vfx_star_glint` | (nenhum) | Alpha Kids | - | GFX procedural autoral (`tools/AlphaKids.ArtBake`, verbo `glint`), sem material de terceiros | idem |

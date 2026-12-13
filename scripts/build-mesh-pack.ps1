@@ -91,5 +91,16 @@ foreach ($k in $commitShas.Keys) {
     [void]$sb.AppendLine("- **$($src.repo)**: commit ${bt}$($commitShas[$k])${bt} ($($src.license) - $($src.license_url))")
 }
 
+# Secao estatica: obras derivadas (arte 2D gerada a partir dos ativos acima) - preserva a atribuicao na regeneracao
+[void]$sb.AppendLine("")
+[void]$sb.AppendLine("## 4. Obras Derivadas (arte 2D produzida a partir dos ativos acima)")
+[void]$sb.AppendLine("")
+[void]$sb.AppendLine("As imagens desta secao sao **obras derivadas** de ativos da secao 2 e mantem a atribuicao e a licenca da origem. Sao rascunhos funcionais do pacote TA-02 (atlas, flipbook e sockets) do Programa Toon 2D, a serem substituidos pela arte final.")
+[void]$sb.AppendLine("")
+[void]$sb.AppendLine("| ID no Alpha Kids | Derivado de | Autor original | Licenca da origem | Processo | Saida versionada |")
+[void]$sb.AppendLine("|---|---|---|---|---|---|")
+[void]$sb.AppendLine("| ${bt}prop_star_coin${bt} | ${bt}plat_moeda_estrela${bt} (Kenney Starter Kit 3D Platformer) | Kenney | **MIT** | Bake offline por rasterizacao em CPU (${bt}tools/AlphaKids.ArtBake${bt}, verbo ${bt}spin${bt}): 8 quadros de giro com contorno de tinta e bandas chapadas em 1x, 1.5x, 2x e 3x | ${bt}art/jobs/toon_lab.job.json${bt}, ${bt}src/AlphaKids.Game/Assets/Toon/atlas/toon_lab.atlas.json${bt} e paginas ${bt}toon_lab@<escala>x_<n>.png${bt} |")
+[void]$sb.AppendLine("| ${bt}vfx_star_glint${bt} | (nenhum) | Alpha Kids | - | GFX procedural autoral (${bt}tools/AlphaKids.ArtBake${bt}, verbo ${bt}glint${bt}), sem material de terceiros | idem |")
+
 $sb.ToString() | Set-Content -Path "THIRD_PARTY_ASSETS.md" -Encoding UTF8
 Write-Host "`n[OK] Updated THIRD_PARTY_ASSETS.md and generated $OutputPack"
