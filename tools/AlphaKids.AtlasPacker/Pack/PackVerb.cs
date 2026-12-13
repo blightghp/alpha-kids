@@ -13,8 +13,10 @@ internal sealed class PackVerb : IAtlasPackerVerb
         new("job", "Arquivo do job (<contexto>.job.json): desenhos, pivôs, sockets e clipes, sem variantes nem rects.", "arquivo", required: true),
         new("exports", "Pasta das exportações: <pasta>/<escala>x/<id>@<escala>x.png (escala 1, 1.5, 2 ou 3).", "pasta", required: true),
         new("out", "Pasta de saída de <contexto>@<escala>x_<n>.png e <contexto>.atlas.json.", "pasta", required: true),
-        new("scales", "Escalas a empacotar, ex.: 1,1.5,2,3 (precisa incluir 1). Padrão: todas as escalas com exportação completa.", "lista"),
+        new("scales", "Escalas a empacotar, ex.: 0.5,1,1.5,2,3 (precisa incluir 1). Padrão: todas as escalas com exportação completa.", "lista"),
         new("max-page", $"Maior lado de página em px, de 1 a {ToonAtlasLimits.MaxPageSize} (padrão {ToonAtlasLimits.MaxPageSize}); acima disso o atlas usa várias páginas.", "px"),
+        new("derive-half", "Gera automaticamente a variante 0.5x (Perfil LOW) por reamostragem Lanczos-3 PMA a partir de 1x se 0.5x/ não existir.", valueName: null),
+        new("bc7", "Grava também páginas sidecar comprimidas .bc7.dds (BC7 Modo 6, 4:1 VRAM) ao lado dos PNGs sem perdas.", valueName: null),
     ];
 
     public string Name => "pack";
@@ -28,9 +30,18 @@ internal sealed class PackVerb : IAtlasPackerVerb
         var options = CliOptions.Parse(args, Options);
         var scales = options.GetValue("scales") is { } text ? PackScales.Parse(text) : null;
         var maxPage = options.GetInt32("max-page", ToonAtlasLimits.MaxPageSize, 1, ToonAtlasLimits.MaxPageSize);
+        var deriveHalf = options.Has("derive-half");
+        var emitBc7 = options.Has("bc7");
 
         var outcome = AtlasJobPacker.Pack(
-            new PackRequest(options.GetRequiredValue("job"), options.GetRequiredValue("exports"), options.GetRequiredValue("out"), scales, maxPage),
+            new PackRequest(
+                options.GetRequiredValue("job"),
+                options.GetRequiredValue("exports"),
+                options.GetRequiredValue("out"),
+                scales,
+                maxPage,
+                deriveHalf,
+                emitBc7),
             error);
 
         var atlas = outcome.Atlas;

@@ -27,7 +27,7 @@ public enum ToonClipCadence
     Effect = 1,
 }
 
-/// <summary>Página de atlas (um PNG) de uma variante de escala.</summary>
+/// <summary>Página de atlas (um PNG sem perdas + sidecar opcional BC7 DDS) de uma variante de escala.</summary>
 public sealed record ToonAtlasPage
 {
     /// <summary>Nome do arquivo PNG (apenas o nome, sem diretório — <see cref="ToonAtlasNaming.IsPlainPngFileName"/>).</summary>
@@ -38,6 +38,13 @@ public sealed record ToonAtlasPage
 
     /// <summary>Altura da página em px (1…<see cref="ToonAtlasLimits.MaxPageSize"/>).</summary>
     public int Height { get; init; }
+
+    /// <summary>
+    /// Nome opcional do sidecar comprimido em BC7 (<c>.bc7.dds</c>, compressão 4:1 sem artefatos de bloco, Micro-Fase A.2).
+    /// Quando <c>null</c>, omitido no JSON para manter compatibilidade total com o schema v1.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Bc7File { get; init; }
 }
 
 /// <summary>Variante de escala do atlas (1×, 1,5×, 2× ou 3×) e suas páginas.</summary>
@@ -50,7 +57,13 @@ public sealed record ToonAtlasVariant
     public IReadOnlyList<ToonAtlasPage> Pages { get; init; } = [];
 
     /// <summary>Memória de textura residente da variante inteira (RGBA8, sem mipmaps), com soma saturada em <see cref="long.MaxValue"/>.</summary>
-    public long TotalBytes()
+    public long TotalBytes() => TotalBytes(preferBc7: false);
+
+    /// <summary>
+    /// Memória de textura residente da variante inteira, usando 8 bpp (4:1 VRAM) nas páginas que possuem
+    /// <see cref="ToonAtlasPage.Bc7File"/> quando <paramref name="preferBc7"/> está ativo.
+    /// </summary>
+    public long TotalBytes(bool preferBc7)
     {
         var total = 0L;
         foreach (var page in Pages ?? [])
@@ -58,7 +71,8 @@ public sealed record ToonAtlasVariant
             if (page is null)
                 continue;
 
-            var bytes = ToonAtlasScalePolicy.PageBytes(page.Width, page.Height);
+            var useBc7 = preferBc7 && !string.IsNullOrEmpty(page.Bc7File);
+            var bytes = ToonAtlasScalePolicy.PageBytes(page.Width, page.Height, compressedBc7: useBc7);
             if (bytes > long.MaxValue - total)
                 return long.MaxValue;
             total += bytes;

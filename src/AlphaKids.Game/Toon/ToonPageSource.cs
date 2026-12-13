@@ -47,6 +47,30 @@ internal sealed class RaylibPageSource : IToonPageSource
     /// <summary>Instância compartilhada (a fonte não tem estado).</summary>
     public static RaylibPageSource Instance { get; } = new();
 
+    /// <summary>
+    /// Resolve o arquivo de página preferido: seleciona o sidecar comprimido BC7 (<c>.bc7.dds</c>) quando permitido
+    /// pelo perfil e suportado por <c>GL_ARB_texture_compression_bptc</c> (com arquivo presente no disco), fazendo
+    /// fallback transparente para o PNG RGBA8 sem perdas em todos os demais casos (Micro-Fase A.2).
+    /// </summary>
+    internal static (string Path, bool IsBc7) ResolvePreferredPageFile(
+        ToonAtlasPage page,
+        string directory,
+        bool preferBc7,
+        bool bptcSupported)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var pngPath = Path.Combine(directory, page.File);
+        if (preferBc7 && bptcSupported && !string.IsNullOrEmpty(page.Bc7File) && ToonAtlasNaming.IsPlainBc7FileName(page.Bc7File))
+        {
+            var bc7Path = Path.Combine(directory, page.Bc7File);
+            if (File.Exists(bc7Path))
+                return (bc7Path, true);
+        }
+
+        return (pngPath, false);
+    }
+
     /// <inheritdoc />
     public bool TryLoad(string path, int width, int height, out ToonPageHandle page, out string error)
     {

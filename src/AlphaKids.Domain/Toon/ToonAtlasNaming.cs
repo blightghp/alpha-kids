@@ -13,8 +13,11 @@ namespace AlphaKids.Domain.Toon;
 /// </remarks>
 public static class ToonAtlasNaming
 {
-    /// <summary>Extensão obrigatória das páginas de atlas.</summary>
+    /// <summary>Extensão obrigatória das páginas de atlas PNG sem perdas.</summary>
     public const string PageExtension = ".png";
+
+    /// <summary>Extensão opcional da página sidecar comprimida em GPU BC7 (DDS DX10, 4:1 VRAM).</summary>
+    public const string Bc7PageExtension = ".bc7.dds";
 
     /// <summary>Sufixo do arquivo de regiões de um atlas.</summary>
     public const string AtlasFileSuffix = ".atlas.json";
@@ -134,6 +137,10 @@ public static class ToonAtlasNaming
     public static bool IsPlainPngFileName(string? value) =>
         IsPlainFileName(value) && value!.EndsWith(PageExtension, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Nome de arquivo simples (<see cref="IsPlainFileName"/>) terminado em <c>.bc7.dds</c> (sem diferenciar maiúsculas).</summary>
+    public static bool IsPlainBc7FileName(string? value) =>
+        IsPlainFileName(value) && value!.EndsWith(Bc7PageExtension, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Texto canônico de uma escala nos nomes de arquivo, sem cultura: <c>1</c>, <c>1.5</c>, <c>2</c>, <c>3</c>.
     /// </summary>
@@ -146,15 +153,15 @@ public static class ToonAtlasNaming
     }
 
     /// <summary>
-    /// Lê o texto de uma escala do pipeline (<c>1</c>, <c>1.5</c>, <c>2</c>, <c>3</c>) sem cultura. Só aceita valores de
-    /// <see cref="ToonRenderProfiles.AtlasScales"/>.
+    /// Lê o texto de uma escala do pipeline (<c>0.5</c>, <c>1</c>, <c>1.5</c>, <c>2</c>, <c>3</c>) sem cultura. Só aceita valores de
+    /// <see cref="ToonRenderProfiles.SupportedPackScales"/>.
     /// </summary>
     public static bool TryParseScale(string? text, out float scale)
     {
         scale = 0f;
         if (string.IsNullOrWhiteSpace(text)
             || !float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
-            || !ToonRenderProfiles.AtlasScales.Contains(parsed))
+            || !ToonRenderProfiles.SupportedPackScales.Contains(parsed))
         {
             return false;
         }
@@ -179,6 +186,14 @@ public static class ToonAtlasNaming
         RequireValidId(context, nameof(context));
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
         return string.Create(CultureInfo.InvariantCulture, $"{context}@{ScaleText(scale)}x_{pageIndex}{PageExtension}");
+    }
+
+    /// <summary>Nome do sidecar BC7 de uma página empacotada: <c>&lt;contexto&gt;@&lt;escala&gt;x_&lt;n&gt;.bc7.dds</c>.</summary>
+    public static string Bc7PageFileName(string context, float scale, int pageIndex)
+    {
+        RequireValidId(context, nameof(context));
+        ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
+        return string.Create(CultureInfo.InvariantCulture, $"{context}@{ScaleText(scale)}x_{pageIndex}{Bc7PageExtension}");
     }
 
     /// <summary>Nome do PNG exportado de um desenho numa escala: <c>&lt;id&gt;@&lt;escala&gt;x.png</c>.</summary>

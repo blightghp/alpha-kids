@@ -9,12 +9,16 @@ namespace AlphaKids.AtlasPacker;
 /// <param name="OutDirectory">Destino de <c>&lt;contexto&gt;@&lt;escala&gt;x_&lt;n&gt;.png</c> e <c>&lt;contexto&gt;.atlas.json</c>.</param>
 /// <param name="Scales">Escalas pedidas (ordem crescente, com a 1); <c>null</c> detecta automaticamente as completas.</param>
 /// <param name="MaxPageSize">Maior lado de página (1…4096).</param>
+/// <param name="DeriveHalfScale">Quando verdadeiro, gera automaticamente a variante 0,5× (LOW) via downsample Lanczos-3 PMA a partir de 1× se <c>0.5x/</c> não existir.</param>
+/// <param name="EmitBc7">Quando verdadeiro, grava também sidecars comprimidos <c>.bc7.dds</c> (BC7 Modo 6, 4:1 VRAM) ao lado dos PNGs sem perdas.</param>
 internal sealed record PackRequest(
     string JobPath,
     string ExportsDirectory,
     string OutDirectory,
     IReadOnlyList<float>? Scales,
-    int MaxPageSize = ToonAtlasLimits.MaxPageSize);
+    int MaxPageSize = ToonAtlasLimits.MaxPageSize,
+    bool DeriveHalfScale = false,
+    bool EmitBc7 = false);
 
 /// <summary>Resultado de um <c>pack</c> bem-sucedido.</summary>
 /// <param name="Atlas">Atlas empacotado (o mesmo que foi gravado em <c>.atlas.json</c>).</param>
@@ -37,16 +41,16 @@ internal sealed record PackOutcome(
 /// </summary>
 internal static class AtlasJobPacker
 {
-    /// <summary>Raio do <i>alpha bleed</i> aplicado a cada desenho antes da extrusão.</summary>
-    public const int BleedRadius = 2;
+    /// <summary>Raio do <i>alpha bleed</i> Voronoi aplicado a cada desenho antes da extrusão (4 px — Micro-Fase A.2 / T-GDD §2.2).</summary>
+    public const int BleedRadius = 4;
 
     /// <summary>Largura, em px, da extrusão de bordas de cada desenho.</summary>
     public const int ExtrusionPixels = 1;
 
     private const int MaxListedMissing = 8;
 
-    /// <summary>Margem entre pegadas, em px: <c>ceil(2 × escala)</c> (1× → 2, 1,5× → 3, 2× → 4, 3× → 6).</summary>
-    public static int MarginFor(float scale) => (int)Math.Ceiling(2.0 * scale);
+    /// <summary>Margem entre pegadas, em px: <c>max(2, ceil(2 × escala))</c> (0,5× → 2, 1× → 2, 1,5× → 3, 2× → 4, 3× → 6).</summary>
+    public static int MarginFor(float scale) => Math.Max(2, (int)Math.Ceiling(2.0 * scale));
 
     /// <summary>Empacota o <i>job</i>; avisos (escalas ignoradas) vão para <paramref name="warnings"/>.</summary>
     /// <exception cref="InvalidDataException">Job inválido, PNG com tamanho errado, item grande demais ou páginas demais (<see cref="PackProblemsException"/> lista os problemas).</exception>
@@ -66,8 +70,8 @@ internal static class AtlasJobPacker
         if (!Directory.Exists(exportsRoot))
             throw new DirectoryNotFoundException($"Diretório de exportações não encontrado: '{exportsRoot}'.");
 
-        var (scales, skipped, exportPaths) = SelectScales(job, exportsRoot, request.Scales, warnings);
-        CheckExportHeaders(drawings, scales, exportPaths);
+        var (scales, skipped, exportPaths, derivedFlags) = SelectScales(job, exportsRoot, request.Scales, request.DeriveHalfScale, warnings);
+        CheckExportHeaders(drawings, scales, exportPaths, derivedFlags);
 
         var outRoot = Path.GetFullPath(request.OutDirectory);
         Directory.CreateDirectory(outRoot);
@@ -79,7 +83,7 @@ internal static class AtlasJobPacker
         for (var s = 0; s < scales.Count; s++)
         {
             var scale = scales[s];
-            var pages = PackVariant(job, scale, exportPaths[s], request.MaxPageSize, staged, rects);
+            var pages = PackVariant(job, scale, exportPaths[s], derivedFlags[s], request.MaxPageSize, request.EmitBc7, staged, rects);
             variants.Add(new ToonAtlasVariant { Scale = scale, Pages = pages });
         }
 
@@ -128,21 +132,39 @@ internal static class AtlasJobPacker
     /// Decide as escalas e resolve, para cada uma, os caminhos dos PNGs na ordem dos desenhos do job. Escolhidas explicitamente: todas
     /// precisam estar completas. Automático: entram as completas; as demais geram aviso (a escala 1 é obrigatória).
     /// </summary>
-    private static (List<float> Scales, List<float> Skipped, List<string[]> Paths) SelectScales(
+    private static (List<float> Scales, List<float> Skipped, List<string[]> Paths, List<bool> DerivedFrom1x) SelectScales(
         ToonAtlasDocument job,
         string exportsRoot,
         IReadOnlyList<float>? requested,
+        bool deriveHalfScale,
         TextWriter warnings)
     {
         var explicitScales = requested is not null;
-        IReadOnlyList<float> candidates = requested ?? ToonRenderProfiles.AtlasScales;
+        IReadOnlyList<float> candidates = requested ?? (deriveHalfScale ? ToonRenderProfiles.SupportedPackScales : ToonRenderProfiles.AtlasScales);
         if (explicitScales)
             ValidateRequestedScales(candidates);
 
         var used = new List<float>();
         var skipped = new List<float>();
         var paths = new List<string[]>();
+        var derivedFlags = new List<bool>();
         var failures = new List<string>();
+        string[]? oneXPaths = null;
+
+        // Resolve 1x primeiro para saber se há base disponível caso --derive-half precise derivar 0.5x.
+        var oneXDir = PackFiles.ResolveChild(exportsRoot, "1x");
+        var candidateOneX = new string[job.Drawings.Count];
+        var oneXComplete = true;
+        for (var i = 0; i < candidateOneX.Length; i++)
+        {
+            var name = ToonAtlasNaming.ExportFileName(job.Drawings[i].Id, 1f);
+            candidateOneX[i] = PackFiles.ResolveChild(oneXDir, name);
+            if (!File.Exists(candidateOneX[i]))
+                oneXComplete = false;
+        }
+
+        if (oneXComplete)
+            oneXPaths = candidateOneX;
 
         foreach (var scale in candidates)
         {
@@ -162,6 +184,15 @@ internal static class AtlasJobPacker
             {
                 used.Add(scale);
                 paths.Add(filePaths);
+                derivedFlags.Add(false);
+                continue;
+            }
+
+            if (scale == ToonRenderProfiles.LowHalfScale && deriveHalfScale && oneXPaths is not null)
+            {
+                used.Add(scale);
+                paths.Add(oneXPaths);
+                derivedFlags.Add(true);
                 continue;
             }
 
@@ -179,7 +210,7 @@ internal static class AtlasJobPacker
         if (failures.Count > 0)
             throw new PackProblemsException("Exportações ausentes:", failures);
 
-        return (used, skipped, paths);
+        return (used, skipped, paths, derivedFlags);
     }
 
     private static void ValidateRequestedScales(IReadOnlyList<float> scales)
@@ -188,8 +219,8 @@ internal static class AtlasJobPacker
         var hasBase = false;
         foreach (var scale in scales)
         {
-            if (!ToonRenderProfiles.AtlasScales.Contains(scale) || scale <= previous)
-                throw new ArgumentException("As escalas pedidas devem ser valores de {1; 1,5; 2; 3} em ordem estritamente crescente.", nameof(scales));
+            if (!ToonRenderProfiles.SupportedPackScales.Contains(scale) || scale <= previous)
+                throw new ArgumentException("As escalas pedidas devem ser valores de {0,5; 1; 1,5; 2; 3} em ordem estritamente crescente.", nameof(scales));
 
             hasBase |= scale == 1f;
             previous = scale;
@@ -211,24 +242,25 @@ internal static class AtlasJobPacker
     // ───────────────────────────── Conferência dos PNGs ─────────────────────────────
 
     /// <summary>Confere, só pelo IHDR, que cada PNG existe, é legível e tem exatamente o tamanho esperado; reúne todos os problemas.</summary>
-    private static void CheckExportHeaders(IReadOnlyList<ToonAtlasDrawing> drawings, List<float> scales, List<string[]> exportPaths)
+    private static void CheckExportHeaders(IReadOnlyList<ToonAtlasDrawing> drawings, List<float> scales, List<string[]> exportPaths, List<bool> derivedFlags)
     {
         var problems = new List<string>();
         for (var s = 0; s < scales.Count; s++)
         {
+            var sourceScale = derivedFlags[s] ? 1f : scales[s];
             for (var i = 0; i < drawings.Count; i++)
             {
                 var path = exportPaths[s][i];
                 var name = Path.GetFileName(path);
-                var expectedWidth = ToonAtlasScalePolicy.ScaledSize(drawings[i].Width, scales[s]);
-                var expectedHeight = ToonAtlasScalePolicy.ScaledSize(drawings[i].Height, scales[s]);
+                var expectedWidth = ToonAtlasScalePolicy.ScaledSize(drawings[i].Width, sourceScale);
+                var expectedHeight = ToonAtlasScalePolicy.ScaledSize(drawings[i].Height, sourceScale);
                 try
                 {
                     var header = PackFiles.ReadPngHeader(path);
                     if (header.Width != expectedWidth || header.Height != expectedHeight)
                     {
                         problems.Add($"'{name}' tem {header.Width}x{header.Height} px; esperado {expectedWidth}x{expectedHeight} " +
-                                     $"(desenho lógico {drawings[i].Width}x{drawings[i].Height} na escala {ToonAtlasNaming.ScaleText(scales[s])}x).");
+                                     $"(desenho lógico {drawings[i].Width}x{drawings[i].Height} na escala {ToonAtlasNaming.ScaleText(sourceScale)}x).");
                     }
                 }
                 catch (FormatException ex)
@@ -248,7 +280,9 @@ internal static class AtlasJobPacker
         ToonAtlasDocument job,
         float scale,
         string[] exportPaths,
+        bool derivedFrom1x,
         int maxPageSize,
+        bool emitBc7,
         PackFiles.StagedWrites staged,
         List<ToonAtlasRect>?[] rects)
     {
@@ -302,7 +336,13 @@ internal static class AtlasJobPacker
             foreach (var i in perPage[p])
             {
                 var placement = layout.Placements[i];
-                var prepared = PrepareDrawing(exportPaths[i], sizes[i].Width, sizes[i].Height);
+                var prepared = PrepareDrawing(
+                    exportPaths[i],
+                    derivedFrom1x ? drawings[i].Width : sizes[i].Width,
+                    derivedFrom1x ? drawings[i].Height : sizes[i].Height,
+                    sizes[i].Width,
+                    sizes[i].Height,
+                    derivedFrom1x);
                 ImageOps.Blit(image, prepared, placement.X, placement.Y);
                 (rects[i] ??= []).Add(new ToonAtlasRect
                 {
@@ -317,7 +357,15 @@ internal static class AtlasJobPacker
 
             var fileName = ToonAtlasNaming.PageFileName(job.Context, scale, p);
             staged.Stage(fileName, PngCodec.Encode(image));
-            pages.Add(new ToonAtlasPage { File = fileName, Width = size.Width, Height = size.Height });
+
+            string? bc7File = null;
+            if (emitBc7)
+            {
+                bc7File = ToonAtlasNaming.Bc7PageFileName(job.Context, scale, p);
+                staged.Stage(bc7File, Bc7Codec.EncodeDds(image, srgb: true));
+            }
+
+            pages.Add(new ToonAtlasPage { File = fileName, Width = size.Width, Height = size.Height, Bc7File = bc7File });
         }
 
         return pages;
@@ -335,8 +383,17 @@ internal static class AtlasJobPacker
         return true;
     }
 
-    /// <summary>Decodifica o PNG, confere o tamanho e aplica <i>alpha bleed</i> + extrusão (alfa direto: a premultiplicação não participa).</summary>
-    private static PngImage PrepareDrawing(string path, int expectedWidth, int expectedHeight)
+    /// <summary>
+    /// Decodifica o PNG, confere o tamanho, aplica downsample Lanczos-3 PMA quando derivado para 0,5× e
+    /// executa <i>alpha bleed</i> Voronoi (4 px) + extrusão (1 px) em alfa direto (zero dark fringing).
+    /// </summary>
+    private static PngImage PrepareDrawing(
+        string path,
+        int expectedSourceWidth,
+        int expectedSourceHeight,
+        int targetWidth,
+        int targetHeight,
+        bool downsampleToTarget)
     {
         var name = Path.GetFileName(path);
         PngImage image;
@@ -349,9 +406,9 @@ internal static class AtlasJobPacker
             throw new InvalidDataException($"O PNG '{name}' é inválido: {ex.Message}", ex);
         }
 
-        if (image.Width != expectedWidth || image.Height != expectedHeight)
+        if (image.Width != expectedSourceWidth || image.Height != expectedSourceHeight)
         {
-            throw new InvalidDataException($"O PNG '{name}' tem {image.Width}x{image.Height} px; esperado {expectedWidth}x{expectedHeight}.");
+            throw new InvalidDataException($"O PNG '{name}' tem {image.Width}x{image.Height} px; esperado {expectedSourceWidth}x{expectedSourceHeight}.");
         }
 
         if (IsFullyTransparent(image))
@@ -359,6 +416,9 @@ internal static class AtlasJobPacker
             throw new InvalidDataException(
                 $"O PNG '{name}' está totalmente transparente (alfa 0 em todos os pixels): a exportação saiu em branco. Reexporte o desenho antes de empacotar.");
         }
+
+        if (downsampleToTarget && (image.Width != targetWidth || image.Height != targetHeight))
+            image = ImageOps.Resize(image, targetWidth, targetHeight, ResizeFilter.Lanczos3);
 
         return ImageOps.ExtrudeEdges(ImageOps.BleedTransparent(image, BleedRadius), ExtrusionPixels);
     }
