@@ -190,12 +190,21 @@ public static class ToonUiKit
     }
 
     /// <summary>
-    /// Balão de fala (PR-G3). Com texto, o interior é superfície de leitura (Zona A): creme invariante, sem pós-efeitos.
+    /// Balão de fala (PR-G3). Com texto, o interior é superfície de leitura (Zona A): creme invariante, sem pós-efeitos,
+    /// com quebra à esquerda em múltiplas linhas quando o texto não couber em uma linha.
     /// </summary>
     public static void SpeechBalloon(Rectangle rect, Vector2 tailTip, string? text = null, float fontSize = 26f)
     {
+        var hasText = !string.IsNullOrWhiteSpace(text);
+        DrawSpeechBalloonShape(rect, tailTip, hasText ? ToonPalette.ReadBackground : ToonPalette.CreamPanel);
+        if (hasText)
+            ToonZoneA.DrawBalloonText(rect, text!, fontSize);
+    }
+
+    /// <summary>Geometria pura do balão de fala (PR-G3), compartilhada entre <see cref="ToonUiKit"/> e <see cref="ToonZoneA"/>.</summary>
+    internal static void DrawSpeechBalloonShape(Rectangle rect, Vector2 tailTip, Color fill)
+    {
         var ink = ToonShapes.InkWidth(MathF.Min(rect.Width, rect.Height) * 0.7f);
-        var fill = text is null ? ToonPalette.CreamPanel : ToonPalette.ReadBackground;
 
         // A base da cauda nasce dentro do corpo; o preenchimento é redesenhado por cima para apagar a junção.
         var baseY = rect.Y + rect.Height - (ink * 4f);
@@ -208,16 +217,17 @@ public static class ToonUiKit
         ToonShapes.InkTriangle(baseL, baseR, tailTip, fill, ink);
         ToonShapes.InkRoundedRect(rect, 0.55f, fill, ink);
         ToonShapes.FillTriangle(shrunkL, shrunkR, shrunkTip, fill);
-
-        if (!string.IsNullOrWhiteSpace(text))
-            Text.DrawInRect(text, rect, fontSize, Theme.Text, bold: true);
     }
+
+    /// <summary>Espessura da moldura de madeira de <see cref="WoodPanel"/>, reutilizada por <see cref="ToonZoneA"/>.</summary>
+    internal static float WoodFrameWidth(Rectangle rect) =>
+        Math.Clamp(MathF.Min(rect.Width, rect.Height) * 0.12f, 8f, 18f);
 
     /// <summary>Placa/moldura de madeira (PR-G3). <paramref name="readingSurface"/> = interior em creme de leitura (Zona A).</summary>
     public static void WoodPanel(Rectangle rect, bool readingSurface = true)
     {
         var ink = ToonShapes.InkWidth(MathF.Min(rect.Width, rect.Height) * 0.5f);
-        var frame = Math.Clamp(MathF.Min(rect.Width, rect.Height) * 0.12f, 8f, 18f);
+        var frame = WoodFrameWidth(rect);
 
         ToonShapes.DropShadow(new Vector2(rect.X + (rect.Width / 2f), rect.Y + rect.Height + 4f), rect.Width * 0.46f, MathF.Max(6f, rect.Height * 0.06f));
         ToonShapes.InkRoundedRect(rect, 0.12f, ToonPalette.WoodFrame, ink);
