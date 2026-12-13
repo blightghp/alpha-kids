@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -153,7 +154,7 @@ public sealed class EscadaMagicaMiniGame : MiniGameBase
         if (!string.IsNullOrWhiteSpace(Exercise.ImageKey))
         {
             var medHover = !IsCompleting && Input.IsHover(TargetMedallionRect);
-            Shapes.DrawCard(TargetMedallionRect, medHover ? Theme.Hex(0xFFFBE6) : Theme.Panel.WithAlpha(0.96f), medHover ? Theme.Orange : Theme.Yellow, 0.25f, medHover ? 3.8f : 3f);
+            LessonHudKit.DrawToonReadingCard(TargetMedallionRect, highlighted: medHover || HintActive);
             CardDeckRenderer.DrawIllustratedMedallion(Exercise.ImageKey, new Vector2(1024f, 250f), 96f, Theme.Orange, Vector2.Zero, Time);
             Text.DrawCentered(
                 _transformed ? Text.FormatReading(_targetWord) : "NOVA PALAVRA",
