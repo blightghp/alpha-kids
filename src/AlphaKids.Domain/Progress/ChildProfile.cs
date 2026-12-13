@@ -252,6 +252,11 @@ public sealed class ProfileSettings
     public bool DynamicPerformanceProtection { get; set; } = true;
     /// <summary>Optional granular per-feature graphics toggles (null = preset default).</summary>
     public GraphicsFeatureOverrides GraphicsOverrides { get; set; } = new();
+    /// <summary>
+    /// Visual/vestibular comfort mode orthogonal to the 4 strict hardware quality profiles (T-GDD §3.1 / ADR-0026):
+    /// disables screen shake, ink boil, and post-processing while keeping 100% texture resolution and Zone A clarity.
+    /// </summary>
+    public bool VisualComfortMode { get; set; }
     /// <summary>User's preferred scenic Brazilian biome (synced from triage or switched in menu/settings).</summary>
     public WorldTheme? PreferredTheme { get; set; }
     /// <summary>Enables optional local offline Google Gemma 3 270M narrative synthesis when a verified GGUF pack is installed (Schema v5, ADR-0008).</summary>
