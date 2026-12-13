@@ -6,10 +6,10 @@
 
 ## Contexto
 
-O programa depende de 45 pranchas e de centenas de assets futuros. Sem rastreabilidade, é impossível auditar
-fidelidade ("este botão segue qual prancha?") e progresso ("quantos assets estão prontos?"). A inspeção das
-pranchas revelou ainda que **25 arquivos são WebP com extensão `.jpg`/`.jpeg`**, o que quebra ferramentas que
-confiam na extensão.
+O programa depende de dezenas de pranchas (82 registradas hoje) e de centenas de assets futuros. Sem rastreabilidade, é impossível auditar
+fidelidade ("este botão segue qual prancha?") e progresso ("quantos assets estão prontos?"). A inspeção inicial das
+pranchas revelou que **25 arquivos eram WebP com extensão `.jpg`/`.jpeg`** (resolvido posteriormente na TA-00 ao
+substituir todas as pranchas por JPEG reais).
 
 ## Decisão
 
@@ -23,7 +23,8 @@ confiam na extensão.
    variantes de escala, sockets e pacote responsável.
 4. **`ToonAssetManifestValidator`** aplica as regras (IDs, prefixos, prancha registrada, cadências permitidas,
    variantes, sockets, pacote) e o teste `Repository_ArtManifestIsValid` exige zero violações.
-5. Pranchas nunca são sobrescritas; a correção das extensões (TA-00) renomeia sem reconverter.
+5. Pranchas nunca são sobrescritas em lote sem registro; revisões ou atualizações entram registradas no mesmo PR,
+   exigindo coerência entre extensão e assinatura binária (`IsMislabeled == false` desde a TA-00).
 
 ## Consequências
 

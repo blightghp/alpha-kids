@@ -16,7 +16,7 @@ muda na repaginação é o desenho (`OnDraw`).
    TA-01 ela troca a transição escura do `SceneManager` pela **íris cartum** (`IrisTransition.DrawOverlay`).
 2. Cada pacote migra um conjunto de cenas criando um arquivo parcial `XxxScene.Toon.cs` com o desenho novo; `OnDraw`
    escolhe entre o desenho Toon e o clássico. **A lógica não é duplicada** e os testes headless continuam valendo.
-3. O laboratório `toon_lab` (abas `toon_lab`, `toon_lab_motion`, `toon_lab_palette` no `DevSceneLauncher`) é a
+3. O laboratório `toon_lab` (abas `toon_lab`, `toon_lab_motion`, `toon_lab_palette`, `toon_lab_atlas` no `DevSceneLauncher`) é a
    referência viva do kit, do movimento e dos tiers.
 4. **Virada (TA-23):** `--toon` vira o padrão, o desenho clássico fica por uma versão atrás de `--classic` e então é
    removido, junto com o código 3D que não for mais usado.
