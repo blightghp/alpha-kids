@@ -1,0 +1,169 @@
+using AlphaKids.Domain.Toon;
+using Raylib_cs;
+
+namespace AlphaKids.Game.Toon;
+
+/// <summary>
+/// Alça de uma página de atlas carregada. <see cref="Token"/> identifica a página para quem a carregou (o id da textura GL no
+/// <see cref="RaylibPageSource"/>; um contador nas fontes falsas dos testes). Sem janela (modo headless) <see cref="Texture"/> é
+/// o valor padrão e <see cref="HasGpuTexture"/> é falso: os sprites viram no-op, mas a contabilidade de memória continua válida.
+/// </summary>
+/// <param name="Token">Identificador da página para a fonte que a carregou.</param>
+/// <param name="Texture">Textura Raylib (padrão quando não há GPU).</param>
+/// <param name="Width">Largura da página em px.</param>
+/// <param name="Height">Altura da página em px.</param>
+internal readonly record struct ToonPageHandle(int Token, Texture2D Texture, int Width, int Height)
+{
+    /// <summary>Verdadeiro quando a página tem uma textura de GPU utilizável.</summary>
+    public bool HasGpuTexture => Texture.Id != 0;
+}
+
+/// <summary>
+/// Origem das páginas de atlas: carrega e descarrega um PNG. Abstração mínima para que o ciclo de vida (cargas, descargas,
+/// orçamento, retrocesso em falha parcial) seja testável sem GPU — os testes injetam uma fonte falsa que conta as chamadas.
+/// </summary>
+internal interface IToonPageSource
+{
+    /// <summary>
+    /// Carrega a página de <paramref name="path"/>, que deve ter exatamente <paramref name="width"/> × <paramref name="height"/> px.
+    /// Nunca lança por arquivo ausente/corrompido: devolve <c>false</c> e a razão (pt-BR) em <paramref name="error"/>.
+    /// </summary>
+    bool TryLoad(string path, int width, int height, out ToonPageHandle page, out string error);
+
+    /// <summary>Libera a página. Deve tolerar alças sem GPU e nunca lançar.</summary>
+    void Unload(ToonPageHandle page);
+}
+
+/// <summary>
+/// Fonte padrão: <c>LoadTexture</c> do Raylib (bilinear, <c>Clamp</c>, sem mipmaps — o atlas já traz extrusão de 1 px).
+/// <b>Headless:</b> sem janela (<see cref="Raylib.IsWindowReady"/> falso) a página é validada pelo cabeçalho do PNG e aceita sem
+/// textura, de modo que cenas e testes dirigidos por <c>OnUpdate</c> funcionam sem OpenGL.
+/// </summary>
+internal sealed class RaylibPageSource : IToonPageSource
+{
+    private const int PngHeaderBytes = 24;
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>Instância compartilhada (a fonte não tem estado).</summary>
+    public static RaylibPageSource Instance { get; } = new();
+
+    /// <inheritdoc />
+    public bool TryLoad(string path, int width, int height, out ToonPageHandle page, out string error)
+    {
+        page = default;
+        error = string.Empty;
+
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        {
+            error = "arquivo de página não encontrado.";
+            return false;
+        }
+
+        if (!TryReadPngSize(path, out var fileWidth, out var fileHeight))
+        {
+            error = "o arquivo não é um PNG válido.";
+            return false;
+        }
+
+        if (fileWidth != width || fileHeight != height)
+        {
+            error = $"tamanho do PNG ({fileWidth}x{fileHeight}) difere do declarado no atlas ({width}x{height}).";
+            return false;
+        }
+
+        if (!Raylib.IsWindowReady())
+        {
+            page = new ToonPageHandle(0, default, width, height);
+            return true;
+        }
+
+        var texture = Raylib.LoadTexture(path);
+        if (!Raylib.IsTextureValid(texture))
+        {
+            error = "o Raylib não conseguiu criar a textura.";
+            return false;
+        }
+
+        if (texture.Width != width || texture.Height != height)
+        {
+            Raylib.UnloadTexture(texture);
+            error = "o tamanho da textura carregada difere do declarado no atlas.";
+            return false;
+        }
+
+        Raylib.SetTextureFilter(texture, TextureFilter.Bilinear);
+        Raylib.SetTextureWrap(texture, TextureWrap.Clamp);
+        page = new ToonPageHandle(unchecked((int)texture.Id), texture, width, height);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public void Unload(ToonPageHandle page)
+    {
+        if (!page.HasGpuTexture)
+            return;
+
+        // Sem janela o contexto GL já não existe (as texturas morreram com ele): descarregar de novo seria inválido.
+        if (Raylib.IsWindowReady())
+            Raylib.UnloadTexture(page.Texture);
+    }
+
+    /// <summary>
+    /// Lê largura e altura do cabeçalho IHDR (primeiros 24 bytes) sem decodificar o PNG. Falso para arquivo curto,
+    /// assinatura errada, primeiro bloco que não seja IHDR ou dimensões fora de 1…<see cref="ToonAtlasLimits.MaxPageSize"/>.
+    /// </summary>
+    internal static bool TryReadPngSize(string path, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        try
+        {
+            Span<byte> header = stackalloc byte[PngHeaderBytes];
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1, FileOptions.None);
+            var read = 0;
+            while (read < PngHeaderBytes)
+            {
+                var n = stream.Read(header[read..]);
+                if (n <= 0)
+                    return false;
+                read += n;
+            }
+
+            return TryParsePngHeader(header, out width, out height);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool TryParsePngHeader(ReadOnlySpan<byte> header, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        if (header.Length < PngHeaderBytes || !header[..8].SequenceEqual(PngSignature))
+            return false;
+
+        // Comprimento do IHDR = 13 e tipo "IHDR".
+        if (header[8] != 0 || header[9] != 0 || header[10] != 0 || header[11] != 13
+            || header[12] != (byte)'I' || header[13] != (byte)'H' || header[14] != (byte)'D' || header[15] != (byte)'R')
+        {
+            return false;
+        }
+
+        var w = ReadBigEndian(header[16..20]);
+        var h = ReadBigEndian(header[20..24]);
+        if (w is < 1 or > ToonAtlasLimits.MaxPageSize || h is < 1 or > ToonAtlasLimits.MaxPageSize)
+            return false;
+
+        width = w;
+        height = h;
+        return true;
+    }
+
+    private static int ReadBigEndian(ReadOnlySpan<byte> b)
+    {
+        var value = ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
+        return value > int.MaxValue ? int.MaxValue : (int)value;
+    }
+}
