@@ -22,11 +22,11 @@ namespace AlphaKids.Game.Scenes;
 /// </summary>
 public sealed partial class ToonStyleLabScene : Scene
 {
-    internal const int TabCount = 4;
+    internal const int TabCount = 5;
     internal const float IrisDemoDuration = 1.4f;
     private const int ControlCount = 6;
 
-    private static readonly string[] TabLabels = ["1. Kit de UI", "2. Movimento", "3. Paleta e Tiers", "4. Atlas"];
+    private static readonly string[] TabLabels = ["1. Kit de UI", "2. Movimento", "3. Paleta", "4. Atlas", "5. Rig Lalá"];
 
     private static readonly (ToonButtonStyle Style, ToonIcon Icon)[] Controls =
     [
@@ -78,6 +78,7 @@ public sealed partial class ToonStyleLabScene : Scene
         IrisClock = -1f;
         Array.Fill(_pressAge, -1f);
         ResetAtlasState();
+        ResetLalaRigTabState();
     }
 
     public override void Exit()
@@ -119,20 +120,28 @@ public sealed partial class ToonStyleLabScene : Scene
             SelectTab(2);
         else if (Input.KeyPressed(KeyboardKey.Four))
             SelectTab(AtlasTabIndex);
-
-        if (ActiveTab == AtlasTabIndex)
-            UpdateAtlasTab(dt);
+        else if (Input.KeyPressed(KeyboardKey.Five))
+            SelectTab(LalaRigTabIndex);
 
         if (Input.KeyPressed(KeyboardKey.C))
             ToggleComfort();
         if (Input.KeyPressed(KeyboardKey.I))
             StartIrisDemo();
+
+        if (ActiveTab == AtlasTabIndex)
+            UpdateAtlasTab(dt);
+        else if (ActiveTab == LalaRigTabIndex)
+            UpdateLalaRigTab(dt);
+
         if (Input.KeyPressed(KeyboardKey.Escape))
             GoBack();
     }
 
     protected override void OnDraw()
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var profile = ActiveProfile;
         DrawPaperBackdrop(profile);
 
@@ -146,6 +155,9 @@ public sealed partial class ToonStyleLabScene : Scene
                 break;
             case AtlasTabIndex:
                 DrawAtlasTab(profile);
+                break;
+            case LalaRigTabIndex:
+                DrawLalaRigTab(profile);
                 break;
             default:
                 DrawPaletteAndTiersTab(profile);
@@ -200,9 +212,9 @@ public sealed partial class ToonStyleLabScene : Scene
 
         for (var i = 0; i < TabLabels.Length; i++)
         {
-            var rect = new Rectangle(440f + (i * 208f), 20f, 198f, 50f);
+            var rect = new Rectangle(372f + (i * 176f), 20f, 168f, 50f);
             var style = i == ActiveTab ? ToonButtonStyle.ActionGreen : ToonButtonStyle.Wood;
-            if (ToonUiKit.LabelButton(rect, TabLabels[i], style, Time, fontSize: 19f, motionAmplitude: profile.MotionAmplitude) && i != ActiveTab)
+            if (ToonUiKit.LabelButton(rect, TabLabels[i], style, Time, fontSize: 17f, motionAmplitude: profile.MotionAmplitude) && i != ActiveTab)
             {
                 Services.Sfx.Play(SfxId.Click);
                 SelectTab(i);
@@ -215,7 +227,7 @@ public sealed partial class ToonStyleLabScene : Scene
         var tier = (int)profile.Tier;
         var line = string.Create(
             CultureInfo.InvariantCulture,
-            $"Perfil Toon: T{tier} {profile.DisplayName} • conforto {(ComfortMode ? "LIGADO" : "desligado")} • 1-4 abas • C conforto • I íris • Esc voltar");
+            $"Perfil Toon: T{tier} {profile.DisplayName} • conforto {(ComfortMode ? "LIGADO" : "desligado")} • 1-5 abas • C conforto • I íris • Esc voltar");
         Text.Draw(line, 24f, 688f, 15f, Theme.TextSoft);
     }
 
