@@ -1,0 +1,810 @@
+{
+  "schema_version": 1,
+  "context": "toon_lab",
+  "variants": [
+    {
+      "scale": 1,
+      "pages": [
+        {
+          "file": "toon_lab@1x_0.png",
+          "width": 512,
+          "height": 256
+        }
+      ]
+    },
+    {
+      "scale": 1.5,
+      "pages": [
+        {
+          "file": "toon_lab@1.5x_0.png",
+          "width": 512,
+          "height": 512
+        }
+      ]
+    },
+    {
+      "scale": 2,
+      "pages": [
+        {
+          "file": "toon_lab@2x_0.png",
+          "width": 512,
+          "height": 512
+        }
+      ]
+    },
+    {
+      "scale": 3,
+      "pages": [
+        {
+          "file": "toon_lab@3x_0.png",
+          "width": 1024,
+          "height": 1024
+        }
+      ]
+    }
+  ],
+  "drawings": [
+    {
+      "id": "prop_star_coin_00",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 18.77,
+          "y": 18.71,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 4,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 5,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 7,
+          "y": 7,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_01",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 29.88,
+          "y": 20.03,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 71,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 105,
+          "y": 4,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 139,
+          "y": 5,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 207,
+          "y": 7,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_02",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 42.24,
+          "y": 19.33,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 139,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 206,
+          "y": 4,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 273,
+          "y": 5,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 407,
+          "y": 7,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_03",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 15.41,
+          "y": 16.14,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 71,
+          "y": 3,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 307,
+          "y": 4,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 139,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 607,
+          "y": 7,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_04",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 18.77,
+          "y": 18.71,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 71,
+          "y": 71,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 408,
+          "y": 4,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 273,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 807,
+          "y": 7,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_05",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 29.88,
+          "y": 20.03,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 71,
+          "y": 139,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 105,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 139,
+          "y": 139,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 7,
+          "y": 207,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_06",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 21.76,
+          "y": 13.83,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 139,
+          "y": 3,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 206,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 273,
+          "y": 139,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 7,
+          "y": 407,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "prop_star_coin_07",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [
+        {
+          "name": "glint",
+          "x": 15.41,
+          "y": 16.14,
+          "rotation": 0
+        }
+      ],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 139,
+          "y": 71,
+          "width": 64,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 307,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 139,
+          "y": 273,
+          "width": 128,
+          "height": 128
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 7,
+          "y": 607,
+          "width": 192,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_00",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 139,
+          "y": 139,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 408,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 407,
+          "y": 5,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 7,
+          "y": 807,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_01",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 139,
+          "y": 191,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 81,
+          "y": 408,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 407,
+          "y": 107,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 159,
+          "y": 807,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_02",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 191,
+          "y": 139,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 105,
+          "y": 105,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 407,
+          "y": 209,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 207,
+          "y": 207,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_03",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 191,
+          "y": 191,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 105,
+          "y": 182,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 407,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 207,
+          "y": 359,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_04",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 207,
+          "y": 3,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 105,
+          "y": 259,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 107,
+          "y": 407,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 207,
+          "y": 511,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_05",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 207,
+          "y": 55,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 158,
+          "y": 336,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 209,
+          "y": 407,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 311,
+          "y": 663,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_06",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 243,
+          "y": 107,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 158,
+          "y": 413,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 273,
+          "y": 273,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 311,
+          "y": 815,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    },
+    {
+      "id": "vfx_star_glint_07",
+      "width": 48,
+      "height": 48,
+      "pivot_x": 24,
+      "pivot_y": 24,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 243,
+          "y": 159,
+          "width": 48,
+          "height": 48
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 182,
+          "y": 105,
+          "width": 72,
+          "height": 72
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 375,
+          "y": 311,
+          "width": 96,
+          "height": 96
+        },
+        {
+          "scale": 3,
+          "page": 0,
+          "x": 359,
+          "y": 207,
+          "width": 144,
+          "height": 144
+        }
+      ]
+    }
+  ],
+  "clips": [
+    {
+      "id": "prop_star_coin",
+      "fps": 12,
+      "loop": "loop",
+      "cadence": "effect",
+      "frames": [
+        "prop_star_coin_00",
+        "prop_star_coin_01",
+        "prop_star_coin_02",
+        "prop_star_coin_03",
+        "prop_star_coin_04",
+        "prop_star_coin_05",
+        "prop_star_coin_06",
+        "prop_star_coin_07"
+      ]
+    },
+    {
+      "id": "vfx_star_glint",
+      "fps": 24,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "vfx_star_glint_00",
+        "vfx_star_glint_01",
+        "vfx_star_glint_02",
+        "vfx_star_glint_03",
+        "vfx_star_glint_04",
+        "vfx_star_glint_05",
+        "vfx_star_glint_06",
+        "vfx_star_glint_07"
+      ]
+    }
+  ]
+}

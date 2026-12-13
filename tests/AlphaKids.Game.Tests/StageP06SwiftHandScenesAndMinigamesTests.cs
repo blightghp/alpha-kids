@@ -305,16 +305,19 @@ public sealed class StageP06SwiftHandScenesAndMinigamesTests : IDisposable
         _ => new SkillId("L.A"),
     };
 
-    internal static GameServices CreateHeadlessServices(int seed)
+    internal static GameServices CreateHeadlessServices(int seed, bool toonPreview = false)
     {
         var rng = new Random(seed);
+        string[] args = toonPreview
+            ? ["--hidden", "--dev-services", "--seed", seed.ToString(), "--toon"]
+            : ["--hidden", "--dev-services", "--seed", seed.ToString()];
         return new GameServices
         {
             App = DevAppServices.Create(rng),
             Speech = new SilentSpeechService(),
             Sfx = new RecordingSfx(),
             Scenes = new SceneManager(drawFadeOverlay: _ => { }),
-            Options = LaunchOptions.Parse(["--hidden", "--dev-services", "--seed", seed.ToString()]),
+            Options = LaunchOptions.Parse(args),
             Random = rng,
             UsingDevServices = true,
         };

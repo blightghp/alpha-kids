@@ -29,9 +29,9 @@ Cada pacote abaixo traz: objetivo · entradas (pranchas e pacotes) · entregáve
 
 ```mermaid
 flowchart LR
-    TA00[TA-00 pranchas] --> TA02
-    TA01[TA-01 fundação ✅] --> TA02[TA-02 atlas e flipbook]
-    TA01 --> TA04[TA-04 Zona A cartum]
+    TA00[TA-00 pranchas ✅] --> TA02
+    TA01[TA-01 fundação ✅] --> TA02[TA-02 atlas e flipbook ✅]
+    TA01 --> TA04[TA-04 Zona A cartum ✅]
     TA02 --> TA03[TA-03 kit de UI final]
     TA02 --> TA05[TA-05 palco em camadas]
     TA05 --> TA06[TA-06 benchmark]
@@ -58,12 +58,15 @@ sprints · A4 ≈ 2 sprints → **Fase A em cerca de 6 meses**. Recalibrar ao fi
 
 ### Marco A0 — Fundação
 
-**TA-00 — Higiene das pranchas** · P
+**TA-00 — Higiene das pranchas** · P · ✅ **entregue**
 * Objetivo: eliminar a divergência entre extensão e formato real das pranchas (DEC-02).
-* Entradas: [06 §2](06_PIPELINE_DE_ASSETS.md#2-higiene-das-pranchas); aprovação do dono das pranchas.
-* Entregáveis: 25 arquivos renomeados para `.webp` sem reconversão; `ToonBoardRegistry` atualizado; teste exigindo
-  zero pranchas com extensão errada.
-* Aceite: teste de repositório verde; hashes dos arquivos idênticos aos originais.
+* Entradas: [06 §2](06_PIPELINE_DE_ASSETS.md#2-higiene-das-pranchas).
+* Entregáveis: substituição das antigas pranchas WebP por JPEG reais em alta resolução; `ToonBoardRegistry` e
+  `ToonCastCatalog` reconciliados (76 pranchas canônicas sem duplicatas `prancha_B*`, incluindo `PR-PAISAGEM-1…6`,
+  `PR-C6-INIMIGOS`, os 11 modelos repaginados de Configurações/Mapa/Mapas Internos/Prêmio/Educador e `PR-F6A`/`PR-F6B`,
+  fechando também a DEC-05; pasta `docs/toons/` mantida apenas localmente em `.gitignore`);
+  teste exigindo `IsMislabeled == false` em todas as pranchas.
+* Aceite: teste de repositório verde com zero pranchas com extensão divergente.
 
 **TA-01 — Fundação Toon** · G · ✅ **entregue**
 * Domínio: `ToonCastCatalog`, `ToonBoardRegistry` + `ToonImageSignature`, `ToonPaletteTokens`,
@@ -75,13 +78,15 @@ sprints · A4 ≈ 2 sprints → **Fase A em cerca de 6 meses**. Recalibrar ao fi
 * Evidências: [kit de UI](../screenshots/toon2d/ta01_kit_ui.png) · [movimento](../screenshots/toon2d/ta01_movimento.png)
   · [paleta e tiers](../screenshots/toon2d/ta01_paleta_tiers.png) · [íris](../screenshots/toon2d/ta01_iris.png)
 
-**TA-02 — Atlas, flipbook e sockets** · G
+**TA-02 — Atlas, flipbook e sockets** · G · ✅ **entregue**
 * Objetivo: tocar arte real com fallback procedural.
-* Entradas: TA-01; DEC-07 (onde guardar masters).
+* Entradas: TA-01; DEC-07 (**Aceita** no ADR-0029).
 * Entregáveis: `ToonAtlas` (escolha de escala por tier, regiões, pivôs, sockets), `FlipbookClip`, `FlipbookPlayer`,
-  `SocketRig`, empacotador de atlas (ferramenta de linha de comando), um asset real de exemplo no laboratório.
+  `SocketRig`, empacotador `tools/AlphaKids.AtlasPacker` (`pack` e `validate --deep`), gerador procedural de exemplo
+  `tools/AlphaKids.ArtBake`, atlas `toon_lab` e aba **4. Atlas** (`--scene toon_lab_atlas`).
 * Aceite: 0 B alocados por quadro ao tocar flipbooks; descarregamento sem vazamento; asset ausente cai no
-  placeholder; testes de seleção de escala e de leitura de regiões.
+  placeholder; testes de seleção de escala, empacotamento determinístico e leitura de regiões.
+* Evidências: [aba 4 — atlas](../screenshots/toon2d/ta02_atlas.png)
 
 **TA-03 — Kit de UI final (PR-G3)** · M
 * Objetivo: trocar os placeholders procedurais do kit por arte final, mantendo a API do `ToonUiKit`.
@@ -89,12 +94,14 @@ sprints · A4 ≈ 2 sprints → **Fase A em cerca de 6 meses**. Recalibrar ao fi
 * Entregáveis: assets `ui_*` em `final` (9-slice onde couber); fonte display só no logotipo.
 * Aceite: captura do laboratório lado a lado com PR-G3 aprovada pela DA; contrastes do [01 §3.2](01_BIBLIA_DE_ARTE_TOON2D.md#32-regras-de-uso) mantidos.
 
-**TA-04 — Zona A cartum** · M
+**TA-04 — Zona A cartum** · M · ✅ **entregue**
 * Objetivo: componentes de leitura no novo visual sem tocar nas invariantes.
 * Entradas: TA-01; [01 §10](01_BIBLIA_DE_ARTE_TOON2D.md#10-zona-a--invariantes-de-leitura).
-* Entregáveis: cartão de leitura (moldura de madeira por fora, creme por dentro), balão com texto, legendas no
-  estilo do kit.
-* Aceite: testes de invariantes (cores, fonte, ausência de pós-processo); revisão da Pedagogia.
+* Entregáveis: `ToonZoneA` (`WordCard`, `SentenceCard` com moldura de madeira por fora e `#FBF5E6` por dentro),
+  `SpeechBalloon` com quebra à esquerda e sílabas alternadas, e pílula de legenda sincronizada WCAG AAA no estilo do
+  kit em `SubtitleOverlayRenderer` sob `--toon`.
+* Aceite: testes de invariantes (`StageTA04ToonZoneATests`: cores, contraste AAA, pisos tipográficos, entrelinha ≥ 1,5,
+  isolamento contra pós-processo `Pass 3.5` e alvos infantis ≥ 96 px).
 
 **TA-05 — Palco em camadas, papel e pós-processo** · G
 * Objetivo: `ToonStage` com parallax, câmera 2D e cosméticos por tier dentro do `RenderPassGraph`.
@@ -187,12 +194,12 @@ versão pública (DEC-04).
 | **TB-03** Motor de plataforma 2D | G | Personagem determinístico em passo fixo (ADR-0009), *coyote time*, buffer de pulo, blocos de 32 px, câmera; **modo assistido** (flutuar em bolha ao cair, sem "fim de jogo"); implementa `IPlatformerLauncher` | Medidas de `ToonCastCatalog` |
 | **TB-04** Tilesets e editor de fases | G | Kits PR-B1…B6 e PR-G1; formato JSON de fase (160 × 24 blocos) com validador | TB-03 |
 | **TB-05** Animação de plataforma | G | Correr, pular, cair, planar/voar (Lalá) | TA-14 |
-| **TB-06** Inimigos e capangas | G | Inimigos comuns e projéteis (PR-BLOCO-C), capangas (PR-CAP, PR-SPR-CAP) com padrões legíveis | TB-03 |
+| **TB-06** Inimigos e capangas | G | Inimigos comuns e projéteis (`PR-C1…C6-INIMIGOS`, `PR-G2`), capangas (PR-CAP, PR-SPR-CAP) com padrões legíveis | TB-03 |
 | **TB-07** Checkpoints, coletáveis e portões de leitura | M | A leitura abre caminhos; portões **nunca** cronometrados | TB-03, TA-16 |
 | **TB-08** Fatia vertical da Ilha 1 | G | Fases 1-A, 1-B e 1-C; implementa `IPlatformerStageCatalog` | TB-03…TB-07 |
 | **TB-09** Chefes vencidos por leitura | G | Padrões de chefe intercalados com momentos de leitura, sem reflexo cronometrado | PR-CHF, PR-SPR-CHF, TB-08 |
 | **TB-10** Ilhas 2 a 5 | 4 × G | Doze fases em lotes de três | TB-08, TB-09 |
-| **TB-11** Ilha 6 e final | G | Fases 6-A e 6-B (pranchas a encomendar, DEC-05), 6-C, Barão Aurélio e Cofre-Aranha | PR-CHF-FINAL, PR-F6C |
+| **TB-11** Ilha 6 e final | G | Fases 6-A, 6-B e 6-C (`PR-F6A`, `PR-F6B`, `PR-F6C`), Barão Aurélio e Cofre-Aranha | PR-CHF-FINAL, PR-F6A…F6C |
 
 Regra da Fase B herdada da Fase A: **a leitura nunca tem relógio.** Desafios de plataforma têm modo assistido e
 nunca bloqueiam o progresso de leitura.
@@ -209,7 +216,8 @@ nunca bloqueiam o progresso de leitura.
 | Pacote | Estado |
 |--------|--------|
 | TA-01 | ✅ Entregue (fundação, laboratório, documentação, ADRs) |
-| TA-00 | Aguardando aprovação do dono das pranchas (DEC-02) |
-| TA-02, TA-04 | Prontos para *Ready* — podem correr em paralelo |
-| TA-05 | Começa assim que a TA-02 entregar o atlas |
+| TA-00 | ✅ Entregue (76 pranchas canônicas em JPEG real, locais em `.gitignore`, sem duplicatas; DEC-02 e DEC-05 fechadas) |
+| TA-02 | ✅ Entregue (atlas, flipbook, sockets, empacotador, arte de amostra e aba 4 do laboratório) |
+| TA-04 | ✅ Entregue (`ToonZoneA`, balões multilinha/silabados e legendas sincronizadas no estilo do kit) |
+| TA-05 | Pronto para *Ready* — palco em camadas, papel e pós-processo |
 | Demais | Planejados |

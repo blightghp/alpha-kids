@@ -17,13 +17,15 @@ Plano industrial para repaginar o Alpha Kids em **animação 2D de cartum cláss
 | 06 | [Pipeline de assets](06_PIPELINE_DE_ASSETS.md) | Pranchas, nomenclatura, masters, manifesto, atlas, revisão | Artista Técnico |
 | 07 | [Roadmap e pacotes](07_ROADMAP_E_PACOTES_DE_TRABALHO.md) | Marcos A0–A4 e B0–B3, pacotes TA-00…TA-24 e TB-01…TB-11 | PO / TL |
 | 08 | [Gates e DoD](08_GATES_DE_QUALIDADE_E_DOD.md) | Definition of Ready/Done, gates G1–G7, evidências, comandos | QA |
+| 09 | [T-GDD Mestre Revisado](09_TGDD_MESTRE_REENGENHARIA_E_CASCATA.md) | Auditoria do legado vs. pranchas, `GraphicsQualityManager` (4 perfis), Rig/Mesh/XPBD da Lalá, grade 32×32 e cascata A–D | DT / Eng.-Chefe |
 
-Decisões arquiteturais: [ADR-0023 a ADR-0027](../adr/README.md).
+Decisões arquiteturais: [ADR-0023 a ADR-0029](../adr/README.md).
 
 ## Estado
 
-**TA-01 — Fundação: entregue.** Domínio Toon testado, kit de UI procedural, transição de íris, laboratório e flag
-de migração.
+**TA-00, TA-01, TA-02 e TA-04 — entregues.** Higiene das 76 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito,
+fundação Toon testada, kit de UI procedural, Zona A cartum (`ToonZoneA` + legendas do kit), transição de íris,
+pipeline de atlas/flipbook/sockets, empacotador CLI, atlas de exemplo `toon_lab` e laboratório com 4 abas.
 
 | Kit de UI (PR-G3) | Movimento |
 |---|---|
@@ -31,11 +33,11 @@ de migração.
 | **Paleta e tiers** | **Íris** |
 | ![Paleta e tiers](../screenshots/toon2d/ta01_paleta_tiers.png) | ![Íris](../screenshots/toon2d/ta01_iris.png) |
 
-Próximos pacotes: TA-00 (aguarda aprovação para renomear pranchas), TA-02 e TA-04 (em paralelo), depois TA-05.
+Próximos pacotes: TA-05 (palco em camadas, papel e pós-processo); TA-03 aguarda cortes finais de PR-G3.
 
 ## Como ver
 
-Laboratório (teclas `1`–`3` trocam de aba, `C` liga o conforto, `I` testa a íris, `Esc` volta):
+Laboratório (teclas `1`–`4` trocam de aba, `C` liga o conforto, `I` testa a íris, `Espaço`/`M`/`R` na aba 4, `Esc` volta):
 
 ```powershell
 & "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --scene toon_lab --dev-services --quality ultra

@@ -22,6 +22,7 @@ public sealed class StageTA01ToonLabTests : IDisposable
     [InlineData("toon_lab", 0)]
     [InlineData("toon_lab_motion", 1)]
     [InlineData("toon_lab_palette", 2)]
+    [InlineData("toon_lab_atlas", 3)]
     public void DevSceneLauncher_ResolvesToonLabWithInitialTab(string sceneName, int expectedTab)
     {
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 11);

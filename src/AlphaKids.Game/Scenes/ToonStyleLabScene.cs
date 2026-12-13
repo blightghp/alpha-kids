@@ -16,16 +16,17 @@ namespace AlphaKids.Game.Scenes;
 /// Laboratório de Estilo Toon 2D — pacote TA-01 do Programa de Repaginação (docs/toon2d/07_ROADMAP_E_PACOTES_DE_TRABALHO.md).
 /// Vitrine viva e auditável da fundação: kit de UI fiel à prancha PR-G3, princípios de animação cartum
 /// (<see cref="CartoonMotion"/>), transição de íris, paleta medida nas pranchas e matriz de tiers resolvida para o hardware atual.
-/// Abrir com <c>--scene toon_lab</c> (ou <c>toon_lab_motion</c> / <c>toon_lab_palette</c>).
-/// Atalhos: 1–3 trocam a aba, C alterna o modo conforto, I testa a íris, Esc volta.
+/// Abrir com <c>--scene toon_lab</c> (ou <c>toon_lab_motion</c> / <c>toon_lab_palette</c> / <c>toon_lab_atlas</c>).
+/// A aba 4 (TA-02) exibe o atlas de exemplo pelo runtime real (ver <c>ToonStyleLabScene.Atlas.cs</c>).
+/// Atalhos: 1–4 trocam a aba, C alterna o modo conforto, I testa a íris, Esc volta.
 /// </summary>
-public sealed class ToonStyleLabScene : Scene
+public sealed partial class ToonStyleLabScene : Scene
 {
-    internal const int TabCount = 3;
+    internal const int TabCount = 4;
     internal const float IrisDemoDuration = 1.4f;
     private const int ControlCount = 6;
 
-    private static readonly string[] TabLabels = ["1. Kit de UI", "2. Movimento", "3. Paleta e Tiers"];
+    private static readonly string[] TabLabels = ["1. Kit de UI", "2. Movimento", "3. Paleta e Tiers", "4. Atlas"];
 
     private static readonly (ToonButtonStyle Style, ToonIcon Icon)[] Controls =
     [
@@ -76,6 +77,13 @@ public sealed class ToonStyleLabScene : Scene
         ActiveTab = _initialTab;
         IrisClock = -1f;
         Array.Fill(_pressAge, -1f);
+        ResetAtlasState();
+    }
+
+    public override void Exit()
+    {
+        ReleaseAtlas();
+        base.Exit();
     }
 
     internal void SelectTab(int tab) => ActiveTab = Math.Clamp(tab, 0, TabCount - 1);
@@ -109,6 +117,11 @@ public sealed class ToonStyleLabScene : Scene
             SelectTab(1);
         else if (Input.KeyPressed(KeyboardKey.Three))
             SelectTab(2);
+        else if (Input.KeyPressed(KeyboardKey.Four))
+            SelectTab(AtlasTabIndex);
+
+        if (ActiveTab == AtlasTabIndex)
+            UpdateAtlasTab(dt);
 
         if (Input.KeyPressed(KeyboardKey.C))
             ToggleComfort();
@@ -130,6 +143,9 @@ public sealed class ToonStyleLabScene : Scene
                 break;
             case 1:
                 DrawMotionTab(profile);
+                break;
+            case AtlasTabIndex:
+                DrawAtlasTab(profile);
                 break;
             default:
                 DrawPaletteAndTiersTab(profile);
@@ -184,7 +200,7 @@ public sealed class ToonStyleLabScene : Scene
 
         for (var i = 0; i < TabLabels.Length; i++)
         {
-            var rect = new Rectangle(560f + (i * 232f), 20f, 220f, 50f);
+            var rect = new Rectangle(440f + (i * 208f), 20f, 198f, 50f);
             var style = i == ActiveTab ? ToonButtonStyle.ActionGreen : ToonButtonStyle.Wood;
             if (ToonUiKit.LabelButton(rect, TabLabels[i], style, Time, fontSize: 19f, motionAmplitude: profile.MotionAmplitude) && i != ActiveTab)
             {
@@ -199,7 +215,7 @@ public sealed class ToonStyleLabScene : Scene
         var tier = (int)profile.Tier;
         var line = string.Create(
             CultureInfo.InvariantCulture,
-            $"Perfil Toon: T{tier} {profile.DisplayName} • conforto {(ComfortMode ? "LIGADO" : "desligado")} • 1-3 abas • C conforto • I íris • Esc voltar");
+            $"Perfil Toon: T{tier} {profile.DisplayName} • conforto {(ComfortMode ? "LIGADO" : "desligado")} • 1-4 abas • C conforto • I íris • Esc voltar");
         Text.Draw(line, 24f, 688f, 15f, Theme.TextSoft);
     }
 

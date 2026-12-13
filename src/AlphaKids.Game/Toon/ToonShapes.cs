@@ -74,11 +74,15 @@ public static class ToonShapes
     }
 
     /// <summary>Retângulo arredondado preenchido com contorno de tinta.</summary>
-    public static void InkRoundedRect(Rectangle rect, float roundness, Color fill, float? inkWidth = null)
+    public static void InkRoundedRect(Rectangle rect, float roundness, Color fill, float? inkWidth = null) =>
+        InkRoundedRect(rect, roundness, fill, inkWidth ?? InkWidth(MathF.Min(rect.Width, rect.Height)), alpha: 1f);
+
+    /// <summary>Retângulo arredondado preenchido com contorno de tinta e opacidade compartilhada.</summary>
+    public static void InkRoundedRect(Rectangle rect, float roundness, Color fill, float inkWidth, float alpha)
     {
-        var ink = inkWidth ?? InkWidth(MathF.Min(rect.Width, rect.Height));
-        Raylib.DrawRectangleRounded(rect, roundness, 16, ToonPalette.Ink);
-        var inner = new Rectangle(rect.X + ink, rect.Y + ink, MathF.Max(0f, rect.Width - (2f * ink)), MathF.Max(0f, rect.Height - (2f * ink)));
+        var a = Math.Clamp(alpha, 0f, 1f);
+        Raylib.DrawRectangleRounded(rect, roundness, 16, ToonPalette.Ink.WithAlpha(a));
+        var inner = new Rectangle(rect.X + inkWidth, rect.Y + inkWidth, MathF.Max(0f, rect.Width - (2f * inkWidth)), MathF.Max(0f, rect.Height - (2f * inkWidth)));
         Raylib.DrawRectangleRounded(inner, roundness, 16, fill);
     }
 

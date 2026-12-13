@@ -1,6 +1,8 @@
 using System.Numerics;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Toon;
 using AlphaKids.Game.Core;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Rendering;
@@ -34,6 +36,15 @@ public sealed class SubtitleOverlayRenderer
     private float _elapsedSinceStart;
     private float _holdTimer;
     private float _alpha;
+
+    /// <summary>Verdadeiro quando o último quadro visível usou o estilo do kit Toon 2D (Zona A, pacote TA-04).</summary>
+    internal bool LastRenderedToonKitStyle { get; private set; }
+
+    /// <summary>Último texto ativo formatado para a legenda sincronizada (para auditoria headless).</summary>
+    internal string LastCaptionText { get; private set; } = string.Empty;
+
+    /// <summary>Opacidade atual calculada da pílula de legenda.</summary>
+    internal float LastAlpha => _alpha;
 
     public void UpdateAndDraw(GameServices services, float dt)
     {
@@ -77,6 +88,11 @@ public sealed class SubtitleOverlayRenderer
             && string.Equals(activeBanner.Trim(), _activeText.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             _alpha = MathF.Max(0f, _alpha - (dt * 6.0f));
+            if (_alpha <= 0.02f)
+            {
+                LastRenderedToonKitStyle = false;
+                LastCaptionText = string.Empty;
+            }
             return;
         }
 
@@ -97,6 +113,8 @@ public sealed class SubtitleOverlayRenderer
 
         if (_alpha <= 0.02f)
         {
+            LastRenderedToonKitStyle = false;
+            LastCaptionText = string.Empty;
             return;
         }
 
@@ -111,6 +129,15 @@ public sealed class SubtitleOverlayRenderer
         var persona = VoicePersonaCatalog.Get(services.Speech.Persona);
         var speakerPrefix = services.Speech.Enabled ? $"{persona.ShortName}:" : $"{persona.ShortName} (legenda):";
         var fullText = $"{speakerPrefix} {caption}";
+        var useToonKit = services.Options.ToonPreview;
+
+        LastRenderedToonKitStyle = useToonKit;
+        LastCaptionText = fullText;
+
+        if (!Raylib.IsWindowReady())
+        {
+            return;
+        }
 
         // Determine non-overlapping horizontal bounds and vertical dock anchor
         float maxPillW;
@@ -160,9 +187,11 @@ public sealed class SubtitleOverlayRenderer
             growUpward = true;
         }
 
-        var fontSize = dock == SubtitleDockMode.BottomLeft ? 16.5f : 18.5f;
-        const float padX = 20f;
-        const float padY = 9f;
+        var fontSize = dock == SubtitleDockMode.BottomLeft
+            ? (useToonKit ? ToonZoneA.MinCaptionFontSize : 16.5f)
+            : 18.5f;
+        var padX = useToonKit ? 26f : 20f;
+        var padY = useToonKit ? 11f : 9f;
         var innerMaxW = maxPillW - (padX * 2f) - 24f; // 24 px reserved for speaker pulse dot on left
 
         var lines = Text.WrapLines(fullText, innerMaxW, fontSize, bold: false);
@@ -193,6 +222,12 @@ public sealed class SubtitleOverlayRenderer
         var pillY = growUpward ? anchorY - pillH : anchorY;
 
         var rect = new Rectangle(pillX, pillY, pillW, pillH);
+        if (useToonKit)
+        {
+            var comfort = ToonRenderProfiles.FromFeatures(services.EffectiveFeatures).MotionAmplitude < 1f;
+            ToonZoneA.DrawKitCaptionPill(rect, lines, fontSize, lineH, padY, alpha, speaking, comfort, _elapsedSinceStart);
+            return;
+        }
 
         // High-contrast WCAG AAA dark-slate translucent pill (#1A2133 @ 92% vs #FFFDF7 text -> ~14:1 contrast)
         var bg = new Color(26, 33, 51, (int)(236 * alpha));

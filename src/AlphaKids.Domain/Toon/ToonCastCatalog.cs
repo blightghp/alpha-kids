@@ -98,7 +98,8 @@ public sealed record ToonIslandRoster(
     IReadOnlyList<string> BossKeys,
     IReadOnlyList<ToonPhaseSpec> Phases,
     string? ParallaxBoardId,
-    string? ModularKitBoardId);
+    string? ModularKitBoardId,
+    string? WallpaperBoardId = null);
 
 /// <summary>
 /// Catálogo canônico do elenco da repaginação Toon 2D (Programa Toon 2D, pacote TA-01).
@@ -148,31 +149,31 @@ public static class ToonCastCatalog
 
         // ── Sub-chefes das fases extras (prancha "capangas") ──
         new("beto_betoneira", "Beto Betoneira", "pedreiro com betoneira", ToonRole.SubBoss, 1, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C1-INIMIGOS"]),
         new("ze_faisca", "Zé Faísca", "operador de garra mecânica com abafador", ToonRole.SubBoss, 2, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C2-INIMIGOS"]),
         new("tio_tedio", "Tio Tédio", "o fiscal do psiu, de apito e placa de proibido", ToonRole.SubBoss, 3, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C3-INIMIGOS"]),
         new("nando_nuvem_suja", "Nando Nuvem-Suja", "piloto de mochila a jato fumacenta", ToonRole.SubBoss, 4, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C4-INIMIGOS"]),
         new("zuzu_zumbido", "Zuzu Zumbido", "patinador do megafone e dos panfletos", ToonRole.SubBoss, 5, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C5-INIMIGOS"]),
 
         // ── Chefes das ilhas (nomes idênticos ao BossLoreCatalog) ──
         new("murilo_muro_alto", "Murilo Muro-Alto", "chefe da Praia das Vogais", ToonRole.IslandBoss, 1, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C1-INIMIGOS", "PR-G2"]),
         new("coronel_bento_bauxita", "Coronel Bento Bauxita", "chefe da Floresta Amazônica", ToonRole.IslandBoss, 2, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-G2"]),
         new("condessa_clotilde", "Condessa Clotilde Sem-Ritmo", "chefe do Arraial Junino", ToonRole.IslandBoss, 3, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-G2"]),
         new("capitao_escoria", "Capitão Escória", "chefe do Rio dos Botos", ToonRole.IslandBoss, 4, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C4-INIMIGOS", "PR-G2"]),
         new("dr_espelho_torto", "Dr. Espelho-Torto", "chefe do Sítio do Folclore", ToonRole.IslandBoss, 5, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C5-INIMIGOS", "PR-G2"]),
 
         // ── Chefe final (Ilha 6) ──
         new("barao_aurelio", "Barão Aurélio Mudo-Ouro", "barão das moedas e dos cofres (chefe final)", ToonRole.FinalBoss, 6, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL", "PR-BLOCO-C"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL", "PR-C6-NPCS-FORTES", "PR-C6-INIMIGOS", "PR-G2"]),
         new("cofre_aranha", "Cofre-Aranha Dourado", "máquina-cofre de pernas mecânicas do Barão", ToonRole.FinalBoss, 6, 0f, 0, false,
             ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL"]),
     ];
@@ -185,42 +186,42 @@ public static class ToonCastCatalog
                 new("1-B", "Dunas do Vento Cantante", 1, "PR-F1B"),
                 new("1-C", "Escadaria do Farol Cercado", 2, "PR-F1C"),
             ],
-            "PR-PLX-1", "PR-B1"),
+            "PR-PLX-1", "PR-B1", "PR-PAISAGEM-1"),
         new(2, "Floresta Amazônica", ["caju_sapo"], "ze_faisca", ["coronel_bento_bauxita"],
             [
                 new("2-A", "Passarelas das Samaúmas", 0, "PR-F2A"),
                 new("2-B", "Jardim das Vitórias-Régias", 1, "PR-F2B"),
                 new("2-C", "A Clareira das Máquinas", 2, "PR-F2C"),
             ],
-            "PR-PLX-2", "PR-B2"),
+            "PR-PLX-2", "PR-B2", "PR-PAISAGEM-2"),
         new(3, "Arraial Junino", ["dona_capivara"], "tio_tedio", ["condessa_clotilde"],
             [
                 new("3-A", "Ladeira das Bandeirinhas", 0, "PR-F3A"),
                 new("3-B", "Noite do Forró Encantado", 1, "PR-F3B"),
                 new("3-C", "O Coreto do Grande Forró", 2, "PR-F3C"),
             ],
-            "PR-PLX-3", "PR-B3"),
+            "PR-PLX-3", "PR-B3", "PR-PAISAGEM-3"),
         new(4, "Rio dos Botos", ["pipoca"], "nando_nuvem_suja", ["capitao_escoria"],
             [
                 new("4-A", "As Palafitas dos Pescadores", 0, "PR-F4A"),
                 new("4-B", "As Correntes do Rio Silencioso", 1, "PR-F4B"),
                 new("4-C", "O Dique das Águas Presas", 2, "PR-F4C"),
             ],
-            "PR-PLX-4", "PR-B4"),
+            "PR-PLX-4", "PR-B4", "PR-PAISAGEM-4"),
         new(5, "Sítio do Folclore", ["saci", "boi_estrela"], "zuzu_zumbido", ["dr_espelho_torto"],
             [
                 new("5-A", "Estrada dos Ipês e Moinhos", 0, "PR-F5A"),
                 new("5-B", "O Bosque das Sombras e Boatos", 1, "PR-F5B"),
                 new("5-C", "O Grande Terreiro do Boi Estrela", 2, "PR-F5C"),
             ],
-            "PR-PLX-5", "PR-B5"),
+            "PR-PLX-5", "PR-B5", "PR-PAISAGEM-5"),
         new(6, "A Torre Cifra-Cinza", [], null, ["barao_aurelio", "cofre_aranha"],
             [
-                new("6-A", "(a desenhar)", 0, null),
-                new("6-B", "(a desenhar)", 1, null),
-                new("6-C", "O Pátio das Engrenagens Mudas", 2, "PR-F6C"),
+                new("6-A", "A Base da Torre Cifra-Cinza", 0, "PR-F6A"),
+                new("6-B", "O Saguão das Engrenagens e o Robô-Cofre", 1, "PR-F6B"),
+                new("6-C", "Confronto Final", 2, "PR-F6C"),
             ],
-            "PR-PLX-6", "PR-B6"),
+            "PR-PLX-6", "PR-B6", "PR-PAISAGEM-6"),
     ];
 
     /// <summary>Os quatro protagonistas jogáveis, na ordem da prancha de elenco.</summary>

@@ -85,6 +85,7 @@ public static class DevSceneLauncher
             "toon_lab" => CreateWithProfile(services, () => new ToonStyleLabScene(services, initialTab: 0)),
             "toon_lab_motion" => CreateWithProfile(services, () => new ToonStyleLabScene(services, initialTab: 1)),
             "toon_lab_palette" => CreateWithProfile(services, () => new ToonStyleLabScene(services, initialTab: 2)),
+            "toon_lab_atlas" => CreateWithProfile(services, () => new ToonStyleLabScene(services, initialTab: 3)),
             _ => null,
         };
 
