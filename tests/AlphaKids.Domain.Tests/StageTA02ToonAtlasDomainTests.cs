@@ -893,7 +893,7 @@ public sealed class StageTA02ToonAtlasDomainTests
     public void Validator_PackedScalesMustBeOneOfTheAtlasScales(float scale)
     {
         var doc = Packed(d => d with { Variants = [.. d.Variants, new ToonAtlasVariant { Scale = scale, Pages = [new ToonAtlasPage { File = "extra.png", Width = 4, Height = 4 }] }] });
-        AssertOnly(doc, ToonAtlasStage.Packed, "escala fora de {1; 1,5; 2; 3}");
+        AssertOnly(doc, ToonAtlasStage.Packed, "escala fora de {0,5; 1; 1,5; 2; 3}");
     }
 
     [Fact]
@@ -1569,6 +1569,7 @@ public sealed class StageTA02ToonAtlasDomainTests
     }
 
     [Theory]
+    [InlineData("0.5", 0.5f, true)]
     [InlineData("1", 1f, true)]
     [InlineData("1.0", 1f, true)]
     [InlineData("1.5", 1.5f, true)]

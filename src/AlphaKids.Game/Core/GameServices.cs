@@ -10,6 +10,7 @@ using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Updates;
 
@@ -296,6 +297,7 @@ public sealed class GameServices
             visualComfortMode: settings.VisualComfortMode,
             dynamicGovernorEnabled: settings.DynamicPerformanceProtection && !Options.IsScreenshotMode);
         GraphicsQualityRuntime.ActiveProfile = QualityManager.ActiveProfile;
+        PassGraph.ConfigureForQualityProfile(QualityManager.ActiveProfile, GpuCompressionSupport.DetectFromActiveGlContext());
         GenerativeAi.Configure(ActiveHardwareProfile, settings.LocalGenerativeAiEnabled);
         IllustrationCache.Configure(IsEcoMode && !Options.IsScreenshotMode);
         _lastAppliedPacerLevel = -1; // Force immediate EffectiveFeatures refresh
@@ -319,6 +321,7 @@ public sealed class GameServices
     internal void RefreshDynamicFeatures()
     {
         GraphicsQualityRuntime.ActiveProfile = QualityManager.ActiveProfile;
+        PassGraph.ConfigureForQualityProfile(QualityManager.ActiveProfile, PassGraph.IsBptcSupported);
         var pacerLevel = Options.IsScreenshotMode ? 0 : FramePacer.QualityLevel;
         if (pacerLevel == _lastAppliedPacerLevel)
             return;
