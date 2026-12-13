@@ -166,12 +166,25 @@ def master_with_ffmpeg(ffmpeg_bin: str, src: Path, dst: Path, clip: dict) -> tup
     return duration_ms, env
 
 
+def resolve_ffmpeg_binary() -> str | None:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    import os
+    local_app = os.environ.get("LOCALAPPDATA", "")
+    if local_app:
+        winget_link = Path(local_app) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe"
+        if winget_link.exists():
+            return str(winget_link)
+    return None
+
+
 def main() -> None:
     if not MANIFEST_PATH.exists():
         raise SystemExit(f"Manifesto não encontrado: {MANIFEST_PATH}")
 
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    ffmpeg_bin = shutil.which("ffmpeg")
+    ffmpeg_bin = resolve_ffmpeg_binary()
     by_id = {c["id"].lower(): c for c in manifest["clips"]}
     by_stem = {Path(c["relativePath"]).stem.lower(): c for c in manifest["clips"]}
 
