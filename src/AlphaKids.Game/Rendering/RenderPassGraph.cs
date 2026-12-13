@@ -1,6 +1,8 @@
 using System.Numerics;
+using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Game.Core;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Rendering;
@@ -74,6 +76,29 @@ public sealed class RenderPassGraph
     public bool LastPassWasOrthographic25D { get; private set; }
     public GraphicsQualityTier ActiveTier { get; private set; } = GraphicsQualityTier.Medium;
 
+    /// <summary>Perfil estrito de 4 níveis configurado no <see cref="RenderPassGraph"/> (Micro-Fase A.2).</summary>
+    public GraphicsQualityProfile ActiveQualityProfile { get; private set; } =
+        GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.Medium);
+
+    /// <summary>Plano de alocação de FBO de mundo (0 B no LOW; ≤ 18 MB no MÉDIO; MSAA/SSAA só no mundo).</summary>
+    public WorldFboAllocationPlan ActiveWorldFboPlan { get; private set; } =
+        WorldFboAllocationPlan.ForProfile(GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.Medium));
+
+    /// <summary>Indica se o contexto OpenGL ativo suporta compressão BC7 (<c>GL_ARB_texture_compression_bptc</c>).</summary>
+    public bool IsBptcSupported { get; private set; }
+
+    /// <summary>Telemetria do último passe <see cref="ExecuteToonStagePass"/> (0 B alocados).</summary>
+    public bool LastToonStageUsedWorldFbo { get; private set; }
+    public bool LastToonStageExecutedPostProcess { get; private set; }
+    public int LastToonStageWorldCommands { get; private set; }
+    public int LastToonStageZoneACommands { get; private set; }
+
+    /// <summary>Invariante estrutural: Zona A sempre em 1.0× nativo, MSAA 0x e fora de todo pós-processo de mundo.</summary>
+    public bool ZoneAIsolatedFromWorldMsaaAndSsaa =>
+        ActiveWorldFboPlan.ZoneAIsolatedFromWorldFbo
+        && ToonZoneA.IsIsolatedFromWorldPostProcess(this)
+        && ZoneAIsolatedFromWorldPostProcess;
+
     /// <summary>Optional v4.0 <c>Pass 3.5</c> world post-process hook (ADR-0022). Null (0 B VRAM, 0 B GC) in v3.0.0.</summary>
     public Action<WorldPostProcessContext>? OptionalWorldPostProcessHook { get; set; }
 
@@ -142,6 +167,79 @@ public sealed class RenderPassGraph
         ActiveMode = Render3DUpscaleMode.DirectNative;
         Active3DWidth = VirtualScreen.Width;
         Active3DHeight = VirtualScreen.Height;
+    }
+
+    /// <summary>
+    /// Configura o plano de FBO de mundo e isolamento da Zona A para o <see cref="GraphicsQualityProfile"/> ativo
+    /// (Micro-Fase A.2 / T-GDD §2.3 e §3.3). Zero alocações no caminho estável.
+    /// </summary>
+    public void ConfigureForQualityProfile(GraphicsQualityProfile profile, bool bptcSupported = false)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ActiveQualityProfile = profile;
+        ActiveTier = GraphicsQualityProfiles.ToTier(profile.Level);
+        ActiveWorldFboPlan = WorldFboAllocationPlan.ForProfile(profile);
+        IsBptcSupported = bptcSupported;
+    }
+
+    /// <summary>
+    /// Executa um quadro completo do <see cref="ToonStage"/> nas 12 faixas canônicas de Z-Index (0..1100):
+    /// <list type="number">
+    ///   <item>Abre FBO de mundo (se <see cref="WorldFboAllocationPlan.UsesOffscreenWorldFbo"/> — nunca no LOW)</item>
+    ///   <item>Executa Pass 1..3 (Z 0..749: Parallax 1–4, Grade 32×32, Props, Lalá Rig 2D, Iluminação 2D)</item>
+    ///   <item>Executa Pass 3.5 (Z 750..799 + hook opcional) estritamente quando permitido pelo perfil e fora do Modo Conforto</item>
+    ///   <item><b>FECHA o FBO de mundo / resolve MSAA/SSAA antes de Z 800</b></item>
+    ///   <item>Executa Pass 4 (Zona A e HUD: Z 800..999) e Pass 5 (Legendas, Íris e F3: Z 1000..1100) em 1.0× nativo</item>
+    /// </list>
+    /// Estritamente 0 B alocados por quadro.
+    /// </summary>
+    public void ExecuteToonStagePass(
+        ToonStage stage,
+        GraphicsQualityProfile? profile = null,
+        Action<WorldFboAllocationPlan>? beginWorldFbo = null,
+        Action<WorldFboAllocationPlan>? endWorldFboAndComposite = null)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+
+        var activeProfile = profile ?? ActiveQualityProfile;
+        var plan = profile is not null ? WorldFboAllocationPlan.ForProfile(activeProfile) : ActiveWorldFboPlan;
+        ActiveQualityProfile = activeProfile;
+        ActiveWorldFboPlan = plan;
+        ActiveTier = GraphicsQualityProfiles.ToTier(activeProfile.Level);
+
+        stage.SortStableZeroAlloc();
+
+        LastToonStageUsedWorldFbo = plan.UsesOffscreenWorldFbo;
+        if (plan.UsesOffscreenWorldFbo)
+            beginWorldFbo?.Invoke(plan);
+
+        // Pass 1..3: todo o conteúdo de mundo (Z 0..749) dentro do FBO de mundo (MSAA/SSAA).
+        var worldCount = stage.ExecuteRange(ToonZIndex.MinAllowed, ToonZIndex.WorldPrePostProcessMaxZ);
+
+        // Pass 3.5: pós-processo cinematográfico de mundo (Z 750..799) — bloqueado no LOW, MÉDIO e Modo Conforto.
+        var executedPost = false;
+        if (plan.PostProcessEnabledOnWorld)
+        {
+            var postCmds = stage.ExecuteRange(ToonZIndex.WorldPostProcessMinZ, ToonZIndex.WorldMaxZ);
+            var hookRan = ExecuteOptionalWorldPostProcessPass(
+                dyslexiaComfortActive: activeProfile.VisualComfortModeActive,
+                explicitOverrideEnabled: false);
+            worldCount += postCmds;
+            executedPost = postCmds > 0 || hookRan;
+        }
+
+        LastToonStageExecutedPostProcess = executedPost;
+
+        // BARREIRA ARQUITETURAL: fecha e compõe o FBO de mundo ESTRITAMENTE ANTES de Z 800 (Zona A).
+        if (plan.UsesOffscreenWorldFbo)
+            endWorldFboAndComposite?.Invoke(plan);
+
+        // Pass 4 (Zona A + HUD: 800..999) e Pass 5 (Legendas + Íris + F3: 1000..1100) sempre 1.0× nativo!
+        var zoneACount = stage.ExecuteRange(ToonZIndex.ZoneANativeBoundaryZ, ToonZIndex.MaxAllowed);
+
+        LastToonStageWorldCommands = worldCount;
+        LastToonStageZoneACommands = zoneACount;
+        stage.RecordFrameSummary(worldCount, zoneACount);
     }
 
     /// <summary>
