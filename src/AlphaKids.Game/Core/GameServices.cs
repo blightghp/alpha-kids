@@ -125,6 +125,13 @@ public sealed class GameServices
     /// <summary>Stage P-03 conditioned CC0/MIT 3D mesh pack loader (.akpak, 4 QEM LODs, CompactVertex16).</summary>
     public MeshPackLoader MeshPack { get; init; } = new();
 
+    /// <summary>Micro-Fase A.3: coordenador de residência estrita (LOW) e Zero-Loading Preload Ring em RAM (MUITO ALTO).</summary>
+    public ToonAtlasPreloadCoordinator AtlasPreload { get; init; } =
+        new(new ToonAtlasLibrary(ToonAtlasLibrary.DefaultDirectory), ownsLibrary: true);
+
+    /// <summary>Micro-Fase A.3: biblioteca de atlas Toon 2D gerenciada pelo <see cref="AtlasPreload"/>.</summary>
+    public ToonAtlasLibrary ToonAtlases => AtlasPreload.Library;
+
     /// <summary>Stage 5 Offline-Only Pedagogical Synthesis Service (Layer 1 deterministic pt-BR + optional SHA-256 verified Gemma 3 270M/1B).</summary>
     public IGenerativePedagogyService GenerativeAi { get; init; } = new GemmaLocalPedagogyService();
 
