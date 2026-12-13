@@ -33,6 +33,12 @@ public static class ToonPalette
     /// <summary>Texto de leitura — invariante, idêntico a <see cref="Theme.Text"/>.</summary>
     public static readonly Color ReadText = From(ToonPaletteTokens.ReadText);
 
+    /// <summary>Sílaba ímpar na Zona A — invariante, idêntico a <see cref="Theme.SyllableA"/>.</summary>
+    public static readonly Color ReadSyllableA = From(ToonPaletteTokens.ReadSyllableA);
+
+    /// <summary>Sílaba par na Zona A — invariante, idêntico a <see cref="Theme.SyllableB"/>.</summary>
+    public static readonly Color ReadSyllableB = From(ToonPaletteTokens.ReadSyllableB);
+
     /// <summary>Sombra projetada cartum (tinta translúcida, nunca preto puro).</summary>
     public static readonly Color DropShadow = From(ToonPaletteTokens.Ink, 70);
 
