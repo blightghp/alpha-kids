@@ -4,6 +4,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -168,7 +169,7 @@ public sealed class TremFrasesMiniGame : MiniGameBase
         if (!string.IsNullOrWhiteSpace(Exercise.ImageKey))
         {
             var badge = new Rectangle(586f, 172f, 108f, 80f);
-            Shapes.DrawCard(badge, Theme.Panel.WithAlpha(0.95f), Theme.Orange, 0.35f, 2.5f);
+            LessonHudKit.DrawToonReadingCard(badge, highlighted: HintActive);
             CardDeckRenderer.DrawIllustratedMedallion(Exercise.ImageKey, new Vector2(640f, 212f), 72f, Theme.Orange, Vector2.Zero, Time);
         }
 

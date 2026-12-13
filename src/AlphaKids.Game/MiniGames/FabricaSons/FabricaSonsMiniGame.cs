@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -49,7 +50,7 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         var gap = 24f;
         var totalBubblesW = (bubbleCount * bubbleW) + ((bubbleCount - 1) * gap);
         var startX = MathF.Max(296f, 640f - (totalBubblesW * 0.5f) - 44f);
-        const float bubbleY = 202f;
+        const float bubbleY = 194f;
 
         for (var i = 0; i < bubbleCount; i++)
         {
@@ -189,9 +190,9 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
     {
         DrawInstructionBar();
 
-        // Cozy wooden workshop shelf framing the sound-blending pipeline (y = 176..328)
-        var workshopRect = new Rectangle(112f, 174f, 1056f, 152f);
-        Shapes.DrawCard(workshopRect, Theme.Hex(0xFFF6E6).WithAlpha(0.94f), Theme.Hex(0xC98B4B), 0.18f, 3f);
+        // Bancada da Oficina de Sons em moldura Toon 2D Zona A (madeira + creme #FBF5E6)
+        var workshopRect = new Rectangle(112f, 170f, 1056f, 166f);
+        LessonHudKit.DrawToonReadingCard(workshopRect, highlighted: HintActive);
 
         // Soft decorative copper rail connecting pipes behind the bubbles
         if (_bubbleRects.Count > 0)
@@ -210,7 +211,7 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         }
 
         // Smiling procedural Capybara sound engineer on the left side of the workshop
-        DrawCapybaraEngineer(new Vector2(198f, 260f - (MathF.Sin(_capyBounce * MathF.PI) * 10f)), 1.0f, Time);
+        DrawCapybaraEngineer(new Vector2(198f, 250f - (MathF.Sin(_capyBounce * MathF.PI) * 10f)), 0.96f, Time);
 
         // Glowing sound bubbles + plus badges
         var chunks = GetChunks();
@@ -251,11 +252,11 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         Text.DrawCentered("JUNTAR!", _bellRect.X + (_bellRect.Width * 0.5f), _bellRect.Y + (_bellRect.Height * 0.5f), 22f, Theme.Hex(0x5E3408), bold: true);
         rc?.AddEmitter(new Vector2(_bellRect.X + (_bellRect.Width * 0.5f), _bellRect.Y + (_bellRect.Height * 0.5f)), 110f, Theme.Yellow, 0.72f);
 
-        // Subtle workshop label at bottom edge of the bench
+        // Subtle workshop label cleanly inside the bottom cream margin of the bench
         Text.DrawCentered(
             "Toque em cada som ou em JUNTAR para ouvir de novo!",
             640f,
-            306f,
+            300f,
             17f,
             Theme.TextSoft,
             bold: false);

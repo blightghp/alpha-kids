@@ -3,6 +3,7 @@ using AlphaKids.Domain.Simulation;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Core;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Rendering;
@@ -72,9 +73,10 @@ public static class CardDeckRenderer
         {
             state.LastUpdatedFrame = frame;
 
-            // Compute normalized pointer tilt in [-1, 1]^2 when hovered
+            // Compute normalized pointer tilt in [-1, 1]^2 when hovered (desligado no Modo Conforto Visual!)
+            var comfortMode = GraphicsQualityRuntime.ActiveProfile.VisualComfortModeActive;
             var targetTilt = Vector2.Zero;
-            if (spec.IsHovered && !spec.IsEliminated && spec.Rect.Width > 1f && spec.Rect.Height > 1f)
+            if (!comfortMode && spec.IsHovered && !spec.IsEliminated && spec.Rect.Width > 1f && spec.Rect.Height > 1f)
             {
                 var cx = spec.Rect.X + (spec.Rect.Width * 0.5f);
                 var cy = spec.Rect.Y + (spec.Rect.Height * 0.5f);
@@ -82,12 +84,12 @@ public static class CardDeckRenderer
                 var ny = Math.Clamp((Input.Mouse.Y - cy) / (spec.Rect.Height * 0.5f), -1f, 1f);
                 targetTilt = new Vector2(nx, ny);
             }
-            else if (spec.IsHinted)
+            else if (!comfortMode && spec.IsHinted)
             {
                 // Subtle breathing shimmer invite when hint is active
                 targetTilt = new Vector2(MathF.Sin(spec.Time * 2.6f) * 0.45f, MathF.Cos(spec.Time * 2.1f) * 0.25f);
             }
-            else if (spec.IsCollectibleFoil && spec.IsSelected)
+            else if (!comfortMode && spec.IsCollectibleFoil && spec.IsSelected)
             {
                 targetTilt = new Vector2(MathF.Sin(spec.Time * 1.8f) * 0.35f, MathF.Cos(spec.Time * 1.4f) * 0.20f);
             }
@@ -168,6 +170,10 @@ public static class CardDeckRenderer
             var roundness = Math.Clamp((spec.CornerRadiusPx * 2f) / MathF.Max(1f, MathF.Min(visualRect.Width, visualRect.Height)), 0.08f, 0.45f);
             Shapes.DrawCardFallback(visualRect, spec.Fill.WithAlpha(spec.Alpha), spec.Border.WithAlpha(spec.Alpha), roundness, spec.BorderWidth, shadow: !spec.IsEliminated);
         }
+
+        // Contorno externo quente Toon 2D (#2B1608) unificando todas as cartas dos minijogos à prancha PR-G3
+        var inkRound = Math.Clamp((spec.CornerRadiusPx * 2f) / MathF.Max(1f, MathF.Min(visualRect.Width, visualRect.Height)), 0.08f, 0.45f);
+        Raylib.DrawRectangleRoundedLinesEx(visualRect, inkRound, 14, 2.2f, ToonPalette.Ink.WithAlpha(0.86f * spec.Alpha));
 
         // Delicate biome corner ornaments (outside reading zone, zero clutter)
         if (!spec.IsEliminated && visualRect.Width >= 120f && visualRect.Height >= 110f)

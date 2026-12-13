@@ -3,12 +3,14 @@ using System.Reflection;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Domain.Adaptive;
 using AlphaKids.Domain.Exercises;
+using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -96,12 +98,16 @@ public abstract class MiniGameBase : IMiniGame
     protected string? FeedbackBanner { get; set; }
     protected Color FeedbackColor { get; set; } = Theme.Primary;
 
+    private readonly LalaTutorStageView _tutorView = new();
     private float _elapsedPlaySeconds;
     private float _nextTutorEvalSeconds = 7.5f;
     private bool _aiForcedSyllableColors;
 
     public bool IsFinished { get; private set; }
     public ExerciseResult? Result { get; private set; }
+
+    /// <summary>Palco de tutoria da Lalá Rig 2D pousada na placa/galho lateral (Micro-Fase B.3).</summary>
+    public LalaTutorStageView TutorView => _tutorView;
 
     /// <summary>True when syllables should be colour-coded (exercise setting, hint active, Utility AI intervention, or educator setting).</summary>
     protected bool ShowSyllableColors =>
@@ -166,10 +172,36 @@ public abstract class MiniGameBase : IMiniGame
             MascotMood = MascotMood.Idle;
 
         OnUpdate(dt);
+
+        // Atualiza a Lalá Rig 2D pousada na placa/galho lateral sincronizada com os 3 níveis de dica e lip-sync TTS
+        var activeProfile = Services.QualityManager.ActiveProfile;
+        var expr = LalaTutorStageView.MapPedagogicalExpression(
+            MascotMood,
+            Errors,
+            HintActive,
+            IsCompleting,
+            RevealedAnswer,
+            Services.Speech.IsSpeaking,
+            Services.Speech.CurrentSpeechAmplitude);
+        var hintTarget = (HintActive || Errors >= 2) && !IsCompleting ? GetHintTargetPosition() : null;
+        _tutorView.Update(
+            dt,
+            perchAnchor: new Vector2(82f, 660f),
+            scale: 1.48f,
+            theme: Context.WorldTheme,
+            expression: expr,
+            speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
+            profile: activeProfile,
+            pointTargetWorld: hintTarget,
+            protectedZoneA: GetProtectedZoneARect(),
+            plaqueLabel: LalaTutorStageView.ResolvePlaqueLabel(Exercise.Type));
     }
 
     public void Draw()
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         DrawBackground();
         AmbientFauna.Draw(Time);
         OnDraw();
@@ -179,6 +211,9 @@ public abstract class MiniGameBase : IMiniGame
 
     /// <summary>Optional screen-space position of the active hint target so Lalá points toward it via 2-Bone IK.</summary>
     protected virtual Vector2? GetHintTargetPosition() => null;
+
+    /// <summary>Retângulo de proteção da Zona A (leitura) que a ponta da asa IK da Lalá jamais pode invadir.</summary>
+    protected virtual LalaRect2D? GetProtectedZoneARect() => LalaTutorStageView.DefaultReadingZoneA;
 
     protected virtual void OnStart()
     {
@@ -191,6 +226,7 @@ public abstract class MiniGameBase : IMiniGame
     protected virtual void DrawBackground()
     {
         WorldBackgrounds.Draw(Context.WorldTheme, Time);
+        LessonHudKit.DrawMinigameStageProps(Context.WorldTheme);
     }
 
     /// <summary>Speaks the exercise instruction and cue at the start of the exercise.</summary>
@@ -225,31 +261,32 @@ public abstract class MiniGameBase : IMiniGame
             Services.Speech.Speak(Exercise.Instruction, interrupt: true);
     }
 
-    /// <summary>Draws the top instruction banner + replay speaker button + optional hint button.</summary>
+    /// <summary>Draws the top instruction banner in Toon 2D Zona A (#FBF5E6 / #2B2B2B) + replay speaker + optional hint button.</summary>
     protected void DrawInstructionBar(string? customText = null, bool showHintButton = true)
     {
-        var bar = new Rectangle(110, 86, 1060, 74);
-        Shapes.DrawCard(bar, Theme.Panel.WithAlpha(0.95f), Theme.Primary.WithAlpha(0.45f), 0.35f, 2.5f);
-
-        // Speaker replay button (left inside bar) — shows mute icon if narration is disabled
+        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         var muted = !Services.Speech.Enabled;
-        if (Widgets.SpeakerButton(new Vector2(154, 123), 30, Services.Speech.IsSpeaking, Time, muted: muted))
+        var text = customText ?? Exercise.Instruction;
+
+        var actions = LessonHudKit.DrawInstructionBar(
+            instructionText: text,
+            isSpeaking: Services.Speech.IsSpeaking,
+            speechMuted: muted,
+            showHintButton: showHintButton,
+            hintActive: HintActive,
+            interactive: !IsCompleting,
+            time: Time,
+            motionAmplitude: motionAmp);
+
+        if (actions.SpeakerClicked)
         {
             if (muted)
                 Services.ToggleNarration();
             ReplayAudio();
         }
 
-        var text = customText ?? Exercise.Instruction;
-        var textRect = new Rectangle(196, 86, showHintButton ? 850 : 960, 74);
-        Text.DrawInRect(text, textRect, 24f, Theme.Text, bold: true);
-
-        if (showHintButton && !IsCompleting)
-        {
-            var hintRect = new Rectangle(1062, 99, 94, 48);
-            if (Widgets.Button(hintRect, "Dica", HintActive ? Theme.Yellow : Theme.Orange, fontSize: 20))
-                ActivateHint();
-        }
+        if (actions.HintClicked)
+            ActivateHint();
     }
 
     /// <summary>Activates the visual/audio hint (counts as HintUsed).</summary>
@@ -325,7 +362,8 @@ public abstract class MiniGameBase : IMiniGame
             EliminatedOptionIds.Add(optionIdToFade);
 
         Services.Sfx.Play(SfxId.TryAgain);
-        MascotMood = MascotMood.Encouraging;
+        // 1º erro -> Dúvida Gentil (sem punição, com bússola aberta); 2º/3º erro -> Incentivo com apontamento IK!
+        MascotMood = Errors == 1 ? MascotMood.Thinking : MascotMood.Encouraging;
 
         if (Errors == 1)
         {
@@ -504,43 +542,16 @@ public abstract class MiniGameBase : IMiniGame
 
     private void DrawMascotAndBanner()
     {
-        // Visible talking guide matches the active voice persona (Lalá / Lucas / Bia — Stage P-04 / A-14) with real lip-sync!
-        var hintTarget = HintActive && !IsCompleting ? GetHintTargetPosition() : null;
-        CompanionRenderer.DrawActiveGuide(
-            Services.Speech.Persona,
-            new Vector2(88, 632),
-            0.78f,
-            MascotMood,
-            Time,
-            flipX: false,
-            pointTarget: hintTarget,
-            speechAmplitude: Services.Speech.CurrentSpeechAmplitude);
-
         Services.ActiveMinigameBannerText = FeedbackBanner;
 
-        if (!string.IsNullOrEmpty(FeedbackBanner))
-        {
-            var bubble = new Rectangle(162, 622, 620, 68);
-            Shapes.DrawSpeechBubble(bubble, new Vector2(142, 650), Theme.Panel, FeedbackColor);
-            var textW = bubble.Width - 36f;
-            var measured = Text.Measure(FeedbackBanner, 22f, bold: true).X;
-            if (measured <= textW)
-            {
-                Text.DrawInRect(FeedbackBanner, bubble, 22f, FeedbackColor.Darken(0.15f), bold: true);
-            }
-            else
-            {
-                var fSize = FeedbackBanner.Length > 72 ? 15.5f : 17.5f;
-                var lines = Text.WrapLines(FeedbackBanner, textW, fSize, bold: true);
-                var lineStep = fSize * 1.18f;
-                var totalH = Math.Min(lines.Count, 2) * lineStep;
-                var startY = bubble.Y + ((bubble.Height - totalH) * 0.5f);
-                for (var i = 0; i < lines.Count && i < 2; i++)
-                {
-                    Text.DrawCentered(lines[i], bubble.X + (bubble.Width * 0.5f), startY + (i * lineStep) + (lineStep * 0.5f), fSize, FeedbackColor.Darken(0.15f), bold: true);
-                }
-            }
-        }
+        // Lalá Rig 2D pousada na placa/galho lateral (PR-RIG-LALA) + balão de retorno em ToonZoneA (#FBF5E6 / #2B2B2B)
+        _tutorView.Draw(
+            Services.Speech.Persona,
+            MascotMood,
+            Time,
+            Services.Speech.CurrentSpeechAmplitude,
+            FeedbackBanner,
+            highlightBanner: HintActive && !IsCompleting);
     }
 }
 

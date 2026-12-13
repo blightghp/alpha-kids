@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -127,10 +128,10 @@ public sealed class AdivinhaSaciMiniGame : MiniGameBase
 
         // Enchanted Folklore Parchment Scroll (y = 172..366)
         var scrollRect = new Rectangle(118f, 174f, 1044f, 190f);
-        // Decorative wooden scroll rollers on left & right ends
-        Raylib.DrawRectangleRounded(new Rectangle(102f, 168f, 24f, 202f), 0.45f, 8, Theme.Hex(0x8A5628));
-        Raylib.DrawRectangleRounded(new Rectangle(1154f, 168f, 24f, 202f), 0.45f, 8, Theme.Hex(0x8A5628));
-        Shapes.DrawCard(scrollRect, Theme.Hex(0xFFF8E6).WithAlpha(0.97f), Theme.Hex(0xD49B38), 0.16f, 3.5f);
+        // Pergaminho de leitura em moldura Toon 2D Zona A (#FBF5E6 / #2B2B2B)
+        Raylib.DrawRectangleRounded(new Rectangle(102f, 168f, 24f, 202f), 0.45f, 8, ToonPalette.WoodFrame);
+        Raylib.DrawRectangleRounded(new Rectangle(1154f, 168f, 24f, 202f), 0.45f, 8, ToonPalette.WoodFrame);
+        LessonHudKit.DrawToonReadingCard(scrollRect, highlighted: HintActive);
 
         // Procedural Saci Red Cap & Swirling Leaf Emblem on left side of the scroll
         DrawSaciCapEmblem(new Vector2(204f, 268f), 1.0f, Time + (_saciCapSpin * 2.2f));
