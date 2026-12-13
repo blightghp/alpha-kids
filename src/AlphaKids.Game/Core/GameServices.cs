@@ -11,6 +11,7 @@ using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Rendering;
 using AlphaKids.Game.Toon;
+using AlphaKids.Infrastructure.Audio;
 using AlphaKids.Infrastructure.Persistence;
 using AlphaKids.Infrastructure.Updates;
 
@@ -62,6 +63,7 @@ public sealed class GameServices
     public required AppServices App { get; init; }
     public required ISpeechService Speech { get; init; }
     public required ISoundEffects Sfx { get; init; }
+    public AudioManifestCatalog AudioManifest { get; init; } = AudioManifestCatalog.Empty();
     public required SceneManager Scenes { get; init; }
     public required LaunchOptions Options { get; init; }
     public required Random Random { get; init; }

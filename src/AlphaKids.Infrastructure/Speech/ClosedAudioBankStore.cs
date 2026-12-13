@@ -283,12 +283,12 @@ public sealed class ClosedAudioBankStore
             "SSA", "SSE", "SSI", "SSO", "SSU",
         ];
         foreach (var syl in explicitDigraphSyllables)
-            Add("syllable", syl, SsmlProsodyBuilder.PreprocessForSpeech(syl));
+            Add("syllable", syl, syl.ToLower(CultureInfo.GetCultureInfo("pt-BR")));
 
         foreach (var entry in Lexicon.Words)
         {
             foreach (var syl in entry.Syllables)
-                Add("syllable", syl, SsmlProsodyBuilder.PreprocessForSpeech(syl));
+                Add("syllable", syl, syl.ToLower(CultureInfo.GetCultureInfo("pt-BR")));
         }
 
         // 3. Full Lexicon words

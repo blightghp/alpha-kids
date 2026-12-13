@@ -7,6 +7,8 @@ obj/
 *.cache
 TestResults/
 publish/
+__pycache__/
+*.py[cod]
 .staging/
 /screenshots/
 *.log
