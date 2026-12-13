@@ -51,7 +51,7 @@ internal static class AtlasFileValidator
         var directory = Path.GetDirectoryName(fullPath) ?? ".";
         foreach (var variant in atlas.Variants)
         {
-            var scaleText = ToonRenderProfiles.AtlasScales.Contains(variant.Scale) ? ToonAtlasNaming.ScaleText(variant.Scale) : "?";
+            var scaleText = ToonRenderProfiles.SupportedPackScales.Contains(variant.Scale) ? ToonAtlasNaming.ScaleText(variant.Scale) : "?";
             var rectsByPage = deep && schemaIsValid ? GroupRectsByPage(atlas, variant) : null;
             for (var p = 0; p < variant.Pages.Count && !problems.IsFull; p++)
             {
@@ -59,6 +59,9 @@ internal static class AtlasFileValidator
                 var label = $"variante {scaleText}x, página {p}";
                 if (!ToonAtlasNaming.IsPlainPngFileName(page.File))
                     continue; // já reprovado pelo validador (nome inseguro): nunca tocar no disco
+
+                if (page.Bc7File is not null && ToonAtlasNaming.IsPlainBc7FileName(page.Bc7File))
+                    CheckBc7SidecarFile(directory, page, label, problems);
 
                 if (CheckPageFile(directory, page, label, problems) is not { } path || rectsByPage is null)
                     continue;
@@ -107,6 +110,44 @@ internal static class AtlasFileValidator
         }
 
         return path;
+    }
+
+    private static void CheckBc7SidecarFile(string directory, ToonAtlasPage page, string label, ProblemList problems)
+    {
+        var bc7Name = page.Bc7File!;
+        var path = PackFiles.ResolveChild(directory, bc7Name);
+        if (!File.Exists(path))
+        {
+            problems.Add($"{label}: sidecar BC7 '{bc7Name}' não encontrado.");
+            return;
+        }
+
+        try
+        {
+            var fi = new FileInfo(path);
+            var expectedBytes = Bc7Codec.ExpectedDdsByteLength(page.Width, page.Height);
+            if (fi.Length != expectedBytes)
+            {
+                problems.Add($"{label}: sidecar BC7 '{bc7Name}' tem {fi.Length} bytes; esperado {expectedBytes} bytes.");
+                return;
+            }
+
+            Span<byte> headerBytes = stackalloc byte[Bc7Codec.DdsHeaderBytes];
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                stream.ReadExactly(headerBytes);
+
+            var header = Bc7Codec.ReadDdsHeader(headerBytes);
+            if (header.Width != page.Width || header.Height != page.Height)
+                problems.Add($"{label}: sidecar BC7 '{bc7Name}' declara {header.Width}x{header.Height} px; esperado {page.Width}x{page.Height}.");
+        }
+        catch (FormatException ex)
+        {
+            problems.Add($"{label}: sidecar BC7 '{bc7Name}' corrompido: {ex.Message}");
+        }
+        catch (IOException ex)
+        {
+            problems.Add($"{label}: sidecar BC7 '{bc7Name}' ilegível: {ex.Message}");
+        }
     }
 
     private static List<(string Id, ToonAtlasRect Rect)>[] GroupRectsByPage(ToonAtlasDocument atlas, ToonAtlasVariant variant)

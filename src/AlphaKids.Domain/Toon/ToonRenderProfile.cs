@@ -67,8 +67,14 @@ public static class ToonRenderProfiles
     /// <summary>Amplitude de movimento no modo conforto (reduz deslocamentos, mantém legibilidade e respostas).</summary>
     public const float ComfortMotionAmplitude = 0.35f;
 
-    /// <summary>Variantes de atlas válidas no pipeline (masters 3× de 720p).</summary>
+    /// <summary>Escala ultra-compacta de 50% (Perfil LOW, Micro-Fase A.2).</summary>
+    public const float LowHalfScale = 0.5f;
+
+    /// <summary>Variantes de atlas canônicas dos 4 tiers Toon (masters 3× de 720p).</summary>
     public static readonly IReadOnlyList<float> AtlasScales = [1f, 1.5f, 2f, 3f];
+
+    /// <summary>Todas as escalas aceitas pelo empacotador e validador, incluindo a variante opcional 0,5× do Perfil LOW.</summary>
+    public static readonly IReadOnlyList<float> SupportedPackScales = [LowHalfScale, 1f, 1.5f, 2f, 3f];
 
     private static readonly ToonRenderProfile[] Profiles =
     [
