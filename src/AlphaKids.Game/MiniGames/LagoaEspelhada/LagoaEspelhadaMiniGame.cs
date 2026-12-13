@@ -6,6 +6,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.MiniGames.LagoaEspelhada;
@@ -282,8 +283,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             TargetCardRect.Width * pulseScale,
             TargetCardRect.Height * pulseScale);
 
-        var borderCol = HintActive ? Theme.Yellow : hover ? Theme.Primary : Theme.Sea.Darken(0.15f);
-        Shapes.DrawCard(drawRect, Theme.Panel, borderCol, 0.18f, HintActive ? 4.5f : 3.5f, shadow: true);
+        LessonHudKit.DrawToonReadingCard(drawRect, highlighted: HintActive || hover);
 
         // Header caption
         Text.DrawCentered("Encontre:", drawRect.X + (drawRect.Width / 2f), drawRect.Y + 26f, 22f, Theme.PrimaryDark, bold: true);

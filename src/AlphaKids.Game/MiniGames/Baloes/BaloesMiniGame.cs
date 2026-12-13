@@ -6,6 +6,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -277,7 +278,7 @@ public sealed class BaloesMiniGame : MiniGameBase
         {
             // Floating picture + big speaker medallion at top-center (y ≈ 220)
             var card = new Rectangle(505f, 174f, 270f, 94f);
-            Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), Theme.Yellow, 0.35f, 3f);
+            LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
             var picCenter = new Vector2(568f, 221f);
             Raylib.DrawCircleV(picCenter, 39f, Theme.Background);
@@ -298,7 +299,7 @@ public sealed class BaloesMiniGame : MiniGameBase
         {
             // Compact inviting audio button card when no picture clue (higher difficulties)
             var card = new Rectangle(535f, 178f, 210f, 76f);
-            Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), Theme.Primary.WithAlpha(0.55f), 0.42f, 2.5f);
+            LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
             var muted = !Services.Speech.Enabled;
             if (Widgets.SpeakerButton(new Vector2(584f, 216f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))

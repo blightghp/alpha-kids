@@ -4,6 +4,7 @@ using AlphaKids.Game.Animation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -310,21 +311,7 @@ public sealed class PomarMiniGame : MiniGameBase
 
         var signRect = new Rectangle(68f, 274f, 210f, 168f);
         var hover = Input.IsHover(signRect);
-        var boardColor = hover ? Theme.Wood.Lighten(0.10f) : Theme.Wood;
-
-        // Shadow & wooden board
-        Raylib.DrawRectangleRounded(new Rectangle(signRect.X + 4f, signRect.Y + 7f, signRect.Width, signRect.Height), 0.16f, 10, Theme.Shadow);
-        Raylib.DrawRectangleRounded(signRect, 0.16f, 10, boardColor);
-        Raylib.DrawRectangleRoundedLinesEx(signRect, 0.16f, 10, 4f, Theme.Wood.Darken(0.32f));
-
-        // Inner cream plaque
-        var inner = new Rectangle(signRect.X + 12f, signRect.Y + 12f, signRect.Width - 24f, signRect.Height - 24f);
-        Raylib.DrawRectangleRounded(inner, 0.14f, 8, Theme.Panel);
-
-        // Decorative wood nail dots
-        var nailCol = Theme.Wood.Darken(0.38f);
-        Raylib.DrawCircleV(new Vector2(signRect.X + 20f, signRect.Y + 20f), 4f, nailCol);
-        Raylib.DrawCircleV(new Vector2(signRect.X + signRect.Width - 20f, signRect.Y + 20f), 4f, nailCol);
+        LessonHudKit.DrawToonReadingCard(signRect, highlighted: hover || HintActive);
 
         // Big inviting speaker button
         var speakerPos = new Vector2(signRect.X + (signRect.Width / 2f), signRect.Y + 68f);

@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -439,7 +440,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
         if (_showAssembledWord)
         {
             var banner = new Rectangle(350f, 174f, 580f, 94f);
-            Shapes.DrawCard(banner, Theme.Panel, Theme.Yellow, 0.35f, 3.5f);
+            LessonHudKit.DrawToonReadingCard(banner, highlighted: true);
             if (hasPicture)
                 IconLibrary.Draw(Exercise.ImageKey, new Vector2(414f, 221f), 74f, Time);
 
@@ -451,7 +452,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
         if (hasPicture)
         {
             var card = new Rectangle(468f, 174f, 344f, 94f);
-            Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), Theme.Primary.WithAlpha(0.5f), 0.35f, 2.5f);
+            LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
             var picCenter = new Vector2(532f, 221f);
             Raylib.DrawCircleV(picCenter, 38f, Theme.Background);
@@ -470,7 +471,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
         else
         {
             var card = new Rectangle(510f, 178f, 260f, 78f);
-            Shapes.DrawCard(card, Theme.Panel.WithAlpha(0.96f), Theme.Primary.WithAlpha(0.5f), 0.4f, 2.5f);
+            LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
             var muted = !Services.Speech.Enabled;
             if (Widgets.SpeakerButton(new Vector2(558f, 217f), 28f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))

@@ -4,6 +4,7 @@ using AlphaKids.Game.Animation;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.MiniGames.Pescaria;
@@ -342,8 +343,8 @@ public sealed class PescariaMiniGame : MiniGameBase
         }
         VirtualScreen.EndClip();
 
-        // Crisp inner wooden lip
-        Raylib.DrawRectangleLinesEx(PondRect, 3f, Theme.Wood.Darken(0.32f));
+        // Contorno quente Toon 2D (#2B1608) na borda da barraca de madeira
+        Raylib.DrawRectangleLinesEx(PondRect, 3.2f, ToonPalette.Ink);
     }
 
     private void DrawPennantFlags()

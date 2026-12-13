@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -19,7 +20,7 @@ namespace AlphaKids.Game.MiniGames.PonteSilabas;
 [MiniGame(ExerciseType.SyllableCloze)]
 public sealed class PonteSilabasMiniGame : MiniGameBase
 {
-    private static readonly Rectangle WordCrestRect = new(486f, 174f, 308f, 108f);
+    private static readonly Rectangle WordCrestRect = new(440f, 172f, 400f, 110f);
     private readonly List<Rectangle> _plankSlotRects = [];
     private readonly List<Rectangle> _optionRects = [];
     private int _missingIndex;
@@ -134,19 +135,19 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
     {
         DrawInstructionBar();
 
-        // Storybook illustrated word medallion crest above the bridge (clickable to hear word!)
+        // Medalhão da palavra em moldura Toon 2D Zona A (clicável para ouvir!)
         var crestHover = !IsCompleting && Input.IsHover(WordCrestRect);
-        Shapes.DrawCard(WordCrestRect, crestHover ? Theme.Hex(0xFFFBE6) : Theme.Panel.WithAlpha(0.96f), crestHover ? Theme.Orange : Theme.Hex(0x2E8B57), 0.32f, crestHover ? 3.8f : 3f);
+        LessonHudKit.DrawToonReadingCard(WordCrestRect, highlighted: crestHover || HintActive);
         CardDeckRenderer.DrawIllustratedMedallion(
             Exercise.ImageKey,
-            new Vector2(552f, 228f),
-            84f,
+            new Vector2(512f, 227f),
+            76f,
             Theme.Green,
             Vector2.Zero,
             Time);
         Text.DrawInRect(
             _bridgeCompleted ? Text.FormatReading(Exercise.Focus) : Text.FormatReading(Exercise.PromptText ?? Exercise.Focus),
-            new Rectangle(602f, 186f, 180f, 84f),
+            new Rectangle(568f, 186f, 240f, 82f),
             26f,
             Theme.Text,
             bold: true);
