@@ -47,7 +47,7 @@ famílias e educadores nas áreas adultas.
 
 | Cena | Situação |
 |------|----------|
-| `ToonStyleLabScene` (`toon_lab`, `toon_lab_motion`, `toon_lab_palette`) | ✅ TA-01 — referência viva do kit, do movimento e dos tiers |
+| `ToonStyleLabScene` (`toon_lab`, `toon_lab_motion`, `toon_lab_palette`, `toon_lab_atlas`) | ✅ TA-01/TA-02 — referência viva do kit, do movimento, dos tiers e do atlas de exemplo (moeda-estrela + brilho em socket) |
 | `StyleGuidePilotScene` (piloto 3D) | Aposentar na TA-23 |
 | `GalleryScene` | Manter como ferramenta interna; migrar para o kit quando conveniente |
 
