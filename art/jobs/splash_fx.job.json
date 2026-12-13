@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "context": "splash_fx",
+  "variants": [],
+  "drawings": [
+    {
+      "id": "prop_lantern_glow_00",
+      "width": 64,
+      "height": 64,
+      "pivot_x": 32,
+      "pivot_y": 32,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "prop_seashell_00",
+      "width": 36,
+      "height": 28,
+      "pivot_x": 18,
+      "pivot_y": 14,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_breeze_sparkle_00",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_breeze_sparkle_01",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_breeze_sparkle_02",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_breeze_sparkle_03",
+      "width": 24,
+      "height": 24,
+      "pivot_x": 12,
+      "pivot_y": 12,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_note_beamed_00",
+      "width": 40,
+      "height": 32,
+      "pivot_x": 20,
+      "pivot_y": 16,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_note_eighth_00",
+      "width": 32,
+      "height": 32,
+      "pivot_x": 16,
+      "pivot_y": 16,
+      "sockets": [],
+      "rects": []
+    }
+  ],
+  "clips": [
+    {
+      "id": "prop_lantern_glow",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "prop_lantern_glow_00"
+      ]
+    },
+    {
+      "id": "prop_seashell",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "prop_seashell_00"
+      ]
+    },
+    {
+      "id": "vfx_breeze_sparkle",
+      "fps": 12,
+      "loop": "loop",
+      "cadence": "effect",
+      "frames": [
+        "vfx_breeze_sparkle_00",
+        "vfx_breeze_sparkle_01",
+        "vfx_breeze_sparkle_02",
+        "vfx_breeze_sparkle_03"
+      ]
+    },
+    {
+      "id": "vfx_note_beamed",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "vfx_note_beamed_00"
+      ]
+    },
+    {
+      "id": "vfx_note_eighth",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "vfx_note_eighth_00"
+      ]
+    }
+  ]
+}
