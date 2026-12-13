@@ -1,6 +1,7 @@
 using AlphaKids.ArtBake.Glint;
 using AlphaKids.ArtBake.Mesh;
 using AlphaKids.ArtBake.Raster;
+using AlphaKids.ArtBake.Splash;
 using AlphaKids.AtlasPacker;
 using AlphaKids.Domain.Toon;
 
@@ -181,5 +182,36 @@ internal sealed class GlintVerb : IBakeVerb
 
         var asset = GlintBaker.Bake(assetId, new GlintSettings(size, frames));
         return BakeCommon.Finish(asset, options, output);
+    }
+}
+
+/// <summary>Verbo <c>splash</c>: gera os sprites cartum determinísticos do atlas <c>splash_fx</c> (Micro-Fase B.1).</summary>
+internal sealed class SplashVerb : IBakeVerb
+{
+    private static readonly BakeOption[] Options =
+    [
+        BakeCommon.Exports,
+        BakeCommon.Job,
+        BakeCommon.Context,
+        BakeCommon.NoReview,
+    ];
+
+    public string Name => "splash";
+
+    public string Summary => "Gera os sprites de FX e props cartum do wallpaper animado da tela inicial (splash_fx).";
+
+    public string Usage => BakeOptions.FormatUsage(Name, Summary, Options);
+
+    public int Run(IReadOnlyList<string> args, TextWriter output, TextWriter error)
+    {
+        var options = BakeOptions.Parse(args, Options);
+        foreach (var asset in SplashFxBaker.BakeAll())
+        {
+            var code = BakeCommon.Finish(asset, options, output);
+            if (code != ArtBakeCli.ExitOk)
+                return code;
+        }
+
+        return ArtBakeCli.ExitOk;
     }
 }

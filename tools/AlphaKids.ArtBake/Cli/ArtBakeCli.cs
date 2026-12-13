@@ -19,7 +19,7 @@ public static class ArtBakeCli
     /// <summary>Falha de validação, de leitura ou de gravação.</summary>
     public const int ExitFailure = 2;
 
-    private static readonly IBakeVerb[] Verbs = [new GlintVerb(), new SpinVerb()];
+    private static readonly IBakeVerb[] Verbs = [new GlintVerb(), new SpinVerb(), new SplashVerb()];
 
     /// <summary>Executa a linha de comando e devolve o código de saída; escreve só em <paramref name="output"/> e <paramref name="error"/>.</summary>
     public static int Run(string[] args, TextWriter output, TextWriter error)
