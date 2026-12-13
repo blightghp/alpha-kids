@@ -35,6 +35,8 @@ public sealed class LaunchOptions
     public int? Seed { get; private set; }
     public bool ShowPerfHud { get; private set; }
     public bool GoldenReplay { get; private set; }
+    public bool BenchJson { get; private set; }
+    public string? BenchJsonOutputPath { get; private set; }
     public string? SimulatedUpdateVersion { get; private set; }
     public Domain.Progress.GraphicsQualityTier? QualityOverride { get; private set; }
     public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
@@ -127,6 +129,16 @@ public sealed class LaunchOptions
                 case "--golden-replay":
                     o.GoldenReplay = true;
                     break;
+                case "--bench-json":
+                    o.BenchJson = true;
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                    {
+                        var candidate = Next();
+                        if (TryValidateSafeOutputPath(candidate, ".json", out var safeJson))
+                            o.BenchJsonOutputPath = safeJson;
+                    }
+
+                    break;
                 case "--simulate-update":
                     var ver = Next().Trim();
                     if (ver.Length is >= 3 and <= 24)
@@ -163,7 +175,7 @@ public sealed class LaunchOptions
             case "high" or "alto" or "alta":
                 tier = Domain.Progress.GraphicsQualityTier.High;
                 return true;
-            case "ultra":
+            case "ultra" or "veryhigh" or "very_high" or "muitoalto" or "muito_alto":
                 tier = Domain.Progress.GraphicsQualityTier.Ultra;
                 return true;
             default:
@@ -183,13 +195,20 @@ public sealed class LaunchOptions
     /// Validates CLI screenshot output path against UNC/NTLM leakage, Windows device prefixes,
     /// reserved device filenames, control chars, and symlinks (SEC-11 / CWE-22 / CWE-40 / CWE-59).
     /// </summary>
-    internal static bool TryValidateSafeScreenshotPath(string raw, out string safePath)
+    internal static bool TryValidateSafeScreenshotPath(string raw, out string safePath) =>
+        TryValidateSafeOutputPath(raw, ".png", out safePath);
+
+    /// <summary>
+    /// Validates CLI output path (<c>.png</c> / <c>.json</c>) against UNC/NTLM leakage, Windows device prefixes,
+    /// reserved device filenames, control chars, and symlinks (SEC-11 / CWE-22 / CWE-40 / CWE-59).
+    /// </summary>
+    internal static bool TryValidateSafeOutputPath(string raw, string requiredExtension, out string safePath)
     {
         safePath = "";
         if (string.IsNullOrWhiteSpace(raw)) return false;
 
         var trimmed = raw.Trim();
-        if (trimmed.Length > 240 || !trimmed.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        if (trimmed.Length > 240 || !trimmed.EndsWith(requiredExtension, StringComparison.OrdinalIgnoreCase))
             return false;
 
         // Block UNC network shares (\\server\share — prevents SMB/NTLM hash leak on Windows) and device paths (\\?\, \\.\)

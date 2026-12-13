@@ -112,6 +112,9 @@ public sealed class GraphicsQualityManager
     /// <summary>Percentil 95 do tempo de quadro (ms) na janela móvel de 2 s.</summary>
     public float CurrentP95Ms { get; private set; } = 8.0f;
 
+    /// <summary>Percentil 99 do tempo de quadro (ms) na janela móvel de 2 s (sem alocações).</summary>
+    public float CurrentP99Ms { get; private set; } = 8.0f;
+
     /// <summary>Última duração de quadro registrada (ms).</summary>
     public float LastFrameMs { get; private set; }
 
@@ -202,7 +205,9 @@ public sealed class GraphicsQualityManager
         if (_sampleCount < WindowSamples)
             _sampleCount++;
 
-        CurrentP95Ms = ComputeP95ZeroAlloc();
+        ComputePercentilesZeroAlloc(out var p95, out var p99);
+        CurrentP95Ms = p95;
+        CurrentP99Ms = p99;
 
         if (!DynamicGovernorEnabled)
         {
@@ -278,6 +283,7 @@ public sealed class GraphicsQualityManager
         _overBudgetSeconds = 0f;
         _underBudgetSeconds = 0f;
         CurrentP95Ms = 8.0f;
+        CurrentP99Ms = 8.0f;
         LastFrameMs = 0f;
         _pendingDegradeStep = 0;
         ApplyStep(0);
@@ -328,11 +334,15 @@ public sealed class GraphicsQualityManager
             OnActiveProfileChanged?.Invoke(ActiveProfile);
     }
 
-    private float ComputeP95ZeroAlloc()
+    private void ComputePercentilesZeroAlloc(out float p95, out float p99)
     {
         var n = _sampleCount;
         if (n <= 0)
-            return 0f;
+        {
+            p95 = 0f;
+            p99 = 0f;
+            return;
+        }
 
         Array.Copy(_ring, 0, _scratch, 0, n);
 
@@ -349,7 +359,9 @@ public sealed class GraphicsQualityManager
             _scratch[j + 1] = key;
         }
 
-        var idx = Math.Clamp((int)MathF.Ceiling(0.95f * n) - 1, 0, n - 1);
-        return _scratch[idx];
+        var idx95 = Math.Clamp((int)MathF.Ceiling(0.95f * n) - 1, 0, n - 1);
+        var idx99 = Math.Clamp((int)MathF.Ceiling(0.99f * n) - 1, 0, n - 1);
+        p95 = _scratch[idx95];
+        p99 = _scratch[idx99];
     }
 }

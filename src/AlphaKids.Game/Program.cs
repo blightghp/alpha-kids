@@ -1,6 +1,8 @@
 ﻿using AlphaKids.Domain.Common;
+using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Core;
+using AlphaKids.Game.Debug;
 using AlphaKids.Infrastructure.Diagnostics;
 using AlphaKids.Infrastructure.Persistence;
 
@@ -46,6 +48,19 @@ internal static class Program
                     $"GOLDEN_REPLAY seed={seed} frames={runA.TotalFrames} exercises={runA.ExercisesExecuted} " +
                     $"sha256={runA.FinalChecksumHex} deterministic={exact}");
                 return exact ? 0 : 1;
+            }
+
+            if (options.BenchJson)
+            {
+                var singleLevel = options.QualityOverride is { } qOverride
+                    ? GraphicsQualityProfiles.TryFromTier(qOverride)
+                    : null;
+                var report = BenchmarkAuditRunner.Run(onlyLevel: singleLevel);
+                var json = report.ToJson();
+                if (!string.IsNullOrEmpty(options.BenchJsonOutputPath))
+                    File.WriteAllText(options.BenchJsonOutputPath, json);
+                Console.WriteLine(json);
+                return report.AllProfilesCompliant ? 0 : 1;
             }
 
             new GameApp(options).Run();
