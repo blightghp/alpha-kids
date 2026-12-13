@@ -172,8 +172,13 @@ public sealed class GameApp(LaunchOptions options)
                 Raylib.DrawTexturePro(_target.Texture, src, letterbox, Vector2.Zero, 0, Color.White);
                 Raylib.EndDrawing();
 
+                services.QualityManager.SetPedagogicalInteractionActive(services.Speech.IsSpeaking);
                 if (!options.IsScreenshotMode && Input.Frame > 2)
+                {
                     services.FramePacer.RecordFrame(frameElapsedMs, cpuWorkMs);
+                    services.QualityManager.RecordFrame(frameElapsedMs, rawDt);
+                    GraphicsQualityRuntime.ActiveProfile = services.QualityManager.ActiveProfile;
+                }
 
                 if (options.IsScreenshotMode && Input.Frame >= options.ScreenshotFrames[screenshotIndex])
                 {
