@@ -1,7 +1,9 @@
 using System.Numerics;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Art;
@@ -17,6 +19,9 @@ namespace AlphaKids.Game.Art;
 /// </summary>
 public static class CompanionRenderer
 {
+    // Instância reutilizável para previews estáticos (0 B/quadro)
+    private static readonly LalaRigController SharedLalaPreviewRig = new();
+
     public static void DrawActiveGuide(
         VoicePersona persona,
         Vector2 center,
@@ -38,9 +43,44 @@ public static class CompanionRenderer
                 break;
 
             default:
-                MascotRenderer.Draw(center, scale, mood, time, flipX, pointTarget);
+                DrawLalaRigGuide(center, scale, mood, flipX, pointTarget, speechAmplitude);
                 break;
         }
+    }
+
+    private static void DrawLalaRigGuide(
+        Vector2 center,
+        float scale,
+        MascotMood mood,
+        bool flipX,
+        Vector2? pointTarget,
+        float speechAmplitude)
+    {
+        var expr = LalaTutorStageView.MapPedagogicalExpression(
+            mood,
+            errorCount: mood == MascotMood.Thinking ? 1 : 0,
+            hintActive: pointTarget.HasValue,
+            isCompleting: mood == MascotMood.Celebrating,
+            revealedAnswer: false,
+            isSpeaking: speechAmplitude > 0.05f || mood == MascotMood.Talking,
+            speechAmplitude: speechAmplitude);
+
+        var dt = Raylib.IsWindowReady() ? Math.Clamp(Raylib.GetFrameTime(), 1f / 240f, 1f / 20f) : 1f / 60f;
+        var rigScale = MathF.Max(0.4f, scale * 1.95f);
+        var rootPos = center + new Vector2(0f, 24f * rigScale);
+        var input = new LalaRigStepInput(
+            RootPosition: rootPos,
+            Velocity: Vector2.Zero,
+            Scale: rigScale,
+            FacingDir: flipX ? -1 : 1,
+            Expression: expr,
+            PoseMode: LalaPoseMode.IdlePerched,
+            SpeechAmplitude: speechAmplitude,
+            WingPointTargetWorld: pointTarget,
+            ProtectedZoneA: null);
+
+        SharedLalaPreviewRig.Step(dt, in input, GraphicsQualityRuntime.ActiveProfile);
+        LalaRig2DRenderer.Draw(SharedLalaPreviewRig, drawGroundShadow: true);
     }
 
     private static void DrawLucasGuide(Vector2 center, float scale, MascotMood mood, float time, Vector2? pointTarget, float speechAmp)
