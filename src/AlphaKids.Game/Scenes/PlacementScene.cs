@@ -3,6 +3,7 @@ using AlphaKids.Application.Services;
 using AlphaKids.Domain.Exercises;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
+using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Animation;
 using AlphaKids.Game.Art;
@@ -10,6 +11,7 @@ using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.MiniGames;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -35,9 +37,10 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
     private Phase _phase = Phase.Intro;
     private ReadingLevel _resultLevel = ReadingLevel.PreSilabico;
     private float _revealPop;
+    private readonly LalaTutorStageView _tutorView = new();
 
     public override SubtitleDockMode SubtitleDock =>
-        _phase == Phase.Playing ? SubtitleDockMode.MinigameSafe : SubtitleDockMode.TopCenter;
+        _phase == Phase.Playing ? SubtitleDockMode.MinigameSafe : SubtitleDockMode.BottomCenter;
 
     public override void Enter()
     {
@@ -66,6 +69,37 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
 
     protected override void OnUpdate(float dt)
     {
+        var qualityProfile = Services.QualityManager.ActiveProfile;
+
+        if (_phase == Phase.Intro)
+        {
+            var expr = Services.Speech.IsSpeaking ? LalaExpression.Speaking : LalaExpression.Encouraging;
+            _tutorView.Update(
+                dt,
+                perchAnchor: new Vector2(305f, 434f),
+                scale: 2.55f,
+                theme: Services.ActivePreferredTheme,
+                expression: expr,
+                speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
+                profile: qualityProfile,
+                plaqueLabel: "boas-vindas");
+            return;
+        }
+
+        if (_phase == Phase.Complete)
+        {
+            _tutorView.Update(
+                dt,
+                perchAnchor: new Vector2(335f, 428f),
+                scale: 2.45f,
+                theme: Services.ActivePreferredTheme,
+                expression: LalaExpression.Victory,
+                speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
+                profile: qualityProfile,
+                plaqueLabel: "vitória!");
+            return;
+        }
+
         if (_phase != Phase.Playing || _currentMiniGame is null || _session is null)
             return;
 
@@ -101,29 +135,33 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
 
     private void DrawIntro()
     {
-        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
-        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.55f));
+        if (!Raylib.IsWindowReady())
+            return;
 
-        // Discreet top-right educator skip / early finish button
-        if (Widgets.Button(new Rectangle(980, 22, 272, 48), "Pular / Encerrar agora", Theme.Panel, Theme.TextSoft, fontSize: 18f))
+        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
+        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
+        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, ToonPalette.ReadBackground.WithAlpha(0.45f));
+
+        // Botão discreto de educador para pular/encerrar
+        if (ToonUiKit.LabelButton(new Rectangle(976f, 20f, 276f, 48f), "Pular / Encerrar agora", ToonButtonStyle.Wood, Time, fontSize: 16.5f, motionAmplitude: motionAmp))
         {
             Services.Sfx.Play(SfxId.Click);
             FinishPlacement();
             return;
         }
 
-        // Main welcome storybook card
-        var card = new Rectangle(150, 118, 980, 504);
-        Shapes.DrawCard(card, Theme.Panel, Theme.Primary, 0.12f, 4f, shadow: true);
+        // Painel principal em madeira PR-G3 + interior creme de leitura Zona A (#FBF5E6)
+        var card = new Rectangle(150f, 86f, 980f, 514f);
+        ToonUiKit.WoodPanel(card, readingSurface: true);
 
-        // Top banner inside card
-        var header = new Rectangle(card.X + 26, card.Y + 24, card.Width - 52, 68);
-        Shapes.DrawCard(header, Theme.Primary.WithAlpha(0.14f), null, 0.35f, 0f, shadow: false);
-        Text.DrawInRect("Aventura de Boas-Vindas!", header, 36f, Theme.PrimaryDark, bold: true);
+        // Cabeçalho acolhedor
+        var header = new Rectangle(card.X + 34f, card.Y + 26f, card.Width - 68f, 64f);
+        ToonShapes.InkRoundedRect(header, 0.40f, ToonPalette.CreamPanel, 2.2f);
+        Text.DrawInRect("Aventura de Boas-Vindas!", header, 34f, ToonPalette.ReadText, bold: true);
 
-        // Speaker button
+        // Botão de áudio infantil
         var mutedIntro = !Services.Speech.Enabled;
-        if (Widgets.SpeakerButton(new Vector2(card.X + 74, card.Y + 58), 28, Services.Speech.IsSpeaking, Time, muted: mutedIntro))
+        if (Widgets.SpeakerButton(new Vector2(card.X + 76f, card.Y + 58f), 26f, Services.Speech.IsSpeaking, Time, muted: mutedIntro))
         {
             Services.Sfx.Play(SfxId.Click);
             if (mutedIntro) Services.ToggleNarration();
@@ -132,24 +170,24 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
                 interrupt: true);
         }
 
-        // Lalá
-        var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
-        MascotRenderer.Draw(new Vector2(315, 368), 1.45f, mood, Time);
+        // Lalá Rig 2D pousada na placa lateral (PR-RIG-LALA)
+        _tutorView.Draw(
+            Services.Speech.Persona,
+            Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy,
+            Time,
+            Services.Speech.CurrentSpeechAmplitude,
+            feedbackBanner: null);
 
-        // Warm speech bubble
-        var bubble = new Rectangle(456, 232, 624, 198);
-        Shapes.DrawSpeechBubble(bubble, new Vector2(416, 336), Theme.Background, Theme.Primary);
-        Text.DrawWrapped(
-            $"Oi, {_profile!.Name}!\nAntes de viajar pelo Brasil, vamos fazer uma pequena aventura para eu conhecer o que você já sabe.\nNão tem problema errar — é só brincar!",
-            new Vector2(bubble.X + 26, bubble.Y + 22),
-            bubble.Width - 52,
-            23f,
-            Theme.Text,
-            bold: true,
-            lineSpacing: 1.35f);
+        // Balão de boas-vindas em Zona A (creme #FBF5E6, Lexend 1.0×, quebra à esquerda)
+        var bubble = new Rectangle(456f, 198f, 624f, 204f);
+        ToonZoneA.SpeechBalloon(
+            bubble,
+            new Vector2(408f, 326f),
+            $"Oi, {_profile!.Name}! Antes de viajar pelo Brasil, vamos fazer uma pequena aventura para eu conhecer o que você já sabe. Não tem problema errar — é só brincar!",
+            fontSize: 22.5f);
 
-        // Big inviting "Começar!" CTA
-        if (Widgets.Button(new Rectangle(505, 488, 390, 90), "Começar!", Theme.Green, Color.White, fontSize: 34f))
+        // CTA verde cartum (>= 96 px altura infantil, tinta escura #2B2B2B — nunca branco sobre verde!)
+        if (ToonUiKit.LabelButton(new Rectangle(495f, 454f, 400f, 96f), "Começar!", ToonButtonStyle.ActionGreen, Time, fontSize: 34f, motionAmplitude: motionAmp))
         {
             Services.Sfx.Play(SfxId.Sparkle);
             _phase = Phase.Playing;
@@ -161,26 +199,9 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
     {
         _currentMiniGame?.Draw();
 
-        // Clean top HUD bar strictly within y: 0..74 (MiniGameBase instruction bar starts at y: 86)
-        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, 74, Theme.Panel.WithAlpha(0.95f));
-        Raylib.DrawLineEx(new Vector2(0, 74), new Vector2(VirtualScreen.Width, 74), 2.5f, Theme.Primary.WithAlpha(0.35f));
-
-        // Left badge
-        var leftBadge = new Rectangle(24, 14, 304, 46);
-        Shapes.DrawCard(leftBadge, Theme.Primary.WithAlpha(0.14f), Theme.Primary.WithAlpha(0.4f), 0.45f, 1.5f, shadow: false);
-        Text.DrawInRect("Aventura de Boas-Vindas", leftBadge, 20f, Theme.PrimaryDark, bold: true);
-
-        // Center progress bar
+        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         var currentNum = Math.Min(_session!.Answered + 1, Math.Max(1, _session.MaxItems));
-        var progress = (float)_session.Answered / Math.Max(1, _session.MaxItems);
-        Widgets.ProgressBar(
-            new Rectangle(370, 17, 540, 40),
-            progress,
-            Theme.Green,
-            $"Desafio {currentNum} de {_session.MaxItems}");
-
-        // Right discreet early-finish button
-        if (Widgets.Button(new Rectangle(1022, 14, 234, 46), "Encerrar agora", Theme.Background, Theme.TextSoft, fontSize: 18f))
+        if (LessonHudKit.DrawPlacementTopBar(currentNum, _session.MaxItems, Time, motionAmp))
         {
             Services.Sfx.Play(SfxId.Click);
             FinishPlacement();
@@ -189,33 +210,40 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
 
     private void DrawComplete()
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
+        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
-        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.55f));
+        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, ToonPalette.ReadBackground.WithAlpha(0.45f));
 
         var scale = Math.Clamp(_revealPop, 0.25f, 1.03f);
         var cardW = 940f * scale;
-        var cardH = 540f * scale;
-        var card = new Rectangle((VirtualScreen.Width - cardW) * 0.5f, (VirtualScreen.Height - cardH) * 0.5f, cardW, cardH);
-        Shapes.DrawCard(card, Theme.Panel, Theme.Yellow, 0.12f, 5f, shadow: true);
+        var cardH = 524f * scale;
+        var card = new Rectangle((VirtualScreen.Width - cardW) * 0.5f, ((VirtualScreen.Height - cardH) * 0.5f) - 26f, cardW, cardH);
+        ToonUiKit.WoodPanel(card, readingSurface: true);
 
         if (_revealPop < 0.65f) return;
 
-        // Golden header
-        Text.DrawShadowed("Aventura Concluída!", new Vector2(640f, card.Y + 58f), 46f, Theme.Primary, bold: true);
+        Text.DrawCentered("Aventura Concluída!", new Vector2(640f, card.Y + 56f), 42f, ToonPalette.ReadText, bold: true);
 
-        // Lalá celebrating
-        MascotRenderer.Draw(new Vector2(card.X + 165f, card.Y + 275f), 1.35f, MascotMood.Celebrating, Time);
+        // Lalá Rig 2D em Vitória! (pupilas estrela + 3 estrelas douradas + asas em V!)
+        _tutorView.Draw(
+            Services.Speech.Persona,
+            MascotMood.Celebrating,
+            Time,
+            Services.Speech.CurrentSpeechAmplitude,
+            feedbackBanner: null);
 
-        // Badge reveal box
-        var badgeCard = new Rectangle(card.X + 305f, card.Y + 114f, card.Width - 345f, 166f);
-        Shapes.DrawCard(badgeCard, Theme.Yellow.WithAlpha(0.22f), Theme.Orange, 0.16f, 3.5f, shadow: false);
+        // Caixa do título de explorador
+        var badgeCard = new Rectangle(card.X + 305f, card.Y + 112f, card.Width - 348f, 166f);
+        ToonShapes.InkRoundedRect(badgeCard, 0.16f, ToonPalette.GoldLight.WithAlpha(0.35f), 2.8f);
 
-        Shapes.DrawStar(new Vector2(badgeCard.X + 58f, badgeCard.Y + 83f), 32f, Theme.Yellow, Time * 18f);
+        ToonShapes.InkStar(new Vector2(badgeCard.X + 58f, badgeCard.Y + 83f), 32f, ToonPalette.Star, Time * 18f * motionAmp);
         Text.Draw("Seu título de explorador:", badgeCard.X + 108f, badgeCard.Y + 26f, 20f, Theme.TextSoft, bold: true);
-        Text.Draw(_resultLevel.ChildTitle(), badgeCard.X + 108f, badgeCard.Y + 62f, 32f, Theme.PrimaryDark, bold: true);
+        Text.Draw(_resultLevel.ChildTitle(), badgeCard.X + 108f, badgeCard.Y + 62f, 30f, ToonPalette.ReadText, bold: true);
         Text.Draw($"Etapa: {_resultLevel.DisplayName()}", badgeCard.X + 108f, badgeCard.Y + 114f, 19f, Theme.TextSoft);
 
-        // Unlocked islands preview
         var unlockedNames = _profile!.UnlockedWorlds
             .OrderBy(id => id)
             .Select(id => WorldCatalog.Get(id).Name)
@@ -224,20 +252,19 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
             ? $"Ilha pronta para explorar: {unlockedNames[0]}!"
             : $"Ilhas abertas no mapa: {string.Join(", ", unlockedNames)}!";
 
-        var islandsBox = new Rectangle(card.X + 305f, card.Y + 302f, card.Width - 345f, 96f);
-        Shapes.DrawCard(islandsBox, Theme.Sea.WithAlpha(0.14f), Theme.Sea.WithAlpha(0.5f), 0.2f, 2f, shadow: false);
+        var islandsBox = new Rectangle(card.X + 305f, card.Y + 298f, card.Width - 348f, 96f);
+        ToonShapes.InkRoundedRect(islandsBox, 0.20f, ToonPalette.ReadBackground, 2.2f);
         Text.DrawWrapped(
             islandsLine,
             new Vector2(islandsBox.X + 20f, islandsBox.Y + 18f),
             islandsBox.Width - 40f,
-            21f,
-            Theme.Text,
+            20.5f,
+            ToonPalette.ReadText,
             bold: true,
-            lineSpacing: 1.32f);
+            lineSpacing: 1.35f);
 
-        // Speaker replay button
         var mutedDone = !Services.Speech.Enabled;
-        if (Widgets.SpeakerButton(new Vector2(card.X + card.Width - 54f, card.Y + 52f), 28, Services.Speech.IsSpeaking, Time, muted: mutedDone))
+        if (Widgets.SpeakerButton(new Vector2(card.X + card.Width - 58f, card.Y + 56f), 26f, Services.Speech.IsSpeaking, Time, muted: mutedDone))
         {
             Services.Sfx.Play(SfxId.Click);
             if (mutedDone) Services.ToggleNarration();
@@ -246,8 +273,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
                 interrupt: true);
         }
 
-        // Go to Map CTA
-        if (Widgets.Button(new Rectangle(640f - 210f, card.Y + card.Height - 102f, 420f, 80f), "Ir para o Mapa!", Theme.Green, Color.White, fontSize: 32f))
+        if (ToonUiKit.LabelButton(new Rectangle(640f - 210f, card.Y + card.Height - 108f, 420f, 88f), "Ir para o Mapa!", ToonButtonStyle.ActionGreen, Time, fontSize: 30f, motionAmplitude: motionAmp))
         {
             Services.Sfx.Play(SfxId.Click);
             Services.Scenes.Go(new WorldMapScene(Services));
