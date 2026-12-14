@@ -2,8 +2,11 @@ using System.Numerics;
 using AlphaKids.Domain.Toon;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
+using AlphaKids.Game.Core;
+using AlphaKids.Game.Debug;
 using AlphaKids.Game.Toon;
 using AlphaKids.Infrastructure.Audio;
+using AlphaKids.Infrastructure.Speech;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Tests;
@@ -210,6 +213,152 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
 
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
         Assert.Equal(0L, allocatedBytes);
+    }
+
+    [Fact]
+    [Trait("Category", "IsoCompliance")]
+    public void WorldMapScene_ZeroProceduralArtGuard_SourceContainsNoPrimitiveDrawCalls()
+    {
+        // REQ-ARC-001 (Lote 1 PoC): proibição estrita de desenhar cenários, ilhas, molduras, placas ou botões
+        // com primitivas geométricas ou renderizador 3D legado dentro de WorldMapScene.cs!
+        var repoRoot = FindRepoRoot();
+        var path = Path.Combine(repoRoot, "src", "AlphaKids.Game", "Scenes", "WorldMapScene.cs");
+        Assert.True(File.Exists(path));
+        var source = File.ReadAllText(path);
+
+        string[] forbidden =
+        [
+            "Shapes.Draw",
+            "Widgets.Button",
+            "Widgets.ProgressBar",
+            "Widgets.SpeakerButton",
+            "BrazilianMap3D",
+            "CompanionRenderer",
+            "IconLibrary.Draw",
+            "Raylib.DrawRectangle",
+            "Raylib.DrawCircle",
+            "Raylib.DrawRing",
+            "Raylib.DrawTriangle",
+            "Raylib.DrawPoly",
+        ];
+
+        foreach (var token in forbidden)
+        {
+            Assert.DoesNotContain(token, source, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [Trait("Category", "Iso25010Perf")]
+    [InlineData(Domain.Graphics.GraphicsQualityLevel.Low, 1.0f, 64L * 1024L * 1024L)]
+    [InlineData(Domain.Graphics.GraphicsQualityLevel.Medium, 1.0f, 128L * 1024L * 1024L)]
+    [InlineData(Domain.Graphics.GraphicsQualityLevel.High, 1.5f, 256L * 1024L * 1024L)]
+    [InlineData(Domain.Graphics.GraphicsQualityLevel.VeryHigh, 2.0f, 512L * 1024L * 1024L)]
+    public void WorldMapAtlas_LoadsAcrossAllFourHardwareProfiles_WithinStrictIsoVramBudgets(
+        Domain.Graphics.GraphicsQualityLevel level,
+        float expectedScale,
+        long isoMaxVramBytes)
+    {
+        var repoRoot = FindRepoRoot();
+        var atlasDir = Path.Combine(repoRoot, "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
+        Assert.True(File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")), "Atlas world_map.atlas.json ausente.");
+
+        using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
+        var profile = Domain.Graphics.GraphicsQualityProfiles.ForLevel(level);
+        var result = coordinator.ActivateContext(ToonAtlasPreloadCoordinator.WorldMapContext, profile, profile.WorldRenderScale);
+
+        Assert.True(result.IsLoaded, $"Falha ao carregar world_map no perfil {level}: {result.Reason}");
+        Assert.Equal(expectedScale, result.Scale);
+        Assert.True(result.Bytes > 0 && result.Bytes <= isoMaxVramBytes,
+            $"VRAM de world_map em {level} ({result.Bytes / (1024.0 * 1024.0):F1} MB) excedeu teto ISO ({isoMaxVramBytes / (1024.0 * 1024.0):F0} MB).");
+
+        Assert.True(coordinator.Library.TryGetAtlas(ToonAtlasPreloadCoordinator.WorldMapContext, out var atlas));
+        Assert.Equal(49, atlas.RegionCount);
+        Assert.Equal(1, atlas.PageCount);
+        Assert.True(atlas.TryGetClip("map_isl03_bonfire", out _));
+        Assert.True(atlas.TryGetRegion("ui_frame_parchment_rope", out _));
+        Assert.True(atlas.TryGetRegion("ui_btn_green_cta_idle", out _));
+
+        // Confirma também a variante ultra-compacta 0.5× (4 MB VRAM) para fallback sob pressão de memória em LOW
+        if (level == Domain.Graphics.GraphicsQualityLevel.Low)
+        {
+            var ultraTightLow = profile.ToToonRenderProfile() with { AtlasScale = ToonRenderProfiles.LowHalfScale, TextureBudgetMb = 8 };
+            var halfRes = coordinator.Library.Load(ToonAtlasPreloadCoordinator.WorldMapContext, ultraTightLow, 1f);
+            Assert.True(halfRes.IsLoaded);
+            Assert.Equal(0.5f, halfRes.Scale);
+            Assert.Equal(4L * 1024L * 1024L, halfRes.Bytes);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Iso25010Perf")]
+    public void WorldMapScene_HeadlessSteadyState_AllocatesZeroBytesPerFrameAndNavigatesCleanly()
+    {
+        var repoRoot = FindRepoRoot();
+        var atlasDir = Path.Combine(repoRoot, "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
+        var rng = new Random(42);
+
+        using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
+        var services = new GameServices
+        {
+            App = DevAppServices.Create(rng),
+            Speech = new SilentSpeechService(),
+            Sfx = new NoOpSfx(),
+            Scenes = new SceneManager(),
+            Options = LaunchOptions.Parse(["--dev", "--hidden"]),
+            Random = rng,
+            AtlasPreload = coordinator,
+            UsingDevServices = true,
+        };
+
+        var scene = Assert.IsType<Scenes.WorldMapScene>(Scenes.DevSceneLauncher.TryCreate("map_mockup", services));
+        services.Scenes.Go(scene);
+
+        Assert.NotNull(scene.ActiveWorldMapAtlas);
+        Assert.Equal(3, scene.SelectedWorldId);
+
+        // Warm-up de 15 quadros headless
+        Input.ResetHeadlessForTest();
+        for (var i = 0; i < 15; i++)
+        {
+            Input.SetHeadlessFrameForTest(new Vector2(640f, 360f));
+            scene.Update(1f / 60f);
+            scene.Draw();
+        }
+
+        // Steady-state: 600 quadros (10 s a 60 FPS) estritamente 0 B de alocação GC!
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 600; i++)
+        {
+            Input.SetHeadlessFrameForTest(new Vector2(640f, 360f));
+            scene.Update(1f / 60f);
+            scene.Draw();
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, allocated);
+
+        // Navegação por teclado entre ilhas abertas (3 -> 1 porque 4 e 5 estão bloqueadas no map_mockup!)
+        Input.SetHeadlessFrameForTest(new Vector2(640f, 360f), pressedKey: KeyboardKey.Right);
+        scene.Update(1f / 60f);
+        Assert.Equal(1, scene.SelectedWorldId);
+
+        Input.ResetHeadlessForTest();
+    }
+
+    private sealed class NoOpSfx : Audio.ISoundEffects
+    {
+        public float EffectsVolume { get; set; } = 0.75f;
+        public float MusicVolume { get; set; } = 0.55f;
+        public bool MusicEnabled { get; set; }
+        public Domain.Worlds.WorldTheme ActiveMusicTheme { get; private set; } = Domain.Worlds.WorldTheme.Praia;
+        public MusicIntensityTier ActiveMusicIntensity { get; private set; } = MusicIntensityTier.Stem3Full;
+        public void Play(Audio.SfxId sfx) { }
+        public void PlayPhonemeHint(string letterOrPhoneme) { }
+        public void SetMusicTheme(Domain.Worlds.WorldTheme theme) => ActiveMusicTheme = theme;
+        public void SetMusicIntensity(MusicIntensityTier intensity) => ActiveMusicIntensity = intensity;
+        public void Update(float dt, bool voiceActive) { }
+        public void Dispose() { }
     }
 
     private static string FindRepoRoot()

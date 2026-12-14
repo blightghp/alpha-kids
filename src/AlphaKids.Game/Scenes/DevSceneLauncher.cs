@@ -47,6 +47,7 @@ public static class DevSceneLauncher
             "create" => new CreateProfileScene(services),
             "placement" => CreateWithProfile(services, () => new PlacementScene(services)),
             "map" => CreateWithProfile(services, () => new WorldMapScene(services)),
+            "map_mockup" => CreateMockupWorldMapScene(services),
             "island_map" or "island_praia" => CreateWithProfile(services, () => new IslandMapScene(services, 1)),
             "island_floresta" => CreateWithProfile(services, () => new IslandMapScene(services, 2)),
             "island_arraial" => CreateWithProfile(services, () => new IslandMapScene(services, 3)),
@@ -94,6 +95,30 @@ public static class DevSceneLauncher
     {
         EnsureDemoProfile(services);
         return factory();
+    }
+
+    private static IScene CreateMockupWorldMapScene(GameServices services)
+    {
+        var profile = services.App.Profiles.Create("Lucas", "avatar_arara");
+        profile.PlacementCompleted = true;
+        profile.PlacementLevel = ReadingLevel.SilabicoAlfabetico;
+        profile.Level = ReadingLevel.SilabicoAlfabetico;
+        profile.Stars = 14;
+        profile.SessionsCompleted = 5;
+        profile.UnlockedWorlds = [1, 2, 3];
+        profile.Stickers = ["fig_arara_azul", "fig_tucano", "fig_caju", "fig_pipa", "fig_saci"];
+
+        // Semeia progresso fiel à prancha de referência (Ilha 1 ~65%, Ilha 2 ~36%, Ilha 3 0%)
+        var w1Skills = WorldCatalog.Get(1).Skills;
+        for (var i = 0; i < (int)Math.Round(w1Skills.Count * 0.65); i++)
+            profile.Skills[w1Skills[i].Value] = new SkillState { SkillId = w1Skills[i].Value, PKnown = 0.96, Attempts = 6, FirstTryCorrect = 6, Mastered = true };
+
+        var w2Skills = WorldCatalog.Get(2).Skills;
+        for (var i = 0; i < (int)Math.Round(w2Skills.Count * 0.36); i++)
+            profile.Skills[w2Skills[i].Value] = new SkillState { SkillId = w2Skills[i].Value, PKnown = 0.96, Attempts = 5, FirstTryCorrect = 5, Mastered = true };
+
+        services.SelectProfile(profile);
+        return new WorldMapScene(services, initialSelectedWorldId: 3);
     }
 
     private static ChildProfile EnsureDemoProfile(GameServices services)

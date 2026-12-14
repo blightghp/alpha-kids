@@ -172,7 +172,13 @@ public sealed class GameApp(LaunchOptions options)
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(new Color(20, 18, 32, 255));
                 var src = new Rectangle(0, 0, _target.Texture.Width, -_target.Texture.Height);
+                // O FBO _target já é composto sobre fundo opaco; blit sem blending impede que o alpha reduzido
+                // por glifos de fonte anti-aliased vaze o fundo escuro da janela pelas bordas das letras!
+                Rlgl.DrawRenderBatchActive();
+                Rlgl.DisableColorBlend();
                 Raylib.DrawTexturePro(_target.Texture, src, letterbox, Vector2.Zero, 0, Color.White);
+                Rlgl.DrawRenderBatchActive();
+                Rlgl.EnableColorBlend();
                 Raylib.EndDrawing();
 
                 services.QualityManager.SetPedagogicalInteractionActive(services.Speech.IsSpeaking);
@@ -371,6 +377,8 @@ public sealed class GameApp(LaunchOptions options)
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var image = Raylib.LoadImageFromTexture(_target.Texture);
         Raylib.ImageFlipVertical(ref image);
+        // Garante PNG opaco RGB24 (elimina furos de alpha < 255 deixados pelo blend de fontes no FBO)
+        Raylib.ImageFormat(ref image, PixelFormat.UncompressedR8G8B8);
         Raylib.ExportImage(image, safePath);
         Raylib.UnloadImage(image);
     }
