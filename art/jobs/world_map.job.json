@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "context": "world_map",
+  "variants": [],
+  "drawings": [
+    {
+      "id": "chr_lala_mist_fly",
+      "width": 172,
+      "height": 138,
+      "pivot_x": 86.0,
+      "pivot_y": 69.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_fish_00",
+      "width": 48,
+      "height": 36,
+      "pivot_x": 24.0,
+      "pivot_y": 18.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_fish_01",
+      "width": 48,
+      "height": 36,
+      "pivot_x": 24.0,
+      "pivot_y": 18.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_fog_bank_gray",
+      "width": 256,
+      "height": 160,
+      "pivot_x": 128.0,
+      "pivot_y": 80.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_isl03_bonfire_00",
+      "width": 62,
+      "height": 62,
+      "pivot_x": 31.0,
+      "pivot_y": 31.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_isl03_bonfire_01",
+      "width": 62,
+      "height": 62,
+      "pivot_x": 31.0,
+      "pivot_y": 31.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_isl03_bonfire_02",
+      "width": 62,
+      "height": 62,
+      "pivot_x": 31.0,
+      "pivot_y": 31.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_isl03_bonfire_03",
+      "width": 62,
+      "height": 62,
+      "pivot_x": 31.0,
+      "pivot_y": 31.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_isl05_waterwheel",
+      "width": 60,
+      "height": 60,
+      "pivot_x": 30.0,
+      "pivot_y": 30.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_island_01_praia",
+      "width": 316,
+      "height": 260,
+      "pivot_x": 158.0,
+      "pivot_y": 130.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_island_02_floresta",
+      "width": 244,
+      "height": 212,
+      "pivot_x": 122.0,
+      "pivot_y": 106.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_island_03_arraial",
+      "width": 296,
+      "height": 244,
+      "pivot_x": 148.0,
+      "pivot_y": 122.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_island_04_rio",
+      "width": 246,
+      "height": 196,
+      "pivot_x": 123.0,
+      "pivot_y": 98.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_island_05_folclore",
+      "width": 322,
+      "height": 236,
+      "pivot_x": 161.0,
+      "pivot_y": 118.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_ocean_caustics_tile",
+      "width": 256,
+      "height": 256,
+      "pivot_x": 128.0,
+      "pivot_y": 128.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_ocean_sky_horizon",
+      "width": 1280,
+      "height": 200,
+      "pivot_x": 640.0,
+      "pivot_y": 100.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_ocean_water_body",
+      "width": 1280,
+      "height": 720,
+      "pivot_x": 640.0,
+      "pivot_y": 360.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_reef_bottom_left",
+      "width": 112,
+      "height": 170,
+      "pivot_x": 56.0,
+      "pivot_y": 85.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_reef_mid_right",
+      "width": 170,
+      "height": 98,
+      "pivot_x": 85.0,
+      "pivot_y": 49.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_sailboat_wooden",
+      "width": 88,
+      "height": 98,
+      "pivot_x": 44.0,
+      "pivot_y": 49.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "map_trail_dash_segment",
+      "width": 28,
+      "height": 12,
+      "pivot_x": 14.0,
+      "pivot_y": 6.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_arrow_active_gold_down",
+      "width": 52,
+      "height": 64,
+      "pivot_x": 26.0,
+      "pivot_y": 32.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_btn_blue_idle",
+      "width": 148,
+      "height": 74,
+      "pivot_x": 74.0,
+      "pivot_y": 37.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_btn_cream_idle",
+      "width": 196,
+      "height": 74,
+      "pivot_x": 98.0,
+      "pivot_y": 37.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_btn_green_cta_idle",
+      "width": 292,
+      "height": 97,
+      "pivot_x": 146.0,
+      "pivot_y": 48.5,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_btn_orange_idle",
+      "width": 148,
+      "height": 74,
+      "pivot_x": 74.0,
+      "pivot_y": 37.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_btn_purple_idle",
+      "width": 164,
+      "height": 74,
+      "pivot_x": 82.0,
+      "pivot_y": 37.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_btn_round_speaker_orange_idle",
+      "width": 68,
+      "height": 68,
+      "pivot_x": 34.0,
+      "pivot_y": 34.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_deco_corner_leaves_l",
+      "width": 70,
+      "height": 106,
+      "pivot_x": 35.0,
+      "pivot_y": 53.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_deco_corner_leaves_r",
+      "width": 70,
+      "height": 106,
+      "pivot_x": 35.0,
+      "pivot_y": 53.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_frame_parchment_rope",
+      "width": 1068,
+      "height": 156,
+      "pivot_x": 534.0,
+      "pivot_y": 78.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_frame_wood_topbar_hud",
+      "width": 540,
+      "height": 70,
+      "pivot_x": 270.0,
+      "pivot_y": 35.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_icon_padlock_stone",
+      "width": 30,
+      "height": 38,
+      "pivot_x": 15.0,
+      "pivot_y": 19.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_icon_star_gold",
+      "width": 40,
+      "height": 40,
+      "pivot_x": 20.0,
+      "pivot_y": 20.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_icon_star_silver",
+      "width": 36,
+      "height": 36,
+      "pivot_x": 18.0,
+      "pivot_y": 18.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_icon_sticker_cards",
+      "width": 44,
+      "height": 44,
+      "pivot_x": 22.0,
+      "pivot_y": 22.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_pill_mastery_cream_idle",
+      "width": 136,
+      "height": 36,
+      "pivot_x": 68.0,
+      "pivot_y": 18.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_pill_voice_blue_idle",
+      "width": 120,
+      "height": 38,
+      "pivot_x": 60.0,
+      "pivot_y": 19.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_plaque_island_wood_active",
+      "width": 228,
+      "height": 86,
+      "pivot_x": 114.0,
+      "pivot_y": 43.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_plaque_island_wood_locked",
+      "width": 216,
+      "height": 77,
+      "pivot_x": 108.0,
+      "pivot_y": 38.5,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_plaque_island_wood_unlocked",
+      "width": 228,
+      "height": 82,
+      "pivot_x": 114.0,
+      "pivot_y": 41.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_portrait_bia_medallion",
+      "width": 92,
+      "height": 92,
+      "pivot_x": 46.0,
+      "pivot_y": 46.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_portrait_lala_hud_ring",
+      "width": 164,
+      "height": 164,
+      "pivot_x": 82.0,
+      "pivot_y": 82.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_portrait_lala_medallion",
+      "width": 92,
+      "height": 92,
+      "pivot_x": 46.0,
+      "pivot_y": 46.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_portrait_lucas_medallion",
+      "width": 92,
+      "height": 92,
+      "pivot_x": 46.0,
+      "pivot_y": 46.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_portrait_tico_medallion",
+      "width": 92,
+      "height": 92,
+      "pivot_x": 46.0,
+      "pivot_y": 46.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_progress_bar_track",
+      "width": 164,
+      "height": 19,
+      "pivot_x": 82.0,
+      "pivot_y": 9.5,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_progress_fill_green",
+      "width": 128,
+      "height": 13,
+      "pivot_x": 64.0,
+      "pivot_y": 6.5,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "ui_progress_fill_orange",
+      "width": 128,
+      "height": 13,
+      "pivot_x": 64.0,
+      "pivot_y": 6.5,
+      "sockets": [],
+      "rects": []
+    }
+  ],
+  "clips": [
+    {
+      "id": "map_isl03_bonfire",
+      "fps": 8,
+      "loop": "loop",
+      "cadence": "effect",
+      "frames": [
+        "map_isl03_bonfire_00",
+        "map_isl03_bonfire_01",
+        "map_isl03_bonfire_02",
+        "map_isl03_bonfire_03"
+      ]
+    },
+    {
+      "id": "map_fish_ambient",
+      "fps": 0,
+      "loop": "once",
+      "cadence": "effect",
+      "frames": [
+        "map_fish_00",
+        "map_fish_01"
+      ]
+    }
+  ]
+}
