@@ -120,7 +120,12 @@ public readonly struct NineSliceSprite
         return new NineSliceDrawPlan(true, _atlas.GetPage(_regionIndex), patch, clampedDest);
     }
 
-    /// <summary>Renderiza o painel/botão ilustrado em 9-slice via GPU (no-op seguro em modo headless).</summary>
+    /// <summary>
+    /// Renderiza o painel/botão ilustrado em 9-slice via GPU preservando EXATAMENTE as dimensões lógicas 1:1 dos 4 cantos
+    /// em todas as variantes de atlas (<c>0.5× / 1.0× / 1.5× / 2.0× / 3.0×</c>), sem engordar bordas em perfis High/Ultra
+    /// (ao contrário de <c>Raylib.DrawTextureNPatch</c>, que acopla espessura de destino aos texels da fonte).
+    /// Zero alocações na heap; no-op seguro em modo headless.
+    /// </summary>
     public void Draw(Rectangle destination, Color tint, bool premultipliedAlpha = false)
     {
         if (!Raylib.IsWindowReady() || _atlas is null)
@@ -130,12 +135,82 @@ public readonly struct NineSliceSprite
         if (!plan.IsVisible || !_atlas.TryGetPageTexture(plan.Page, out var texture))
             return;
 
+        var src = plan.Patch.Source;
+        var dst = plan.ClampedDestination;
+
+        // Cortes em texels reais na fonte (escalados pela variante do atlas)
+        float sL = plan.Patch.Left;
+        float sR = plan.Patch.Right;
+        float sT = plan.Patch.Top;
+        float sB = plan.Patch.Bottom;
+        var sMidW = MathF.Max(0f, src.Width - sL - sR);
+        var sMidH = MathF.Max(0f, src.Height - sT - sB);
+
+        // Cortes em pixels virtuais lógicos no destino (sempre 1:1 independente de 0.5x/1x/1.5x/2x!)
+        float dL = _margins.Left;
+        float dR = _margins.Right;
+        float dT = _margins.Top;
+        float dB = _margins.Bottom;
+        var dMidW = MathF.Max(0f, dst.Width - dL - dR);
+        var dMidH = MathF.Max(0f, dst.Height - dT - dB);
+
         if (premultipliedAlpha)
             Raylib.BeginBlendMode(BlendMode.AlphaPremultiply);
 
-        Raylib.DrawTextureNPatch(texture, plan.Patch, plan.ClampedDestination, Vector2.Zero, 0f, tint);
+        var sx0 = src.X;
+        var sx1 = sx0 + sL;
+        var sx2 = sx1 + sMidW;
+        var sy0 = src.Y;
+        var sy1 = sy0 + sT;
+        var sy2 = sy1 + sMidH;
+
+        var dx0 = dst.X;
+        var dx1 = dx0 + dL;
+        var dx2 = dx1 + dMidW;
+        var dy0 = dst.Y;
+        var dy1 = dy0 + dT;
+        var dy2 = dy1 + dMidH;
+
+        // Linha superior (TL, Top, TR)
+        DrawSubPatch(texture, sx0, sy0, sL, sT, dx0, dy0, dL, dT, tint);
+        DrawSubPatch(texture, sx1, sy0, sMidW, sT, dx1, dy0, dMidW, dT, tint);
+        DrawSubPatch(texture, sx2, sy0, sR, sT, dx2, dy0, dR, dT, tint);
+
+        // Linha central (Left, Center, Right)
+        DrawSubPatch(texture, sx0, sy1, sL, sMidH, dx0, dy1, dL, dMidH, tint);
+        DrawSubPatch(texture, sx1, sy1, sMidW, sMidH, dx1, dy1, dMidW, dMidH, tint);
+        DrawSubPatch(texture, sx2, sy1, sR, sMidH, dx2, dy1, dR, dMidH, tint);
+
+        // Linha inferior (BL, Bottom, BR)
+        DrawSubPatch(texture, sx0, sy2, sL, sB, dx0, dy2, dL, dB, tint);
+        DrawSubPatch(texture, sx1, sy2, sMidW, sB, dx1, dy2, dMidW, dB, tint);
+        DrawSubPatch(texture, sx2, sy2, sR, sB, dx2, dy2, dR, dB, tint);
 
         if (premultipliedAlpha)
             Raylib.EndBlendMode();
+    }
+
+    private static void DrawSubPatch(
+        Texture2D texture,
+        float sx,
+        float sy,
+        float sw,
+        float sh,
+        float dx,
+        float dy,
+        float dw,
+        float dh,
+        Color tint)
+    {
+        if (sw <= 0.01f || sh <= 0.01f || dw <= 0.01f || dh <= 0.01f)
+            return;
+
+        Raylib.DrawTexturePro(
+            texture,
+            new Rectangle(sx, sy, sw, sh),
+            new Rectangle(dx, dy, dw, dh),
+            Vector2.Zero,
+            0f,
+            tint);
     }
 }
