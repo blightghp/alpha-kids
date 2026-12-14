@@ -19,6 +19,7 @@ __pycache__/
 # e pranchas de referência locais (docs/toons/ permanece apenas no repositório local, fora do remoto/CI).
 # O atlas de runtime fica versionado em src/AlphaKids.Game/Assets/Toon/atlas/; os jobs ficam em art/jobs/.
 /art/export/
+/art/export_*/
 /art/atlas/
 /art/masters/
 /docs/toons/
