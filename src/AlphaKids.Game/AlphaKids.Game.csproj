@@ -31,6 +31,7 @@
     <EmbeddedResource Include="Assets\AlphaKids_icon.png" LogicalName="AlphaKids.Assets.AlphaKids_icon.png" />
     <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\assets\audio\audio_manifest.json" Link="Assets\Audio\audio_manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\assets\audio\audio_manifest.json')" />
+    <None Include="..\..\assets\art\characters\lala\rig\lala.rig.json" Link="Assets\Toon\rig\lala.rig.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\assets\art\characters\lala\rig\lala.rig.json')" />
   </ItemGroup>
 
 </Project>

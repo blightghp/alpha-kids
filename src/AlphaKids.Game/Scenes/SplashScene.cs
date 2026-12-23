@@ -30,10 +30,15 @@ namespace AlphaKids.Game.Scenes;
 ///         <c>JOGAR!</c> (≥ 96 px, <see cref="ToonButtonStyle.ActionGreen"/>) e HUD rodam estritamente em escala nativa 1.0×.</item>
 ///   <item>Preserva integralmente os fluxos pedagógicos e de acessibilidade existentes (<c>StartGame</c>,
 ///         <c>Triagem / Novo</c>, <c>Área Educador</c>, <c>Sobre e Apoiar</c>, <c>ParentalGateOverlay</c> e TTS).</item>
+///   <item>Na Ilha 1, com a arte ligada, a Lalá pousa na placa e os controles usam 9-slices ilustrados
+///         (<c>SplashScene.Illustrated.cs</c>), sobre os mesmos retângulos de clique.</item>
 /// </list>
 /// </summary>
-public sealed class SplashScene : Scene, IDisposable
+public sealed partial class SplashScene : Scene, IDisposable
 {
+    // Comemoração da Lalá antes do fade: com a transição (0,3 s) dá os 0,9 s do clipe
+    private const float CheerBeforeFadeSeconds = 0.6f;
+
     private readonly ToonStage _stage = new();
     private readonly SplashParallaxStage _parallaxStage = new();
     private readonly Action _drawZoneAAndHeroUi;
@@ -65,6 +70,7 @@ public sealed class SplashScene : Scene, IDisposable
         _drawZoneAAndHeroUi = DrawZoneAAndHeroUi;
         _drawTopAndBottomHud = DrawTopAndBottomHud;
         _drawAboutModal = DrawAboutAndSupportModal;
+        _parallaxStage.ForegroundOverlay = DrawLalaOverlay;
     }
 
     /// <summary>Palco parallax de 4 camadas ativo (exposto para testes e auditoria da Micro-Fase B.1).</summary>
@@ -91,6 +97,7 @@ public sealed class SplashScene : Scene, IDisposable
 
         var activeProfile = Services.QualityManager.ActiveProfile;
         _parallaxStage.EnsureSplashAtlasLoaded(Services, activeProfile);
+        LoadLala(activeProfile);
 
         var motionAmp = Math.Clamp(activeProfile.MotionAmplitude, 0f, 1f);
         if (motionAmp <= 0.05f)
@@ -130,6 +137,7 @@ public sealed class SplashScene : Scene, IDisposable
         _disposed = true;
         _stage.Clear();
         _parallaxStage.Dispose();
+        _uiAtlas = null;
     }
 
     /// <summary>Seleciona diretamente um dos 6 wallpapers (<c>PR-PAISAGEM-1…6</c>) e reconstrói o <c>FlowField2D</c>.</summary>
@@ -137,6 +145,7 @@ public sealed class SplashScene : Scene, IDisposable
     {
         _activeWallpaperId = id;
         var spec = SplashWallpaperCatalog.ForId(id);
+        // Na arte pintada da Ilha 1 o próprio palco troca estas zonas pelas de SplashParallaxStage.ExclusionsFor
         _parallaxStage.Configure(id, SplashParallaxStage.DefaultSplashExclusions(), seed: 42 + ((int)id * 19));
 
         if (spec.WorldTheme is { } theme)
@@ -168,7 +177,9 @@ public sealed class SplashScene : Scene, IDisposable
         }
 
         var profile = Services.QualityManager.ActiveProfile;
-        _parallaxStage.Update(dt, Time, Input.Mouse, profile);
+        var pointer = AnimationPointer();
+        _parallaxStage.Update(dt, Time, pointer, profile);
+        UpdateLala(dt, pointer, profile);
 
         if (_showAboutModal)
         {
@@ -187,11 +198,16 @@ public sealed class SplashScene : Scene, IDisposable
 
     protected override void OnDraw()
     {
+        // Depois de escolhido o destino a tela só espera (comemoração e fade): nenhum controle dela responde
+        var interaction = Input.InteractionEnabled;
+        Input.InteractionEnabled = interaction && !_navigated;
+
         _frameProfile = Services.QualityManager.ActiveProfile;
         _stage.Clear();
 
         // Pass 1..3.5 (Z 10..760): Palco de Mundo em 4 camadas Parallax + Feixe do Farol + FlowField2D
         _parallaxStage.EnqueueWorldLayers(_stage, Services, _frameProfile, Time);
+        RefreshIllustratedChrome();
 
         // Pass 4 (Z >= 800 — ESTRITAMENTE FORA DO FBO / MSAA / PÓS-PROCESSO DE MUNDO):
         // Zona A (Hero Logo + Cartão de Subtítulo creme inviolável) + HUD infantil/topo nativo 1.0×
@@ -202,6 +218,7 @@ public sealed class SplashScene : Scene, IDisposable
 
         // Executa todas as faixas respeitando a barreira intransponível de Z 800
         Services.PassGraph.ExecuteToonStagePass(_stage, _frameProfile);
+        Input.InteractionEnabled = interaction;
     }
 
     // ─────────────────────────── Pass 4 — Zona A & UI Cartum (Z >= 800) ───────────────────────────
@@ -221,12 +238,21 @@ public sealed class SplashScene : Scene, IDisposable
         if (_logoAppear > 0.35f)
         {
             var subAlpha = Math.Clamp((_logoAppear - 0.35f) / 0.65f, 0f, 1f);
-            var ribbon = new Rectangle(314f, 294f, 652f, 44f);
-            var ink = ToonShapes.InkWidth(ribbon.Height);
-            ToonShapes.DropShadow(new Vector2(640f, ribbon.Y + ribbon.Height + 3f), ribbon.Width * 0.45f, 6f, subAlpha);
-            ToonShapes.InkRoundedRect(ribbon, 0.55f, ToonPalette.WoodRim.WithAlpha(subAlpha), ink, subAlpha);
-            var inner = new Rectangle(ribbon.X + 5f, ribbon.Y + 5f, ribbon.Width - 10f, ribbon.Height - 10f);
-            ToonShapes.InkRoundedRect(inner, 0.50f, ToonPalette.ReadBackground.WithAlpha(subAlpha), ink * 0.55f, subAlpha);
+            if (_useIllustratedChrome)
+            {
+                // Pergaminho com corda: mais alto que o cartão procedural para o texto caber no miolo claro
+                _uiRibbon.Draw(new Rectangle(314f, 286f, 652f, 62f), Color.White.WithAlpha(subAlpha));
+            }
+            else
+            {
+                var ribbon = new Rectangle(314f, 294f, 652f, 44f);
+                var ink = ToonShapes.InkWidth(ribbon.Height);
+                ToonShapes.DropShadow(new Vector2(640f, ribbon.Y + ribbon.Height + 3f), ribbon.Width * 0.45f, 6f, subAlpha);
+                ToonShapes.InkRoundedRect(ribbon, 0.55f, ToonPalette.WoodRim.WithAlpha(subAlpha), ink, subAlpha);
+                var inner = new Rectangle(ribbon.X + 5f, ribbon.Y + 5f, ribbon.Width - 10f, ribbon.Height - 10f);
+                ToonShapes.InkRoundedRect(inner, 0.50f, ToonPalette.ReadBackground.WithAlpha(subAlpha), ink * 0.55f, subAlpha);
+            }
+
             Text.DrawDisplayCentered(
                 "As Ilhas de Pindorama Sonora • Aprender a ler brincando",
                 new Vector2(640f, 316f),
@@ -249,17 +275,8 @@ public sealed class SplashScene : Scene, IDisposable
         var playRect = new Rectangle(640f - (playW * 0.5f), 412f - (playH * 0.5f), playW, playH);
 
         var enabled = !_showAboutModal;
-        if (ToonUiKit.LabelButton(
-            playRect,
-            "JOGAR!",
-            ToonButtonStyle.ActionGreen,
-            Time,
-            enabled: enabled,
-            fontSize: 40f * Math.Min(1f, sc),
-            motionAmplitude: motionAmp))
-        {
+        if (SplashButton(playRect, "JOGAR!", ToonButtonStyle.ActionGreen, 40f * Math.Min(1f, sc), motionAmp, enabled))
             StartGame();
-        }
 
         // Fileira secundária cartum (3 pílulas harmônicas acima do píer, bote, caranguejo e Tico)
         const float rowY = 478f;
@@ -269,13 +286,13 @@ public sealed class SplashScene : Scene, IDisposable
         const float totalW = (btnW * 3f) + (gap * 2f);
         const float x0 = (VirtualScreen.Width - totalW) * 0.5f;
 
-        if (ToonUiKit.LabelButton(new Rectangle(x0, rowY, btnW, btnH), "Triagem / Novo", ToonButtonStyle.ActionTeal, Time, enabled: enabled, fontSize: 17.5f, motionAmplitude: motionAmp))
+        if (SplashButton(new Rectangle(x0, rowY, btnW, btnH), "Triagem / Novo", ToonButtonStyle.ActionTeal, 17.5f, motionAmp, enabled))
             OpenNewOnboarding();
 
-        if (ToonUiKit.LabelButton(new Rectangle(x0 + btnW + gap, rowY, btnW, btnH), "Área Educador", ToonButtonStyle.Wood, Time, enabled: enabled, fontSize: 17.5f, motionAmplitude: motionAmp))
+        if (SplashButton(new Rectangle(x0 + btnW + gap, rowY, btnW, btnH), "Área Educador", ToonButtonStyle.Wood, 17.5f, motionAmp, enabled))
             OpenEducatorShortcut();
 
-        if (ToonUiKit.LabelButton(new Rectangle(x0 + ((btnW + gap) * 2f), rowY, btnW, btnH), "Sobre e Apoiar", ToonButtonStyle.Wood, Time, enabled: enabled, fontSize: 17.5f, motionAmplitude: motionAmp))
+        if (SplashButton(new Rectangle(x0 + ((btnW + gap) * 2f), rowY, btnW, btnH), "Sobre e Apoiar", ToonButtonStyle.Wood, 17.5f, motionAmp, enabled))
         {
             Services.Sfx.Play(SfxId.Click);
             _copiedPixNotice = null;
@@ -294,6 +311,7 @@ public sealed class SplashScene : Scene, IDisposable
         {
             DrawTopControls(motionAmp);
             HandleHostEasterEggClick();
+            HandleLalaTap();
         }
 
         // Assinatura discreta Léxikognos com contraste legível sobre areia clara (Ilhas 1/2/5) ou céu noturno (Ilhas 3/4/6)
@@ -310,7 +328,7 @@ public sealed class SplashScene : Scene, IDisposable
         RefreshVolumeLabelIfNeeded();
 
         // Topo-Esquerda: Seletor de Paisagem/Wallpaper (Ilhas 1–5 + Ilha 6 quando desbloqueada)
-        if (ToonUiKit.LabelButton(new Rectangle(20f, 18f, 198f, 46f), _cachedBiomeLabel, ToonButtonStyle.Wood, Time, enabled: true, fontSize: 15.5f, motionAmplitude: motionAmp))
+        if (SplashButton(new Rectangle(20f, 18f, 198f, 46f), _cachedBiomeLabel, ToonButtonStyle.Wood, 15.5f, motionAmp))
         {
             Services.Sfx.Play(SfxId.Click);
             var nextId = SplashWallpaperCatalog.Next(_activeWallpaperId, _island6Unlocked);
@@ -319,15 +337,21 @@ public sealed class SplashScene : Scene, IDisposable
 
         // Indicador ao vivo do perfil de hardware ativo no GraphicsQualityManager (Baixo / Médio / Alto / Muito Alto)
         var tierBadge = new Rectangle(226f, 22f, 174f, 38f);
-        ToonShapes.InkRoundedRect(tierBadge, 0.55f, ToonPalette.ReadBackground.WithAlpha(0.95f), 2.2f);
+        if (!TryDrawIllustratedPanel(tierBadge))
+            ToonShapes.InkRoundedRect(tierBadge, 0.55f, ToonPalette.ReadBackground.WithAlpha(0.95f), 2.2f);
+
         Text.DrawInRect(_cachedProfileLabel, tierBadge, 13.5f, ToonPalette.ReadText, bold: true);
 
         // Aviso de persistência (se houver)
         if (!string.IsNullOrWhiteSpace(Services.PersistenceWarning))
         {
             var warnRect = new Rectangle(300f, 72f, 680f, 36f);
-            Shapes.DrawCard(warnRect, Theme.Hex(0xFFF3E0).WithAlpha(0.96f), Theme.Orange, 0.45f, 2f, shadow: true);
-            Text.DrawInRect(Services.PersistenceWarning, warnRect, 14f, Theme.Orange.Darken(0.28f), bold: true);
+            var illustrated = TryDrawIllustratedPanel(warnRect, Theme.Orange);
+            if (!illustrated)
+                Shapes.DrawCard(warnRect, Theme.Hex(0xFFF3E0).WithAlpha(0.96f), Theme.Orange, 0.45f, 2f, shadow: true);
+
+            // Sobre a pílula creme, mais escura que o cartão claro, o laranja precisa escurecer para ser lido
+            Text.DrawInRect(Services.PersistenceWarning, warnRect, 14f, Theme.Orange.Darken(illustrated ? 0.5f : 0.28f), bold: true);
         }
 
         // Banner discreto de nova versão verificada (somente se disponível)
@@ -335,12 +359,14 @@ public sealed class SplashScene : Scene, IDisposable
         if (update.Status == UpdateCheckStatus.UpdateAvailable && !string.IsNullOrWhiteSpace(update.LatestVersion))
         {
             var updRect = new Rectangle(408f, 20f, 382f, 44f);
-            var pulse = 0.88f + (0.12f * motionAmp * MathF.Sin(Time * 3.8f));
-            Shapes.DrawCard(updRect, Theme.Hex(0xE8FAF0).WithAlpha(0.98f), Theme.Green.WithAlpha(pulse), 0.45f, 2.5f, shadow: true);
+            var rim = Theme.Green.WithAlpha(0.88f + (0.12f * motionAmp * MathF.Sin(Time * 3.8f)));
+            if (!TryDrawIllustratedPanel(updRect, rim))
+                Shapes.DrawCard(updRect, Theme.Hex(0xE8FAF0).WithAlpha(0.98f), rim, 0.45f, 2.5f, shadow: true);
+
             Text.Draw($"Nova versão v{update.LatestVersion}!", updRect.X + 14f, updRect.Y + 13f, 15f, Theme.Hex(0x14532D), bold: true);
 
             var dlRect = new Rectangle(updRect.X + updRect.Width - 148f, updRect.Y + 6f, 138f, 32f);
-            if (ToonUiKit.LabelButton(dlRect, "Baixar", ToonButtonStyle.ActionGreen, Time, fontSize: 14f, motionAmplitude: motionAmp))
+            if (SplashPill(dlRect, "Baixar", ToonButtonStyle.ActionGreen, 14f, motionAmp))
             {
                 Services.Sfx.Play(SfxId.Sparkle);
                 TryOpenVerifiedReleaseUrl(update.DownloadPageUrl);
@@ -348,7 +374,7 @@ public sealed class SplashScene : Scene, IDisposable
         }
 
         // Topo-Direita: Controles infantis seguros de áudio (Som, Música, Narração) + Ajustes Adultos (ParentalGate)
-        if (ToonUiKit.LabelButton(new Rectangle(800f, 18f, 126f, 46f), _cachedVolLabel, ToonButtonStyle.Wood, Time, fontSize: 15f, motionAmplitude: motionAmp))
+        if (SplashPill(new Rectangle(800f, 18f, 126f, 46f), _cachedVolLabel, ToonButtonStyle.Wood, 15f, motionAmp, off: Services.MasterVolume <= 0f))
         {
             Services.CycleMasterVolume();
             Services.Sfx.Play(SfxId.Click);
@@ -356,26 +382,32 @@ public sealed class SplashScene : Scene, IDisposable
 
         var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
         var musicStyle = Services.Sfx.MusicEnabled ? ToonButtonStyle.ActionTeal : ToonButtonStyle.Wood;
-        if (ToonUiKit.LabelButton(new Rectangle(934f, 18f, 134f, 46f), musicLabel, musicStyle, Time, fontSize: 15f, motionAmplitude: motionAmp))
+        if (SplashPill(new Rectangle(934f, 18f, 134f, 46f), musicLabel, musicStyle, 15f, motionAmp, off: !Services.Sfx.MusicEnabled))
         {
             Services.Sfx.Play(SfxId.Click);
             Services.ToggleMusic();
         }
 
-        if (Widgets.SpeakerButton(new Vector2(1100f, 41f), 22f, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
-        {
-            Services.Sfx.Play(SfxId.Click);
-            var nowOn = Services.ToggleNarration();
-            if (nowOn)
-                Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
-        }
+        if (SplashSpeaker(motionAmp))
+            ToggleNarrationFromSpeaker();
 
-        if (Widgets.GearPillButton(new Rectangle(1134f, 18f, 126f, 46f), "Ajustes", Theme.Purple, Color.White, fontSize: 15.5f, enabled: true))
+        if (SplashAdultSettingsButton())
         {
             Services.Sfx.Play(SfxId.Click);
             Services.Scenes.Push(new ParentalGateOverlay(Services, () =>
                 Services.Scenes.Go(new SettingsScene(Services, initialTab: 0, returnTo: SettingsReturnTarget.Splash))));
         }
+    }
+
+    // Botão de alto-falante: liga/desliga a narração; ao ligar, repete o convite e a Lalá acompanha a fala com o bico
+    internal void ToggleNarrationFromSpeaker()
+    {
+        Services.Sfx.Play(SfxId.Click);
+        if (!Services.ToggleNarration())
+            return;
+
+        Services.Speech.Speak("Olá! Bem-vindo ao Alpha Kids! Toque no botão verde Jogar para começar!", interrupt: true);
+        _lala?.Trigger("greet");
     }
 
     private void HandleHostEasterEggClick()
@@ -534,7 +566,23 @@ public sealed class SplashScene : Scene, IDisposable
         if (_navigated) return;
         _navigated = true;
         Services.Sfx.Play(SfxId.Pop);
+        _lala?.Trigger("cheer");
 
+        // Com a Lalá em cena ela comemora antes de a tela sair; sem ela, em Conforto ou sem movimento, segue na hora
+        var profile = Services.QualityManager.ActiveProfile;
+        if (_lala is { IsDrawable: true } && _parallaxStage.IsIllustratedActive
+            && !profile.VisualComfortModeActive && profile.MotionAmplitude > 0.05f)
+        {
+            Timeline.After(CheerBeforeFadeSeconds, GoToNextScreen);
+        }
+        else
+        {
+            GoToNextScreen();
+        }
+    }
+
+    private void GoToNextScreen()
+    {
         if (!Services.App.Onboarding.HasAcceptedCurrentTerms())
         {
             Services.Scenes.Go(new LegalTermsScene(Services));
