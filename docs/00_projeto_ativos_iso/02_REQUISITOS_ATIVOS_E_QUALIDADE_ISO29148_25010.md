@@ -1,9 +1,10 @@
 # 02 — ESPECIFICAÇÃO DE REQUISITOS DE ATIVOS E MODELO DE QUALIDADE (ISO/IEC/IEEE 29148 & ISO/IEC 25010)
 
 - **Identificador do Documento:** `AK-ISO-29148-25010-REQ-002`
-- **Versão:** `1.0.0`
+- **Versão:** `1.1.0`
 - **Data de Emissão:** `2026-12-13`
 - **Status:** `APROVADO — BASELINE GATE 0 (2026-12-13)`
+- **Alteração `1.1.0` (`2026-12-23`):** exceção de `DEC-10` em `REQ-VIS-001`, aprovada pelo Patrocinador.
 - **Normas de Referência:** `ISO/IEC/IEEE 29148:2018` (Engenharia de Requisitos), `ISO/IEC 25010:2023` (Modelo de Qualidade de Produto de Software), `WCAG 2.2 Nível AAA` (Acessibilidade Visual e Cognitiva)
 
 ---
@@ -36,7 +37,7 @@ Cada requisito deste documento é atômico, não ambíguo, rastreável e verific
 
 | ID | Declaração Normativa do Requisito | Método | Critério Objetivo de Aceite |
 | :--- | :--- | :---: | :--- |
-| **REQ-VIS-001** | **Fidelidade 1:1 às Pranchetas:** Todo ativo visual renderizado em tela **DEVE** preservar integralmente o traço orgânico caligráfico, a textura pictórica (madeira, corda, folhagem, água, penas, tecidos), a paleta cromática e a iluminação quente das 76 pranchetas de `docs/toons/`. | `I` | Aprovação visual lado a lado (`1280×720` e `1920×1080`) sem aspecto chapado/vetorial sintético. |
+| **REQ-VIS-001** | **Fidelidade 1:1 às Pranchetas:** Todo ativo visual renderizado em tela **DEVE** preservar integralmente o traço orgânico caligráfico, a textura pictórica (madeira, corda, folhagem, água, penas, tecidos), a paleta cromática e a iluminação quente das 76 pranchetas de `docs/toons/`. **Exceção (DEC-10, 23/12/2026):** no Lucas, cor e figurino seguem as poses ilustradas de `assets/art/characters/lucas/`; as pranchetas continuam valendo para pose e movimento. | `I` | Aprovação visual lado a lado (`1280×720` e `1920×1080`) sem aspecto chapado/vetorial sintético. |
 | **REQ-VIS-002** | **UI Escalável por 9-Slice (`NPatch`):** Painéis de pergaminho, placas de madeira, molduras com corda, barras de instrução, balões de fala e botões redimensionáveis **DEVEM** ser renderizados via `9-slice` (`NPatchInfo` com cantos preservados 1:1 e miolo esticado/repetido sem distorcer bordas ou chanfros). | `T`, `I` | Razão de aspecto dos 4 cantos mantida em `1,00 ± 0,01` em qualquer largura/altura válida do componente. |
 | **REQ-VIS-003** | **Rigging 2D e Malhas Deformáveis Texturizadas:** Personagens animados (Lalá, Lucas, Bia, Tico, anfitriões e chefes) **DEVEM** ser compostos por peças PNG ilustradas independentes por articulação, vinculadas a esqueletos 2D (`IK 2-Bone`) e malhas triangulares UV deformáveis (*Linear Blend Skinning* + física secundária *XPBD* em topetes, lenços, orelhas/maria-chiquinhas e sanfona). | `T`, `D` | Zero rasgos/fendas nas juntas em toda a amplitude angular permitida; troca instantânea das 6 expressões faciais canônicas e visemas de boca/bico. |
 | **REQ-VIS-004** | **Alpha Pré-Multiplicado e Sangria Voronoi:** Todos os Texture Atlases gerados **DEVEM** aplicar dilatação de cor de borda (*Voronoi color-bleed* `>= 4 px`) nos pixels transparentes e pipeline de *Premultiplied Alpha* para eliminar halos brancos ou pretos na filtragem bilinear e em rotações/deformações de malha. | `T`, `I` | Zero pixels de halo cinza/preto nas silhuetas inspecionadas com zoom de `400%` sobre fundos claros e escuros. |

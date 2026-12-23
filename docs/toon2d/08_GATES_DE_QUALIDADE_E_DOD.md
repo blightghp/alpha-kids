@@ -80,7 +80,7 @@ Pré-visualização do visual novo no jogo inteiro:
 
 - [ ] Silhueta legível em preto chapado
 - [ ] Proporção em blocos conforme a prancha (± 5%)
-- [ ] Paleta dentro de ΔE ≤ 3 dos tokens/pranchas
+- [ ] Paleta dentro de ΔE ≤ 3 dos tokens/pranchas (no Lucas, das poses ilustradas: DEC-10)
 - [ ] Traço `ui.ink`, espessura proporcional, juntas arredondadas
 - [ ] Timing conforme o guia de animação (desenhos em dois)
 - [ ] Sockets corretos (boca, mãos, acessórios)
