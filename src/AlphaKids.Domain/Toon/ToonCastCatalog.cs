@@ -44,7 +44,10 @@ public enum ToonExpression
     Celebrating = 5,
 }
 
-/// <summary>Estado da paleta de um personagem: amostrada das pranchas ou ainda pendente de amostragem (gate G-ART).</summary>
+/// <summary>
+/// Estado da paleta de um personagem: amostrada da arte de referência (as pranchas; no caso do Lucas, as poses
+/// ilustradas, DEC-10) ou ainda pendente de amostragem (gate G-ART).
+/// </summary>
 public enum ToonPaletteStatus
 {
     Pending = 0,
@@ -62,7 +65,7 @@ public enum ToonPaletteStatus
 /// <param name="HeightInBlocks">Altura em blocos de 32 px (apenas jogáveis; 0 = não se aplica).</param>
 /// <param name="CoyoteTimeMs">Tolerância de pulo após deixar a borda, em ms (apenas jogáveis; 0 = não se aplica).</param>
 /// <param name="CanFly">Personagem com voo/planeio (Lalá).</param>
-/// <param name="PaletteStatus">Se a paleta já foi amostrada das pranchas.</param>
+/// <param name="PaletteStatus">Se a paleta já foi amostrada da arte de referência.</param>
 /// <param name="SignaturePalette">Cores de assinatura (RGB 24 bits), da mais dominante para a de detalhe.</param>
 /// <param name="BoardRefs">IDs de prancha (<see cref="ToonBoardSpec.Id"/>) que definem o personagem.</param>
 public sealed record ToonCharacterSpec(
@@ -103,7 +106,8 @@ public sealed record ToonIslandRoster(
 
 /// <summary>
 /// Catálogo canônico do elenco da repaginação Toon 2D (Programa Toon 2D, pacote TA-01).
-/// Fonte de verdade para nomes, papéis, ilhas, proporções jogáveis e paletas medidas nas pranchas de <c>docs/toons</c>.
+/// Fonte de verdade para nomes, papéis, ilhas, proporções jogáveis e paletas medidas nas pranchas de <c>docs/toons</c>
+/// (a do Lucas, nas poses ilustradas: DEC-10).
 /// Decisões ainda abertas ficam registradas em <c>docs/toon2d/00_CARTA_DO_PROGRAMA.md §9</c> (ex.: DEC-01).
 /// </summary>
 public static class ToonCastCatalog
@@ -125,8 +129,9 @@ public static class ToonCastCatalog
         new("lala", "Lalá", "arara-azul exploradora (voa e plana)", ToonRole.Protagonist, 0, 1.5f, 150, true,
             ToonPaletteStatus.MeasuredFromBoard, [0x3578D2, 0xF7C979, 0x6C697E, 0x5F6271],
             ["PR-ELENCO", "PR-RIG-LALA", "PR-SPR-ELENCO", "PR-G3"]),
-        new("lucas", "Lucas", "menino explorador de chapéu de palha e mochila", ToonRole.Protagonist, 0, 1.5f, 120, false,
-            ToonPaletteStatus.MeasuredFromBoard, [0xE95D27, 0xC49455, 0x527732, 0x377971, 0xB7744A],
+        new("lucas", "Lucas", "menino explorador de chapéu e mochila", ToonRole.Protagonist, 0, 1.5f, 120, false,
+            // Cores das poses ilustradas, em ordem de área: pele, chapéu, bermuda, colete e camisa (DEC-10).
+            ToonPaletteStatus.MeasuredFromBoard, [0xC27B4D, 0xD1A86E, 0x5D5939, 0x839148, 0xF6A371],
             ["PR-ELENCO", "PR-RIG-LUCAS", "PR-SPR-ELENCO", "PR-G3"]),
         new("bia", "Bia", "menina leitora de óculos e macacão", ToonRole.Protagonist, 0, 1.4f, 120, false,
             ToonPaletteStatus.MeasuredFromBoard, [0xAB69C5, 0xFABD29, 0x2B1817, 0x9F6A48, 0x833F30],

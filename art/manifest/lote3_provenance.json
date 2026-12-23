@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "lote": 3,
+  "notes": "Arte própria do projeto produzida com IA generativa (ver c2pa_digital_source_types). Os originais, que carregam o manifesto C2PA, ficam fora do git e não são alterados; o master reexportado não leva o manifesto, por isso a origem fica registrada aqui. Pixel do master = (pixel do original - crop) x scale_from_source + 4.",
+  "scale_from_source": 0.4946446,
+  "sources": [
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_compass.png",
+      "sha256": "da425a6a85cd2ce28e6295bb6935d83b6d694bb3e714757a3580d7ec93c985f7",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_compass.png",
+      "crop_on_source": [
+        304,
+        149,
+        1542,
+        2194
+      ],
+      "output_sha256": "220a1eb9c971f5ea6518e1776186e75bd30bf08aee458ae90d872e2e3cfa6844",
+      "output_size": [
+        620,
+        1020
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_damage.png",
+      "sha256": "ab6bef19fc96b7380ecf9ede48f9228907ea797d606dcf6e44b9bea9ead28ea8",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_damage.png",
+      "crop_on_source": [
+        165,
+        149,
+        1561,
+        2197
+      ],
+      "output_sha256": "fca7264662f991552b9bfbed61c94c518827456c58b1843f11adacd3df52a90b",
+      "output_size": [
+        699,
+        1021
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_falling.png",
+      "sha256": "83b75018d768079d14f797007936e000b80e08b7817ad01aea677b5bcf5a8fc7",
+      "width": 2304,
+      "height": 1728,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_falling.png",
+      "crop_on_source": [
+        316,
+        153,
+        2002,
+        1637
+      ],
+      "output_sha256": "c48a6a002a94d7a5a49416440279573f7a3a0e1cbb48d991c1c905532e050423",
+      "output_size": [
+        842,
+        742
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_gentle_doubt.png",
+      "sha256": "efec5a93c0a9bad98ed37385bb26c47b8c60ae295e1144a38d9a65ca40e5f14e",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_gentle_doubt.png",
+      "crop_on_source": [
+        304,
+        149,
+        1450,
+        2194
+      ],
+      "output_sha256": "e9417f772d41968dfc9f60865649111e200c016d0cd30e80216c6395114664f8",
+      "output_size": [
+        575,
+        1020
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_incentive.png",
+      "sha256": "9fd4a23431fc76f06c2113862c80dba9722a490a3783bf5111ba9af707c0e89d",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_incentive.png",
+      "crop_on_source": [
+        304,
+        149,
+        1648,
+        2194
+      ],
+      "output_sha256": "579125dccb13bdb9bed8586b84369050051531b978b60d2a89d3c168d7056274",
+      "output_size": [
+        673,
+        1020
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_jumping.png",
+      "sha256": "3612953d7d7d82406cc5a59e64bda5008fb006bb126b8e6229c2b0bec1bf8427",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_jumping.png",
+      "crop_on_source": [
+        159,
+        171,
+        1569,
+        1982
+      ],
+      "output_sha256": "bd55df42494531f529ac42280a06bb90069b777509e8f48c6aa4d03c92c3b40c",
+      "output_size": [
+        705,
+        904
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_learn_explain.png",
+      "sha256": "6eaac4884b20815badf0f8a2518c7183850fc9383c42ec6e5c19ece7afcd6ac0",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_learn_explain.png",
+      "crop_on_source": [
+        304,
+        150,
+        1554,
+        2204
+      ],
+      "output_sha256": "4cef580dc796fcd8a74874770c251443fc5c993b77f575cb76de2ef62457b923",
+      "output_size": [
+        626,
+        1024
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_map.png",
+      "sha256": "de3b33b78fbaad816b3498a48f64c34686d7bccc7f07d0c4db0f167a824c5c97",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_map.png",
+      "crop_on_source": [
+        304,
+        150,
+        1476,
+        2194
+      ],
+      "output_sha256": "c08f0030a7faad7fa7be57b89b172f78d0b325abddfd716136bd656ae8346568",
+      "output_size": [
+        588,
+        1019
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_moving.png",
+      "sha256": "07301f56be329819e12ef40c31c3af3b5b0adc1bb16b7fbebb7f1dc7081658fc",
+      "width": 2304,
+      "height": 1728,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_moving.png",
+      "crop_on_source": [
+        578,
+        101,
+        1777,
+        1622
+      ],
+      "output_sha256": "6eea4d61d688b752256acfcbf799d2ce8797a1e0bac50aea66def372f99a39ab",
+      "output_size": [
+        601,
+        760
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_pose_idle.png",
+      "sha256": "c6b339403be8dc44367665b889c565493c7abae60de203f13fc88fb60ace1b58",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_pose_idle.png",
+      "crop_on_source": [
+        303,
+        149,
+        1450,
+        2194
+      ],
+      "output_sha256": "6013dfb5662f12da3996e6f31d63f0659cf16c459ff82b74486c0e80f5bd217f",
+      "output_size": [
+        575,
+        1020
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_pose_victory.png",
+      "sha256": "4a0e183361adafcc162fd76ab8992fa8ee0e4d0ed095a47b24542b07504e3d91",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_pose_victory.png",
+      "crop_on_source": [
+        176,
+        176,
+        1557,
+        2002
+      ],
+      "output_sha256": "8fff055f7f787ebab1e7c1194fa65d42608c0d668d46ecf783b6bce7739de556",
+      "output_size": [
+        691,
+        911
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote3_krita_review/00_lucas_poses_originais/chr_lucas_speaking.png",
+      "sha256": "0c5cc69a4f41d6fcf41277cd0bd4086159960757936a3bbd09fc95f13127d025",
+      "width": 1728,
+      "height": 2304,
+      "c2pa": true,
+      "c2pa_generator": "Google Generative AI",
+      "c2pa_digital_source_types": [
+        "compositeWithTrainedAlgorithmicMedia",
+        "trainedAlgorithmicMedia"
+      ],
+      "produced_by": "assets/art/characters/lucas/chr_lucas_speaking.png",
+      "crop_on_source": [
+        304,
+        149,
+        1572,
+        2194
+      ],
+      "output_sha256": "675bec87433f2c04703bb2bc36f4c40a20f02a3d70ba0285aef72c3a5a0f550c",
+      "output_size": [
+        635,
+        1020
+      ]
+    }
+  ]
+}

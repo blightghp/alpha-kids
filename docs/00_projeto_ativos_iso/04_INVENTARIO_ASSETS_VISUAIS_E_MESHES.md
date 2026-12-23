@@ -121,6 +121,8 @@ Para cada ilha `N ∈ {1..6}`, extração obrigatória com *inpainting* de oclus
 ### 2.4 Elenco Completo — Deconstrução para Rigging 2D e Malhas Deformáveis
 **Pranchetas de origem:** `guia_animacao_lala.jpg`, `guia_animacao_lucas.jpg`, `guia_animacao_bia.jpg`, `guia_animacao_tico.jpg`, `sprites_e_rigging_personagens_jogaveis.jpg`, `anfitrioes_das_ilhas.jpg`, `chefes.jpg`, `capangas.jpg`, `chefe_final.jpg`, `Pranchas C1..C6`.
 
+**Exceção do Lucas (DEC-10, 23/12/2026):** cor e figurino seguem as poses de `assets/art/characters/lucas/`; `guia_animacao_lucas.jpg` vale para pose e movimento.
+
 #### A. Lalá (Arara-Azul — Protagonista e Guia de Tutoria) — `/assets/art/characters/lala/rig/`
 1. **Peças Estruturais com Sangria de Junta (`18 PNGs`):**
    - `chr_lala_tail_fan.png` (malha deformável de 18 vértices para compensação de peso no ar);
@@ -138,7 +140,7 @@ Para cada ilha `N ∈ {1..6}`, extração obrigatória com *inpainting* de oclus
    - `chr_lala_prop_compass_open_glow.png` (Dúvida Gentil / Mapa), `chr_lala_prop_mini_map_glow.png` (dissipação de névoa no Mapa-Múndi), `chr_lala_perch_wood_sign.png`, `chr_lala_perch_tropical_branch.png`.
 
 #### B. Lucas (Explorador), Bia (Contadora) e Tico Tucano — `/assets/art/characters/{lucas,bia,tico}/rig/`
-- **Lucas (`16 peças base + 6 olhos + 6 bocas`):** Chapéu de palha (`hat_straw.png` com leve inércia secundária no pulo!), cabeça, 6 olhos, 6 bocas de lip-sync, mochila (`backpack.png`), tronco com colete verde, braço/antebraço/mão E e D (2-Bone IK), quadril, coxa/canela/tênis E e D, adereço lupa (`prop_magnifying_glass.png`).
+- **Lucas (`16 peças base + 6 olhos + 6 bocas`):** Chapéu de explorador com faixa e contas coloridas (`hat_straw.png` com leve inércia secundária no pulo!), cabeça, 6 olhos, 6 bocas de lip-sync, mochila com saco de dormir enrolado (`backpack.png`), tronco de camisa salmão e colete verde-oliva, braço/antebraço/mão E e D (2-Bone IK), quadril com bermuda oliva, coxa/canela/bota marrom de cadarço laranja (com meia listrada) E e D, adereço lupa (`prop_magnifying_glass.png`).
 - **Bia (`17 peças base + 6 olhos + 6 bocas`):** Dois coques afro fofinhos separados (`hair_puff_l.png`, `hair_puff_r.png` com mola XPBD suave!), lápis amarelo na orelha/cabelo, óculos redondos translúcidos (`glasses.png`), cabeça, 6 olhos, 6 bocas, tronco de macacão amarelo + blusa lilás, braços E/D, pernas E/D, adereço **Caderno-Semente** com brotinho verde (`prop_seed_notebook.png`).
 - **Tico Tucano (`14 peças base + 6 olhos`):** Bico superior laranja vibrante (`beak_upper.png`) + mandíbula inferior (`beak_lower.png` articulada pelo envelope `lipSyncEnvelope60Hz`!), cabeça, 6 olhos, chapéu de palha praiano opcional, lenço azul de pescoço com 2 pontas XPBD (`scarf_knot.png`, `scarf_tail_a/b.png`), tronco preto/papo amarelo, asas E/D, cauda e patas.
 

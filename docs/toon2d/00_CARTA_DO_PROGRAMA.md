@@ -155,6 +155,7 @@ desfecho na Torre Cifra-Cinza. Pacotes `TB-01…TB-11` em [07](07_ROADMAP_E_PACO
 | **DEC-07** | Onde guardar os masters de arte | **Fechada ([ADR-0029](../adr/0029-art-masters-storage-dec-07.md) — Aceito em 2026-12-13):** repositório de arte separado com Git LFS (opção B); este repositório guarda só manifesto, jobs, ferramentas e atlas empacotados, e build e CI não usam LFS | Seguir Opção B (`art/masters/` e `docs/toons/` no `.gitignore`) | AT + TL | Concluída |
 | **DEC-08** | Fonte de títulos | Lexend em todo texto | Lexend em todo texto que a criança lê; fonte "display" cartum só em logotipo e arte de marca | DA + PE | TA-03 |
 | **DEC-09** | Pranchas dos minijogos | Não existem pranchas específicas para os 15 minijogos | A DA entrega uma prancha por lote, derivada dos kits modulares, do kit universal e do atlas de VFX, como condição de *Ready* do lote | DA | Antes de TA-17…TA-20 |
+| **DEC-10** | Visual do Lucas: o das poses ilustradas ou o das pranchas? | **Fechada (2026-12-23)** — valem as 12 poses de `assets/art/characters/lucas/`: camisa salmão, colete verde-oliva, bermuda oliva, botas marrons com cadarço laranja, chapéu de explorador com faixa e contas, meias listradas e mochila com saco de dormir | Pranchas continuam como referência de pose e movimento, não de cor nem figurino; o Lucas desenhado em código sai quando o rig texturizado entrar | PO + DA | Concluída |
 
 Decisões fechadas migram para um ADR (técnicas) ou para a seção correspondente da Bíblia de Arte (visuais), com
 data e responsável.
