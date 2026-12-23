@@ -1,0 +1,431 @@
+{
+  "schemaVersion": 1,
+  "rigId": "lala_textured",
+  "atlasContext": "lala_rig",
+  "boneCount": 18,
+  "artSpace": { "canvasWidth": 695, "canvasHeight": 1024, "groundPivot": [431, 928], "unitsPerCanvasPx": 0.25 },
+  "bones": [
+    { "id": "root", "parent": -1, "bind": [0.0, 0.0] },
+    { "id": "pelvis", "parent": 0, "bind": [6.0, -54.5] },
+    { "id": "tail_base", "parent": 1, "bind": [-34.0, -45.75] },
+    { "id": "tail_tip", "parent": 2, "bind": [-92.75, 15.5] },
+    { "id": "leg_l", "parent": 1, "bind": [-12.75, -47.0] },
+    { "id": "leg_r", "parent": 1, "bind": [17.25, -44.5] },
+    { "id": "spine_chest", "parent": 1, "bind": [6.0, -92.0] },
+    { "id": "wing_l_shoulder", "parent": 6, "bind": [-11.5, -110.75] },
+    { "id": "wing_l_elbow", "parent": 7, "bind": [-32.75, -79.5] },
+    { "id": "wing_l_tip", "parent": 8, "bind": [-64.0, -40.75] },
+    { "id": "wing_r_shoulder", "parent": 6, "bind": [28.5, -102.0] },
+    { "id": "wing_r_elbow", "parent": 10, "bind": [64.5, -103.5] },
+    { "id": "wing_r_tip", "parent": 11, "bind": [102.5, -142.75] },
+    { "id": "neck", "parent": 6, "bind": [8.5, -123.25] },
+    { "id": "head", "parent": 13, "bind": [8.5, -137.0] },
+    { "id": "crest_root", "parent": 14, "bind": [-9.0, -190.75] },
+    { "id": "crest_mid", "parent": 15, "bind": [-17.75, -207.0] },
+    { "id": "crest_tip", "parent": 16, "bind": [-27.75, -227.0] }
+  ],
+  "ik": {
+    "farWing": {
+      "upper": 10,
+      "lower": 11,
+      "tip": 12,
+      "bendClockwise": true,
+      "minAngleDeg": -60,
+      "maxAngleDeg": 15,
+      "minReach": 0.8,
+      "maxReach": 0.95,
+      "halfLifeSeconds": 0.14
+    }
+  },
+  "crest": { "root": 15, "mid": 16, "tip": 17, "midLimitDeg": 7, "tipLimitDeg": 10, "liteLimitDeg": 5 },
+  "perch": { "region": "chr_lala_prop_perch_wood_sign" },
+  "slots": [
+    {
+      "id": "tail",
+      "order": 20,
+      "attachments": { "default": { "mesh": "tail", "liteMesh": "tail_q", "region": "chr_lala_tail_fan" } }
+    },
+    {
+      "id": "wing_far",
+      "order": 22,
+      "attachments": {
+        "point": { "mesh": "wing_far_point", "liteMesh": "wing_far_point_q", "region": "chr_lala_wing_far_point" },
+        "open": { "mesh": "wing_back_open", "region": "chr_lala_wing_back_open" }
+      }
+    },
+    {
+      "id": "legs",
+      "order": 40,
+      "attachments": { "default": { "mesh": "legs", "liteMesh": "legs_q", "region": "chr_lala_legs_anklet_compass" } }
+    },
+    {
+      "id": "wing_near_under",
+      "order": 45,
+      "attachments": { "folded": { "mesh": "wing_near", "liteMesh": "wing_near_q", "region": "chr_lala_wing_front_folded" } }
+    },
+    {
+      "id": "torso",
+      "order": 50,
+      "attachments": { "default": { "mesh": "torso", "liteMesh": "torso_q", "region": "chr_lala_torso_belly" } }
+    },
+    {
+      "id": "wing_near",
+      "order": 60,
+      "attachments": { "folded": { "mesh": "wing_near", "liteMesh": "wing_near_q", "region": "chr_lala_wing_front_folded" } }
+    },
+    {
+      "id": "head",
+      "order": 70,
+      "attachments": {
+        "base_open": { "mesh": "head_rigid", "region": "chr_lala_head_base_open" },
+        "base_closed": { "mesh": "head_rigid", "region": "chr_lala_head_base_closed" },
+        "victory": { "mesh": "head_crested", "liteMesh": "head_crested_q", "region": "chr_lala_head_victory" },
+        "gentle_doubt": { "mesh": "head_crested", "liteMesh": "head_crested_q", "region": "chr_lala_head_gentle_doubt" },
+        "incentive": { "mesh": "head_crested", "liteMesh": "head_crested_q", "region": "chr_lala_head_incentive" },
+        "startled": { "mesh": "head_crested", "liteMesh": "head_crested_q", "region": "chr_lala_head_startled" },
+        "courageous": { "mesh": "head_crested", "liteMesh": "head_crested_q", "region": "chr_lala_head_courageous" }
+      }
+    },
+    {
+      "id": "eyelid",
+      "order": 72,
+      "attachments": { "closed": { "mesh": "eyelid", "region": "chr_lala_eyelid_closed" } }
+    },
+    {
+      "id": "crest",
+      "order": 74,
+      "attachments": { "default": { "mesh": "crest", "liteMesh": "crest_q", "region": "chr_lala_crest_tuft" } }
+    },
+    {
+      "id": "wing_near_open",
+      "order": 80,
+      "attachments": { "open": { "mesh": "wing_front_open", "region": "chr_lala_wing_front_open" } }
+    },
+    {
+      "id": "prop",
+      "order": 90,
+      "attachments": { "compass": { "mesh": "compass", "region": "chr_lala_prop_compass_open" } }
+    }
+  ],
+  "states": {
+    "Neutral": {
+      "tail": "default",
+      "legs": "default",
+      "torso": "default",
+      "wing_near": "folded",
+      "head": "base",
+      "crest": "default"
+    },
+    "Speaking": {
+      "tail": "default",
+      "legs": "default",
+      "torso": "default",
+      "wing_near": "folded",
+      "head": "base",
+      "crest": "default"
+    },
+    "Encouraging": {
+      "tail": "default",
+      "wing_far": "point",
+      "legs": "default",
+      "torso": "default",
+      "wing_near": "folded",
+      "head": "incentive"
+    },
+    "Victory": {
+      "tail": "default",
+      "wing_far": "open",
+      "legs": "default",
+      "wing_near_under": "folded",
+      "torso": "default",
+      "head": "victory",
+      "wing_near_open": "open"
+    },
+    "GentleDoubt": {
+      "tail": "default",
+      "legs": "default",
+      "torso": "default",
+      "wing_near": "folded",
+      "head": "gentle_doubt",
+      "prop": "compass"
+    },
+    "ComicStartle": { "tail": "default", "legs": "default", "torso": "default", "wing_near": "folded", "head": "startled" }
+  },
+  "clips": [
+    { "id": "idle", "expression": "Neutral", "loop": true },
+    { "id": "greet", "expression": "Speaking", "trigger": "enter", "whileSpeaking": true, "maxSeconds": 6.0 },
+    {
+      "id": "point_cta",
+      "expression": "Encouraging",
+      "trigger": "timer",
+      "pointTarget": "cta_primary",
+      "durationSeconds": 2.4,
+      "firstDelaySeconds": 7.0,
+      "repeatSeconds": 12.0
+    },
+    { "id": "cheer", "expression": "Victory", "trigger": "cta_pressed", "durationSeconds": 0.9 },
+    { "id": "startle", "expression": "ComicStartle", "trigger": "tap", "durationSeconds": 1.0 },
+    { "id": "doubt", "expression": "GentleDoubt", "trigger": "manual", "durationSeconds": 1.6 }
+  ],
+  "meshes": [
+    {
+      "id": "tail",
+      "regionId": "chr_lala_tail_fan",
+      "vertices": [-107.75, -58.0, -78.083, -58.0, -48.417, -58.0, -18.75, -58.0, -107.75, -17.0, -78.083, -17.0, -48.417, -17.0, -18.75, -17.0, -107.75, 24.0, -78.083, 24.0, -48.417, 24.0, -18.75, 24.0],
+      "uvs": [0.0, 0.0, 0.33333, 0.0, 0.66667, 0.0, 1.0, 0.0, 0.0, 0.5, 0.33333, 0.5, 0.66667, 0.5, 1.0, 0.5, 0.0, 1.0, 0.33333, 1.0, 0.66667, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6, 4, 5, 8, 5, 9, 8, 5, 6, 9, 6, 10, 9, 6, 7, 10, 7, 11, 10],
+      "weights": [
+        [[3, 0.4249], [2, 0.5751]],
+        [[3, 0.0003], [2, 0.9997]],
+        [[2, 1.0]],
+        [[2, 1.0]],
+        [[3, 1.0]],
+        [[3, 0.7096], [2, 0.2904]],
+        [[3, 0.1076], [2, 0.8924]],
+        [[2, 1.0]],
+        [[3, 1.0]],
+        [[3, 1.0]],
+        [[3, 0.9295], [2, 0.0705]],
+        [[3, 0.3487], [2, 0.6513]]
+      ]
+    },
+    {
+      "id": "tail_q",
+      "regionId": "chr_lala_tail_fan",
+      "vertices": [-107.75, -58.0, -18.75, -58.0, -107.75, 24.0, -18.75, 24.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[2, 1.0]], [[2, 1.0]], [[2, 1.0]], [[2, 1.0]]]
+    },
+    {
+      "id": "wing_far_point",
+      "regionId": "chr_lala_wing_far_point",
+      "vertices": [18.25, -148.5, 42.25, -148.5, 66.25, -148.5, 90.25, -148.5, 114.25, -148.5, 18.25, -107.5, 42.25, -107.5, 66.25, -107.5, 90.25, -107.5, 114.25, -107.5, 18.25, -66.5, 42.25, -66.5, 66.25, -66.5, 90.25, -66.5, 114.25, -66.5],
+      "uvs": [0.0, 0.0, 0.25, 0.0, 0.5, 0.0, 0.75, 0.0, 1.0, 0.0, 0.0, 0.5, 0.25, 0.5, 0.5, 0.5, 0.75, 0.5, 1.0, 0.5, 0.0, 1.0, 0.25, 1.0, 0.5, 1.0, 0.75, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 5, 1, 6, 5, 1, 2, 6, 2, 7, 6, 2, 3, 7, 3, 8, 7, 3, 4, 8, 4, 9, 8, 5, 6, 10, 6, 11, 10, 6, 7, 11, 7, 12, 11, 7, 8, 12, 8, 13, 12, 8, 9, 13, 9, 14, 13],
+      "weights": [
+        [[10, 1.0]],
+        [[10, 1.0]],
+        [[11, 1.0]],
+        [[11, 1.0]],
+        [[11, 1.0]],
+        [[10, 1.0]],
+        [[10, 1.0]],
+        [[11, 0.77], [10, 0.23]],
+        [[11, 1.0]],
+        [[11, 1.0]],
+        [[10, 1.0]],
+        [[10, 1.0]],
+        [[11, 0.5], [10, 0.5]],
+        [[11, 0.5], [10, 0.5]],
+        [[11, 0.95], [10, 0.05]]
+      ]
+    },
+    {
+      "id": "wing_far_point_q",
+      "regionId": "chr_lala_wing_far_point",
+      "vertices": [18.25, -148.5, 114.25, -148.5, 18.25, -66.5, 114.25, -66.5],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[10, 1.0]], [[10, 1.0]], [[10, 1.0]], [[10, 1.0]]]
+    },
+    {
+      "id": "wing_back_open",
+      "regionId": "chr_lala_wing_back_open",
+      "vertices": [14.25, -199.0, 173.25, -199.0, 14.25, -64.0, 173.25, -64.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[10, 1.0]], [[10, 1.0]], [[10, 1.0]], [[10, 1.0]]]
+    },
+    {
+      "id": "legs",
+      "regionId": "chr_lala_legs_anklet_compass",
+      "vertices": [-34.75, -50.0, -0.75, -50.0, 33.25, -50.0, -34.75, -23.5, -0.75, -23.5, 33.25, -23.5, -34.75, 3.0, -0.75, 3.0, 33.25, 3.0],
+      "uvs": [0.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.0, 0.5, 0.5, 0.5, 1.0, 0.5, 0.0, 1.0, 0.5, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4, 3, 4, 6, 4, 7, 6, 4, 5, 7, 5, 8, 7],
+      "weights": [
+        [[1, 1.0]],
+        [[1, 1.0]],
+        [[1, 1.0]],
+        [[1, 0.5], [0, 0.5]],
+        [[1, 0.5], [0, 0.5]],
+        [[1, 0.5], [0, 0.5]],
+        [[0, 1.0]],
+        [[0, 1.0]],
+        [[0, 1.0]]
+      ]
+    },
+    {
+      "id": "legs_q",
+      "regionId": "chr_lala_legs_anklet_compass",
+      "vertices": [-34.75, -50.0, 33.25, -50.0, -34.75, 3.0, 33.25, 3.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[1, 1.0]], [[1, 1.0]], [[0, 1.0]], [[0, 1.0]]]
+    },
+    {
+      "id": "wing_near",
+      "regionId": "chr_lala_wing_front_folded",
+      "vertices": [-66.75, -125.0, -41.75, -125.0, -16.75, -125.0, 8.25, -125.0, -66.75, -96.0, -41.75, -96.0, -16.75, -96.0, 8.25, -96.0, -66.75, -67.0, -41.75, -67.0, -16.75, -67.0, 8.25, -67.0, -66.75, -38.0, -41.75, -38.0, -16.75, -38.0, 8.25, -38.0],
+      "uvs": [0.0, 0.0, 0.33333, 0.0, 0.66667, 0.0, 1.0, 0.0, 0.0, 0.33333, 0.33333, 0.33333, 0.66667, 0.33333, 1.0, 0.33333, 0.0, 0.66667, 0.33333, 0.66667, 0.66667, 0.66667, 1.0, 0.66667, 0.0, 1.0, 0.33333, 1.0, 0.66667, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6, 4, 5, 8, 5, 9, 8, 5, 6, 9, 6, 10, 9, 6, 7, 10, 7, 11, 10, 8, 9, 12, 9, 13, 12, 9, 10, 13, 10, 14, 13, 10, 11, 14, 11, 15, 14],
+      "weights": [
+        [[6, 1.0]],
+        [[6, 1.0]],
+        [[6, 1.0]],
+        [[6, 1.0]],
+        [[7, 1.0]],
+        [[7, 1.0]],
+        [[7, 1.0]],
+        [[7, 1.0]],
+        [[7, 0.5], [8, 0.5]],
+        [[7, 0.5], [8, 0.5]],
+        [[7, 0.5], [8, 0.5]],
+        [[7, 0.5], [8, 0.5]],
+        [[8, 1.0]],
+        [[8, 1.0]],
+        [[8, 1.0]],
+        [[8, 1.0]]
+      ]
+    },
+    {
+      "id": "wing_near_q",
+      "regionId": "chr_lala_wing_front_folded",
+      "vertices": [-66.75, -125.0, 8.25, -125.0, -66.75, -38.0, 8.25, -38.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[7, 1.0]], [[7, 1.0]], [[7, 1.0]], [[7, 1.0]]]
+    },
+    {
+      "id": "torso",
+      "regionId": "chr_lala_torso_belly",
+      "vertices": [-28.75, -133.0, -1.417, -133.0, 25.917, -133.0, 53.25, -133.0, -28.75, -96.333, -1.417, -96.333, 25.917, -96.333, 53.25, -96.333, -28.75, -63.667, -1.417, -63.667, 25.917, -63.667, 53.25, -63.667, -28.75, -31.0, -1.417, -31.0, 25.917, -31.0, 53.25, -31.0],
+      "uvs": [0.0, 0.0, 0.33333, 0.0, 0.66667, 0.0, 1.0, 0.0, 0.0, 0.35948, 0.33333, 0.35948, 0.66667, 0.35948, 1.0, 0.35948, 0.0, 0.67974, 0.33333, 0.67974, 0.66667, 0.67974, 1.0, 0.67974, 0.0, 1.0, 0.33333, 1.0, 0.66667, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6, 4, 5, 8, 5, 9, 8, 5, 6, 9, 6, 10, 9, 6, 7, 10, 7, 11, 10, 8, 9, 12, 9, 13, 12, 9, 10, 13, 10, 14, 13, 10, 11, 14, 11, 15, 14],
+      "weights": [
+        [[6, 1.0]],
+        [[6, 1.0]],
+        [[6, 1.0]],
+        [[6, 1.0]],
+        [[6, 0.65], [1, 0.35]],
+        [[6, 0.65], [1, 0.35]],
+        [[6, 0.65], [1, 0.35]],
+        [[6, 0.65], [1, 0.35]],
+        [[6, 0.25], [1, 0.75]],
+        [[6, 0.25], [1, 0.75]],
+        [[6, 0.25], [1, 0.75]],
+        [[6, 0.25], [1, 0.75]],
+        [[1, 1.0]],
+        [[1, 1.0]],
+        [[1, 1.0]],
+        [[1, 1.0]]
+      ]
+    },
+    {
+      "id": "torso_q",
+      "regionId": "chr_lala_torso_belly",
+      "vertices": [-28.75, -133.0, 53.25, -133.0, -28.75, -31.0, 53.25, -31.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[6, 1.0]], [[6, 1.0]], [[6, 1.0]], [[6, 1.0]]]
+    },
+    {
+      "id": "head_rigid",
+      "regionId": "chr_lala_head_base_open",
+      "vertices": [-40.75, -237.0, 84.25, -237.0, -40.75, -112.0, 84.25, -112.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[14, 1.0]], [[14, 1.0]], [[14, 1.0]], [[14, 1.0]]]
+    },
+    {
+      "id": "head_crested",
+      "regionId": "chr_lala_head_victory",
+      "vertices": [-40.75, -237.0, -23.25, -237.0, -3.25, -237.0, 84.25, -237.0, -40.75, -217.0, -23.25, -217.0, -3.25, -217.0, 84.25, -217.0, -40.75, -194.5, -23.25, -194.5, -3.25, -194.5, 84.25, -194.5, -40.75, -112.0, -23.25, -112.0, -3.25, -112.0, 84.25, -112.0],
+      "uvs": [0.0, 0.0, 0.14, 0.0, 0.3, 0.0, 1.0, 0.0, 0.0, 0.16, 0.14, 0.16, 0.3, 0.16, 1.0, 0.16, 0.0, 0.34, 0.14, 0.34, 0.3, 0.34, 1.0, 0.34, 0.0, 1.0, 0.14, 1.0, 0.3, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6, 4, 5, 8, 5, 9, 8, 5, 6, 9, 6, 10, 9, 6, 7, 10, 7, 11, 10, 8, 9, 12, 9, 13, 12, 9, 10, 13, 10, 14, 13, 10, 11, 14, 11, 15, 14],
+      "weights": [
+        [[17, 1.0]],
+        [[17, 1.0]],
+        [[16, 0.5], [17, 0.5]],
+        [[14, 1.0]],
+        [[16, 0.5], [17, 0.5]],
+        [[16, 1.0]],
+        [[14, 0.5], [16, 0.5]],
+        [[14, 1.0]],
+        [[14, 0.5], [16, 0.5]],
+        [[14, 0.7], [16, 0.3]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]]
+      ]
+    },
+    {
+      "id": "head_crested_q",
+      "regionId": "chr_lala_head_victory",
+      "vertices": [-40.75, -237.0, 84.25, -237.0, -40.75, -112.0, 84.25, -112.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[14, 1.0]], [[14, 1.0]], [[14, 1.0]], [[14, 1.0]]]
+    },
+    {
+      "id": "eyelid",
+      "regionId": "chr_lala_eyelid_closed",
+      "vertices": [-5.25, -177.0, 18.75, -177.0, -5.25, -152.0, 18.75, -152.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[14, 1.0]], [[14, 1.0]], [[14, 1.0]], [[14, 1.0]]]
+    },
+    {
+      "id": "crest",
+      "regionId": "chr_lala_crest_tuft",
+      "vertices": [-37.75, -232.0, -17.75, -232.0, 2.25, -232.0, 22.25, -232.0, -37.75, -211.333, -17.75, -211.333, 2.25, -211.333, 22.25, -211.333, -37.75, -190.667, -17.75, -190.667, 2.25, -190.667, 22.25, -190.667, -37.75, -170.0, -17.75, -170.0, 2.25, -170.0, 22.25, -170.0],
+      "uvs": [0.0, 0.0, 0.33333, 0.0, 0.66667, 0.0, 1.0, 0.0, 0.0, 0.33333, 0.33333, 0.33333, 0.66667, 0.33333, 1.0, 0.33333, 0.0, 0.66667, 0.33333, 0.66667, 0.66667, 0.66667, 1.0, 0.66667, 0.0, 1.0, 0.33333, 1.0, 0.66667, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 3, 7, 6, 4, 5, 8, 5, 9, 8, 5, 6, 9, 6, 10, 9, 6, 7, 10, 7, 11, 10, 8, 9, 12, 9, 13, 12, 9, 10, 13, 10, 14, 13, 10, 11, 14, 11, 15, 14],
+      "weights": [
+        [[17, 1.0]],
+        [[17, 1.0]],
+        [[16, 0.4], [17, 0.6]],
+        [[14, 1.0]],
+        [[16, 1.0]],
+        [[16, 1.0]],
+        [[14, 0.3], [16, 0.7]],
+        [[14, 1.0]],
+        [[14, 0.65], [16, 0.35]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]],
+        [[14, 1.0]]
+      ]
+    },
+    {
+      "id": "crest_q",
+      "regionId": "chr_lala_crest_tuft",
+      "vertices": [-37.75, -232.0, 22.25, -232.0, -37.75, -170.0, 22.25, -170.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[15, 1.0]], [[14, 1.0]], [[15, 1.0]], [[14, 1.0]]]
+    },
+    {
+      "id": "wing_front_open",
+      "regionId": "chr_lala_wing_front_open",
+      "vertices": [-183.75, -222.0, 6.25, -222.0, -183.75, -58.0, 6.25, -58.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[7, 1.0]], [[7, 1.0]], [[7, 1.0]], [[7, 1.0]]]
+    },
+    {
+      "id": "compass",
+      "regionId": "chr_lala_prop_compass_open",
+      "vertices": [53.25, -144.0, 101.25, -144.0, 53.25, -74.0, 101.25, -74.0],
+      "uvs": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+      "triangles": [0, 1, 2, 1, 3, 2],
+      "weights": [[[6, 1.0]], [[6, 1.0]], [[6, 1.0]], [[6, 1.0]]]
+    }
+  ]
+}

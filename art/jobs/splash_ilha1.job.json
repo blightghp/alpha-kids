@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "context": "splash_ilha1",
+  "variants": [],
+  "drawings": [
+    {
+      "id": "env_isl01_crab_idle",
+      "width": 84,
+      "height": 64,
+      "pivot_x": 42.0,
+      "pivot_y": 58.9,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_l1_sky_horizon",
+      "width": 1408,
+      "height": 416,
+      "pivot_x": 0.0,
+      "pivot_y": 0.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_l2_promontory_lighthouse",
+      "width": 576,
+      "height": 328,
+      "pivot_x": 0.0,
+      "pivot_y": 0.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_l3_pier_shore",
+      "width": 1408,
+      "height": 352,
+      "pivot_x": 0.0,
+      "pivot_y": 0.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_l4_foreground_left",
+      "width": 606,
+      "height": 730,
+      "pivot_x": 0.0,
+      "pivot_y": 0.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_l4_foreground_right",
+      "width": 632,
+      "height": 730,
+      "pivot_x": 0.0,
+      "pivot_y": 0.0,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_lighthouse_beam_cone",
+      "width": 512,
+      "height": 108,
+      "pivot_x": 28.8,
+      "pivot_y": 62.6,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_sailboat_far",
+      "width": 72,
+      "height": 82,
+      "pivot_x": 36.0,
+      "pivot_y": 76.3,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_sailboat_main",
+      "width": 120,
+      "height": 147,
+      "pivot_x": 60.0,
+      "pivot_y": 136.7,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "env_isl01_sailboat_right",
+      "width": 72,
+      "height": 84,
+      "pivot_x": 36.0,
+      "pivot_y": 78.1,
+      "sockets": [],
+      "rects": []
+    },
+    {
+      "id": "vfx_floating_notes_beam",
+      "width": 320,
+      "height": 148,
+      "pivot_x": 160.0,
+      "pivot_y": 74.0,
+      "sockets": [],
+      "rects": []
+    }
+  ],
+  "clips": []
+}
