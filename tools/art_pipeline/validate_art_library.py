@@ -8,7 +8,10 @@ Executa sem dependências externas obrigatórias (lê cabeçalho binário IHDR d
   2. Validação de metadados *.9slice.json (margens L+R < Width e T+B < Height do PNG correspondente);
   3. Validação de rigs e malhas 2D *.rig.json (orçamento <= 220 vértices, pesos de ossos normalizados = 1.0,
      índices de triângulos dentro dos limites e UV em [0, 1]);
-  4. Checklist de prontidão dos 38 ativos do LOTE 1 (Prova de Conceito: Tela de Mapa das Ilhas).
+  4. Checklist de prontidão dos 38 ativos do LOTE 1 (Prova de Conceito: Tela de Mapa das Ilhas);
+  5. Com --require-lote2 (Splash da Ilha 1): os 11 masters pintados (2× o tamanho lógico do job), os 18 masters do rig
+     texturizado da Lalá (4×), os dois jobs de atlas, o manifesto de proveniência e os invariantes do lala.rig.json.
+     Não depende de art/export_* nem de assets/art/_inbox_raw.
 """
 from __future__ import annotations
 
@@ -76,7 +79,257 @@ def read_png_dimensions(png_path: Path) -> tuple[int, int]:
     return int(width), int(height)
 
 
-def validate_art_tree(require_lote1: bool = False) -> int:
+# ─────────────────────────── LOTE 2 — Splash da Ilha 1 e rig texturizado da Lalá ───────────────────────────
+
+JOBS_DIR = REPO_ROOT / "art" / "jobs"
+PROVENANCE_PATH = REPO_ROOT / "art" / "manifest" / "lote2_provenance.json"
+LOTE2_RIG_DIR = "characters/lala/rig"
+LOTE2_RIG_JSON = f"{LOTE2_RIG_DIR}/lala.rig.json"
+
+# id do desenho -> caminho do master (relativo a assets/art); master = 2× o tamanho lógico do job splash_ilha1
+LOTE2_SPLASH_MASTERS = {
+    "env_isl01_l1_sky_horizon": "environments/wallpapers_parallax/env_isl01_l1_sky_horizon.png",
+    "env_isl01_l2_promontory_lighthouse": "environments/wallpapers_parallax/env_isl01_l2_promontory_lighthouse.png",
+    "env_isl01_l3_pier_shore": "environments/wallpapers_parallax/env_isl01_l3_pier_shore.png",
+    "env_isl01_l4_foreground_left": "environments/wallpapers_parallax/env_isl01_l4_foreground_left.png",
+    "env_isl01_l4_foreground_right": "environments/wallpapers_parallax/env_isl01_l4_foreground_right.png",
+    "env_isl01_lighthouse_beam_cone": "environments/wallpapers_parallax/env_isl01_lighthouse_beam_cone.png",
+    "env_isl01_sailboat_far": "environments/wallpapers_parallax/env_isl01_sailboat_far.png",
+    "env_isl01_sailboat_right": "environments/wallpapers_parallax/env_isl01_sailboat_right.png",
+    "env_isl01_sailboat_main": "environments/wallpapers_parallax/env_isl01_sailboat_main.png",
+    "env_isl01_crab_idle": "environments/wallpapers_parallax/env_isl01_crab_idle.png",
+    "vfx_floating_notes_beam": "vfx/vfx_floating_notes_beam.png",
+}
+
+# id da região -> arquivo do master em characters/lala/rig; master = 4× o tamanho lógico do job lala_rig
+LOTE2_RIG_MASTERS = {
+    "chr_lala_head_base_open": "chr_lala_head_base__open.png",
+    "chr_lala_head_base_closed": "chr_lala_head_base__closed.png",
+    "chr_lala_head_victory": "chr_lala_head_victory.png",
+    "chr_lala_head_gentle_doubt": "chr_lala_head_gentle_doubt.png",
+    "chr_lala_head_incentive": "chr_lala_head_incentive.png",
+    "chr_lala_head_startled": "chr_lala_head_startled.png",
+    "chr_lala_head_courageous": "chr_lala_head_courageous.png",
+    "chr_lala_eyelid_closed": "chr_lala_eyelid__closed.png",
+    "chr_lala_crest_tuft": "chr_lala_crest_tuft.png",
+    "chr_lala_torso_belly": "chr_lala_torso_belly.png",
+    "chr_lala_tail_fan": "chr_lala_tail_fan.png",
+    "chr_lala_legs_anklet_compass": "chr_lala_legs_anklet_compass.png",
+    "chr_lala_wing_front_folded": "chr_lala_wing_front_folded.png",
+    "chr_lala_wing_far_point": "chr_lala_wing_far_point.png",
+    "chr_lala_wing_front_open": "chr_lala_wing_front_open.png",
+    "chr_lala_wing_back_open": "chr_lala_wing_back_open.png",
+    "chr_lala_prop_compass_open": "chr_lala_prop_compass_open.png",
+    "chr_lala_prop_perch_wood_sign": "chr_lala_prop_perch_wood_sign.png",
+}
+
+# Pais dos 15 primeiros ossos (LalaBoneId): o runtime repassa as rotações do esqueleto do domínio por índice
+LALA_CANONICAL_PARENTS = (-1, 0, 1, 2, 1, 1, 1, 6, 7, 8, 6, 10, 11, 6, 13)
+LALA_BONE_COUNT = 18
+LALA_EXPRESSIONS = ("Neutral", "Victory", "GentleDoubt", "Encouraging", "Speaking", "ComicStartle")
+# Vértices visíveis por perfil: LOW só malhas leves, MÉDIO só o tronco completo, ALTO/MUITO ALTO tudo
+LALA_TIER_VERTEX_LIMITS = {"LOW": 28, "MEDIUM": 40, "HIGH": 84}
+
+
+def load_json_object(path: Path, errors: list[str]) -> dict | None:
+    if not path.is_file():
+        errors.append(f"Arquivo do Lote 2 ausente: {path.relative_to(REPO_ROOT).as_posix()}")
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        errors.append(f"JSON ilegível ({path.name}): {exc}")
+        return None
+    if not isinstance(data, dict):
+        errors.append(f"JSON deveria ser um objeto: {path.name}")
+        return None
+    return data
+
+
+def check_lote2_masters(context: str, masters: dict[str, str], folder: str, scale: int, errors: list[str]) -> int:
+    """Confere o job do contexto (mesmos ids) e cada master (existe e mede <scale>× o lógico). Devolve os presentes."""
+    job = load_json_object(JOBS_DIR / f"{context}.job.json", errors)
+    sizes: dict[str, tuple[int, int]] = {}
+    if job is not None:
+        if job.get("context") != context:
+            errors.append(f"[{context}.job.json] context = '{job.get('context')}' (esperado '{context}')")
+        sizes = {d["id"]: (int(d["width"]), int(d["height"])) for d in job.get("drawings", [])}
+        if set(sizes) != set(masters):
+            errors.append(f"[{context}.job.json] desenhos diferem do Lote 2: faltam {sorted(set(masters) - set(sizes))}, "
+                          f"sobram {sorted(set(sizes) - set(masters))}")
+
+    present = 0
+    for drawing_id, rel in masters.items():
+        path = ART_ROOT / folder / rel
+        if not path.is_file():
+            errors.append(f"Master do Lote 2 ausente: {path.relative_to(ART_ROOT).as_posix()}")
+            continue
+        present += 1
+        if drawing_id not in sizes:
+            continue
+        try:
+            actual = read_png_dimensions(path)
+        except ValueError:
+            continue  # já relatado pela varredura geral
+        expected = (sizes[drawing_id][0] * scale, sizes[drawing_id][1] * scale)
+        if actual != expected:
+            errors.append(f"Master {path.name} mede {actual[0]}x{actual[1]} (esperado {expected[0]}x{expected[1]}, "
+                          f"{scale}x o lógico do job)")
+    return present
+
+
+def check_lote2_provenance(errors: list[str]) -> bool:
+    before = len(errors)
+    data = load_json_object(PROVENANCE_PATH, errors)
+    if data is None:
+        return False
+    if data.get("schema_version") != 1 or data.get("lote") != 2:
+        errors.append("[lote2_provenance.json] schema_version/lote inesperados")
+
+    covered: set[str] = set()
+    for entry in data.get("sources") or []:
+        path = str(entry.get("path", ""))
+        if not path or path.startswith(("/", "\\")) or ":" in path or "\\" in path or ".." in path.split("/"):
+            errors.append(f"[lote2_provenance.json] caminho não relativo: '{path}'")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256", ""))):
+            errors.append(f"[lote2_provenance.json] sha256 inválido: {path}")
+        if not isinstance(entry.get("c2pa"), bool):
+            errors.append(f"[lote2_provenance.json] campo c2pa ausente: {path}")
+        covered.update(entry.get("ids") or [])
+
+    missing = sorted((set(LOTE2_SPLASH_MASTERS) | set(LOTE2_RIG_MASTERS)) - covered)
+    if missing:
+        errors.append(f"[lote2_provenance.json] sem fonte registrada para: {missing[:6]} ({len(missing)} ids)")
+    return len(errors) == before
+
+
+def check_lala_rig(errors: list[str]) -> bool:
+    before = len(errors)
+    rig = load_json_object(ART_ROOT / LOTE2_RIG_JSON, errors)
+    if rig is None:
+        return False
+
+    def fail(message: str) -> None:
+        errors.append(f"[lala.rig.json] {message}")
+
+    for key, expected in (("schemaVersion", 1), ("rigId", "lala_textured"), ("atlasContext", "lala_rig")):
+        if rig.get(key) != expected:
+            fail(f"{key} = {rig.get(key)!r} (esperado {expected!r})")
+
+    bones = rig.get("bones") or []
+    if rig.get("boneCount") != LALA_BONE_COUNT or len(bones) != LALA_BONE_COUNT:
+        fail(f"boneCount/bones != {LALA_BONE_COUNT}")
+    for index, bone in enumerate(bones):
+        parent = bone.get("parent", -2)
+        if (parent != -1) if index == 0 else not 0 <= parent < index:
+            fail(f"osso '{bone.get('id')}' precisa ter um pai de índice menor")
+        if index < len(LALA_CANONICAL_PARENTS) and parent != LALA_CANONICAL_PARENTS[index]:
+            fail(f"osso '{bone.get('id')}' diverge do esqueleto canônico (LalaBoneId)")
+
+    def chain_ok(upper: object, lower: object, tip: object) -> bool:
+        if not all(isinstance(i, int) and 0 <= i < len(bones) for i in (upper, lower, tip)):
+            return False
+        return bones[lower].get("parent") == upper and bones[tip].get("parent") == lower
+
+    wing = (rig.get("ik") or {}).get("farWing") or {}
+    if not chain_ok(wing.get("upper"), wing.get("lower"), wing.get("tip")):
+        fail("cadeia de IK da asa distante inválida")
+    crest = rig.get("crest") or {}
+    if not chain_ok(crest.get("root"), crest.get("mid"), crest.get("tip")):
+        fail("cadeia do topete inválida")
+
+    mesh_vertices: dict[str, int] = {}
+    for mesh in rig.get("meshes") or []:
+        mesh_id = mesh.get("id")
+        count = len(mesh.get("vertices", [])) // 2
+        if mesh_id in mesh_vertices:
+            fail(f"malha repetida: {mesh_id}")
+        mesh_vertices[mesh_id] = count
+        if mesh.get("regionId") not in LOTE2_RIG_MASTERS:
+            fail(f"malha {mesh_id}: região desconhecida {mesh.get('regionId')}")
+        if any(not 0.0 <= value <= 1.0 for value in mesh.get("uvs", [])):
+            fail(f"malha {mesh_id}: UV fora de [0, 1]")
+        weights = mesh.get("weights", [])
+        if len(weights) != count:
+            fail(f"malha {mesh_id}: {len(weights)} pesos para {count} vértices")
+        for pairs in weights:
+            if not 1 <= len(pairs) <= 4 or any(not 0 <= b < LALA_BONE_COUNT or w < 0 for b, w in pairs):
+                fail(f"malha {mesh_id}: peso inválido {pairs}")
+                break
+
+    slots: dict[str, dict] = {}
+    for slot in rig.get("slots") or []:
+        if slot.get("id") in slots:
+            fail(f"slot repetido: {slot.get('id')}")
+        attachments = slot.get("attachments") or {}
+        slots[slot.get("id")] = attachments
+        for name, attachment in attachments.items():
+            for key in ("mesh", "liteMesh"):
+                if (key == "mesh" or key in attachment) and attachment.get(key) not in mesh_vertices:
+                    fail(f"slot {slot.get('id')}/{name}: malha inexistente {attachment.get(key)}")
+            if attachment.get("region") not in LOTE2_RIG_MASTERS:
+                fail(f"slot {slot.get('id')}/{name}: região inexistente {attachment.get('region')}")
+
+    if (rig.get("perch") or {}).get("region") not in LOTE2_RIG_MASTERS:
+        fail("região do poleiro inexistente")
+
+    states = rig.get("states") or {}
+    if set(states) != set(LALA_EXPRESSIONS):
+        fail(f"estados diferentes das expressões do domínio: {sorted(states)}")
+    for state, chosen in states.items():
+        for slot_id, name in chosen.items():
+            if slot_id == "head" and name == "base":
+                if not {"base_open", "base_closed"} <= set(slots.get("head", {})):
+                    fail(f"estado {state}: 'base' exige base_open e base_closed")
+            elif name not in slots.get(slot_id, {}):
+                fail(f"estado {state}: anexo inexistente {slot_id}/{name}")
+
+    clips = rig.get("clips") or []
+    if len({c.get("id") for c in clips}) != len(clips):
+        fail("clipes com id repetido")
+    if [c.get("id") for c in clips if c.get("loop")] != ["idle"]:
+        fail("deve haver exatamente um clipe em laço, 'idle'")
+    for clip in clips:
+        if clip.get("expression") not in states:
+            fail(f"clipe {clip.get('id')}: expressão sem estado")
+        if not clip.get("loop") and not max(clip.get("durationSeconds", 0), clip.get("maxSeconds", 0)) > 0:
+            fail(f"clipe {clip.get('id')}: sem duração")
+        if clip.get("trigger") == "timer" and not clip.get("repeatSeconds", 0) > 0:
+            fail(f"clipe {clip.get('id')}: repetição sem repeatSeconds")
+
+    if len(errors) == before:
+        check_lala_vertex_budgets(mesh_vertices, slots, states, fail)
+    return len(errors) == before
+
+
+def check_lala_vertex_budgets(mesh_vertices: dict, slots: dict, states: dict, fail) -> None:
+    """Pior caso visível de cada estado (com a pálpebra quando a cabeça é "base") dentro do orçamento do perfil."""
+    for state, chosen in states.items():
+        visible = dict(chosen)
+        if visible.get("head") == "base":
+            visible["head"] = "base_open"
+            visible["eyelid"] = "closed"
+        for tier, limit in LALA_TIER_VERTEX_LIMITS.items():
+            total = 0
+            for slot_id, name in visible.items():
+                attachment = slots[slot_id][name]
+                lite = tier == "LOW" or (tier == "MEDIUM" and slot_id != "torso")
+                total += mesh_vertices[attachment.get("liteMesh", attachment["mesh"]) if lite else attachment["mesh"]]
+            if total > limit:
+                fail(f"estado {state} no perfil {tier}: {total} vértices visíveis (limite {limit})")
+
+
+def check_lote2(errors: list[str]) -> str:
+    splash = check_lote2_masters("splash_ilha1", LOTE2_SPLASH_MASTERS, "", 2, errors)
+    rig = check_lote2_masters("lala_rig", LOTE2_RIG_MASTERS, LOTE2_RIG_DIR, 4, errors)
+    provenance_ok = check_lote2_provenance(errors)
+    rig_ok = check_lala_rig(errors)
+    return (f"Prontidão Lote 2 : {splash}/{len(LOTE2_SPLASH_MASTERS)} masters do splash, "
+            f"{rig}/{len(LOTE2_RIG_MASTERS)} masters do rig | proveniência: {'OK' if provenance_ok else 'FALHA'} "
+            f"| lala.rig.json: {'OK' if rig_ok else 'FALHA'}")
+
+
+def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False) -> int:
     errors: list[str] = []
     png_count = 0
     slice_count = 0
@@ -141,9 +394,13 @@ def validate_art_tree(require_lote1: bool = False) -> int:
         missing = [rel for rel in LOTE1_EXPECTED_REL_PATHS if not (ART_ROOT / rel).exists()]
         errors.append(f"Lote 1 incompleto ({lote1_ready}/{len(LOTE1_EXPECTED_REL_PATHS)}). Faltam ex.: {missing[:5]}")
 
+    lote2_summary = check_lote2(errors) if require_lote2 else None
+
     print("=== AUDITORIA ISO DA BIBLIOTECA VISUAL (/assets/art/) ===")
     print(f"PNGs catalogados : {png_count} | Sidecars 9-Slice: {slice_count} | Rigs/Meshes 2D: {rig_count}")
     print(f"Prontidão Lote 1 : {lote1_ready}/{len(LOTE1_EXPECTED_REL_PATHS)} ativos reais presentes")
+    if lote2_summary is not None:
+        print(lote2_summary)
 
     if errors:
         print(f"\nFALHA NA VALIDAÇÃO ({len(errors)} erros):", file=sys.stderr)
@@ -158,8 +415,9 @@ def validate_art_tree(require_lote1: bool = False) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--require-lote1", action="store_true")
+    parser.add_argument("--require-lote2", action="store_true")
     args = parser.parse_args()
-    sys.exit(validate_art_tree(args.require_lote1))
+    sys.exit(validate_art_tree(args.require_lote1, args.require_lote2))
 
 
 if __name__ == "__main__":

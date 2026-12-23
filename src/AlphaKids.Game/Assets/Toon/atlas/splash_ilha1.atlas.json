@@ -1,0 +1,511 @@
+{
+  "schema_version": 1,
+  "context": "splash_ilha1",
+  "variants": [
+    {
+      "scale": 0.5,
+      "pages": [
+        {
+          "file": "splash_ilha1@0.5x_0.png",
+          "width": 1024,
+          "height": 1024
+        }
+      ]
+    },
+    {
+      "scale": 1,
+      "pages": [
+        {
+          "file": "splash_ilha1@1x_0.png",
+          "width": 2048,
+          "height": 2048
+        }
+      ]
+    },
+    {
+      "scale": 1.5,
+      "pages": [
+        {
+          "file": "splash_ilha1@1.5x_0.png",
+          "width": 4096,
+          "height": 2048
+        }
+      ]
+    },
+    {
+      "scale": 2,
+      "pages": [
+        {
+          "file": "splash_ilha1@2x_0.png",
+          "width": 4096,
+          "height": 4096
+        }
+      ]
+    }
+  ],
+  "drawings": [
+    {
+      "id": "env_isl01_crab_idle",
+      "width": 84,
+      "height": 64,
+      "pivot_x": 42,
+      "pivot_y": 58.9,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 987,
+          "width": 42,
+          "height": 32
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 155,
+          "y": 1955,
+          "width": 84,
+          "height": 64
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 230,
+          "y": 1890,
+          "width": 126,
+          "height": 96
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 305,
+          "y": 3901,
+          "width": 168,
+          "height": 128
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_l1_sky_horizon",
+      "width": 1408,
+      "height": 416,
+      "pivot_x": 0,
+      "pivot_y": 0,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 310,
+          "y": 372,
+          "width": 704,
+          "height": 208
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 613,
+          "y": 737,
+          "width": 1408,
+          "height": 416
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 1871,
+          "y": 4,
+          "width": 2112,
+          "height": 624
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 1275,
+          "y": 5,
+          "width": 2816,
+          "height": 832
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_l2_promontory_lighthouse",
+      "width": 576,
+      "height": 328,
+      "pivot_x": 0,
+      "pivot_y": 0,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 741,
+          "width": 288,
+          "height": 164
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 1471,
+          "width": 576,
+          "height": 328
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 1166,
+          "width": 864,
+          "height": 492
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 2937,
+          "width": 1152,
+          "height": 656
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_l3_pier_shore",
+      "width": 1408,
+      "height": 352,
+      "pivot_x": 0,
+      "pivot_y": 0,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 310,
+          "y": 584,
+          "width": 704,
+          "height": 176
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 613,
+          "y": 1157,
+          "width": 1408,
+          "height": 352
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 1871,
+          "y": 633,
+          "width": 2112,
+          "height": 528
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 1275,
+          "y": 843,
+          "width": 2816,
+          "height": 704
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_l4_foreground_left",
+      "width": 606,
+      "height": 730,
+      "pivot_x": 0,
+      "pivot_y": 0,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 372,
+          "width": 303,
+          "height": 365
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 737,
+          "width": 606,
+          "height": 730
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 957,
+          "y": 4,
+          "width": 909,
+          "height": 1095
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 1471,
+          "width": 1212,
+          "height": 1460
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_l4_foreground_right",
+      "width": 632,
+      "height": 730,
+      "pivot_x": 0,
+      "pivot_y": 0,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 316,
+          "height": 365
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 632,
+          "height": 730
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 4,
+          "width": 948,
+          "height": 1095
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 5,
+          "width": 1264,
+          "height": 1460
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_lighthouse_beam_cone",
+      "width": 512,
+      "height": 108,
+      "pivot_x": 28.8,
+      "pivot_y": 62.6,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 231,
+          "y": 909,
+          "width": 256,
+          "height": 54
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 451,
+          "y": 1803,
+          "width": 512,
+          "height": 108
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 674,
+          "y": 1663,
+          "width": 768,
+          "height": 162
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 897,
+          "y": 3599,
+          "width": 1024,
+          "height": 216
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_sailboat_far",
+      "width": 72,
+      "height": 82,
+      "pivot_x": 36,
+      "pivot_y": 76.3,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 271,
+          "y": 967,
+          "width": 36,
+          "height": 41
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 79,
+          "y": 1955,
+          "width": 72,
+          "height": 82
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 117,
+          "y": 1890,
+          "width": 108,
+          "height": 123
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 155,
+          "y": 3901,
+          "width": 144,
+          "height": 164
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_sailboat_main",
+      "width": 120,
+      "height": 147,
+      "pivot_x": 60,
+      "pivot_y": 136.7,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 167,
+          "y": 909,
+          "width": 60,
+          "height": 74
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 327,
+          "y": 1803,
+          "width": 120,
+          "height": 147
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 489,
+          "y": 1663,
+          "width": 180,
+          "height": 221
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 651,
+          "y": 3599,
+          "width": 240,
+          "height": 294
+        }
+      ]
+    },
+    {
+      "id": "env_isl01_sailboat_right",
+      "width": 72,
+      "height": 84,
+      "pivot_x": 36,
+      "pivot_y": 78.1,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 231,
+          "y": 967,
+          "width": 36,
+          "height": 42
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 1955,
+          "width": 72,
+          "height": 84
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 1890,
+          "width": 108,
+          "height": 126
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 3901,
+          "width": 144,
+          "height": 168
+        }
+      ]
+    },
+    {
+      "id": "vfx_floating_notes_beam",
+      "width": 320,
+      "height": 148,
+      "pivot_x": 160,
+      "pivot_y": 74,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 909,
+          "width": 160,
+          "height": 74
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 1803,
+          "width": 320,
+          "height": 148
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 1663,
+          "width": 480,
+          "height": 222
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 3599,
+          "width": 640,
+          "height": 296
+        }
+      ]
+    }
+  ],
+  "clips": []
+}
