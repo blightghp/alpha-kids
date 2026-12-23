@@ -19,6 +19,8 @@ namespace AlphaKids.Game.Rendering;
 ///         notas musicais/vogais do atlas <c>splash_fx</c> e partículas de brisa guiadas por <see cref="FlowField2D"/>.</item>
 ///   <item><b>Iluminação Focal (Z 710):</b> Feixe pulsante escalável do farol (<c>LOW..MUITO ALTO</c>) / luz do bioma.</item>
 /// </list>
+/// Na Ilha 1, com o atlas <c>splash_ilha1</c> ligado, as mesmas faixas desenham a arte pintada
+/// (<c>SplashParallaxStage.PraiaIllustrated.cs</c>); sem ele, e nas demais ilhas, vale o desenho procedural.
 /// Zero alocações no heap por quadro em <see cref="Update"/> e <see cref="EnqueueWorldLayers"/>; 100% seguro em modo headless.
 /// </summary>
 public sealed partial class SplashParallaxStage : IDisposable
@@ -50,10 +52,26 @@ public sealed partial class SplashParallaxStage : IDisposable
     private float _parallaxBaseY;
     private float _hostCheerTimer;
     private int _activeBreezeCount = 32;
-    private bool _atlasLoaded;
+    private bool _atlasLoaded; // splash_fx ligado; lido também pelos biomas procedurais
     private bool _disposed;
     private GraphicsQualityLevel _lastSparkleLevel = (GraphicsQualityLevel)(-1);
     private bool _lastSparkleComfort;
+
+    // Ligação de atlas: só recarrega quando mudam o wallpaper, o tier ou a escala de atlas, ou quando um atlas ligado é
+    // descarregado/substituído. Falha de carga fica travada (referência nula) até a chave mudar.
+    private bool _atlasBound;
+    private SplashWallpaperId _boundWallpaper;
+    private GraphicsQualityLevel _boundLevel;
+    private float _boundAtlasScale;
+    private ToonAtlas? _fxAtlas;
+    private ToonAtlas? _praiaAtlas;
+    private ToonAtlas? _rigAtlas;
+    private ToonAtlas? _worldMapAtlas;
+
+    // Zonas informadas em Configure (valem no desenho procedural) e semente usada para refazer os agentes
+    private Rectangle[] _uiExclusions = [];
+    private int _seed;
+    private bool _paintedExclusions;
 
     // Delegates pré-alocados para o ToonStage (0 B/quadro!)
     private GraphicsQualityProfile _frameProfile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.Medium);
@@ -68,12 +86,13 @@ public sealed partial class SplashParallaxStage : IDisposable
 
     public SplashParallaxStage()
     {
-        _drawLayer1 = DrawLayer1SkyAndHorizon;
-        _drawLayer2 = DrawLayer2MidBackground;
-        _drawLayer3 = DrawLayer3Midground;
-        _drawLayer4 = DrawLayer4ForegroundAndFx;
-        _drawFocalLight = DrawFocalLighting;
-        _drawPostFx = DrawWorldPostFxPolish;
+        // Cada faixa escolhe, ao desenhar, entre a arte pintada da Ilha 1 e o desenho procedural
+        _drawLayer1 = DrawSkyBand;
+        _drawLayer2 = DrawMidBackgroundBand;
+        _drawLayer3 = DrawMidgroundBand;
+        _drawLayer4 = DrawForegroundBand;
+        _drawFocalLight = DrawFocalLightBand;
+        _drawPostFx = DrawPostFxBand;
         Configure(SplashWallpaperId.Ilha1Praia, DefaultSplashExclusions());
     }
 
@@ -81,11 +100,19 @@ public sealed partial class SplashParallaxStage : IDisposable
     public FlowField2D FlowField => _flowField;
     public SplashAtmosphereShaders Shaders => _shaders;
     public int ActiveBreezeParticleCount => _activeBreezeCount;
-    public bool IsSplashFxAtlasLoaded => _atlasLoaded;
+    public bool IsSplashFxAtlasLoaded => _fxAtlas is { IsDisposed: false };
+
+    /// <summary>Verdadeiro quando a Ilha 1 é desenhada com a arte pintada (camadas do atlas <c>splash_ilha1</c> ligadas).</summary>
+    public bool IsIllustratedActive => _spec.Id == SplashWallpaperId.Ilha1Praia && _praiaAtlas is { IsDisposed: false };
+
+    /// <summary>Desenho extra no fim da faixa de primeiro plano (Z 640), só no caminho ilustrado (ex.: a Lalá no poleiro).</summary>
+    public Action? ForegroundOverlay { get; set; }
 
     /// <summary>Posição em coordenadas virtuais do anfitrião clicável em primeiro plano (ex.: Tico na placa).</summary>
     public Vector2 HostClickAnchor => _spec.Id switch
     {
+        // Na arte pintada o Tico faz parte da camada 4, um pouco à direita e acima do desenho procedural
+        SplashWallpaperId.Ilha1Praia when IsIllustratedActive => new Vector2(1120f + (_parallaxBaseX * SplashWallpaperCatalog.Layer4ForegroundFactor), 470f),
         SplashWallpaperId.Ilha1Praia => new Vector2(1070f + (_parallaxBaseX * SplashWallpaperCatalog.Layer4ForegroundFactor), 515f),
         SplashWallpaperId.Ilha2Floresta => new Vector2(248f + (_parallaxBaseX * SplashWallpaperCatalog.Layer4ForegroundFactor), 558f),
         SplashWallpaperId.Ilha3Arraial => new Vector2(1030f + (_parallaxBaseX * SplashWallpaperCatalog.Layer4ForegroundFactor), 535f),
@@ -103,21 +130,58 @@ public sealed partial class SplashParallaxStage : IDisposable
         new(1000f, 448f, 155f, 175f), // Tico Tucano na placa de madeira (Ilha 1)
     ];
 
+    /// <summary>
+    /// Zonas de exclusão de cada wallpaper: a Ilha 1 reserva também o Tico pintado, a Lalá no poleiro e o farol. Essas
+    /// zonas são da arte pintada: o palco só as aplica enquanto ela é desenhada (no procedural valem as de
+    /// <see cref="Configure"/>).
+    /// </summary>
+    public static Rectangle[] ExclusionsFor(SplashWallpaperId id) =>
+        id != SplashWallpaperId.Ilha1Praia
+            ? DefaultSplashExclusions()
+            :
+            [
+                new(304f, 88f, 672f, 276f),    // Hero Logo + Cartão Subtítulo Zona A
+                new(304f, 356f, 672f, 196f),   // Botão JOGAR! + linha secundária
+                new(12f, 12f, 1256f, 64f),     // Barra superior de controles
+                new(1030f, 385f, 200f, 315f),  // Tico Tucano e a placa (camada 4)
+                new(80f, 320f, 220f, 360f),    // Lalá no poleiro
+                new(230f, 70f, 75f, 240f),     // Farol das Vogais
+            ];
+
     /// <summary>Configura o wallpaper ativo (Ilha 1..6), reconstrói o <see cref="FlowField2D"/> e semeia os agentes SoA.</summary>
     public void Configure(SplashWallpaperId id, ReadOnlySpan<Rectangle> uiExclusions, int seed = 101)
     {
         _spec = SplashWallpaperCatalog.ForId(id);
+        _uiExclusions = uiExclusions.ToArray();
+        _seed = seed;
+        _paintedExclusions = false; // reavaliado em EnsureSplashAtlasLoaded, quando se sabe se há arte pintada
+        SeedFlowAgents(_uiExclusions);
+    }
+
+    // Troca as zonas só quando o desenho passa de pintado a procedural (ou o contrário); parado é uma comparação (0 B)
+    private void SyncExclusionZones()
+    {
+        var painted = IsIllustratedActive;
+        if (painted == _paintedExclusions)
+            return;
+
+        _paintedExclusions = painted;
+        SeedFlowAgents(painted ? ExclusionsFor(_spec.Id) : _uiExclusions);
+    }
+
+    private void SeedFlowAgents(ReadOnlySpan<Rectangle> exclusions)
+    {
         _flowField.ResetCostField();
-        for (var i = 0; i < uiExclusions.Length; i++)
+        for (var i = 0; i < exclusions.Length; i++)
         {
-            var r = uiExclusions[i];
+            var r = exclusions[i];
             _flowField.AddExclusionRect(r.X, r.Y, r.Width, r.Height, cost: 255);
         }
 
         // Direciona o fluxo suave da brisa da esquerda para a direita desviando do centro legível
         _flowField.Rebuild(new Vector2(1240f, 280f), new Vector2(0.82f, -0.14f));
 
-        var rng = new Random(seed + ((int)id * 37));
+        var rng = new Random(_seed + ((int)_spec.Id * 37));
         for (var i = 0; i < MaxFloatingNotes; i++)
         {
             PlaceOutsideExclusions(rng, out var x, out var y, preferUpperSky: i < 5);
@@ -143,20 +207,76 @@ public sealed partial class SplashParallaxStage : IDisposable
 
     public void TriggerHostCheer() => _hostCheerTimer = 2.1f;
 
-    /// <summary>Garante o carregamento do atlas <c>splash_fx</c> via <see cref="ToonAtlasPreloadCoordinator"/>.</summary>
+    /// <summary>
+    /// Garante os atlas do wallpaper ativo via <see cref="ToonAtlasPreloadCoordinator"/>: <c>splash_fx</c> e, na Ilha 1, o
+    /// contexto de cena <c>splash_ilha1</c> com <c>splash_fx</c>, <c>lala_rig</c> e <c>world_map</c> (9-slices da UI) como
+    /// companheiros. Pode ser chamado todo quadro (0 B): só carrega de novo quando a ligação deixa de valer.
+    /// </summary>
     public void EnsureSplashAtlasLoaded(GameServices services, GraphicsQualityProfile profile)
     {
-        if (_atlasLoaded || _disposed)
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(profile);
+        if (_disposed)
             return;
 
-        var res = services.AtlasPreload.ActivateContext(SplashWallpaperCatalog.SplashFxAtlasContext, profile, profile.WorldRenderScale);
-        _atlasLoaded = res.IsLoaded;
-        if (_atlasLoaded
-            && services.ToonAtlases.TryGetAtlas(SplashWallpaperCatalog.SplashFxAtlasContext, out var atlas)
-            && atlas.TryGetClip("vfx_breeze_sparkle", out var clip))
+        if (!IsAtlasBindingCurrent(services.ToonAtlases, profile))
+            BindAtlases(services, profile);
+
+        SyncExclusionZones();
+    }
+
+    private bool IsAtlasBindingCurrent(ToonAtlasLibrary library, GraphicsQualityProfile profile) =>
+        _atlasBound
+        && _boundWallpaper == _spec.Id
+        && _boundLevel == profile.Level
+        && MathF.Abs(_boundAtlasScale - profile.ToonAtlasScale) < 0.01f
+        && IsStillResident(library, SplashWallpaperCatalog.SplashFxAtlasContext, _fxAtlas)
+        && IsStillResident(library, PraiaAtlasContext, _praiaAtlas)
+        && IsStillResident(library, LalaRigAtlasContext, _rigAtlas)
+        && IsStillResident(library, ToonAtlasPreloadCoordinator.WorldMapContext, _worldMapAtlas);
+
+    // Referência nula é falha travada (ou contexto não usado); um atlas ligado precisa continuar o mesmo e residente
+    private static bool IsStillResident(ToonAtlasLibrary library, string context, ToonAtlas? bound) =>
+        bound is null || (library.TryGetAtlas(context, out var current) && ReferenceEquals(current, bound));
+
+    private static ToonAtlas? ResidentAtlas(ToonAtlasLibrary library, string context) =>
+        library.TryGetAtlas(context, out var atlas) ? atlas : null;
+
+    private void BindAtlases(GameServices services, GraphicsQualityProfile profile)
+    {
+        var library = services.ToonAtlases;
+        var renderScale = profile.WorldRenderScale;
+        _atlasBound = true;
+        _boundWallpaper = _spec.Id;
+        _boundLevel = profile.Level;
+        _boundAtlasScale = profile.ToonAtlasScale;
+
+        // O contexto ativado é o da cena (despeja conforme o tier); os companheiros entram por Load, que não despeja
+        var praia = _spec.Id == SplashWallpaperId.Ilha1Praia
+            && services.AtlasPreload.ActivateContext(PraiaAtlasContext, profile, renderScale).IsLoaded;
+        if (praia)
         {
-            _sparklePlayer.Play(clip);
+            var toon = profile.ToToonRenderProfile();
+            library.Load(SplashWallpaperCatalog.SplashFxAtlasContext, toon, renderScale);
+            library.Load(LalaRigAtlasContext, toon, renderScale);
+            library.Load(ToonAtlasPreloadCoordinator.WorldMapContext, toon, renderScale);
         }
+        else
+        {
+            services.AtlasPreload.ActivateContext(SplashWallpaperCatalog.SplashFxAtlasContext, profile, renderScale);
+        }
+
+        _fxAtlas = ResidentAtlas(library, SplashWallpaperCatalog.SplashFxAtlasContext);
+        _atlasLoaded = _fxAtlas is not null;
+        _praiaAtlas = praia ? ResidentAtlas(library, PraiaAtlasContext) : null;
+        _rigAtlas = praia ? ResidentAtlas(library, LalaRigAtlasContext) : null;
+        _worldMapAtlas = praia ? ResidentAtlas(library, ToonAtlasPreloadCoordinator.WorldMapContext) : null;
+        BindPraiaSprites();
+
+        if (_fxAtlas is not null && _fxAtlas.TryGetClip("vfx_breeze_sparkle", out var clip))
+            _sparklePlayer.Play(clip);
+        else
+            _sparklePlayer.Stop();
     }
 
     /// <summary>Avança parallax, notas musicais/vogais guiadas pelo <see cref="FlowField2D"/> e partículas de brisa (0 B/quadro).</summary>
@@ -298,6 +418,51 @@ public sealed partial class SplashParallaxStage : IDisposable
 
         _disposed = true;
         _shaders.Dispose();
+
+        // As páginas de GPU pertencem ao ToonAtlasPreloadCoordinator: aqui só se soltam as referências
+        _atlasLoaded = false;
+        _fxAtlas = null;
+        _praiaAtlas = null;
+        _rigAtlas = null;
+        _worldMapAtlas = null;
+    }
+
+    // ───────────────────────────── Faixas: arte pintada ou procedural ─────────────────────────────
+
+    private void DrawSkyBand()
+    {
+        if (IsIllustratedActive) DrawPraiaSky();
+        else DrawLayer1SkyAndHorizon();
+    }
+
+    private void DrawMidBackgroundBand()
+    {
+        if (IsIllustratedActive) DrawPraiaPromontory();
+        else DrawLayer2MidBackground();
+    }
+
+    private void DrawMidgroundBand()
+    {
+        if (IsIllustratedActive) DrawPraiaShore();
+        else DrawLayer3Midground();
+    }
+
+    private void DrawForegroundBand()
+    {
+        if (IsIllustratedActive) DrawPraiaForeground();
+        else DrawLayer4ForegroundAndFx();
+    }
+
+    private void DrawFocalLightBand()
+    {
+        if (IsIllustratedActive) DrawPraiaLightAndNotes();
+        else DrawFocalLighting();
+    }
+
+    // A arte pintada já traz o acabamento: a faixa Z 760 continua na fila (contagem do palco), sem desenhar nada
+    private void DrawPostFxBand()
+    {
+        if (!IsIllustratedActive) DrawWorldPostFxPolish();
     }
 
     // ───────────────────────────── Camada 1 — Fundo (0.08×) ─────────────────────────────

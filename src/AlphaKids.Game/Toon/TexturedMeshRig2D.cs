@@ -81,7 +81,13 @@ public sealed class TexturedMeshRig2D
     public IReadOnlyList<DeformableUvSubMesh2D> Meshes => _meshes;
 
     /// <summary>Carrega e valida um arquivo <c>*.rig.json</c> com proteção contra symlinks e excesso de memória (CWE-59/CWE-400).</summary>
-    public static TexturedMeshRig2D LoadFromFile(string rigJsonPath)
+    public static TexturedMeshRig2D LoadFromFile(string rigJsonPath) => ParseJson(ReadRigText(rigJsonPath));
+
+    /// <summary>
+    /// Lê o texto do rig com as mesmas proteções de <see cref="LoadFromFile"/>, para quem também interpreta os metadados
+    /// extras do mesmo arquivo (ver <see cref="LalaRigDocument"/>).
+    /// </summary>
+    internal static string ReadRigText(string rigJsonPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rigJsonPath);
         var full = Path.GetFullPath(rigJsonPath);
@@ -97,7 +103,7 @@ public sealed class TexturedMeshRig2D
         if (dir is not null && CrashFlightRecorder.ContainsReparsePoint(dir))
             throw new InvalidDataException("Diretório do rig contém symlink não confiável (CWE-59).");
 
-        return ParseJson(File.ReadAllText(full, Encoding.UTF8));
+        return File.ReadAllText(full, Encoding.UTF8);
     }
 
     public static TexturedMeshRig2D ParseJson(string json)
@@ -119,7 +125,7 @@ public sealed class TexturedMeshRig2D
         {
             foreach (var m in dto.Meshes)
             {
-                if (string.IsNullOrWhiteSpace(m.Id) || string.IsNullOrWhiteSpace(m.RegionId)
+                if (m is null || string.IsNullOrWhiteSpace(m.Id) || string.IsNullOrWhiteSpace(m.RegionId)
                     || m.Vertices is null || m.Uvs is null || m.Triangles is null || m.Weights is null)
                 {
                     throw new InvalidDataException("Sub-malha incompleta no .rig.json.");
@@ -246,66 +252,102 @@ public sealed class TexturedMeshRig2D
             Raylib.BeginBlendMode(BlendMode.AlphaPremultiply);
 
         for (var mIdx = 0; mIdx < _meshes.Length; mIdx++)
-        {
-            var mesh = _meshes[mIdx];
-            if (!atlas.TryGetRegion(mesh.RegionId, out var regIdx))
-                continue;
-
-            var page = atlas.GetPage(regIdx);
-            if (!atlas.TryGetPageTexture(page, out var tex) || tex.Width <= 0 || tex.Height <= 0)
-                continue;
-
-            var srcRect = atlas.GetSourceRect(regIdx);
-            var invW = 1f / tex.Width;
-            var invH = 1f / tex.Height;
-            var u0 = srcRect.X * invW;
-            var v0 = srcRect.Y * invH;
-            var du = srcRect.Width * invW;
-            var dv = srcRect.Height * invH;
-
-            var localUvs = mesh.LocalUvs;
-            var atlasUvs = _atlasUvScratch[mIdx];
-            for (var v = 0; v < localUvs.Length; v++)
-                atlasUvs[v] = new Vector2(u0 + (localUvs[v].X * du), v0 + (localUvs[v].Y * dv));
-
-            var verts = _deformedScratch[mIdx];
-            var tris = mesh.Triangles;
-
-            Rlgl.SetTexture(tex.Id);
-            Rlgl.Begin(DrawMode.Triangles);
-            Rlgl.Color4ub(tint.R, tint.G, tint.B, tint.A);
-
-            for (var t = 0; t < tris.Length; t += 3)
-            {
-                var i0 = tris[t];
-                var i1 = tris[t + 1];
-                var i2 = tris[t + 2];
-
-                var p0 = verts[i0];
-                var p1 = verts[i1];
-                var p2 = verts[i2];
-
-                // Garante orientação anti-horária em espaço de tela (Y para baixo) mesmo sob espelhamento horizontal
-                var cross = ((p1.X - p0.X) * (p2.Y - p0.Y)) - ((p1.Y - p0.Y) * (p2.X - p0.X));
-                if (cross > 0f)
-                    (i1, i2) = (i2, i1);
-
-                Rlgl.TexCoord2f(atlasUvs[i0].X, atlasUvs[i0].Y);
-                Rlgl.Vertex2f(verts[i0].X, verts[i0].Y);
-
-                Rlgl.TexCoord2f(atlasUvs[i1].X, atlasUvs[i1].Y);
-                Rlgl.Vertex2f(verts[i1].X, verts[i1].Y);
-
-                Rlgl.TexCoord2f(atlasUvs[i2].X, atlasUvs[i2].Y);
-                Rlgl.Vertex2f(verts[i2].X, verts[i2].Y);
-            }
-
-            Rlgl.End();
-            Rlgl.SetTexture(0);
-        }
+            SubmitMesh(mIdx, atlas, _meshes[mIdx].RegionId, tint);
 
         if (premultipliedAlpha)
             Raylib.EndBlendMode();
+    }
+
+    /// <summary>Índice da sub-malha <paramref name="meshId"/> (comparação ordinal) ou <c>-1</c> quando não existe.</summary>
+    public int FindMeshIndex(string meshId)
+    {
+        for (var i = 0; i < _meshes.Length; i++)
+        {
+            if (string.Equals(_meshes[i].Id, meshId, StringComparison.Ordinal))
+                return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Desenha uma única sub-malha já deformada com a região <paramref name="regionId"/> de <paramref name="atlas"/>
+    /// (várias poses compartilham a malha e trocam só o desenho). Região ausente não desenha nada; 0 B/frame GC.
+    /// </summary>
+    public void DrawMesh(int meshIndex, ToonAtlas atlas, string regionId, Color tint, bool premultipliedAlpha = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(meshIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(meshIndex, _meshes.Length);
+
+        if (!Raylib.IsWindowReady() || atlas is null || atlas.IsDisposed)
+            return;
+
+        if (premultipliedAlpha)
+            Raylib.BeginBlendMode(BlendMode.AlphaPremultiply);
+
+        SubmitMesh(meshIndex, atlas, regionId, tint);
+
+        if (premultipliedAlpha)
+            Raylib.EndBlendMode();
+    }
+
+    private void SubmitMesh(int meshIndex, ToonAtlas atlas, string regionId, Color tint)
+    {
+        var mesh = _meshes[meshIndex];
+        if (!atlas.TryGetRegion(regionId, out var regIdx))
+            return;
+
+        var page = atlas.GetPage(regIdx);
+        if (!atlas.TryGetPageTexture(page, out var tex) || tex.Width <= 0 || tex.Height <= 0)
+            return;
+
+        var srcRect = atlas.GetSourceRect(regIdx);
+        var invW = 1f / tex.Width;
+        var invH = 1f / tex.Height;
+        var u0 = srcRect.X * invW;
+        var v0 = srcRect.Y * invH;
+        var du = srcRect.Width * invW;
+        var dv = srcRect.Height * invH;
+
+        var localUvs = mesh.LocalUvs;
+        var atlasUvs = _atlasUvScratch[meshIndex];
+        for (var v = 0; v < localUvs.Length; v++)
+            atlasUvs[v] = new Vector2(u0 + (localUvs[v].X * du), v0 + (localUvs[v].Y * dv));
+
+        var verts = _deformedScratch[meshIndex];
+        var tris = mesh.Triangles;
+
+        Rlgl.SetTexture(tex.Id);
+        Rlgl.Begin(DrawMode.Triangles);
+        Rlgl.Color4ub(tint.R, tint.G, tint.B, tint.A);
+
+        for (var t = 0; t < tris.Length; t += 3)
+        {
+            var i0 = tris[t];
+            var i1 = tris[t + 1];
+            var i2 = tris[t + 2];
+
+            var p0 = verts[i0];
+            var p1 = verts[i1];
+            var p2 = verts[i2];
+
+            // Garante orientação anti-horária em espaço de tela (Y para baixo) mesmo sob espelhamento horizontal
+            var cross = ((p1.X - p0.X) * (p2.Y - p0.Y)) - ((p1.Y - p0.Y) * (p2.X - p0.X));
+            if (cross > 0f)
+                (i1, i2) = (i2, i1);
+
+            Rlgl.TexCoord2f(atlasUvs[i0].X, atlasUvs[i0].Y);
+            Rlgl.Vertex2f(verts[i0].X, verts[i0].Y);
+
+            Rlgl.TexCoord2f(atlasUvs[i1].X, atlasUvs[i1].Y);
+            Rlgl.Vertex2f(verts[i1].X, verts[i1].Y);
+
+            Rlgl.TexCoord2f(atlasUvs[i2].X, atlasUvs[i2].Y);
+            Rlgl.Vertex2f(verts[i2].X, verts[i2].Y);
+        }
+
+        Rlgl.End();
+        Rlgl.SetTexture(0);
     }
 
     private static readonly JsonSerializerOptions JsonOpts = new()
@@ -319,7 +361,7 @@ public sealed class TexturedMeshRig2D
     {
         [JsonPropertyName("rigId")] public string? RigId { get; set; }
         [JsonPropertyName("boneCount")] public int BoneCount { get; set; }
-        [JsonPropertyName("meshes")] public List<SubMeshDto>? Meshes { get; set; }
+        [JsonPropertyName("meshes")] public List<SubMeshDto?>? Meshes { get; set; }
     }
 
     private sealed class SubMeshDto

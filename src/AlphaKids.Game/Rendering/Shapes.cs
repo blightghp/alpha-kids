@@ -64,7 +64,7 @@ public static class Shapes
     public static void DrawStar(Vector2 center, float outerRadius, Color color, float rotationDeg = 0f, bool outlineOnly = false)
     {
         var innerRadius = outerRadius * 0.45f;
-        var pts = new Vector2[10];
+        Span<Vector2> pts = stackalloc Vector2[10]; // pilha: 0 B/quadro
         var rotRad = (rotationDeg - 90f) * MathF.PI / 180f;
         for (var i = 0; i < 10; i++)
         {
@@ -93,7 +93,7 @@ public static class Shapes
     {
         var inner = radius * 0.25f;
         var rot = rotationDeg * MathF.PI / 180f;
-        var pts = new Vector2[8];
+        Span<Vector2> pts = stackalloc Vector2[8]; // pilha: 0 B/quadro
         for (var i = 0; i < 8; i++)
         {
             var r = i % 2 == 0 ? radius : inner;
