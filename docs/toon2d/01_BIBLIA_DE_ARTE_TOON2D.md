@@ -4,7 +4,8 @@
 > `ToonBoardRegistry`, 76 pranchas canônicas, fora do remoto via `.gitignore`) · **Fonte de verdade em código:** `src/AlphaKids.Domain/Toon/`
 >
 > Quando este texto e uma prancha divergirem, vale a prancha — e a divergência é registrada como decisão
-> em [00 §9](00_CARTA_DO_PROGRAMA.md#9-decisões-abertas).
+> em [00 §9](00_CARTA_DO_PROGRAMA.md#9-decisões-abertas). Exceção registrada: no Lucas, cor e figurino seguem as
+> poses ilustradas (DEC-10).
 
 ## 1. Direção de arte
 
@@ -95,9 +96,12 @@ quatro tokens `read.*` são **invariantes** do produto e têm teste próprio.
 | Personagem | Cores (ordem de área) |
 |------------|-----------------------|
 | Lalá | `#3578D2` `#F7C979` `#6C697E` `#5F6271` |
-| Lucas | `#E95D27` `#C49455` `#527732` `#377971` `#B7744A` |
+| Lucas | `#C27B4D` `#D1A86E` `#5D5939` `#839148` `#F6A371` |
 | Bia | `#AB69C5` `#FABD29` `#2B1817` `#9F6A48` `#833F30` |
 | Tico | `#252834` `#FE8B14` `#F5EB8B` |
+
+A paleta do Lucas é medida nas poses ilustradas (`assets/art/characters/lucas/`), não nas pranchas: em cor e figurino
+valem as poses, e as pranchas seguem como referência de pose e movimento (DEC-10, 23/12/2026, PO).
 
 Os demais personagens estão com paleta `Pending` (decisão DEC-03).
 
@@ -109,7 +113,7 @@ Fonte: `ToonCastCatalog` (21 personagens), validado por teste contra o registro 
 | Chave | Nome | Papel | Ilha | Altura | Coyote | Voa | Pranchas |
 |-------|------|-------|------|--------|--------|-----|----------|
 | `lala` | Lalá — arara-azul exploradora | Protagonista | — | 1,5 | 150 ms | sim | PR-ELENCO, PR-RIG-LALA, PR-SPR-ELENCO, PR-G3 |
-| `lucas` | Lucas — explorador de chapéu de palha | Protagonista | — | 1,5 | 120 ms | não | PR-ELENCO, PR-RIG-LUCAS, PR-SPR-ELENCO, PR-G3 |
+| `lucas` | Lucas — explorador de chapéu e mochila | Protagonista | — | 1,5 | 120 ms | não | PR-ELENCO, PR-RIG-LUCAS, PR-SPR-ELENCO, PR-G3 |
 | `bia` | Bia — leitora de óculos e macacão | Protagonista | — | 1,4 | 120 ms | não | PR-ELENCO, PR-RIG-BIA, PR-SPR-ELENCO, PR-G3 |
 | `tico` | Tico — tucano de lenço | Protagonista e anfitrião da Ilha 1 | — | 1,5 | 120 ms | não | PR-ELENCO, PR-RIG-TICO, PR-SPR-ELENCO, PR-G3 |
 | `caju_sapo` | Caju Sapo | Anfitrião | 2 | — | — | — | PR-ANF |
@@ -219,6 +223,8 @@ Testes: `Palette_ReadingInvariantsAreUntouchedAndTokensTraceable` (domínio) e
 | Traço | Espessura medida em 1× | ± 0,5 px |
 | Silhueta | Sobreposição em preto chapado prancha × captura | Aprovação da DA |
 | Timing | Contagem de desenhos por ação × guia de animação (PR-RIG-*) | Exato |
+
+No Lucas, cor e figurino são comparados com as poses de `assets/art/characters/lucas/`, não com a prancha (DEC-10).
 
 Toda captura de evidência usa `--quality` explícito, semente fixa (`--seed 7`) e é anexada ao PR ao lado do recorte
 da prancha correspondente.

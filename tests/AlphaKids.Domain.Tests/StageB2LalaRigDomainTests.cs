@@ -223,6 +223,33 @@ public sealed class StageB2LalaRigDomainTests
     }
 
     [Fact]
+    public void Expressions_BeakFollowsASpeechEnvelopeThatChangesEveryFrame()
+    {
+        var ctrl = new LalaExpressionController();
+        const float dt = 1f / 60f;
+        var minDeg = float.MaxValue;
+        var maxDeg = float.MinValue;
+        var errorSum = 0f;
+        const int frames = 180;
+
+        for (var i = 0; i < frames; i++)
+        {
+            // Envelope de fala: o alvo muda em todos os quadros, como a amplitude real de uma narração.
+            var t = i * dt;
+            var amp = Math.Clamp(0.45f + (0.38f * MathF.Sin(21f * t)) + (0.17f * MathF.Sin(33f * t)), 0f, 1f);
+            var state = ctrl.Update(dt, LalaExpression.Speaking, LalaPoseMode.IdlePerched, amp, 1f);
+            var (_, targetDeg) = LalaExpressionController.ResolveLipSync(LalaExpression.Speaking, amp, (i + 1) * dt);
+
+            minDeg = MathF.Min(minDeg, state.BeakOpenAngleDeg);
+            maxDeg = MathF.Max(maxDeg, state.BeakOpenAngleDeg);
+            errorSum += MathF.Abs(state.BeakOpenAngleDeg - targetDeg);
+        }
+
+        Assert.True(maxDeg - minDeg > 8f, $"o bico mal se move: {minDeg:F1}°..{maxDeg:F1}°");
+        Assert.True(errorSum / frames < 6f, $"o bico não acompanha a fala: erro médio {errorSum / frames:F1}°");
+    }
+
+    [Fact]
     public void RigController_12000TicksAcrossAll4ProfilesAllocateZeroBytesOnGcHeap()
     {
         var rig = new LalaRigController();

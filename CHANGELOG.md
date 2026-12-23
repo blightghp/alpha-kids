@@ -4,6 +4,14 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Ativos ISO, Lote 3: poses do Lucas e peças de rig para retoque
+- 12 masters do Lucas em `assets/art/characters/lucas/` (1024 px, escala única, sangria de borda) e `art/manifest/lote3_provenance.json`; os originais com C2PA ficam fora do Git.
+- `tools/art_pipeline/promote_lote3_to_art_library.py`, `extract_lote3_boards.py` e `extract_lote3_faces.py`: recortam das poses 48 peças (corpo, cabeças, expressões, mãos e adereços), projetos `.ora`, folha de contato e guia de retoque, na pasta local `assets/art/_inbox_raw/lote3_krita_review/`. O rig e o atlas do Lucas ainda não existem.
+
+### Changed — Visual do Lucas (DEC-10)
+- As 12 poses passam a ser a referência de cor e figurino do Lucas. Paleta atualizada no `ToonCastCatalog` e na bíblia de arte; exceção registrada nos requisitos (versão 1.1.0) e no inventário ISO.
+- O retrato do Lucas no Mapa-Múndi ganha o busto da pose parada (chapéu, camisa salmão, colete e mochila), montado por `promote_lote1_to_art_library.py`; atlas `world_map` reempacotado.
+
 ### Added — Ativos ISO, Lote 2: Tela Inicial da Ilha 1 ilustrada e rig texturizado da Lalá
 - **Splash da Ilha 1 (Praia) ilustrada:** 5 camadas parallax (céu, promontório e farol, píer e praia, primeiro plano esquerdo e direito), 3 veleiros em balanço, caranguejo animado, feixe do farol, notas flutuantes e botões 9-slice da biblioteca do Lote 1. As demais ilhas, e o caso de atlas ausente, continuam procedurais. Logotipo, modal Sobre, portão parental e rodapé permanecem procedurais.
 - **Lalá texturizada no poleiro:** 18 ossos e 148 vértices, piscar, topete, asa com IK apontando para o JOGAR!, comemoração, susto ao toque e sincronia labial na saudação, com versões reduzidas nos níveis Baixo e Médio.
@@ -15,11 +23,18 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 - JOGAR!, Enter e Espaço esperam 0,6 s (comemoração da Lalá) antes de trocar de tela; sem espera no modo conforto ou de baixo movimento.
 - `Shapes.DrawStar` e `Shapes.DrawSparkle` usam `stackalloc`; a splash da Praia deixa de alocar memória por quadro.
 
+### Fixed — Saneamento antes do Lote 3
+- **Instalador:** `installer/AlphaKids.iss` passa a levar `Assets/Toon` (atlas e `lala.rig.json`) e `Assets/Audio`; antes a versão instalada não exibia a arte ilustrada. O instalador vai de 38,5 MB para 83 MB (limite do CI: 95 MB).
+- **Botão creme (Lote 1):** removido o retalho da prancha no canto inferior direito; atlas `world_map` reempacotado.
+- **Bico da Lalá procedural:** a mola avançava antes de receber o novo alvo e o bico quase não se movia durante a fala.
+- `promote_lote1_to_art_library.py` não grava mais em um caminho fixo fora do repositório e escreve JSON com fim de linha LF.
+
+### Changed — Governança de ativos
+- ADR-0029, Emenda 1: gatilho de revisão da pasta de atlas passa de ~50 MB para 200 MB durante a construção dos lotes.
+- `THIRD_PARTY_ASSETS.md` ganha a seção de arte própria e proveniência (arte produzida com IA generativa, manifestos `art/manifest/lote*_provenance.json`).
+
 ### Known issues — Lote 2
-- `installer/AlphaKids.iss` não copia `Assets/Toon` nem `Assets/Audio` (já era assim): a versão instalada não exibe a arte ilustrada.
-- `ui_btn_cream__idle.png` (Lote 1) tem uma mancha clara no canto inferior direito, visível nos botões creme.
-- `LalaExpressionController`: a mola do bico quase não se move com amplitude variável (afeta a Lalá procedural).
-- As cabeças de comemoração e de apontar têm íris castanha (as demais, âmbar); as asas abertas da comemoração cortam na borda esquerda.
+- As cabeças de comemoração e de apontar da Lalá têm íris castanha (as demais, âmbar); as asas abertas da comemoração cortam na borda esquerda.
 
 ### Added — Programa de Repaginação Toon 2D (pacotes `TA-00`, `TA-02` e `TA-04`: higiene das pranchas, atlas/flipbook/sockets e Zona A cartum)
 - **Higiene das pranchas (`TA-00`, DEC-02 e DEC-05 fechadas):** todas as antigas pranchas WebP com extensão `.jpg`/`.jpeg` foram substituídas por 76 pranchas JPEG canônicas em alta resolução (podadas as 6 duplicatas `prancha_B*` antigas e normalizado `FASE 3-C`), incluindo 6 wallpapers animados de tela inicial `PR-PAISAGEM-1…6`, 11 modelos repaginados `PR-UI-CONFIG` / `PR-UI-MAPA-ILHAS` / `PR-UI-ILHA-1…6` / `PR-UI-PREMIO-BAU` / `PR-UI-EDUCADOR-RESUMO` / `PR-UI-EDUCADOR-IA`, `PR-C6-INIMIGOS` e os esquemas `PR-F6A`/`PR-F6B`; `docs/toons/` removida do rastreamento remoto e adicionada ao `.gitignore` (permanecendo apenas localmente), com `ToonBoardRegistry` e `ToonCastCatalog` reconciliados e teste de repositório exigindo `IsMislabeled == false` em todas as pranchas.

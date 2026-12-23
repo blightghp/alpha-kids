@@ -183,7 +183,6 @@ public sealed class LalaExpressionController
         _headTiltSpring.Advance(clampedDt);
         _chestLeanSpring.Advance(clampedDt);
         _wingLiftSpring.Advance(clampedDt);
-        _beakOpenSpring.Advance(clampedDt);
         _squashSpring.Advance(clampedDt);
         _eyebrowSpring.Advance(clampedDt);
 
@@ -206,6 +205,8 @@ public sealed class LalaExpressionController
             _lastTargetBeakDeg = targetBeakDeg;
         }
 
+        // Avança depois de retarget: com o alvo mudando em todo quadro (fala), avançar antes deixava o bico parado.
+        _beakOpenSpring.Advance(clampedDt);
         var beakOpenDeg = Math.Clamp(_beakOpenSpring.Evaluate(targetBeakDeg), 0f, MaxBeakOpenDeg);
 
         // Ciclo de 6 frames para Voo Rápido (T-GDD §5.2 / PR-RIG-LALA)
