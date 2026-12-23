@@ -1,0 +1,805 @@
+{
+  "schema_version": 1,
+  "context": "lala_rig",
+  "variants": [
+    {
+      "scale": 0.5,
+      "pages": [
+        {
+          "file": "lala_rig@0.5x_0.png",
+          "width": 512,
+          "height": 256
+        }
+      ]
+    },
+    {
+      "scale": 1,
+      "pages": [
+        {
+          "file": "lala_rig@1x_0.png",
+          "width": 1024,
+          "height": 512
+        }
+      ]
+    },
+    {
+      "scale": 1.5,
+      "pages": [
+        {
+          "file": "lala_rig@1.5x_0.png",
+          "width": 1024,
+          "height": 1024
+        }
+      ]
+    },
+    {
+      "scale": 2,
+      "pages": [
+        {
+          "file": "lala_rig@2x_0.png",
+          "width": 2048,
+          "height": 1024
+        }
+      ]
+    }
+  ],
+  "drawings": [
+    {
+      "id": "chr_lala_crest_tuft",
+      "width": 60,
+      "height": 62,
+      "pivot_x": 28.75,
+      "pivot_y": 41.25,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 175,
+          "y": 204,
+          "width": 30,
+          "height": 31
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 507,
+          "y": 390,
+          "width": 60,
+          "height": 62
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 837,
+          "y": 298,
+          "width": 90,
+          "height": 93
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 1005,
+          "y": 773,
+          "width": 120,
+          "height": 124
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_eyelid_closed",
+      "width": 24,
+      "height": 25,
+      "pivot_x": 12,
+      "pivot_y": 12.5,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 147,
+          "y": 239,
+          "width": 12,
+          "height": 13
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 168,
+          "y": 407,
+          "width": 24,
+          "height": 25
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 837,
+          "y": 212,
+          "width": 36,
+          "height": 38
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 641,
+          "y": 261,
+          "width": 48,
+          "height": 50
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_base_closed",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 122,
+          "y": 3,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 197,
+          "y": 378,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 644,
+          "y": 212,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 391,
+          "y": 751,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_base_open",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 186,
+          "y": 70,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 326,
+          "y": 378,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 354,
+          "y": 255,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 647,
+          "y": 751,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_courageous",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 189,
+          "y": 3,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 237,
+          "y": 3,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 357,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 471,
+          "y": 5,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_gentle_doubt",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 186,
+          "y": 137,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 360,
+          "y": 132,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 550,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 715,
+          "y": 261,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_incentive",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 253,
+          "y": 70,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 366,
+          "y": 3,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 743,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 727,
+          "y": 5,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_startled",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 256,
+          "y": 3,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 455,
+          "y": 261,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 547,
+          "y": 405,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 903,
+          "y": 517,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_head_victory",
+      "width": 125,
+      "height": 125,
+      "pivot_x": 49.25,
+      "pivot_y": 100,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 253,
+          "y": 137,
+          "width": 63,
+          "height": 63
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 489,
+          "y": 132,
+          "width": 125,
+          "height": 125
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 740,
+          "y": 405,
+          "width": 188,
+          "height": 188
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 971,
+          "y": 261,
+          "width": 250,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_legs_anklet_compass",
+      "width": 68,
+      "height": 53,
+      "pivot_x": 34.75,
+      "pivot_y": 50,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 209,
+          "y": 204,
+          "width": 34,
+          "height": 27
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 507,
+          "y": 456,
+          "width": 68,
+          "height": 53
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 936,
+          "width": 102,
+          "height": 80
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 1005,
+          "y": 903,
+          "width": 136,
+          "height": 106
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_prop_compass_open",
+      "width": 48,
+      "height": 70,
+      "pivot_x": 24,
+      "pivot_y": 42,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 147,
+          "y": 195,
+          "width": 24,
+          "height": 35
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 455,
+          "y": 390,
+          "width": 48,
+          "height": 70
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 933,
+          "y": 298,
+          "width": 72,
+          "height": 105
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 903,
+          "y": 773,
+          "width": 96,
+          "height": 140
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_prop_perch_wood_sign",
+      "width": 230,
+      "height": 232,
+      "pivot_x": 154,
+      "pivot_y": 110,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 115,
+          "height": 116
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 3,
+          "width": 230,
+          "height": 232
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 4,
+          "y": 4,
+          "width": 345,
+          "height": 348
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 5,
+          "width": 460,
+          "height": 464
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_tail_fan",
+      "width": 89,
+      "height": 82,
+      "pivot_x": 73.75,
+      "pivot_y": 12.25,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 122,
+          "y": 70,
+          "width": 45,
+          "height": 41
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 360,
+          "y": 261,
+          "width": 89,
+          "height": 82
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 346,
+          "y": 448,
+          "width": 134,
+          "height": 123
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 203,
+          "y": 809,
+          "width": 178,
+          "height": 164
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_torso_belly",
+      "width": 82,
+      "height": 102,
+      "pivot_x": 34.75,
+      "pivot_y": 41,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 102,
+          "y": 195,
+          "width": 41,
+          "height": 51
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 407,
+          "width": 82,
+          "height": 102
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 888,
+          "y": 4,
+          "width": 123,
+          "height": 153
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 471,
+          "y": 261,
+          "width": 164,
+          "height": 204
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_wing_back_open",
+      "width": 159,
+      "height": 135,
+      "pivot_x": 13,
+      "pivot_y": 92,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 102,
+          "y": 123,
+          "width": 80,
+          "height": 68
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 197,
+          "y": 239,
+          "width": 159,
+          "height": 135
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 644,
+          "y": 4,
+          "width": 239,
+          "height": 203
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 391,
+          "y": 475,
+          "width": 318,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_wing_far_point",
+      "width": 96,
+      "height": 82,
+      "pivot_x": 10.25,
+      "pivot_y": 46.5,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 45,
+          "y": 209,
+          "width": 48,
+          "height": 41
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 237,
+          "y": 132,
+          "width": 96,
+          "height": 82
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 197,
+          "y": 357,
+          "width": 144,
+          "height": 123
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 809,
+          "width": 192,
+          "height": 164
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_wing_front_folded",
+      "width": 75,
+      "height": 87,
+      "pivot_x": 55.25,
+      "pivot_y": 14.25,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 209,
+          "width": 38,
+          "height": 44
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 89,
+          "y": 407,
+          "width": 75,
+          "height": 87
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 888,
+          "y": 162,
+          "width": 113,
+          "height": 131
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 715,
+          "y": 517,
+          "width": 150,
+          "height": 174
+        }
+      ]
+    },
+    {
+      "id": "chr_lala_wing_front_open",
+      "width": 190,
+      "height": 164,
+      "pivot_x": 172.25,
+      "pivot_y": 111.25,
+      "sockets": [],
+      "rects": [
+        {
+          "scale": 0.5,
+          "page": 0,
+          "x": 3,
+          "y": 123,
+          "width": 95,
+          "height": 82
+        },
+        {
+          "scale": 1,
+          "page": 0,
+          "x": 3,
+          "y": 239,
+          "width": 190,
+          "height": 164
+        },
+        {
+          "scale": 1.5,
+          "page": 0,
+          "x": 354,
+          "y": 4,
+          "width": 285,
+          "height": 246
+        },
+        {
+          "scale": 2,
+          "page": 0,
+          "x": 5,
+          "y": 475,
+          "width": 380,
+          "height": 328
+        }
+      ]
+    }
+  ],
+  "clips": []
+}

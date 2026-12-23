@@ -1,0 +1,524 @@
+{
+  "schema_version": 1,
+  "lote": 2,
+  "notes": "c2pa = o original carrega manifesto C2PA/JUMBF (credenciais de conteúdo). A reexportação em PNG remove o manifesto, por isso a origem fica registrada aqui. Os originais ficam fora do git e não são alterados.",
+  "sources": [
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L1_sky_horizon__draft.png",
+      "sha256": "73891d66d5bebd090114a8dac8e1fecee53abcef1127a7b6011a9eb99c25473c",
+      "format": "jpeg",
+      "width": 3150,
+      "height": 1280,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L2_promontory_lighthouse.png",
+      "sha256": "b4066d70fc1d68ea99ef765d200830e801b37c1efb3647e4d937aa7413c951eb",
+      "format": "png",
+      "width": 2588,
+      "height": 1536,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L3_pier_shore_beach__draft.png",
+      "sha256": "3072c626aa40320944142ba15497d62a4e6b1124687e745fa629ad9d1ed44345",
+      "format": "jpeg",
+      "width": 4208,
+      "height": 896,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L4_foliage_bottom_l.png",
+      "sha256": "6d369f7ba6cf386e4d9e96aac008e661b6b8da0b2c9d39e4b52a50e365bada41",
+      "format": "png",
+      "width": 3578,
+      "height": 1088,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L4_foliage_bottom_r.png",
+      "sha256": "61f33ad322fff00e95db945e6758d17f69f045ced237b3e68bc4cc33d3057084",
+      "format": "png",
+      "width": 2240,
+      "height": 1782,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L4_palm_left.png",
+      "sha256": "d5ca469744973653fb36794a5cb2d44958b1bd1f415a123c578db0e04693e48c",
+      "format": "png",
+      "width": 1726,
+      "height": 2368,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_L4_palm_right.png",
+      "sha256": "2d00ea9b2dde4669aaafcfb1a82551497cb5e17c0a9a54796cb0f2e68124d650",
+      "format": "png",
+      "width": 1856,
+      "height": 2170,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/env_isl01_full_master_clean__draft.png",
+      "sha256": "d901f46d36f9b84ae2621be8fb788c63706bd72e4b0cbe756e74575f0eb0bcaf",
+      "format": "jpeg",
+      "width": 3150,
+      "height": 1280,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/ref_mini_camada_1_fundo.png",
+      "sha256": "72cb8bf1d421a1a195c41063ef9f7af549c0044fa0f39d4b97a9ea6c16f354a1",
+      "format": "jpeg",
+      "width": 2816,
+      "height": 1460,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_l1_sky_horizon"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/ref_mini_camada_2_meio_fundo.png",
+      "sha256": "6ea684d55cdd60718e1d8d0626b5a7ecc6e0adcf4379d49b68ca3af4c8940505",
+      "format": "png",
+      "width": 2816,
+      "height": 1460,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_l2_promontory_lighthouse"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/ref_mini_camada_3_plano_medio.png",
+      "sha256": "c57b6477b7ffb371f7d6c1a59fd30665dab73d37155c528a101142797d46fae4",
+      "format": "png",
+      "width": 2816,
+      "height": 1460,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_l3_pier_shore"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/01_wallpaper_ilha1_camadas_parallax/ref_mini_camada_4_primeiro_plano.png",
+      "sha256": "97ef1c1149ff53d58fdd1d885103097196c5f328236901fd7c417204c73b79d8",
+      "format": "png",
+      "width": 2816,
+      "height": 1464,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_l4_foreground_left",
+        "env_isl01_l4_foreground_right"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_crab_idle.png",
+      "sha256": "1367736f02b13926bddc9e1f965e3bef0ad2004bbd1f3c8573d496525441a27e",
+      "format": "png",
+      "width": 2204,
+      "height": 1792,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_crab_idle"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_lighthouse_beam_cone.png",
+      "sha256": "aeed9ee685ad075c4b24797b6870c049fe6166a6bfc82831de3866ec04a50763",
+      "format": "png",
+      "width": 3140,
+      "height": 1216,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_lighthouse_beam_cone"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_rowboat_sand.png",
+      "sha256": "db994751db26c7dc011c684441f16772a967d0f9aee8c7cd447c2b5e4a487c37",
+      "format": "png",
+      "width": 2788,
+      "height": 1408,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_sailboat_far.png",
+      "sha256": "8a90152d6f0b4386cdcf415ce638c947155b0e5758cd418dfc5041ff16ccd27a",
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_sailboat_far"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_sailboat_main.png",
+      "sha256": "b6da599b3848c057b2b1f56178e5b79b1093c5e9b2c572974f32692022dc0876",
+      "format": "png",
+      "width": 1792,
+      "height": 2188,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_sailboat_main"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_sailboat_mid.png",
+      "sha256": "a94ed617387f03c5db5681ec051b0ec5ea99718fa9da5d30abfe12c7eb57a6e6",
+      "format": "png",
+      "width": 94,
+      "height": 104,
+      "c2pa": false,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_sailboat_right.png",
+      "sha256": "453cabc8918e1d64111977d4cfd3c61e04c6bb6537ed4937c1117f295f6e4d1a",
+      "format": "png",
+      "width": 1856,
+      "height": 2118,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "env_isl01_sailboat_right"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_shell_conch.png",
+      "sha256": "aaa368dadb2ee0e611d9829a0aad71a9d1b80224ea6f04180aa73ccc07668663",
+      "format": "png",
+      "width": 2694,
+      "height": 1472,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_shell_pink.png",
+      "sha256": "7c3456a31097d88d6f91dd26705eacfaa4ee2551b0cb3740ebc731579ac07e1d",
+      "format": "png",
+      "width": 2186,
+      "height": 1792,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_tico_on_sign.png",
+      "sha256": "7569cb25010df144e11520b6cd46b92e78f4241f8d281a3368514ba855ee0b4d",
+      "format": "png",
+      "width": 1600,
+      "height": 2500,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_tico_only.png",
+      "sha256": "aa7f70ce8dcf0940b18906b0674dc82e7f8f58c5d23ef8105c27c03418128e3c",
+      "format": "png",
+      "width": 2008,
+      "height": 1984,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/env_isl01_wood_sign_empty.png",
+      "sha256": "f592df4c0ea602836774acb08fd1964d79a74809697c45e8a09baa05417e7be9",
+      "format": "png",
+      "width": 1982,
+      "height": 2000,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/02_wallpaper_ilha1_props_animaveis/vfx_floating_notes_beam.png",
+      "sha256": "d6557b0ddf3cea3126701d60be206ba75729e0fb553861a1bc8384462cde3fb7",
+      "format": "png",
+      "width": 2694,
+      "height": 1472,
+      "c2pa": true,
+      "produced_by": "promote_lote2_to_art_library.py",
+      "ids": [
+        "vfx_floating_notes_beam"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_anklet_compass_closed.png",
+      "sha256": "98f31d81682df6cfd2e7f6e95a0d5d8c8e57aa7f7c1a328455098ba5f578bc08",
+      "format": "png",
+      "width": 2170,
+      "height": 1856,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_crest_tuft.png",
+      "sha256": "a48a58f6160738d4b166ea1a2b9fa012d1186c834cdb69753126500db71e09ed",
+      "format": "png",
+      "width": 1980,
+      "height": 2048,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_crest_tuft"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_head_base.png",
+      "sha256": "fffeace5c984edec62b8b3356b77c78eb5c6958606ca4e53ae3004cf68a46b3c",
+      "format": "png",
+      "width": 2174,
+      "height": 1920,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_base_open",
+        "chr_lala_head_base_closed",
+        "chr_lala_eyelid_closed"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_legs_anklet_compass.png",
+      "sha256": "47494cfba93c854608d5aad22774d7421faf9ea5e9dc81320c0df2f9cf9e064a",
+      "format": "png",
+      "width": 2294,
+      "height": 1792,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_legs_anklet_compass"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_perch_wood_sign.png",
+      "sha256": "cc0b59ed47441c1c49770a21c456c0403d267e4ca7974b7ca7b0d1d13c87affa",
+      "format": "png",
+      "width": 1982,
+      "height": 1996,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_prop_perch_wood_sign"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_prop_compass_open.png",
+      "sha256": "8b692397efadd45c3d5d0eee050bcd053ad0c3674f32f0debc576bf0372df8fe",
+      "format": "png",
+      "width": 1664,
+      "height": 2394,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_prop_compass_open"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_prop_mini_map.png",
+      "sha256": "fac340ca6bf51dd021b5ea512c005e2dd484f4fb07534e723150064b98b87316",
+      "format": "png",
+      "width": 2368,
+      "height": 1664,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_tail_fan.png",
+      "sha256": "cb9884e8c719be7474fb95ea9f65af3416ff5983b69ccd4b34035fa66f9d5faf",
+      "format": "png",
+      "width": 2078,
+      "height": 1920,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_tail_fan"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_torso_belly.png",
+      "sha256": "edc82e20cb9c18e21a67db2465de4df0769114b3d83cb35d4605453ad5ae6313",
+      "format": "png",
+      "width": 1854,
+      "height": 2240,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_torso_belly"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_wing_back_open.png",
+      "sha256": "8857baea4b664b890c7f3169a5e238c5fd0e764e25718d88623857bc67a08de6",
+      "format": "png",
+      "width": 2176,
+      "height": 1846,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_wing_back_open"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_wing_front_folded.png",
+      "sha256": "b49b7178059f1b4f5c70b4c335d26c4a16c25c53775cf18d7511498b320d8a6e",
+      "format": "png",
+      "width": 1856,
+      "height": 2148,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_wing_front_folded"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_wing_front_open.png",
+      "sha256": "210d3a397a65b41575b35f4b471ea55febe26b3709eb7f91fcb646f9c4d59dbf",
+      "format": "png",
+      "width": 2152,
+      "height": 1856,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_wing_front_open"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/03_lala_rig_pecas_modulares/chr_lala_wing_point.png",
+      "sha256": "b371c286b498b134b1afc6d649c7b9a29bc2ed8020130967e4b5c3cc3ff176c1",
+      "format": "png",
+      "width": 2166,
+      "height": 1856,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_wing_far_point"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_beak_open_smile.png",
+      "sha256": "2596066126ce8eaf6d745e94b202fe773ca80e093faf6daa104d81a76e8303e8",
+      "format": "png",
+      "width": 1726,
+      "height": 2344,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_courageous.png",
+      "sha256": "fee8a01cbdf03bd3238ae0629602655ad5ec5224d809cf0aeadc75bce733e1c3",
+      "format": "png",
+      "width": 1920,
+      "height": 2072,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_courageous"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_gentle_doubt.png",
+      "sha256": "c3724928dc09e3a626803ae450c1d7a0abe8d884832d3875101fec40a4d10c34",
+      "format": "png",
+      "width": 1946,
+      "height": 2048,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_gentle_doubt"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_incentive.png",
+      "sha256": "8af4342c62ce6d5361c59d365d206be5e7fca86208e2a88b2568a233aae0c8cd",
+      "format": "png",
+      "width": 1914,
+      "height": 2112,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_incentive"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_neutral.png",
+      "sha256": "f4315f6e9c00ef4c73c76281037106998ecb829b9bc5544a0005301fdf971e2c",
+      "format": "png",
+      "width": 1920,
+      "height": 2080,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_base_closed"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_speaking.png",
+      "sha256": "7a5d81774143cf8d81291b082a15b2d80a9cf18b611ba1cc1fe1e349a5ce047a",
+      "format": "png",
+      "width": 2236,
+      "height": 1792,
+      "c2pa": true,
+      "produced_by": null,
+      "ids": []
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_startled.png",
+      "sha256": "159f91a9d128ef4d5b0ee36bd7f1e87bc7d912d3b7e9259f58782f636ebf9eb1",
+      "format": "png",
+      "width": 1952,
+      "height": 2048,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_startled"
+      ]
+    },
+    {
+      "path": "assets/art/_inbox_raw/lote2_krita_review/04_lala_expressoes_e_bicos/chr_lala_head_victory.png",
+      "sha256": "fa5aeec4d52ca7fa370d148e3d657a0b05fef0dcca2f9850a232ed768b1445b2",
+      "format": "png",
+      "width": 2112,
+      "height": 1902,
+      "c2pa": true,
+      "produced_by": "build_lala_rig.py",
+      "ids": [
+        "chr_lala_head_victory"
+      ]
+    }
+  ]
+}
