@@ -89,6 +89,123 @@ def autocrop_rgba(img: Image.Image, pad: int = 4, alpha_thresh: int = 12) -> Ima
     return rgba.crop((x0, y0, x1, y1))
 
 
+def clear_cold_background(img: Image.Image) -> Image.Image:
+    """Apaga o resto de fundo azul-acinzentado da prancha que ficou opaco fora de uma moldura quente (madeira/creme).
+
+    Só some o que é frio (G >= R) e encosta no transparente; o tamanho e o recorte da imagem não mudam.
+    """
+    a = np.array(img.convert("RGBA"))
+    rgb = a[:, :, :3].astype(np.int16)
+    red, green, value = rgb[:, :, 0], rgb[:, :, 1], rgb.max(axis=2)
+    outside = a[:, :, 3] < 128
+    cold = (green >= red - 2) & (value > 90) & ~outside
+    labels, _ = ndimage.label(cold | outside)
+    background = cold & np.isin(labels, np.unique(labels[outside]))
+    # Franja clara e pouco saturada de 1 px entre a madeira e o fundo removido.
+    fringe = ndimage.binary_dilation(background) & (red - green < 16) & (value > 120) & ~outside
+    a[background | fringe] = 0
+    return Image.fromarray(a, mode="RGBA")
+
+
+# Borda interna da moldura no recorte 2048x2048 do retrato do HUD: centro e semi-eixos da elipse.
+LUCAS_MEDALLION_INNER = (1041.3, 1040.7, 779.3, 788.6)
+# Trecho em que o menino antigo pintava por cima do contorno (graus, no sentido horário a partir das 3h)
+# e o giro que leva desse trecho até um pedaço limpo da mesma moldura.
+LUCAS_MEDALLION_COVERED_ARC = (60.0, 142.0)
+LUCAS_MEDALLION_CLEAN_TURN = 150.0
+
+
+def compose_lucas_medallion(board_crop: Path) -> Image.Image:
+    """Troca o menino do retrato da prancha pelo Lucas das poses ilustradas (visual canônico, DEC-10).
+
+    Da prancha ficam a moldura, o fundo creme e a arara; o busto vem de characters/lucas/chr_lucas_pose_idle.png.
+    Só muda onde estava o menino antigo e onde entra o novo, então o recorte e o tamanho finais são os de antes.
+    """
+    cx, cy, rx, ry = LUCAS_MEDALLION_INNER
+    crop = Image.open(board_crop).convert("RGBA")
+    if crop.size != (2048, 2048):
+        raise SystemExit(f"{board_crop.name}: a montagem do retrato espera o recorte 2048x2048, veio {crop.size}.")
+    base = np.array(crop).astype(np.float32)
+    rgb = base[..., :3]
+    height, width = base.shape[:2]
+    yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+    u, v = (xx - cx) / rx, (yy - cy) / ry
+    dist = np.hypot(u, v) * rx  # vale rx sobre a borda interna
+
+    # Moldura limpa: no arco coberto pelo menino antigo entra o contorno copiado de outro trecho.
+    angle = np.degrees(np.arctan2(v, u)) % 360.0
+    start, end = LUCAS_MEDALLION_COVERED_ARC
+    patch = (np.clip((angle - start) / 4.0, 0.0, 1.0) * np.clip((end - angle) / 4.0, 0.0, 1.0)
+             * np.clip((dist - (rx - 40.0)) / 8.0, 0.0, 1.0) * np.clip((rx + 16.0 - dist) / 8.0, 0.0, 1.0))
+    covered = patch > 0.0
+    turned = np.radians(angle[covered] + LUCAS_MEDALLION_CLEAN_TURN)
+    donor_at = [cy + dist[covered] * (ry / rx) * np.sin(turned), cx + dist[covered] * np.cos(turned)]
+    frame = rgb.copy()
+    for c in range(3):
+        donor = ndimage.map_coordinates(rgb[..., c], donor_at, order=1)
+        frame[..., c][covered] += (donor - rgb[..., c][covered]) * patch[covered]
+
+    # Fundo creme: superfície quadrática ajustada só nos pixels de creme.
+    basis = np.stack([np.ones_like(u), u, v, u * u, u * v, v * v], -1)
+    cream = ndimage.binary_erosion(
+        (rgb[..., 0] > 225) & (rgb[..., 1] > 190) & (rgb[..., 2] > 135) & (dist < rx - 8), iterations=6)
+    if np.count_nonzero(cream) < 200_000:
+        raise SystemExit(f"{board_crop.name}: não achei o fundo creme do retrato.")
+    sample = cream
+    for _ in range(3):
+        coef = [np.linalg.lstsq(basis[sample][::7], rgb[..., c][sample][::7], rcond=None)[0] for c in range(3)]
+        background = np.stack([basis @ k for k in coef], -1)
+        sample = cream & (np.abs(rgb - background).max(-1) < 14)
+
+    # Arara: as manchas que diferem do creme no lado direito.
+    differs = ndimage.binary_opening((np.abs(rgb - background).max(-1) > 30) & (dist < rx - 6), iterations=2)
+    labels, count = ndimage.label(differs)
+    index = range(1, count + 1)
+    areas = ndimage.sum(differs, labels, index)
+    centers = ndimage.center_of_mass(differs, labels, index)
+    macaw = np.isin(labels, [i for i, area, center in zip(index, areas, centers) if area > 2000 and center[1] > 1350])
+    if not 60_000 < np.count_nonzero(macaw) < 300_000:
+        raise SystemExit(f"{board_crop.name}: a arara não saiu separada do menino ({np.count_nonzero(macaw)} px).")
+    macaw = ndimage.binary_fill_holes(ndimage.binary_dilation(macaw, iterations=4))
+    macaw_alpha = np.clip(ndimage.gaussian_filter(macaw.astype(np.float32), 1.0), 0.0, 1.0)[..., None]
+
+    # Miolo novo: creme onde estava o menino antigo, com a arara. Junto à moldura ficam os pixels da prancha.
+    luma = frame @ np.array([0.299, 0.587, 0.114], np.float32)
+    inner = np.clip((rx - 6.0 - dist) / 8.0, 0.0, 1.0)
+    inner[covered & (dist < rx + 2.0) & (luma > 150.0)] = 1.0  # o creme que vem na cópia é um tom mais escuro
+    scene = frame + (background - frame) * inner[..., None]
+    scene += (rgb - scene) * macaw_alpha
+
+    pose = Image.open(ART_ROOT / "characters" / "lucas" / "chr_lucas_pose_idle.png").convert("RGBA")
+    pose = pose.crop(pose.getchannel("A").getbbox())
+
+    def brim_columns(img: Image.Image) -> np.ndarray:
+        """Colunas da linha mais larga do alto da figura: a aba do chapéu."""
+        rows = np.array(img)[: int(img.height * 0.30), :, 3] > 128
+        return max((np.flatnonzero(row) for row in rows if row.any()), key=np.ptp)
+
+    scale = 1120.0 / (np.ptp(brim_columns(pose)) + 1)
+    bust = pose.resize((round(pose.width * scale), round(pose.height * scale)), Image.Resampling.LANCZOS)
+    brim = brim_columns(bust)
+    layer = Image.new("RGBA", (width, height))
+    layer.paste(bust, (round(900 - (brim[0] + brim[-1]) / 2), 330))
+    figure = np.array(layer, dtype=np.float32)
+    alpha = figure[..., 3] / 255.0
+
+    # O corpo fica atrás do contorno pintado. O que chega à borda já na metade de cima (a aba do chapéu) passa
+    # por cima da moldura, como o cabelo no medalhão da Bia.
+    rim = dist > rx - 14.0
+    pieces, _ = ndimage.label(rim & (alpha > 0))
+    in_front = ~rim | np.isin(pieces, np.unique(pieces[rim & (alpha > 0) & (yy < cy)]))
+    # O fechamento tapa o grão do pincel, para o corpo não aparecer em pontinhos dentro do contorno.
+    dark = ndimage.grey_closing(np.clip((150.0 - luma) / 60.0, 0.0, 1.0), size=7)
+    behind = np.clip(rx + 4.0 - dist, 0.0, 1.0) * (1.0 - dark)
+    cover = (alpha * np.where(in_front, 1.0, behind))[..., None]
+    out = base.copy()
+    out[..., :3] = figure[..., :3] * cover + scene * (1.0 - cover)
+    return Image.fromarray(out.round().astype(np.uint8), "RGBA")
+
+
 def save_png(img: Image.Image, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if img.mode == "RGBA":
@@ -119,7 +236,7 @@ def save_9slice_json(png_path: Path, left: int, top: int, right: int, bottom: in
         "logical_bottom": max(1, int(round(b * logical_h / h))),
     }
     out = png_path.with_name(png_path.name.replace(".png", ".9slice.json"))
-    out.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 # ─────────────────────────── Construtores Especializados (Arte Real) ───────────────────────────
@@ -666,7 +783,8 @@ def promote_all_lote1() -> dict[str, tuple[Image.Image, int, int]]:
         (MAP_DIR / "ui_portrait_lala_hud_ring.png", "ui/portraits/ui_portrait_lala_hud_ring.png", "ui_portrait_lala_hud_ring", 164, 164),
     ]
     for src_p, rel_p, aid, lw, lh in portraits:
-        im = premultiply_resize(autocrop_rgba(Image.open(src_p), pad=4), lw * 2, lh * 2)
+        source = compose_lucas_medallion(src_p) if aid == "ui_portrait_lucas_medallion" else Image.open(src_p)
+        im = premultiply_resize(autocrop_rgba(source, pad=4), lw * 2, lh * 2)
         register(rel_p, im, aid, lw, lh)
 
     # 5. Ícones HUD e Barras de Progresso
@@ -697,6 +815,7 @@ def promote_all_lote1() -> dict[str, tuple[Image.Image, int, int]]:
     register("ui/buttons_9slice/ui_btn_blue__idle.png", btn_blue, "ui_btn_blue__idle", 148, 74, (36, 28, 36, 32))
 
     btn_cream = premultiply_resize(autocrop_rgba(Image.open(SLICE_DIR / "ui_btn_cream__idle__9slice_blank.png"), pad=2), 392, 148)
+    btn_cream = clear_cold_background(btn_cream)  # sobrava um retalho da prancha no canto inferior direito
     register("ui/buttons_9slice/ui_btn_cream__idle.png", btn_cream, "ui_btn_cream__idle", 196, 74, (36, 28, 36, 32))
 
     btn_green = build_clean_green_cta()
@@ -801,13 +920,13 @@ def export_world_map_job_and_scales(atlas_sources: dict[str, tuple[Image.Image, 
     }
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     job_path = JOBS_DIR / "world_map.job.json"
-    job_path.write_text(json.dumps(job, indent=2) + "\n", encoding="utf-8")
+    job_path.write_text(json.dumps(job, indent=2) + "\n", encoding="utf-8", newline="\n")
     return job_path
 
 
 def write_promoted_audit_sheet(atlas_sources: dict[str, tuple[Image.Image, int, int]]) -> Path:
     """Gera folha de contato dos ativos promovidos/polidos para inspeção visual rápida."""
-    out_dir = Path(r"C:\Users\Administrador\.gemini\antigravity\brain\4a9eb915-6237-422e-a48f-836a3932b378\scratch")
+    out_dir = EXPORTS_DIR  # pasta ignorada pelo git
     out_dir.mkdir(parents=True, exist_ok=True)
     keys = sorted(atlas_sources.keys())
     cols = 4

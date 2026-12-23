@@ -192,8 +192,8 @@ public sealed class LalaTexturedRig
         var amp = Math.Clamp(profile.MotionAmplitude, 0f, 1f);
         Detail = DetailFor(profile);
 
-        // Direto da amplitude: o mapeamento do domínio põe um piso em quem fala (o bico quase não fechava) e a mola dele,
-        // redisparada a cada variação do envelope, congela o ângulo. A histerese já filtra a troca de desenho.
+        // Direto da amplitude: o mapeamento do domínio põe um piso em quem fala (o bico quase não fechava). A histerese
+        // já filtra a troca de desenho.
         UpdateBeak(speech, step);
 
         var hasTarget = pose.PointTarget is { } target && IsFinite(target);
