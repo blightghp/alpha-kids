@@ -15,17 +15,11 @@ __pycache__/
 !docs/screenshots/
 !docs/screenshots/*.png
 
-# Toon 2D (ADR-0028/0029): pastas de trabalho geradas pelo empacotador, masters de arte (DEC-07 opção B aceita)
-# e pranchas de referência locais (docs/toons/ permanece apenas no repositório local, fora do remoto/CI).
-# O atlas de runtime fica versionado em src/AlphaKids.Game/Assets/Toon/atlas/; os jobs ficam em art/jobs/.
-/art/export/
-/art/export_*/
-/art/atlas/
-/art/masters/
+# Toon 2D / ISO — Documentos de arte, áudio, masters e ativos individuais com direitos autorais
+# permanecem exclusivamente no repositório local (fora do remoto público e de forks).
+/art/
+/assets/
 /docs/toons/
-
-# ISO Fase 0 — Caixas de entrada locais para arquivos brutos não-masterizados (WAV 24-bit/48kHz, PSD/KRA):
-/assets/audio/_inbox_raw/*
-!/assets/audio/_inbox_raw/README.md
-/assets/art/_inbox_raw/*
-!/assets/art/_inbox_raw/README.md
+/src/AlphaKids.Game/Assets/Toon/atlas/world_map*
+/src/AlphaKids.Game/Assets/Toon/atlas/splash_ilha1*
+/src/AlphaKids.Game/Assets/Toon/atlas/lala_rig*
