@@ -1,6 +1,6 @@
 ﻿# Third-Party Assets & Legal Attribution Ledger (`THIRD_PARTY_ASSETS.md`)
 
-> **Politica Zero-Risco de Propriedade Intelectual (ADR-0012):** Somente ativos de fontes oficiais sob licenca **CC0 1.0 Universal (Dominio Publico)** ou **MIT / SIL OFL 1.1** ingressam no Alpha Kids. Todos os arquivos de entrada sao verificados por hash SHA-256 e condicionados pelo pipeline offline `tools/asset-pipeline/condition_meshes.py`.
+> **Politica Zero-Risco de Propriedade Intelectual (ADR-0012):** De terceiros, somente ativos de fontes oficiais sob licenca **CC0 1.0 Universal (Dominio Publico)** ou **MIT / SIL OFL 1.1** ingressam no Alpha Kids. Todos os arquivos de entrada sao verificados por hash SHA-256 e condicionados pelo pipeline offline `tools/asset-pipeline/condition_meshes.py`. A arte ilustrada propria do projeto segue a secao 5.
 
 ## 1. Tipografia (Fontes Embutidas)
 
@@ -48,3 +48,20 @@ As imagens desta secao sao **obras derivadas** de ativos da secao 2 e mantem a a
 |---|---|---|---|---|---|
 | `prop_star_coin` | `plat_moeda_estrela` (Kenney Starter Kit 3D Platformer) | Kenney | **MIT** | Bake offline por rasterizacao em CPU (`tools/AlphaKids.ArtBake`, verbo `spin`): 8 quadros de giro com contorno de tinta e bandas chapadas em 1x, 1.5x, 2x e 3x | `art/jobs/toon_lab.job.json`, `src/AlphaKids.Game/Assets/Toon/atlas/toon_lab.atlas.json` e paginas `toon_lab@<escala>x_<n>.png` |
 | `vfx_star_glint` | (nenhum) | Alpha Kids | - | GFX procedural autoral (`tools/AlphaKids.ArtBake`, verbo `glint`), sem material de terceiros | idem |
+
+## 5. Arte Ilustrada do Projeto e Proveniencia
+
+As ilustracoes 2D em `assets/art/` e os atlas gerados a partir delas foram criadas para este projeto (nao sao ativos de terceiros) e **produzidas com IA generativa** (ferramentas do Google, com credenciais de conteudo C2PA). Depois foram recortadas e limpas por scripts do repositorio, e parte delas retocada a mao no Krita.
+
+| Lote | Conteudo | Manifesto de proveniencia | Arquivos de entrada com C2PA declarando IA |
+|---|---|---|---|
+| 1 | Mapa das ilhas, UI 9-slice e poses da Lala | ainda nao ha | 38 das 114 imagens de trabalho |
+| 2 | Splash da Ilha 1 e rig texturizado da Lala | `art/manifest/lote2_provenance.json` | 45 de 46 |
+| 3 | Poses do Lucas | `art/manifest/lote3_provenance.json` | 12 de 12 |
+| - | Pranchas de referencia `docs/toons/` (fora do Git) | - | 89 de 89 (contagem de 2026-12-23) |
+
+Regras:
+
+- Cada lote novo entra com um `art/manifest/lote<N>_provenance.json`: SHA-256 de cada original, se ele carrega C2PA, o tipo de origem declarado e o arquivo produzido a partir dele.
+- Os arquivos de entrada ficam fora do Git, em `assets/art/_inbox_raw/`. Eles existem so na maquina de quem os produziu: mantenha copia de seguranca.
+- O PNG reexportado para o repositorio nao carrega o manifesto C2PA; por isso o registro acima e obrigatorio.

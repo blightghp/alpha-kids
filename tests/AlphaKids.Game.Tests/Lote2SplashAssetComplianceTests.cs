@@ -12,7 +12,7 @@ namespace AlphaKids.Game.Tests;
 /// </summary>
 public sealed class Lote2SplashAssetComplianceTests
 {
-    private const long AtlasFolderCeilingBytes = 50_000_000L; // gatilho de revisão do ADR-0029
+    private const long AtlasFolderCeilingBytes = 200_000_000L; // gatilho de revisão do ADR-0029 (Emenda 1)
 
     private static readonly float[] Scales = [0.5f, 1f, 1.5f, 2f];
 

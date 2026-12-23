@@ -76,6 +76,12 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 [Files]
 Source: "{#PublishDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PublishDir}\Assets\Packs\pindorama_meshes.akpak"; DestDir: "{app}\Assets\Packs"; Flags: ignoreversion skipifsourcedoesntexist
+; Arte ilustrada (atlas + rig) e manifesto de audio ficam fora do exe single-file. Sem skipifsourcedoesntexist:
+; se o publish deixar de gera-los, o instalador deve falhar em vez de sair sem a arte.
+Source: "{#PublishDir}\Assets\Toon\*"; DestDir: "{app}\Assets\Toon"; Flags: ignoreversion recursesubdirs createallsubdirs
+; O rig e um item condicional do .csproj: listado a parte para a compilacao falhar se ele nao for publicado.
+Source: "{#PublishDir}\Assets\Toon\rig\lala.rig.json"; DestDir: "{app}\Assets\Toon\rig"; Flags: ignoreversion
+Source: "{#PublishDir}\Assets\Audio\*"; DestDir: "{app}\Assets\Audio"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\THIRD_PARTY_ASSETS.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_ASSETS.txt"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\src\AlphaKids.Game\Assets\AlphaKids.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
