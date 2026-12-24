@@ -6,8 +6,8 @@
 
   <p>
     <img src="https://img.shields.io/badge/Est%C3%A1gio-v0.4.0--alpha.2%20(Alpha)-E67E22?style=for-the-badge" alt="Estágio atual: v0.4.0-alpha.2 (Alpha)" />
-    <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Release%20Anterior-Windows%20x64%20(v3.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Última Release Publicada Windows x64" />
+    <a href="https://github.com/blightghp/alpha-kids/releases/tag/v0.4.0-alpha.2">
+      <img src="https://img.shields.io/badge/Baixar%20Alpha-Windows%20x64%20(v0.4.0--alpha.2)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Alpha Kids v0.4.0-alpha.2 Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
@@ -92,19 +92,17 @@ O projeto está em plena transição para a **arquitetura ilustrada em 2D artesa
 
 ## Download Rápido (Windows)
 
-> **Última release publicada:** **[Releases → v3.0.0](https://github.com/blightghp/alpha-kids/releases/latest)** (não exige instalar o .NET separadamente).
+> **Versão mais atual (Estágio Alpha):** **[Releases → v0.4.0-alpha.2 (Alpha)](https://github.com/blightghp/alpha-kids/releases/tag/v0.4.0-alpha.2)** — instalador completo Windows x64 (não exige instalar o .NET separadamente), já empacotado com a nova arte ilustrada dos **Lotes 1, 2, 3, 3B e 4** (*Mapa das Ilhas*, *Tela Inicial da Praia*, rigs texturizados de *Lalá, Lucas, Bia e Tico*, *Configurações*, *Painel do Educador* e *Resultado com Baú 2D*).
 >
-> A numeração foi reiniciada em **`0.4.0-alpha.1`** (estágio Alpha). A `v3.0.0` pertence à linha antiga; a nova versão ainda não foi publicada.
+> *(O jogo está em desenvolvimento ativo no estágio **Alpha** rumo à versão `1.0.0` de lançamento. A linha anterior `v3.0.0` permanece arquivada em [Releases](https://github.com/blightghp/alpha-kids/releases).)*
 
-1. Baixe e execute **`AlphaKids-Setup-v3.0.0-win-x64.exe`**:
+1. Baixe e execute **`AlphaKids-Setup-v0.4.0-alpha.2-win-x64.exe`**:
    - Instala em **`Arquivos de Programas\Alpha Kids`** com desinstalador oficial integrado;
    - Cria ícone no **Menu Iniciar** e oferece opção para **ícone na Área de Trabalho**;
-   - Detecta versões anteriores permitindo **Reparar**, **Instalar novamente** ou **Atualizar** preservando os perfis locais;
+   - Detecta instalações anteriores (inclusive da linha antiga `v1.x–v3.x`) permitindo **Atualizar**, **Reparar** ou **Instalar novamente** preservando os perfis locais;
    - Na desinstalação, permite escolher entre **manter perfis e progresso** ou **remover tudo** (inclusive `%USERPROFILE%\.alphakids`);
-   - Checagem opcional e sem dados pessoais de nova versão publicada no GitHub Releases.
-2. Confira a integridade usando **`AlphaKids-v3.0.0-SHA256.txt`**.
-
-*(As telas ilustradas dos Lotes 1 e 2 serão empacotadas no próximo instalador oficial publicado após a conclusão do ciclo da Fase 0.)*
+   - Checagem opcional e sem dados pessoais de novas versões Alpha publicadas no GitHub Releases.
+2. Confira a integridade usando **`AlphaKids-v0.4.0-alpha.2-SHA256.txt`**.
 
 ---
 
