@@ -323,12 +323,13 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             return;
         }
 
+        // Guardada mesmo quando o atlas residente não muda; sem isso, cada quadro reativa o contexto e aloca memória
+        _boundAtlasScale = profile.ToonAtlasScale;
         if (ReferenceEquals(_boundAtlas, atlas) && _boundAtlasGeneration == atlas.Generation)
             return;
 
         _boundAtlas = atlas;
         _boundAtlasGeneration = atlas.Generation;
-        _boundAtlasScale = profile.ToonAtlasScale;
 
         _bgOcean = ResolveSprite(atlas, "map_ocean_water_body");
         _causticsTile = ResolveSprite(atlas, "map_ocean_caustics_tile");

@@ -11,8 +11,12 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <Company>Lexikognos Apoio A Educacao LTDA</Company>
     <Product>Alpha Kids</Product>
-    <!-- Single source of truth for version across all assemblies, UI, UpdateChecker and Inno Setup installer (ADR-0015) -->
-    <Version>3.0.0</Version>
+    <!-- Single source of truth for version across all assemblies, UI, UpdateChecker and Inno Setup installer (ADR-0015).
+         Numbering restarted at 0.4.0-alpha.1 (Alpha stage); releases 1.0.0–3.0.0 published before 2026-12-23 are legacy. -->
+    <VersionPrefix>0.4.0</VersionPrefix>
+    <VersionSuffix>alpha.1</VersionSuffix>
+    <AssemblyVersion>0.4.0.0</AssemblyVersion>
+    <FileVersion>0.4.0.0</FileVersion>
     <NeutralLanguage>pt-BR</NeutralLanguage>
     <!-- Stage P-06 (v3.0.0): Critical correctness, disposal, bug-detection & performance analyzers RE-ENABLED!
          Only genuinely noisy game-UI/naming/localization/non-crypto-RNG style rules remain suppressed. -->

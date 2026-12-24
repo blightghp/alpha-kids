@@ -12,10 +12,14 @@ Executa sem dependências externas obrigatórias (lê cabeçalho binário IHDR d
   5. Com --require-lote2 (Splash da Ilha 1): os 11 masters pintados (2× o tamanho lógico do job), os 18 masters do rig
      texturizado da Lalá (4×), os dois jobs de atlas, o manifesto de proveniência e os invariantes do lala.rig.json.
      Não depende de art/export_* nem de assets/art/_inbox_raw.
+  6. Com --require-lote3 (Lucas, Bia e Tico): as 34 poses canônicas com o sha256 e o tamanho registrados nos manifestos
+     (lado maior <= 1024 px), e o rig texturizado do Lucas (job, masters 4×, proveniência e invariantes do
+     lucas.rig.json). Também não depende de art/export_* nem de assets/art/_inbox_raw.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import struct
@@ -131,9 +135,9 @@ LALA_EXPRESSIONS = ("Neutral", "Victory", "GentleDoubt", "Encouraging", "Speakin
 LALA_TIER_VERTEX_LIMITS = {"LOW": 28, "MEDIUM": 40, "HIGH": 84}
 
 
-def load_json_object(path: Path, errors: list[str]) -> dict | None:
+def load_json_object(path: Path, errors: list[str], lote: str = "Lote 2") -> dict | None:
     if not path.is_file():
-        errors.append(f"Arquivo do Lote 2 ausente: {path.relative_to(REPO_ROOT).as_posix()}")
+        errors.append(f"Arquivo do {lote} ausente: {path.relative_to(REPO_ROOT).as_posix()}")
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -329,7 +333,315 @@ def check_lote2(errors: list[str]) -> str:
             f"| lala.rig.json: {'OK' if rig_ok else 'FALHA'}")
 
 
-def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False) -> int:
+# ─────────────────────────── LOTE 3 — poses de Lucas, Bia e Tico e rig texturizado do Lucas ───────────────────────────
+
+LOTE3_POSES = {
+    "lucas": ("compass", "damage", "falling", "gentle_doubt", "incentive", "jumping", "learn_explain", "map", "moving",
+              "pose_idle", "pose_victory", "speaking"),
+    "bia": ("falling", "gentle_doubt", "incentive", "jumping", "learn_explain", "map", "moving", "pose_idle",
+            "pose_idle_alt", "pose_victory"),
+    "tico": ("attack_move", "damage", "diving", "flying_idle", "gentle_doubt", "impulse", "incentive", "learn_explain",
+             "map", "moving", "pose_idle", "pose_victory"),
+}
+LOTE3_MANIFESTS = {"lote3_provenance.json": ("lucas",), "lote3b_provenance.json": ("bia", "tico")}
+POSE_MAX_SIDE = 1024
+
+LUCAS_RIG_DIR = "characters/lucas/rig"
+LUCAS_BONE_COUNT = 19
+LUCAS_TIER_VERTEX_LIMITS = {"LOW": 96, "MEDIUM": 112, "HIGH": 112}
+ATLAS_ID_RE = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")    # ToonAtlasNaming.IsValidId
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
+
+
+def is_repo_relative(path: str) -> bool:
+    return (bool(path) and not path.startswith(("/", "\\")) and ":" not in path and "\\" not in path
+            and ".." not in path.split("/"))
+
+
+def check_pose_manifest(name: str, characters: tuple[str, ...], errors: list[str]) -> dict[str, int]:
+    """Cada pose esperada registrada no manifesto e igual ao master em disco. Devolve os presentes por personagem."""
+    present = {character: 0 for character in characters}
+    data = load_json_object(REPO_ROOT / "art" / "manifest" / name, errors, "Lote 3")
+    if data is None:
+        return present
+    if data.get("schema_version") != 1:
+        errors.append(f"[{name}] schema_version inesperado")
+
+    expected = {f"assets/art/characters/{c}/chr_{c}_{pose}.png": c for c in characters for pose in LOTE3_POSES[c]}
+    covered: set[str] = set()
+    for entry in data.get("sources") or []:
+        source, master = str(entry.get("path", "")), str(entry.get("produced_by", ""))
+        if not is_repo_relative(source) or not is_repo_relative(master):
+            errors.append(f"[{name}] caminho não relativo: '{source}' -> '{master}'")
+            continue
+        for key in ("sha256", "output_sha256"):
+            if not SHA256_RE.fullmatch(str(entry.get(key, ""))):
+                errors.append(f"[{name}] {key} inválido: {master}")
+        if not isinstance(entry.get("c2pa"), bool):
+            errors.append(f"[{name}] campo c2pa ausente: {source}")
+        if master not in expected:
+            errors.append(f"[{name}] master fora da lista do Lote 3: {master}")
+            continue
+
+        covered.add(master)
+        path = REPO_ROOT / master
+        if not path.is_file():
+            errors.append(f"Master do Lote 3 ausente: {master}")
+            continue
+        present[expected[master]] += 1
+        if hashlib.sha256(path.read_bytes()).hexdigest() != entry.get("output_sha256"):
+            errors.append(f"[{name}] {master} mudou depois da promoção (rode o script de promoção de novo)")
+        try:
+            size = read_png_dimensions(path)
+        except ValueError:
+            continue  # já relatado pela varredura geral
+        if list(size) != entry.get("output_size") or max(size) > POSE_MAX_SIDE:
+            errors.append(f"{master} mede {size[0]}x{size[1]} (manifesto {entry.get('output_size')}, "
+                          f"lado maior até {POSE_MAX_SIDE})")
+
+    if missing := sorted(set(expected) - covered):
+        errors.append(f"[{name}] sem fonte registrada para {len(missing)} pose(s): {missing[:4]}")
+    return present
+
+
+def check_lucas_masters(errors: list[str]) -> tuple[set[str], int]:
+    """Ids do job lucas_rig e quantos masters (4× o lógico) estão em characters/lucas/rig."""
+    job = load_json_object(JOBS_DIR / "lucas_rig.job.json", errors, "Lote 3")
+    if job is None:
+        return set(), 0
+    if job.get("context") != "lucas_rig":
+        errors.append(f"[lucas_rig.job.json] context = '{job.get('context')}' (esperado 'lucas_rig')")
+
+    ids: set[str] = set()
+    present = 0
+    for drawing in job.get("drawings") or []:
+        drawing_id = str(drawing.get("id", ""))
+        if not ATLAS_ID_RE.fullmatch(drawing_id) or len(drawing_id) > 96 or drawing_id in ids:
+            errors.append(f"[lucas_rig.job.json] id inválido ou repetido: '{drawing_id}'")
+            continue
+        ids.add(drawing_id)
+        path = ART_ROOT / LUCAS_RIG_DIR / f"{drawing_id}.png"
+        if not path.is_file():
+            errors.append(f"Master do rig do Lucas ausente: {path.relative_to(ART_ROOT).as_posix()}")
+            continue
+        present += 1
+        try:
+            size = read_png_dimensions(path)
+        except ValueError:
+            continue
+        expected = (int(drawing.get("width", 0)) * 4, int(drawing.get("height", 0)) * 4)
+        if size != expected:
+            errors.append(f"Master {path.name} mede {size[0]}x{size[1]} (esperado {expected[0]}x{expected[1]})")
+
+    provenance = load_json_object(REPO_ROOT / "art" / "manifest" / "lucas_rig_provenance.json", errors, "Lote 3")
+    if provenance is not None:
+        covered = set()
+        for region in provenance.get("regions") or []:
+            covered.add(region.get("region"))
+            master = ART_ROOT / LUCAS_RIG_DIR / f"{region.get('region')}.png"
+            if region.get("region") in ids and master.is_file() \
+                    and hashlib.sha256(master.read_bytes()).hexdigest() != region.get("output_sha256"):
+                errors.append(f"Master {master.name} difere do output_sha256 da proveniência "
+                              "(o retoque vai nas peças, depois build_lucas_rig.py sem --from-masters)")
+            for source in region.get("sources") or []:
+                if not is_repo_relative(str(source.get("path", ""))) or not SHA256_RE.fullmatch(str(source.get("sha256", ""))):
+                    errors.append(f"[lucas_rig_provenance.json] fonte inválida na região {region.get('region')}")
+        if missing := sorted(ids - covered):
+            errors.append(f"[lucas_rig_provenance.json] sem proveniência: {missing[:4]} ({len(missing)} ids)")
+    return ids, present
+
+
+def check_lucas_rig(region_ids: set[str], errors: list[str]) -> bool:
+    before = len(errors)
+    rig = load_json_object(ART_ROOT / LUCAS_RIG_DIR / "lucas.rig.json", errors, "Lote 3")
+    if rig is None:
+        return False
+
+    def fail(message: str) -> None:
+        errors.append(f"[lucas.rig.json] {message}")
+
+    for key, expected in (("schemaVersion", 1), ("rigId", "lucas_textured"), ("atlasContext", "lucas_rig"),
+                          ("driver", "poses")):
+        if rig.get(key) != expected:
+            fail(f"{key} = {rig.get(key)!r} (esperado {expected!r})")
+
+    bones = rig.get("bones") or []
+    if rig.get("boneCount") != LUCAS_BONE_COUNT or len(bones) != LUCAS_BONE_COUNT:
+        fail(f"boneCount/bones != {LUCAS_BONE_COUNT}")
+    names = [bone.get("id") for bone in bones]
+    if len(set(names)) != len(names):
+        fail("ossos com id repetido")
+    for index, bone in enumerate(bones):
+        parent = bone.get("parent", -2)
+        if (parent != -1) if index == 0 else not 0 <= parent < index:
+            fail(f"osso '{bone.get('id')}' precisa ter um pai de índice menor")
+
+    # Mesmas referências que o TexturedRigDocument do jogo recusa (senão o Lucas cai no desenho em código sem aviso)
+    def need_bone(bone, where: str) -> None:
+        if bone not in names:
+            fail(f"{where}: osso inexistente {bone!r}")
+
+    roles = rig.get("roles") or {}
+    for role in sorted({"root", "chest", "head", *roles}):
+        need_bone(roles.get(role), f"roles.{role}")
+
+    point = (rig.get("ik") or {}).get("point") or {}
+    chain = (point.get("upper"), point.get("lower"), point.get("tip"))
+    if not (all(isinstance(i, int) and 0 <= i < len(bones) for i in chain)
+            and bones[chain[1]].get("parent") == chain[0] and bones[chain[2]].get("parent") == chain[1]):
+        fail("cadeia de IK do braço que aponta inválida")
+    else:
+        upper, lower, tip = chain
+        for index, bone in enumerate(bones):
+            parent = bone.get("parent")
+            if (parent == upper and index != lower) or (parent == lower and index != tip) or parent == tip:
+                fail(f"osso '{bone.get('id')}' não pode pender da cadeia de IK")
+
+    motion = rig.get("motion") or {}
+    for key in ("breath", "breathLite"):
+        for bone in motion.get(key) or []:
+            need_bone(bone, f"motion.{key}")
+    gesture = motion.get("gesture")
+    if gesture is not None and not isinstance(gesture, dict):
+        fail("motion.gesture precisa mapear osso -> graus")
+    else:
+        for bone in gesture or {}:
+            need_bone(bone, "motion.gesture")
+    for expression, entries in (rig.get("poses") or {}).items():
+        if expression not in LALA_EXPRESSIONS:
+            fail(f"pose de expressão desconhecida: {expression}")
+        if not isinstance(entries, dict):
+            fail(f"poses.{expression} precisa mapear osso -> graus")
+            continue
+        for bone in entries:
+            need_bone(bone, f"poses.{expression}")
+
+    mesh_vertices: dict[str, int] = {}
+    for mesh in rig.get("meshes") or []:
+        mesh_id = mesh.get("id")
+        count = len(mesh.get("vertices", [])) // 2
+        if mesh_id in mesh_vertices:
+            fail(f"malha repetida: {mesh_id}")
+        mesh_vertices[mesh_id] = count
+        if mesh.get("regionId") not in region_ids:
+            fail(f"malha {mesh_id}: região fora do job {mesh.get('regionId')}")
+        if any(not 0.0 <= value <= 1.0 for value in mesh.get("uvs", [])):
+            fail(f"malha {mesh_id}: UV fora de [0, 1]")
+        weights = mesh.get("weights", [])
+        if len(weights) != count or any(
+                not 1 <= len(pairs) <= 4 or any(not 0 <= b < LUCAS_BONE_COUNT or w < 0 for b, w in pairs)
+                for pairs in weights):
+            fail(f"malha {mesh_id}: pesos inválidos")
+
+    slots: dict[str, dict] = {}
+    for slot in rig.get("slots") or []:
+        if slot.get("id") in slots:
+            fail(f"slot repetido: {slot.get('id')}")
+        attachments = slot.get("attachments") or {}
+        slots[slot.get("id")] = attachments
+        for name, attachment in attachments.items():
+            for key in ("mesh", "liteMesh"):
+                if (key == "mesh" or key in attachment) and attachment.get(key) not in mesh_vertices:
+                    fail(f"slot {slot.get('id')}/{name}: malha inexistente {attachment.get(key)}")
+            if attachment.get("region") not in region_ids:
+                fail(f"slot {slot.get('id')}/{name}: região fora do job {attachment.get('region')}")
+            adjust = attachment.get("boneAdjust")
+            if adjust is not None:
+                if not (isinstance(adjust, dict) and isinstance(adjust.get("offset"), list) and len(adjust["offset"]) == 2):
+                    fail(f"slot {slot.get('id')}/{name}: boneAdjust incompleto")
+                else:
+                    need_bone(adjust.get("bone"), f"slot {slot.get('id')}/{name}.boneAdjust")
+
+    for slot_id in rig.get("hitSlots") or []:
+        if slot_id not in slots:
+            fail(f"hitSlots cita o slot inexistente {slot_id!r}")
+    attachments = slots.get(point.get("slot"), {})
+    if point.get("attachment") not in attachments \
+            or (point.get("fallback") is not None and point.get("fallback") not in attachments):
+        fail("IK de apontar cita um slot ou anexo inexistente")
+
+    lip = rig.get("lipSync") or {}
+    lip_slot = lip.get("slot")
+    lip_levels = [level.get("attachment") for level in lip.get("levels") or []]
+    if not 2 <= len(lip_levels) <= 8 or any(name not in slots.get(lip_slot, {}) for name in lip_levels):
+        fail("sincronia labial precisa de 2 a 8 níveis com anexos existentes")
+    opened = 0.0
+    for level in (lip.get("levels") or [])[1:]:
+        if not (0 < level.get("close", 0) <= level.get("open", 0) <= 1 and level.get("open", 0) > opened):
+            fail("limiares do lipSync fora de ordem")
+            break
+        opened = level["open"]
+    if not 0 <= lip.get("holdSeconds", 0) <= 1:
+        fail("holdSeconds do lipSync inválido")
+    blink = rig.get("blink") or {}
+    if blink.get("attachment") not in slots.get(blink.get("slot"), {}) or not blink.get("whenHead") or any(
+            name not in slots.get("head", {}) for name in blink["whenHead"]):
+        fail("piscada aponta anexo inexistente")
+
+    states = rig.get("states") or {}
+    if set(states) != set(LALA_EXPRESSIONS):
+        fail(f"estados diferentes das expressões do domínio: {sorted(states)}")
+    for state, chosen in states.items():
+        for slot_id, name in chosen.items():
+            if slot_id == lip_slot and (name in ("base", "lip") or name.startswith("lip:")):
+                name = name.partition(":")[2] or next(iter(lip_levels), "")
+            if name not in slots.get(slot_id, {}):
+                fail(f"estado {state}: anexo inexistente {slot_id}/{name}")
+
+    clips = rig.get("clips") or []
+    if len({c.get("id") for c in clips}) != len(clips):
+        fail("clipes com id repetido")
+    if [c.get("id") for c in clips if c.get("loop")] != ["idle"]:
+        fail("deve haver exatamente um clipe em laço, 'idle'")
+    for clip in clips:
+        if clip.get("expression") not in states:
+            fail(f"clipe {clip.get('id')}: expressão sem estado")
+        if not clip.get("loop") and not max(clip.get("durationSeconds", 0), clip.get("maxSeconds", 0)) > 0:
+            fail(f"clipe {clip.get('id')}: sem duração")
+
+    if len(errors) == before:
+        check_lucas_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail)
+    return len(errors) == before
+
+
+def check_lucas_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail) -> None:
+    """Pior caso visível de cada estado (boca mais densa e pálpebra quando a cabeça pisca) dentro do perfil."""
+    for state, chosen in states.items():
+        visible: list[tuple[str, dict]] = []
+        for slot_id, name in chosen.items():
+            if slot_id == lip_slot and (name in ("base", "lip") or name.startswith("lip:")):
+                candidates = [slots[slot_id][n] for n in lip_levels]
+                name_attachment = max(candidates, key=lambda a: mesh_vertices[a["mesh"]])
+                visible.append((slot_id, name_attachment))
+            else:
+                visible.append((slot_id, slots[slot_id][name]))
+        if chosen.get("head") in (blink.get("whenHead") or []):
+            visible.append((blink["slot"], slots[blink["slot"]][blink["attachment"]]))
+        for tier, limit in LUCAS_TIER_VERTEX_LIMITS.items():
+            total = 0
+            for slot_id, attachment in visible:
+                lite = tier == "LOW" or (tier == "MEDIUM" and slot_id != "torso")
+                total += mesh_vertices[attachment.get("liteMesh", attachment["mesh"]) if lite else attachment["mesh"]]
+            if total > limit:
+                fail(f"estado {state} no perfil {tier}: {total} vértices visíveis (limite {limit})")
+
+
+def check_lote3(errors: list[str]) -> str:
+    poses: dict[str, int] = {}
+    for name, characters in LOTE3_MANIFESTS.items():
+        poses.update(check_pose_manifest(name, characters, errors))
+    region_ids, masters = check_lucas_masters(errors)
+    try:
+        rig_ok = check_lucas_rig(region_ids, errors)
+    except (AttributeError, TypeError, KeyError, ValueError) as exc:
+        errors.append(f"[lucas.rig.json] estrutura inesperada ({type(exc).__name__}: {exc})")
+        rig_ok = False
+    counted = " · ".join(f"{c} {poses.get(c, 0)}/{len(LOTE3_POSES[c])}" for c in LOTE3_POSES)
+    return (f"Prontidão Lote 3 : poses {counted} | rig do Lucas: {masters}/{len(region_ids)} masters "
+            f"· lucas.rig.json: {'OK' if rig_ok else 'FALHA'}")
+
+
+def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, require_lote3: bool = False) -> int:
     errors: list[str] = []
     png_count = 0
     slice_count = 0
@@ -395,12 +707,15 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False) 
         errors.append(f"Lote 1 incompleto ({lote1_ready}/{len(LOTE1_EXPECTED_REL_PATHS)}). Faltam ex.: {missing[:5]}")
 
     lote2_summary = check_lote2(errors) if require_lote2 else None
+    lote3_summary = check_lote3(errors) if require_lote3 else None
 
     print("=== AUDITORIA ISO DA BIBLIOTECA VISUAL (/assets/art/) ===")
     print(f"PNGs catalogados : {png_count} | Sidecars 9-Slice: {slice_count} | Rigs/Meshes 2D: {rig_count}")
     print(f"Prontidão Lote 1 : {lote1_ready}/{len(LOTE1_EXPECTED_REL_PATHS)} ativos reais presentes")
     if lote2_summary is not None:
         print(lote2_summary)
+    if lote3_summary is not None:
+        print(lote3_summary)
 
     if errors:
         print(f"\nFALHA NA VALIDAÇÃO ({len(errors)} erros):", file=sys.stderr)
@@ -416,8 +731,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--require-lote1", action="store_true")
     parser.add_argument("--require-lote2", action="store_true")
+    parser.add_argument("--require-lote3", action="store_true")
     args = parser.parse_args()
-    sys.exit(validate_art_tree(args.require_lote1, args.require_lote2))
+    sys.exit(validate_art_tree(args.require_lote1, args.require_lote2, args.require_lote3))
 
 
 if __name__ == "__main__":

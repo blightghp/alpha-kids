@@ -128,6 +128,7 @@ public sealed class GameApp(LaunchOptions options)
                 var rawDt = options.IsScreenshotMode ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
                 var (fixedSteps, alpha) = StepFixedClock(services.FixedClock, rawDt, options.IsScreenshotMode);
                 var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
+                RenderClock.Advance(rawDt);
 
                 services.RefreshDynamicFeatures();
                 idleCheckAccum += rawDt;
@@ -258,6 +259,7 @@ public sealed class GameApp(LaunchOptions options)
     private GameServices CreateServices(Domain.Progress.HardwareCapabilities hardwareCaps)
     {
         var random = options.Seed is { } seed ? new Random(seed) : new Random();
+        ParticleSystem.CaptureSeed = options.IsScreenshotMode ? options.Seed ?? 42 : null;
         var quiet = options.Hidden || options.IsScreenshotMode;
         var initialProfile = HardwareTierAdvisor.Resolve(hardwareCaps, options.QualityOverride ?? GraphicsQualityTier.Auto);
         var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
@@ -392,9 +394,8 @@ public sealed class GameApp(LaunchOptions options)
         // Rate-limit automatic checks to once every 6 hours (on-demand check in Educator Panel always allowed)
         if (snap.LastUpdateCheckUtc is { } last && (DateTimeOffset.UtcNow - last) < TimeSpan.FromHours(6))
         {
-            if (!string.IsNullOrWhiteSpace(snap.LastSeenRemoteVersion)
-                && GitHubUpdateCheckService.TryParseSemVer(snap.LastSeenRemoteVersion, out var cachedRemote)
-                && GitHubUpdateCheckService.TryParseSemVer(services.AppVersion, out var localVer)
+            if (SemanticVersion.TryParse(snap.LastSeenRemoteVersion, out var cachedRemote)
+                && SemanticVersion.TryParse(services.AppVersion, out var localVer)
                 && cachedRemote > localVer)
             {
                 _ = services.UpdateChecker.CheckForUpdatesAsync(services.AppVersion);

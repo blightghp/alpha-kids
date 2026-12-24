@@ -93,7 +93,7 @@ flowchart TB
 | Tipo | Camada | Estado | Responsabilidade |
 |------|--------|--------|------------------|
 | `ToonCastCatalog` | Domínio | ✅ TA-01 | 21 personagens, 6 ilhas, 18 fases, papéis e medidas |
-| `ToonBoardRegistry`, `ToonImageSignature` | Domínio | ✅ TA-00/01 | 76 pranchas canônicas em JPEG real (`IsMislabeled == false` em todas; pasta local `docs/toons/` no `.gitignore`), incluindo 6 wallpapers animados, 11 modelos repaginados de telas e 6-A/6-B |
+| `ToonBoardRegistry`, `ToonImageSignature` | Domínio | ✅ TA-00/01 | 89 pranchas canônicas em JPEG real (`IsMislabeled == false` em todas; pasta local `docs/toons/` no `.gitignore`), incluindo 6 wallpapers animados, 11 modelos repaginados de telas e 6-A/6-B |
 | `ToonPaletteTokens` | Domínio | ✅ TA-01 | 24 tokens medidos + invariantes de leitura |
 | `ToonRenderProfiles` | Domínio | ✅ TA-01 | Matriz T0–T3, downshift e conforto ([03](03_MATRIZ_DE_TIERS_E_BENCHMARK.md)) |
 | `CartoonMotion` | Domínio | ✅ TA-01 | Achatar/esticar, desenho em dois, antecipação, mola, arco, fervura, íris, mancha |

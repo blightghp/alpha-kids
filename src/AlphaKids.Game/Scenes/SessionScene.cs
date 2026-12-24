@@ -44,6 +44,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
             return;
         }
 
+        _bossTutorView.UseTexturedGuides(Services);
         _world = WorldCatalog.Get(_worldId);
         _stageNode = IslandStageCatalog.FindStage(_worldId, _stageId);
         Services.Sfx.SetMusicTheme(_world.Theme);
@@ -90,7 +91,8 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
                 expression: bossExpr,
                 speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
                 profile: profile,
-                plaqueLabel: "desafio");
+                plaqueLabel: "desafio",
+                persona: Services.Speech.Persona);
 
             if (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space) || Input.ClickedIn(BossStartRect))
             {

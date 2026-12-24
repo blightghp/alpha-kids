@@ -24,7 +24,7 @@ Estados no manifesto: `planned` → `placeholder` → `in_progress` → `review`
 
 ## 2. Higiene das pranchas
 
-O `ToonBoardRegistry` registra as 76 pranchas canônicas de `docs/toons/` (mantidas localmente via `.gitignore`, fora do repositório remoto/CI) com o **formato real** detectado pelos
+O `ToonBoardRegistry` registra as 89 pranchas canônicas de `docs/toons/` (mantidas localmente via `.gitignore`, fora do repositório remoto/CI) com o **formato real** detectado pelos
 primeiros bytes do arquivo (`ToonImageSignature`), além da conferência da extensão (`IsMislabeled`). Um teste de repositório
 (`Repository_BoardRegistryMatchesFilesOnDiskAndTheirRealFormats`) garante, sempre que `docs/toons/` está presente localmente, que:
 

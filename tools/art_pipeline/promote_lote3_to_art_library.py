@@ -44,6 +44,7 @@ NOISE_ALPHA = 8     # alfa abaixo disto é ruído do recorte, não antialias
 SPECK_AREA = 64     # ilhas soltas menores que isto (px do original) são descartadas
 SOURCE_TYPES = (b"compositeWithTrainedAlgorithmicMedia", b"trainedAlgorithmicMedia")
 GENERATOR = re.compile(rb"Google Generative AI")
+NAMES = tuple(f"chr_lucas_{pose}.png" for pose in POSES)
 
 
 def sha256(path: Path) -> str:
@@ -72,12 +73,12 @@ def previous_masters() -> dict[str, str]:
     return {source["produced_by"]: source["output_sha256"] for source in sources}
 
 
-def find_problems(previous: dict[str, str]) -> list[str]:
-    """Confere as 12 poses antes de mover ou gravar qualquer coisa."""
+def find_problems(previous: dict[str, str], names: tuple[str, ...] = NAMES, originals_dir: Path = ORIGINALS_DIR,
+                  master_dir: Path = MASTER_DIR) -> list[str]:
+    """Confere todas as poses antes de mover ou gravar qualquer coisa."""
     problems = []
-    for pose in POSES:
-        name = f"chr_lucas_{pose}.png"
-        kept, loose = ORIGINALS_DIR / name, MASTER_DIR / name
+    for name in names:
+        kept, loose = originals_dir / name, master_dir / name
         source = kept
         if loose.exists():
             if image_size(loose) in ORIGINAL_SIZES:
@@ -88,20 +89,18 @@ def find_problems(previous: dict[str, str]) -> list[str]:
                 problems.append(f"{name}: o arquivo na biblioteca não é um original nem o master do manifesto anterior "
                                 "(retocado ou regerado em outra resolução?); guarde-o em outro lugar.")
         if not source.exists():
-            problems.append(f"{name}: original não encontrado em {relative(ORIGINALS_DIR)}.")
+            problems.append(f"{name}: original não encontrado em {relative(originals_dir)}.")
         elif image_size(source) not in ORIGINAL_SIZES:
             problems.append(f"{name}: {relative(source)} não é um original legível de 1728x2304 ou 2304x1728.")
     return problems
 
 
-def preserve_original(name: str) -> Path:
+def preserve_original(name: str, originals_dir: Path = ORIGINALS_DIR, master_dir: Path = MASTER_DIR) -> Path:
     """Garante o original no inbox; só apaga a cópia da biblioteca depois de conferir o hash."""
-    kept = ORIGINALS_DIR / name
-    loose = MASTER_DIR / name
+    kept = originals_dir / name
+    loose = master_dir / name
     if loose.exists():
-        with Image.open(loose) as im:
-            is_original = im.size in ORIGINAL_SIZES
-        if is_original:
+        if image_size(loose) in ORIGINAL_SIZES:    # um master cortado pela metade não abre: não é original
             if kept.exists() and sha256(kept) != sha256(loose):
                 raise SystemExit(f"{name}: há um original diferente no inbox; parei, resolva à mão.")
             if not kept.exists():   # copia à parte e só então renomeia: interrompida, não sobra original pela metade
@@ -116,7 +115,7 @@ def preserve_original(name: str) -> Path:
                 raise SystemExit(f"{name}: a cópia no inbox não confere com o original.")
             loose.unlink()
     if not kept.exists():
-        raise SystemExit(f"{name}: original não encontrado em {relative(ORIGINALS_DIR)}.")
+        raise SystemExit(f"{name}: original não encontrado em {relative(originals_dir)}.")
     return kept
 
 

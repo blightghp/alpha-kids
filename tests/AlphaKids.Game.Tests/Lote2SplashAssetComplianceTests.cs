@@ -184,7 +184,7 @@ public sealed class Lote2SplashAssetComplianceTests
 
         var json = File.ReadAllText(master);
         var meshes = TexturedMeshRig2D.ParseJson(json);
-        var rig = LalaRigDocument.Parse(json, meshes);
+        var rig = TexturedRigDocument.Parse(json, meshes);
         Assert.Equal("lala_rig", rig.AtlasContext);
         Assert.Equal(18, meshes.BoneCount);
         Assert.True(meshes.TotalVertices <= TexturedMeshRig2D.MaxRigVerticesIsoBudget);

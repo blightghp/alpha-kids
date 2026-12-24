@@ -134,6 +134,9 @@ public sealed class GameServices
     /// <summary>Micro-Fase A.3: biblioteca de atlas Toon 2D gerenciada pelo <see cref="AtlasPreload"/>.</summary>
     public ToonAtlasLibrary ToonAtlases => AtlasPreload.Library;
 
+    /// <summary>Rigs texturizados dos personagens (Lalá, Lucas), lidos uma vez e instanciados por ator.</summary>
+    public CharacterRigCatalog CharacterRigs { get; init; } = new();
+
     /// <summary>Stage 5 Offline-Only Pedagogical Synthesis Service (Layer 1 deterministic pt-BR + optional SHA-256 verified Gemma 3 270M/1B).</summary>
     public IGenerativePedagogyService GenerativeAi { get; init; } = new GemmaLocalPedagogyService();
 

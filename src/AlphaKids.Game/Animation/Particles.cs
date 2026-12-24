@@ -22,8 +22,11 @@ public enum ParticleShape : byte
 public sealed class ParticleSystem
 {
     private readonly SoAVisualWorld _world;
-    private readonly Random _rng = new();
+    private readonly Random _rng = CaptureSeed is { } seed ? new Random(seed) : new Random();
     private float _alpha = 1f;
+
+    /// <summary>Semente fixada na captura de tela; no jogo (null), cada sistema sorteia a sua.</summary>
+    internal static int? CaptureSeed { get; set; }
 
     /// <summary>Global particle budget multiplier driven by <see cref="AdaptiveFramePacer"/> (0.35..1.0).</summary>
     internal static float GlobalBudgetMultiplier { get; set; } = 1.0f;

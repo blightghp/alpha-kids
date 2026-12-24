@@ -121,6 +121,7 @@ public abstract class MiniGameBase : IMiniGame
     {
         Exercise = exercise;
         Context = context;
+        _tutorView.UseTexturedGuides(context.Services);
         Time = 0f;
         _elapsedPlaySeconds = 0f;
         _nextTutorEvalSeconds = 7.5f;
@@ -194,7 +195,8 @@ public abstract class MiniGameBase : IMiniGame
             profile: activeProfile,
             pointTargetWorld: hintTarget,
             protectedZoneA: GetProtectedZoneARect(),
-            plaqueLabel: LalaTutorStageView.ResolvePlaqueLabel(Exercise.Type));
+            plaqueLabel: LalaTutorStageView.ResolvePlaqueLabel(Exercise.Type),
+            persona: Services.Speech.Persona);
     }
 
     public void Draw()

@@ -26,7 +26,8 @@ public static class IconLibrary
                 center,
                 size,
                 time,
-                (c, s) => DrawImmediateNormalized(k, c, s, 0f),
+                // static: capturar a chave criaria um objeto a cada ícone desenhado
+                static (iconKey, c, s) => DrawImmediateNormalized(iconKey, c, s, 0f),
                 alpha: alpha,
                 tiltDeg: tiltDeg,
                 animateMicroMotion: time > 0f))
@@ -67,7 +68,7 @@ public static class IconLibrary
     private static void DrawFallbackBadge(string key, Vector2 center, float size, float time)
     {
         var r = size * 0.44f;
-        var idx = (int)((uint)StringComparer.Ordinal.GetHashCode(key) % (uint)Theme.Playful.Length);
+        var idx = (int)(RetainedIllustrationCache.StableHash(key) % (uint)Theme.Playful.Length);
         var accent = Theme.Playful[idx];
 
         VectorArt.SoftShadow(center + new Vector2(0f, r * 0.12f), r * 0.94f, r * 0.88f, 0.16f);
