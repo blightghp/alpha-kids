@@ -122,6 +122,14 @@ public static class Widgets
         bool pulsing = false,
         float time = 0f)
     {
+        var (faceCenter, iconSize) = CircleButtonFace(center, radius, color, enabled, pulsing, time);
+        drawIcon(faceCenter, iconSize);
+        return enabled && Input.ClickedInCircle(center, radius);
+    }
+
+    private static (Vector2 FaceCenter, float IconSize) CircleButtonFace(
+        Vector2 center, float radius, Color color, bool enabled, bool pulsing, float time)
+    {
         var hover = enabled && Input.IsHoverCircle(center, radius);
         var pressed = hover && Input.Down;
         var r = radius * (hover && !pressed ? 1.07f : 1f);
@@ -141,22 +149,18 @@ public static class Widgets
         if (enabled)
             Raylib.DrawEllipseV(faceCenter + new Vector2(-r * 0.18f, -r * 0.44f), r * 0.40f, r * 0.18f, Color.White.WithAlpha(0.24f));
 
-        drawIcon(faceCenter, r * 1.15f);
-        return enabled && Input.ClickedInCircle(center, radius);
+        return (faceCenter, r * 1.15f);
     }
 
     /// <summary>The mandatory replay-audio button on every voiced screen (ACCESSIBILITY #1).</summary>
     public static bool SpeakerButton(Vector2 center, float radius, bool speaking, float time, Color? color = null, bool muted = false)
     {
         var c = muted ? Theme.Gray : (color ?? Theme.Primary);
-        return CircleButton(
-            center,
-            radius,
-            c,
-            (pos, sz) => Shapes.DrawSpeakerIcon(pos, sz, Color.White, speaking && !muted, time, muted),
-            enabled: true,
-            pulsing: speaking && !muted,
-            time: time);
+        var sounding = speaking && !muted;
+        // O ícone depende do estado: desenhado aqui para não criar uma lambda a cada quadro
+        var (faceCenter, iconSize) = CircleButtonFace(center, radius, c, enabled: true, pulsing: sounding, time);
+        Shapes.DrawSpeakerIcon(faceCenter, iconSize, Color.White, sounding, time, muted);
+        return Input.ClickedInCircle(center, radius);
     }
 
     /// <summary>Standard top-left back button.</summary>

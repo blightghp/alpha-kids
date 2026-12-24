@@ -21,6 +21,9 @@ public enum SubtitleDockMode
 
     /// <summary>Lower-left open whitespace (e.g., SettingsScene beside the centered Save button).</summary>
     BottomLeft = 3,
+
+    /// <summary>Canto superior direito, acima do cartão de prêmio (ResultScene ilustrada).</summary>
+    TopRight = 4,
 }
 
 /// <summary>
@@ -121,14 +124,44 @@ public sealed class SubtitleOverlayRenderer
         DrawCaptionPill(services, _activeText, _alpha, speaking);
     }
 
+    private IReadOnlyList<string>? _compactSource;
+    private string[] _compact = [];
+
+    // O canto superior direito é mais estreito e tem folga até o cartão (y = 108): uma linha a mais
+    internal static int MaxCaptionLines(SubtitleDockMode dock) => dock == SubtitleDockMode.TopRight ? 3 : 2;
+
+    // Legenda compacta (sem invadir a cena); refeita só quando o texto ou o limite de linhas muda
+    internal string[] CompactCaption(IReadOnlyList<string> lines, int maxLines)
+    {
+        if (!ReferenceEquals(lines, _compactSource) || _compact.Length != maxLines)
+        {
+            _compactSource = lines;
+            _compact = new string[maxLines];
+            for (var i = 0; i < maxLines - 1; i++)
+                _compact[i] = lines[i];
+
+            var last = lines[maxLines - 1];
+            _compact[maxLines - 1] = last.Length > 3 ? last[..Math.Min(last.Length, 74)] + "..." : last;
+        }
+
+        return _compact;
+    }
+
+    // Refeita só quando muda a voz, o áudio ligado ou a frase
+    private readonly CachedText<(string Speaker, bool Voiced, string Caption)> _captionText = new(static k =>
+        k.Voiced ? $"{k.Speaker}: {k.Caption}" : $"{k.Speaker} (legenda): {k.Caption}");
+
+    private VoicePersonaDescriptor? _persona;
+
     private void DrawCaptionPill(GameServices services, string caption, float alpha, bool speaking)
     {
         var dock = (services.Scenes.Current as Scene)?.SubtitleDock ?? SubtitleDockMode.BottomCenter;
         var hasMinigameBanner = !string.IsNullOrWhiteSpace(services.ActiveMinigameBannerText);
 
-        var persona = VoicePersonaCatalog.Get(services.Speech.Persona);
-        var speakerPrefix = services.Speech.Enabled ? $"{persona.ShortName}:" : $"{persona.ShortName} (legenda):";
-        var fullText = $"{speakerPrefix} {caption}";
+        // A consulta ao catálogo aloca (LINQ no domínio): só quando a voz muda
+        var selected = services.Speech.Persona;
+        var persona = _persona?.Persona == selected ? _persona : _persona = VoicePersonaCatalog.Get(selected);
+        var fullText = _captionText.For((persona.ShortName, services.Speech.Enabled, caption));
         var useToonKit = services.Options.ToonPreview;
 
         LastRenderedToonKitStyle = useToonKit;
@@ -171,6 +204,13 @@ public sealed class SubtitleOverlayRenderer
             anchorY = 82f;
             growUpward = false;
         }
+        else if (dock == SubtitleDockMode.TopRight)
+        {
+            maxPillW = 620f;
+            centerX = 928f;
+            anchorY = 10f;
+            growUpward = false;
+        }
         else if (dock == SubtitleDockMode.BottomLeft)
         {
             maxPillW = 432f;
@@ -195,20 +235,14 @@ public sealed class SubtitleOverlayRenderer
         var innerMaxW = maxPillW - (padX * 2f) - 24f; // 24 px reserved for speaker pulse dot on left
 
         var lines = Text.WrapLines(fullText, innerMaxW, fontSize, bold: false);
-        if (lines.Count > 2)
-        {
-            // Keep closed caption compact (max 2 lines) so it never encroaches into scene content
-            lines =
-            [
-                lines[0],
-                lines[1].Length > 3 ? lines[1][..Math.Min(lines[1].Length, 74)] + "..." : lines[1],
-            ];
-        }
+        var maxLines = MaxCaptionLines(dock);
+        if (lines.Count > maxLines)
+            lines = CompactCaption(lines, maxLines);
 
         var longestLineW = 0f;
-        foreach (var line in lines)
+        for (var i = 0; i < lines.Count; i++)
         {
-            var w = Text.Measure(line, fontSize, bold: false).X;
+            var w = Text.Measure(lines[i], fontSize, bold: false).X;
             if (w > longestLineW)
             {
                 longestLineW = w;

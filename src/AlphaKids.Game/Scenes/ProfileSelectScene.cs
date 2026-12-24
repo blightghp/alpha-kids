@@ -21,6 +21,10 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     private const int ProfilesPerPage = 4;
 
     private IReadOnlyList<ChildProfile> _profiles = [];
+
+    // Textos de cada cartão, montados uma vez por visita à tela (0 B por quadro)
+    private readonly Dictionary<ChildProfile, (string CardId, string Stars, string Stickers)> _cardTexts =
+        new(ReferenceEqualityComparer.Instance);
     private int _page;
     private string? _notice;
     private float _noticeTimer;
@@ -30,6 +34,7 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     public override void Enter()
     {
         _profiles = Services.App.Profiles.ListProfiles();
+        _cardTexts.Clear();
         _page = 0;
         _notice = null;
         _noticeTimer = 0f;
@@ -124,15 +129,21 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
             }
             else
             {
-                var target = Services.CurrentProfile
-                    ?? _profiles.OrderByDescending(p => p.LastPlayedAt ?? p.CreatedAt).First();
-                Services.Scenes.Push(new ParentalGateOverlay(Services, () =>
-                {
-                    Services.SelectProfile(target);
-                    Services.Scenes.Go(new EducatorPanelScene(Services, target, returnToProfiles: true));
-                }));
+                OpenEducatorGate();
             }
         }
+    }
+
+    // Fora do desenho: a lambda capturando um local criava um objeto a cada quadro do cabeçalho
+    private void OpenEducatorGate()
+    {
+        var target = Services.CurrentProfile
+            ?? _profiles.OrderByDescending(p => p.LastPlayedAt ?? p.CreatedAt).First();
+        Services.Scenes.Push(new ParentalGateOverlay(Services, () =>
+        {
+            Services.SelectProfile(target);
+            Services.Scenes.Go(new EducatorPanelScene(Services, target, returnToProfiles: true));
+        }));
     }
 
     private void DrawEmptyWelcome()
@@ -224,9 +235,11 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     {
         var hover = Input.IsHover(rect);
         var accent = Theme.Playful[index % Theme.Playful.Length];
+        if (!_cardTexts.TryGetValue(profile, out var texts))
+            _cardTexts[profile] = texts = ($"profile_{profile.Id}", $"{profile.Stars}", $"{profile.Stickers.Count}/24 fig.");
 
         var (drawRect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-            CardId: $"profile_{profile.Id}",
+            CardId: texts.CardId,
             Rect: rect,
             Fill: Theme.Panel,
             Border: hover ? accent : accent.WithAlpha(0.55f),
@@ -265,11 +278,11 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         // Stats row: Stars + Stickers
         var statsY = drawRect.Y + 276f;
         Shapes.DrawStar(new Vector2(drawRect.X + 54, statsY), 16f, Theme.Yellow);
-        Text.Draw($"{profile.Stars}", drawRect.X + 78, statsY - 12, 22f, Theme.Text, bold: true);
+        Text.Draw(texts.Stars, drawRect.X + 78, statsY - 12, 22f, Theme.Text, bold: true);
 
         var stickerPill = new Rectangle(drawRect.X + 132, statsY - 16, 116, 32);
         Shapes.DrawCard(stickerPill, Theme.Background, Theme.Orange.WithAlpha(0.6f), 0.5f, 1.5f, shadow: false);
-        Text.DrawInRect($"{profile.Stickers.Count}/24 fig.", stickerPill, 16f, Theme.Text, bold: true);
+        Text.DrawInRect(texts.Stickers, stickerPill, 16f, Theme.Text, bold: true);
 
         // Action prompt pill at card bottom
         var ctaRect = new Rectangle(drawRect.X + 26, drawRect.Y + drawRect.Height - 58, drawRect.Width - 52, 42);

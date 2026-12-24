@@ -4,6 +4,49 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Bia e Tico texturizados (0.4.0-alpha.2)
+
+- `build_bia_rig.py` e `build_tico_rig.py` montam os rigs a partir dos kits de retoque: Bia com braço que aponta, Caderno-Semente e sincronia labial; Tico com bico inferior guiado pela fala, lenço em mola e asa que aponta.
+- A Bia aparece na lição, no nivelamento, nos chefes e no retrato das Configurações quando a voz dela está escolhida. O Tico vira anfitrião tocável na Ilha 1 e na placa da abertura vetorial. Sem os arquivos locais, ficam os desenhos vetoriais.
+- `--scene toon_rigs` mostra os quatro personagens; `validate_art_library.py` ganha `--require-lote3b` e `--require-lote4`.
+
+### Added — Telas ilustradas (0.4.0-alpha.2)
+
+- Atlas local `ui_universal` (86 regiões, 47 em 9-slice), gerado por `promote_lote4_ui_to_art_library.py` e lido por `IllustratedUiKit` com limite de tamanho.
+- Configurações, Painel do Educador (três abas) e prêmio ganham a casca ilustrada; o prêmio troca o baú 3D por um 2D em quatro passos. Sem o atlas, as telas voltam ao desenho anterior.
+
+### Changed — Retoques derivados do Lucas (0.4.0-alpha.2)
+
+- Antebraços sem a tampa arredondada no cotovelo, pálpebra, bocas O e U, cava do colete e mochila. A gola sob o queixo continua pedindo pintura manual.
+
+### Changed — Empacotamento do instalador (0.4.0-alpha.2)
+
+- O executável é publicado sem autocompressão e quem comprime é o instalador (LZMA2): o Setup cai de 103 para 94 MB, dentro do orçamento de 95 MB, e o `AlphaKids.exe` instalado passa de 43 para 97 MB.
+
+### Added — Kit bruto do Lote 5 (0.4.0-alpha.2)
+
+- `extract_lote5_wallpapers_and_island_maps.py` recorta, para retoque, as paisagens das Ilhas 2 a 6, as miniaturas de camadas e os mapas internos das seis ilhas.
+
+### Fixed — Desenho depois de um rig texturizado (0.4.0-alpha.2)
+
+- Linhas e triângulos desenhados depois de um rig amostravam o atlas dele e sumiam.
+
+### Fixed — Memória alocada por quadro e carga repetida do mapa (0.4.0-alpha.2)
+
+- Configurações, Resultado, Perfis, Álbum, Painel do Educador, diagnóstico inicial, barra da lição, legendas e cenário de praia montam os textos só quando os dados mudam.
+- Mapa do mundo sem o atlas local: uma única tentativa de carga por entrada na tela, com teste.
+- Mapas internos das ilhas: nenhum byte alocado por quadro com a tela parada.
+
+### Fixed — Toque no Tico, legenda e guia no prêmio (0.4.0-alpha.2)
+
+- Ilha 1: o Tico texturizado volta a responder em todo o círculo de 48 px, além do próprio corpo.
+- Prêmio ilustrado: a legenda do canto superior direito usa até 3 linhas e a Lalá comemora inteira dentro da tela.
+- `extract_lote5_wallpapers_and_island_maps.py` limita o que lê do kit e recusa gravar através de link ou junção.
+
+### Changed — Versão 0.4.0-alpha.2 (estágio Alpha)
+- Assemblies, telas e instalador passam a informar `0.4.0-alpha.2`.
+- `docs/APPSEC_AUDIT_REPORT.md` descreve os dois endereços fixos da checagem de atualização.
+
 ### Changed — Versão 0.4.0-alpha.1 (estágio Alpha, numeração reiniciada)
 - Assemblies, telas e instalador passam a informar `0.4.0-alpha.1`; o rodapé da Tela Inicial e o painel mostram `v0.4.0-alpha.1 (Alpha)`. A versão vem só de `VersionPrefix`/`VersionSuffix` em `Directory.Build.props`.
 - As releases e tags `v1.0.0`–`v3.0.0` são a linha antiga. A checagem de atualização ignora releases `1.0.0` ou superiores publicadas antes de 23/12/2026, e o instalador trata uma instalação sem o valor `VersionScheme` como anterior (atualização, não rebaixamento).

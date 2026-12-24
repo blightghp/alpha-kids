@@ -362,7 +362,7 @@ public static class WorldBackgrounds
         }
 
         // Shaded coconut cluster with highlight dots
-        Vector2[] nuts = [tip + new Vector2(-11f, 14f), tip + new Vector2(11f, 16f), tip + new Vector2(0f, 21f)];
+        ReadOnlySpan<Vector2> nuts = [tip + new Vector2(-11f, 14f), tip + new Vector2(11f, 16f), tip + new Vector2(0f, 21f)];
         for (var n = 0; n < nuts.Length; n++)
         {
             Raylib.DrawCircleV(nuts[n], 11.5f, Theme.Hex(0x5A361B));

@@ -10,7 +10,7 @@
 ## 1. Resumo Executivo
 
 - **Vulnerabilidades em Dependências (Supply Chain / SCA):** **0 vulnerabilidades conhecidas** confirmadas via `dotnet list AlphaKids.sln package --vulnerable --include-transitive` em todos os 8 projetos.
-- **Superfície de Rede:** **ZERO envio de dados pessoais ou telemetria**; única requisição opcional é `GitHubUpdateCheckService` (GET somente leitura para `https://api.github.com/repos/blightghp/alpha-kids/releases/latest`, `AllowAutoRedirect = false`, `UseCookies = false`, limite `64 KB`, timeout `4 s`, validação anti-open-redirect `CWE-601`), operando silenciosamente 100% offline sem conexão.
+- **Superfície de Rede:** **ZERO envio de dados pessoais ou telemetria**; única requisição opcional é `GitHubUpdateCheckService` (GET somente leitura para um de dois endereços fixos: `https://api.github.com/repos/blightghp/alpha-kids/releases/latest`, limite `64 KB`, nas instalações estáveis; `https://api.github.com/repos/blightghp/alpha-kids/releases?per_page=5`, limite `256 KB`, nas instalações alpha/beta/rc — ver seção 5; `AllowAutoRedirect = false`, `UseCookies = false`, timeout `4 s`, validação anti-open-redirect `CWE-601`), operando silenciosamente 100% offline sem conexão.
 - **Código Inseguro (`unsafe`):** **ZERO blocos `unsafe`** em toda a solução (`Domain`, `Application`, `AI`, `Infrastructure`, `Game`), incluindo o compositor PCM16 `BrazilianMusicComposer`, o construtor de malhas 3D `SculptedMeshBuilder`, uploads de textura BCF1, shaders GLSL 330 e arenas DOD SoA.
 - **Privacidade do HUD `--perf` / `F3`, Legendas & Registro Windows:** verificado que o overlay de telemetria, o painel de Configurações e o Registro `HKCU\Software\Lexikognos\AlphaKids` armazenam/exibem exclusivamente métricas técnicas e preferências não-PII (zero nomes infantis no Registro, zero caminhos locais vazados).
 - **Achados Identificados e Corrigidos:** **36 achados concretos (`SEC-01`–`SEC-36`, da Etapa 1 até a Revisão `v2.1.0`)** — **100% remediados com testes automatizados de regressão AppSec (`243 / 243` aprovados)**.
@@ -90,3 +90,25 @@ A suíte `tests/AlphaKids.Infrastructure.Tests` e `tests/AlphaKids.Domain.Tests`
 - **Auditoria Etapa 5 (`v1.8.0`):** verificação criptográfica SHA-256 + cabeçalho binário GGUF v2/v3 + bloqueio de symlinks + portão de 8 GB RAM bloqueando modelos 1B (`SEC-28`), defesa contra Prompt Injection OWASP LLM01 e Validador Determinístico de Segurança Infantil OWASP LLM05 com fallback imediato à Camada 1 (`SEC-29`), isolamento de processo local sem shell (`ArgumentList`, timeout `2,5 s`, stdout `4 KB`, `BelowNormal`, auto-descarga `90 s` — `SEC-30`), sanitização Schema v5 + anti-XSS no relatório HTML (`SEC-31`), validação automatizada de **0 bytes alocados no GC** e `< 0,04 ms` em `CognitiveMicroNetInt8` (`528 B` pesos / `648 B` totais) e `UtilityTutorBrain`, **0 chamadas de rede / 0 blocos `unsafe` / 0 pacotes NuGet vulneráveis**, totalizando **225 / 225 testes aprovados** (`166 Domain + 15 Application + 44 Infrastructure`) com 0 warnings e 0 menções a terceiros.
 - **Auditoria Etapa 6 (`v2.0.0`):** checagem online privada de atualizações com HTTPS fixado, zero PII, limite `64 KB`, timeout `4 s` e bloqueio anti-open-redirect (`SEC-32`), pasta oculta `.alphakids` + migração anti-symlink + Registro `HKCU` sem PII (`SEC-33`), `ArgumentList` na abertura do Explorer e instalador Inno Setup 6 com 0 warnings (`SEC-34`), correção WCAG AA/AAA de `Theme.SyllableB` (`#C62828`, `~5,5:1`) e texto principal `> 12,5:1` AAA (`SEC-35`), Replay Determinístico *"Golden Frame"* Q16.16 verificado bit a bit (`--golden-replay --seed 42` = `deterministic=True`), **0 blocos `unsafe`**, **0 pacotes NuGet vulneráveis**, **0 menções a terceiros**, totalizando **231 / 231 testes aprovados** (`168 Domain + 15 Application + 48 Infrastructure`).
 - **Auditoria Revisão Sonora, Legendas & Qualidade Ponto a Ponto (`v2.1.0`):** sanitização de caracteres de controle em `BuildDisplaySubtitle` + teto `< 1 MB`/bioma e segurança de amplitude em `BrazilianMusicComposer` + contraste `~14:1` WCAG AAA em `SubtitleOverlayRenderer` (`SEC-36`), validação automatizada de pitch/ritmo natural das 3 personas, DSP sem distorção vocálica, compressão de pausas mortas, 5 trilhas brasileiras distintas em PCM16 puro gerenciado, persistência de `SubtitlesEnabled`/`MusicEnabled`, 2-Bone IK em 16/16 minijogos e ortografia pt-BR dos bancos, mantendo **0 blocos `unsafe`**, **0 pacotes NuGet vulneráveis**, **0 warnings** e **0 menções a terceiros**, totalizando **243 / 243 testes aprovados** (`175 Domain + 15 Application + 53 Infrastructure`).
+
+---
+
+## 5. Revisão 0.4.0-alpha (24/12/2026): checagem de atualização em instalações de pré-lançamento
+
+O GitHub nunca devolve pré-lançamentos em `releases/latest`. Por isso, uma instalação cuja versão tem sufixo (`alpha`, `beta`, `rc`) consulta a lista das releases mais novas. A revisão `SEC-32` continua valendo, com estas diferenças:
+
+| Controle | Instalação estável | Instalação alpha/beta/rc |
+|---|---|---|
+| Endereço (constante no código) | `releases/latest` | `releases?per_page=5` |
+| Teto da resposta (`CWE-400`) | `64 KB` | `256 KB` (`262144` bytes) |
+
+Comum às duas: só HTTPS para `api.github.com`; sem redirecionamento, cookies ou token; timeout de `4 s`; `Content-Length` acima do teto é recusado e, sem esse cabeçalho, a leitura para no teto; JSON lido com `MaxDepth = 8`; releases em rascunho são ignoradas; o link exibido só é aceito se for HTTPS em `github.com/blightghp/alpha-kids/releases` (`CWE-601`).
+
+**Privacidade (LGPD Art. 14):** nenhum dado da criança, do perfil ou da máquina é enviado. A requisição leva apenas os cabeçalhos HTTP, com `User-Agent: AlphaKids-UpdateCheck/<versão do app>`. Como em qualquer conexão, o GitHub enxerga o endereço IP de quem consulta.
+
+## 6. Revisão 0.4.0-alpha.2 (24/12/2026): leitores de arquivos locais novos
+
+- `IllustratedUiKit` lê `ui_universal.9slice.json` com limite de tamanho; arquivo ausente, grande demais ou inválido leva ao desenho anterior da tela, sem exceção.
+- Os construtores de arte novos (`build_bia_rig.py`, `build_tico_rig.py`, `promote_lote4_ui_to_art_library.py`, `extract_lote5_wallpapers_and_island_maps.py`) confinam os caminhos às pastas do projeto e limitam o que leem; o do Lote 5 também recusa gravar através de link ou junção.
+- Nenhuma dependência, permissão ou endereço de rede novo.
+- Pendência anterior a esta versão: a varredura geral de `*.9slice.json` e `*.rig.json` em `validate_art_library.py` (ferramenta de desenvolvimento) lê os arquivos sem limite de tamanho.

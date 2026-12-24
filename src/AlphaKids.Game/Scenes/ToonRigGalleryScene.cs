@@ -15,8 +15,8 @@ namespace AlphaKids.Game.Scenes;
 /// </summary>
 public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
 {
-    private const float FirstColumnX = 140f;
-    private const float ColumnWidth = 200f;
+    private const float FirstColumnX = 160f;
+    private const float ColumnWidth = 196f;
 
     private static readonly (LalaExpression Expression, string Label)[] Columns =
     [
@@ -30,8 +30,10 @@ public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
 
     private static readonly (string Id, string Name, float FeetY, float Height)[] Rows =
     [
-        ("lala", "Lalá", 318f, 190f),
-        ("lucas", "Lucas", 640f, 232f),
+        ("lala", "Lalá", 222f, 122f),
+        ("lucas", "Lucas", 384f, 132f),
+        ("bia", "Bia", 546f, 132f),
+        ("tico", "Tico", 708f, 124f),
     ];
 
     private readonly CharacterRigActor?[] _actors = new CharacterRigActor?[Rows.Length * 6];
@@ -90,16 +92,16 @@ public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
             _title = $"Rigs texturizados · {profile.DisplayNamePtBr}";
         }
 
-        Text.Draw(_title, 24f, 16f, 22f, Theme.Text, bold: true);
+        Text.Draw(_title, 24f, 14f, 22f, Theme.Text, bold: true);
 
         for (var col = 0; col < Columns.Length; col++)
-            Text.DrawCentered(Columns[col].Label, new Vector2(FirstColumnX + (col * ColumnWidth), 62f), 18f, Theme.TextSoft, bold: true);
+            Text.DrawCentered(Columns[col].Label, new Vector2(FirstColumnX + (col * ColumnWidth), 58f), 18f, Theme.TextSoft, bold: true);
 
         for (var row = 0; row < Rows.Length; row++)
         {
             var (_, name, feetY, _) = Rows[row];
             Raylib.DrawLineEx(new Vector2(24f, feetY), new Vector2(VirtualScreen.Width - 24f, feetY), 2f, ToonPalette.WoodRim);
-            Text.Draw(name, 24f, feetY + 8f, 16f, Theme.Text, bold: true);
+            Text.Draw(name, 24f, feetY - 24f, 16f, Theme.Text, bold: true);
 
             for (var col = 0; col < Columns.Length; col++)
             {
@@ -110,7 +112,7 @@ public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
                 if (actor is { IsDrawable: true })
                     actor.Draw();
                 else
-                    Text.DrawCentered("sem arte local", new Vector2(FirstColumnX + (col * ColumnWidth), feetY - 80f), 14f, Theme.TextSoft);
+                    Text.DrawCentered("sem arte local", new Vector2(FirstColumnX + (col * ColumnWidth), feetY - 60f), 14f, Theme.TextSoft);
             }
         }
     }

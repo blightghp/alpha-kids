@@ -23,8 +23,11 @@ Uso (na raiz do repositório):
 Coordenadas: canvas = px das poses originais (1728x2304, x para a direita, y para baixo); unidade = (canvas - pivô do
 chão (850, 2194)) / 8, o espaço de "bind" das malhas e ossos (Lucas olhando para a direita).
 
-Retoques derivados feitos aqui, em memória: contorno escuro do topo dos antebraços fechado com cor de pele (senão o
-cotovelo aparece riscado), e cada mão alternativa girada para a direção do antebraço em repouso (para acompanhar o IK).
+Retoques derivados feitos aqui, em memória, sem tocar nos PNGs. Os que redesenham uma peça (mochila, cava do colete,
+pálpebra, bocas em "O" e "U", cabelo sob o chapéu e a frestinha junto à orelha) só valem enquanto o PNG ainda é o que o
+extrator gravou (lote3_hashes_gerados.json): peça repintada no Krita entra como o artista deixou. A ponta do cotovelo é a
+exceção, porque os antebraços já são pintura do artista: ela só é refeita enquanto houver o arco escuro atravessando o
+membro. Cada mão alternativa também é girada para a direção do antebraço em repouso (para acompanhar o IK).
 Peças que ainda pedem pintura manual no Krita estão em MANUAL_RETOUCH.
 """
 from __future__ import annotations
@@ -41,6 +44,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 import extract_lote3_boards as boards
 import extract_lote3_faces as faces
@@ -145,6 +149,7 @@ HEADS = {  # anexo -> peça
 }
 MOUTHS = {
     "closed": "mouth_closed_smile",
+    "doubt": "mouth_doubt",
     "open_small": "mouth_open_small",
     "open_wide": "mouth_open_wide",
     "laugh": "mouth_laugh",
@@ -217,14 +222,19 @@ def _regions() -> tuple[Region, ...]:
 REGIONS = _regions()
 REGION_BY_ID = {r.id: r for r in REGIONS}
 
-# Peças que ainda pedem pintura manual no Krita (o gerador usa o preenchimento atual)
+# Peças que o gerador monta a partir de outras (não existem em _inbox_raw): destino -> fontes. A boca da dúvida é o
+# desenho de 'mouth_pursed' como está no disco, para o "U" poder ocupar essa peça sem mudar a expressão de dúvida.
+DERIVED_PIECES = {piece("mouth_doubt"): (piece("mouth_pursed"),)}
+
+# Peças que ainda pedem pintura manual no Krita (o gerador usa o preenchimento ou o retoque derivado)
 MANUAL_RETOUCH = {
     region_id("head_base__closed"): "boca fechada sintetizada: conferir sombra do lábio e a emenda da pele",
     region_id("head_base__open"): "sorriso aberto sintetizado: conferir dentes e língua",
     region_id("eyelid__closed"): "pálpebra fechada sintetizada: conferir cílios",
     region_id("mouth_round_o"): "boca em O sintetizada: repintar no traço da arte",
-    region_id("mouth_pursed"): "biquinho sintetizado: conferir o traço",
-    region_id("torso_vest"): "gola e ombros completados por preenchimento",
+    region_id("mouth_pursed"): "biquinho sintetizado: repintar no traço da arte",
+    region_id("torso_vest"): "gola e ombros sob o queixo completados por preenchimento; cava sombreada pelo gerador",
+    region_id("backpack"): "lado escondido pelo braço com textura e costura sintetizadas",
     region_id("hat_straw"): "fundo da aba onde a cabeça cobria",
 }
 
@@ -407,7 +417,7 @@ STATES: dict[str, dict[str, str]] = {
     "Speaking": state("neutral", hand_l="open", mouth="lip"),
     "Encouraging": state("neutral", hand_l="point", eyes="encouraging", mouth="lip"),
     "Victory": state("victory", hand_l="fist", hand_r="fist"),
-    "GentleDoubt": state("neutral", hand_l="hold_compass", eyes="gentle_doubt", mouth="lip:pursed", prop="compass"),
+    "GentleDoubt": state("neutral", hand_l="hold_compass", eyes="gentle_doubt", mouth="lip:doubt", prop="compass"),
     "ComicStartle": state("startled", hand_l="spread", hand_r="spread"),
 }
 
@@ -467,39 +477,511 @@ def point_ik() -> dict:
 # ───────────────────────────── Imagem ─────────────────────────────
 
 
+def smoothstep(value: np.ndarray) -> np.ndarray:
+    value = np.clip(value, 0.0, 1.0)
+    return value * value * (3.0 - 2.0 * value)
+
+
+def limb_profile(rgba: np.ndarray, elbow: np.ndarray, axis: np.ndarray, normal: np.ndarray) -> list[np.ndarray] | None:
+    """
+    Larguras do antebraço logo abaixo do cotovelo, ajustadas por uma reta ao longo do eixo: preenchimento e contorno de
+    cada lado (coeficientes de np.polyfit). None quando a peça não tem o perfil de um membro (pintura diferente).
+    """
+    across = np.arange(-90.0, 90.5, 0.5, dtype=np.float32)
+    samples: list[tuple[float, float, float, float, float]] = []
+    for along in range(48, 112, 4):
+        points = elbow + axis * along + normal * across[:, None]
+        line = cv2.remap(rgba, points[:, 0].astype(np.float32)[None] - 0.5, points[:, 1].astype(np.float32)[None] - 0.5,
+                         cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)[0].astype(np.float32)
+        solid = line[:, 3] > 128
+        skin = solid & (line[:, :3] @ np.array([0.299, 0.587, 0.114], np.float32) > 70)
+        middle = len(across) // 2
+        if not skin[middle]:
+            continue
+        row = [float(along)]
+        for step in (-1, 1):
+            index = middle
+            while 0 < index + step < len(across) and skin[index + step]:
+                index += step
+            fill = abs(float(across[index]))
+            while 0 < index + step < len(across) and solid[index + step]:
+                index += step
+            row += [fill, abs(float(across[index])) - fill]
+        samples.append(tuple(row))
+    if len(samples) < 6:
+        return None
+    data = np.array(samples)
+    fits = [np.polyfit(data[:, 0], data[:, column], 1) for column in (1, 3)]   # preenchimento de cada lado
+    widths = np.median(data[:, [2, 4]], axis=0)
+    if not all(4.0 <= w <= 24.0 for w in widths):
+        return None
+    return [fits[0], fits[1], widths]
+
+
 def close_elbow(rgba: np.ndarray, record: dict, side: str) -> np.ndarray:
     """
-    O antebraço é desenhado por cima do braço; o contorno escuro do topo dele riscava o cotovelo. Dentro da meia-lua da
-    junta o alfa vira um disco do raio do preenchimento e o traço é repintado com a pele vizinha (inpaint).
+    O antebraço é desenhado por cima do braço; o contorno escuro do topo dele riscava o cotovelo. O topo é refeito com as
+    medidas do próprio membro: a cor de um corte abaixo do cotovelo sobe reta até uma ponta redonda de borda macia (o
+    braço de baixo aparece nela) e o contorno de cada lado nasce afinado, sem arco nem degrau.
     """
     offset = np.array(record["offset"], np.float32)
     elbow = np.array(JOINTS[f"elbow_{side}"], np.float32) - offset
     wrist = np.array(JOINTS[f"wrist_{side}"], np.float32) - offset
     axis = (wrist - elbow) / np.linalg.norm(wrist - elbow)
+    normal = np.array([-axis[1], axis[0]], np.float32)
     height, width = rgba.shape[:2]
     yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
     px, py = xx + 0.5 - elbow[0], yy + 0.5 - elbow[1]
     along = px * axis[0] + py * axis[1]
-    across = np.abs(px * axis[1] - py * axis[0])
-    dist = np.hypot(px, py)
+    across = px * normal[0] + py * normal[1]
     radius = boards.CAP_RADIUS[f"elbow_{side}"]
 
-    rgb = rgba[:, :, :3].astype(np.float32)
-    alpha = rgba[:, :, 3].astype(np.float32)
-    luma = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    luma = rgba[:, :, :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32)
     # só quando ainda há traço escuro no eixo do membro junto da junta (peça repintada sem contorno fica intacta)
-    line = (along > -radius - 6) & (along < -radius + 14) & (across < 6) & (alpha > 128) & (luma < 95)
+    line = (along > -radius - 6) & (along < -radius + 14) & (np.abs(across) < 6) & (rgba[:, :, 3] > 128) & (luma < 95)
     if not line.any():
         return rgba
+    profile = limb_profile(rgba, elbow, axis, normal)
+    if profile is None:
+        return rgba
+    fit_low, fit_high, widths = profile
 
-    cap = along < 8.0
-    alpha[cap] = alpha[cap] * np.clip(radius + 0.5 - dist, 0.0, 1.0)[cap]
-    bad = cap & (alpha > 0) & ((luma < 95) | (dist > radius - 5))
-    bad = cv2.dilate(bad.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & (along < 9.0) & (alpha > 0)
-    hole = (bad | (rgba[:, :, 3] < 250) | (luma < 110)).astype(np.uint8) * 255
-    filled = cv2.inpaint(np.clip(rgb, 0, 255).astype(np.uint8), hole, 7, cv2.INPAINT_TELEA).astype(np.float32)
-    rgb[bad] = filled[bad]
-    return np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8)
+    cut = 66.0     # abaixo disto fica a pintura original; aqui também é o corte que sobe
+    low, high = np.polyval(fit_low, np.maximum(along, 0.0)), np.polyval(fit_high, np.maximum(along, 0.0))
+    center, half = (high - low) / 2.0, np.maximum((high + low) / 2.0, 1.0)
+    low_cut, high_cut = np.polyval(fit_low, cut), np.polyval(fit_high, cut)
+    center_cut, half_cut = (high_cut - low_cut) / 2.0, (high_cut + low_cut) / 2.0
+
+    mapped = center_cut + np.clip((across - center) / half, -0.93, 0.93) * half_cut
+    source = elbow[None, None, :] + axis[None, None, :] * cut + normal[None, None, :] * mapped[:, :, None]
+    sample = (source - 0.5).astype(np.float32)
+    fill = cv2.remap(rgba[:, :, :3], sample[:, :, 0], sample[:, :, 1], cv2.INTER_LINEAR,
+                     borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+
+    distance = np.where(along < 0.0, np.hypot(along, across - center), np.abs(across - center))
+    soft = 1.0 + 15.0 * np.clip(-along / 24.0, 0.0, 1.0)
+    covered = np.clip((half - distance) / soft + 0.5, 0.0, 1.0)
+    stroke = np.where(across < center, widths[0], widths[1]) * smoothstep((along - 14.0) / 30.0)
+    alpha = np.where(stroke > 0.25, np.clip(half + stroke - distance + 0.5, 0.0, 1.0), covered) * 255.0
+    ink = np.where((stroke > 0.25) & (along >= 0.0), np.clip(distance - half + 0.5, 0.0, 1.0), 0.0)[:, :, None]
+    colour = fill * (1.0 - ink) + np.array(OUTLINE, np.float32) * ink
+
+    blend = smoothstep((cut - along) / 16.0)[:, :, None]
+    new = np.dstack([colour, alpha]).astype(np.float32)
+    # pré-multiplicado na mistura para a borda não escurecer
+    out = premultiply(rgba) * (1.0 - blend)
+    new[:, :, :3] *= new[:, :, 3:4] / 255.0
+    out += new * blend
+    return to_straight_u8(out)
+
+
+# ───────────────────────────── Retoques derivados ─────────────────────────────
+
+OUTLINE = (38, 20, 13)      # marrom do contorno das poses
+MAX_HASHES_BYTES = 1 << 20
+MAX_HASHED_PIECE_BYTES = 32 << 20
+
+
+def intact_pieces(records: dict[str, dict]) -> frozenset[str]:
+    """
+    Peças cujo PNG ainda é o que o extrator gravou. Manifesto ausente, fora da pasta, grande demais (CWE-22/400) ou
+    ilegível => conjunto vazio: nenhum retoque é aplicado e as peças entram como estão no disco.
+    """
+    root = boards.LOTE_DIR.resolve()
+
+    def read(path: Path, limit: int) -> bytes | None:
+        try:
+            if path.is_symlink() or not path.resolve().is_relative_to(root) or not path.is_file():
+                return None
+            if path.stat().st_size > limit:
+                return None
+            return path.read_bytes()
+        except (OSError, ValueError):
+            return None
+
+    raw = read(boards.HASHES_PATH, MAX_HASHES_BYTES)
+    try:
+        saved = json.loads(raw.decode("utf-8")) if raw is not None else {}
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        saved = {}
+    if not isinstance(saved, dict):
+        return frozenset()
+    found = set()
+    for name, record in records.items():
+        key = f"{record['folder']}/{record['file']}"
+        data = read(boards.LOTE_DIR / record["folder"] / record["file"], MAX_HASHED_PIECE_BYTES)
+        if data is not None and saved.get(key) == hashlib.sha256(data).hexdigest():
+            found.add(name)
+    return frozenset(found)
+
+
+class Pen:
+    """Desenho suavizado sobre uma peça, em coordenadas do canvas (máscaras 0..1 do tamanho da peça)."""
+
+    SUPERSAMPLE = 4
+
+    def __init__(self, record: dict, shape: tuple[int, int]) -> None:
+        self.ox, self.oy = record["offset"]
+        self.height, self.width = shape
+
+    def _points(self, points) -> np.ndarray:
+        local = np.array(points, np.float64) - (self.ox, self.oy)
+        return np.round(local * self.SUPERSAMPLE * 16).astype(np.int32)   # 4 bits de fração
+
+    def _empty(self) -> np.ndarray:
+        return np.zeros((self.height * self.SUPERSAMPLE, self.width * self.SUPERSAMPLE), np.uint8)
+
+    def _reduce(self, big: np.ndarray) -> np.ndarray:
+        return cv2.resize(big, (self.width, self.height), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+
+    def polygon(self, points) -> np.ndarray:
+        big = self._empty()
+        cv2.fillPoly(big, [self._points(points)], 255, lineType=cv2.LINE_8, shift=4)
+        return self._reduce(big)
+
+    def ellipse(self, center, rx: float, ry: float, angle: float = 0.0) -> np.ndarray:
+        turn = np.linspace(0.0, 2.0 * math.pi, 96, endpoint=False)
+        cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        x, y = rx * np.cos(turn), ry * np.sin(turn)
+        return self.polygon(np.stack([center[0] + x * cos - y * sin, center[1] + x * sin + y * cos], axis=1))
+
+    def stroke(self, points, width: float, tip: float = 0.35) -> np.ndarray:
+        """Pincelada: grossa no meio e afinada nas pontas ('tip' = fração da largura nas pontas)."""
+        curve = np.array(points, np.float64)
+        big = self._empty()
+        profile = tip + (1.0 - tip) * np.sin(np.pi * np.linspace(0.0, 1.0, len(curve)))
+        radii = width * profile / 2.0
+        for i in range(len(curve) - 1):
+            a, b = curve[i], curve[i + 1]
+            direction = b - a
+            length = math.hypot(direction[0], direction[1])
+            if length < 1e-6:
+                continue
+            n = np.array([-direction[1], direction[0]]) / length
+            quad = [a + n * radii[i], b + n * radii[i + 1], b - n * radii[i + 1], a - n * radii[i]]
+            cv2.fillConvexPoly(big, self._points(quad), 255, lineType=cv2.LINE_8, shift=4)
+        for centre, r in zip(curve, radii):
+            cv2.circle(big, tuple(int(v) for v in self._points([centre])[0]),
+                       int(round(r * self.SUPERSAMPLE * 16)), 255, -1, lineType=cv2.LINE_8, shift=4)
+        return self._reduce(big)
+
+
+def curve(p0, p1, p2, steps: int = 40) -> np.ndarray:
+    """Bézier quadrática (canvas)."""
+    t = np.linspace(0.0, 1.0, steps)[:, None]
+    p0, p1, p2 = (np.array(p, np.float64) for p in (p0, p1, p2))
+    return (1 - t) ** 2 * p0 + 2 * (1 - t) * t * p1 + t ** 2 * p2
+
+
+def paint(rgb: np.ndarray, mask: np.ndarray, colour, opacity: float = 1.0) -> None:
+    """Pinta 'colour' sobre o RGB (float32) com a máscara; o alfa da peça não muda."""
+    weight = (mask * opacity)[:, :, None]
+    rgb *= 1.0 - weight
+    rgb += np.array(colour, np.float32) * weight
+
+
+def soften(mask: np.ndarray, sigma: float) -> np.ndarray:
+    return cv2.GaussianBlur(mask, (0, 0), sigma)
+
+
+def luminance_of(rgb: np.ndarray) -> np.ndarray:
+    return rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+
+
+def average_of(rgb: np.ndarray, known: np.ndarray, sigma: float) -> np.ndarray:
+    """Cor média local só dos pixels conhecidos (convolução normalizada)."""
+    weight = known.astype(np.float32)
+    total = cv2.GaussianBlur(rgb * weight[:, :, None], (0, 0), sigma)
+    return total / np.maximum(cv2.GaussianBlur(weight, (0, 0), sigma), 1e-4)[:, :, None]
+
+
+def brush_grain(shape: tuple[int, int], seed: int) -> np.ndarray:
+    """Pinceladas de semente fixa (determinísticas): manchas largas em poucos tons, como no resto da arte, e um fio."""
+    random = np.random.default_rng(seed)
+    patches = cv2.GaussianBlur(random.standard_normal(shape).astype(np.float32), (0, 0), sigmaX=7.0, sigmaY=17.0)
+    patches /= max(float(patches.std()), 1e-6)
+    tones = np.clip((patches - 0.55) * 3.0, 0.0, 1.0) * 7.0 - np.clip((-patches - 0.6) * 3.0, 0.0, 1.0) * 6.0
+    streaks = cv2.GaussianBlur(random.standard_normal(shape).astype(np.float32), (0, 0), sigmaX=1.4, sigmaY=8.0)
+    return tones + streaks / max(float(streaks.std()), 1e-6) * 1.4
+
+
+def assemble(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    return np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0, 255)]).round().astype(np.uint8)
+
+
+def paint_backpack(rgba: np.ndarray, record: dict) -> np.ndarray:
+    """
+    O lado que o braço e a alça escondiam era cor chapada com manchas do preenchimento: tom suave tirado do entorno,
+    textura de pincel, luz e sombra, costura pespontada, vincos, e a borda de baixo alisada.
+    """
+    pen = Pen(record, rgba.shape[:2])
+    rgb = rgba[:, :, :3].astype(np.float32)
+    alpha = rgba[:, :, 3].astype(np.float32)
+    luma = luminance_of(rgb)
+
+    area = pen.polygon([(628, 1012), (668, 996), (712, 1006), (752, 1040), (750, 1110), (744, 1270), (727, 1400),
+                        (694, 1496), (668, 1536), (620, 1530), (568, 1480), (548, 1390), (536, 1250), (552, 1150),
+                        (598, 1075)])
+    # traços pequenos e soltos são sobra do preenchimento; contorno e linhas compridas ficam
+    dark = ((luma < 62) & (alpha > 60)).astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(dark, connectivity=8)
+    keep = np.zeros(count, bool)
+    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= 900
+    ink = keep[labels]
+    ink_near = cv2.dilate(ink.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))).astype(bool)
+
+    inside = soften(area, 7.0) * (~ink_near) * (alpha > 0)
+    flat = average_of(rgb, (alpha > 250) & (luma > 62) & (luma < 135) & ~ink_near, 26.0)
+    base = flat.copy()
+
+    height, width = alpha.shape
+    yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+    cx, cy = xx + pen.ox, yy + pen.oy
+    # volume: sombra do lado direito (atrás do colete) e embaixo, luz numa faixa à esquerda
+    edge = np.interp(cy, [1000, 1100, 1250, 1390, 1500, 1540], [742, 742, 735, 718, 678, 660])
+    shade = smoothstep((cx - (edge - 74.0)) / 26.0) * 0.17 + smoothstep((cy - 1455.0) / 60.0) * 0.12
+    base *= (1.0 - shade)[:, :, None]
+    paint(base, soften(pen.stroke(curve((650, 1085), (612, 1190), (606, 1330)), 40.0, 0.2), 8.0), (158, 112, 66), 0.55)
+    paint(base, soften(pen.stroke(curve((622, 1150), (604, 1220), (603, 1300)), 13.0, 0.1), 2.5), (176, 130, 78), 0.55)
+    base += brush_grain(alpha.shape, 7)[:, :, None]
+
+    rgb = rgb * (1.0 - inside[:, :, None]) + base * inside[:, :, None]
+
+    body = (alpha > 250).astype(np.float32) * (~ink)
+    seam = curve((716, 1048), (726, 1300), (660, 1514), 80)
+    paint(rgb, pen.stroke(seam, 7.0, 0.3) * body, (52, 29, 17), 0.95)
+    # pesponto claro ao lado da costura
+    for start in range(3, 74, 7):
+        paint(rgb, pen.stroke(seam[start:start + 4] - (11.0, 1.0), 4.5, 0.7) * body, (176, 134, 86), 0.8)
+    for stroke, thickness in (
+        (curve((694, 1070), (678, 1110), (668, 1156)), 8.0),
+        (curve((676, 1062), (660, 1096), (652, 1124)), 5.0),
+        (curve((566, 1318), (596, 1352), (640, 1362)), 6.0),
+        (curve((690, 1372), (662, 1412), (622, 1424)), 6.0),
+        (curve((604, 1452), (632, 1478), (640, 1510)), 6.0),
+    ):
+        paint(rgb, pen.stroke(stroke, thickness, 0.12) * body, (58, 32, 18), 0.82)
+
+    # borda de baixo serrilhada: alisa só o alfa dessa faixa
+    smooth = smoothstep((soften(alpha / 255.0, 3.0) - 0.5) * 3.0 + 0.5) * 255.0
+    band = smoothstep((cy - 1478.0) / 14.0)
+    grown = (alpha < 8) & (smooth * band >= 8)
+    rgb[grown] = OUTLINE
+    alpha = alpha * (1.0 - band) + smooth * band
+    return assemble(rgb, alpha)
+
+
+def paint_armhole(rgb: np.ndarray, rgba: np.ndarray, pen: Pen) -> None:
+    """Cava sob a manga direita: o avesso do colete ganha sombra, costura e textura no lugar da cor chapada."""
+    hole = pen.polygon([(668, 1052), (688, 1040), (712, 1056), (728, 1096), (736, 1160), (736, 1220), (724, 1262),
+                        (706, 1296), (682, 1326), (668, 1318), (660, 1240), (658, 1140)])
+    luma = luminance_of(rgb)
+    red, green = rgb[:, :, 0], rgb[:, :, 1]
+    olive = (green > red * 0.96) & (luma > 45) & (rgba[:, :, 3] > 250)
+    # o pontinho salmão e a mancha do preenchimento ficam dentro da cava; o contorno e a alça não são tocados
+    smudge = pen.ellipse((718, 1230), 24, 34) > 0.5
+    target = (hole > 0.5) & (olive | (smudge & (luma > 62) & (red < 215))) & (rgba[:, :, 3] > 250)
+    strap = cv2.dilate(((red > green * 1.12) & (luma > 70) & ~smudge).astype(np.uint8), np.ones((3, 3), np.uint8))
+    target &= strap == 0
+    mask = soften(target.astype(np.float32), 0.8) * (luma > 40)
+
+    height, width = luma.shape
+    yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+    cx, cy = xx + pen.ox, yy + pen.oy
+    base = np.zeros_like(rgb)
+    base[:] = (94, 105, 49)
+    base *= (1.0 - 0.3 * smoothstep((1150.0 - cy) / 100.0) - 0.16 * smoothstep((cx - 696.0) / 34.0))[:, :, None]
+    paint(base, soften(pen.stroke(curve((676, 1120), (668, 1215), (680, 1300)), 24.0, 0.3), 5.0), (122, 138, 66), 0.6)
+    paint(base, soften(pen.stroke(curve((708, 1060), (738, 1160), (716, 1262)), 30.0, 0.5), 4.0), (50, 58, 27), 0.7)
+    base += brush_grain(luma.shape, 11)[:, :, None] * 0.7
+
+    rgb[:] = rgb * (1.0 - mask[:, :, None]) + base * mask[:, :, None]
+    seam = curve((688, 1060), (662, 1170), (680, 1308), 60)
+    paint(rgb, pen.stroke(seam, 5.5, 0.3) * mask, (40, 44, 20), 0.95)
+    for start in range(4, 54, 7):
+        paint(rgb, pen.stroke(seam[start:start + 4] + (10.0, 0.0), 3.5, 0.7) * mask, (146, 160, 86), 0.75)
+
+
+def on_canvas(rgba: np.ndarray, record: dict, matrix=None) -> np.ndarray:
+    """Alfa da peça no canvas inteiro, opcionalmente levado pela hat_matrix (canvas -> canvas)."""
+    ox, oy = record["offset"]
+    out = cv2.warpAffine(rgba[:, :, 3], np.float32([[1, 0, ox], [0, 1, oy]]), (CANVAS_WIDTH, CANVAS_HEIGHT))
+    if matrix is not None:
+        out = cv2.warpAffine(out, np.float32(matrix), (CANVAS_WIDTH, CANVAS_HEIGHT))
+    return out
+
+
+def paint_torso(rgba: np.ndarray, record: dict) -> np.ndarray:
+    """Só a cava: o ombro e a gola sob o queixo continuam pedindo pintura à mão (o derivado ficava em farrapos)."""
+    pen = Pen(record, rgba.shape[:2])
+    rgb = rgba[:, :, :3].astype(np.float32)
+    paint_armhole(rgb, rgba, pen)
+    return assemble(rgb, rgba[:, :, 3].astype(np.float32))
+
+
+def smooth_hair(records: dict[str, dict], pieces: dict[str, np.ndarray], name: str) -> np.ndarray:
+    """
+    Cúpula em zigue-zague inventada no alto da cabeça: contorno arredondado, mechas e sem a divisa da aba. Só muda o que
+    o chapéu cobre naquela cabeça, então nada do que aparece em repouso é alterado.
+    """
+    rgba, record = pieces[name], records[name]
+    hat = piece("hat_straw")
+    cover = on_canvas(pieces[hat], records[hat], record.get("hat_matrix")) > 250
+    cover = cv2.erode(cover.astype(np.uint8), np.ones((9, 9), np.uint8))
+    ox, oy = record["offset"]
+    height, width = rgba.shape[:2]
+    cover = cv2.warpAffine(cover, np.float32([[1, 0, -ox], [0, 1, -oy]]), (width, height), flags=cv2.INTER_NEAREST) > 0
+    # só o alto da cabeça e o cabelo escuro (a divisa da aba desce pela esquerda): testa, orelha e rosto ficam
+    rows = np.arange(height)[:, None] + oy
+    tilt = math.tan(math.radians(record.get("rotation_vs_neutral_deg", 0.0)))
+    cols = np.arange(width)[None, :] + ox
+    level = rows - (cols - 896) * tilt
+    dark = luminance_of(rgba[:, :, :3].astype(np.float32)) < 75
+    zone = cover & ((level < 520) | (dark & (level < 640)))
+
+    solid = (rgba[:, :, 3] > 128).astype(np.float32)
+    padded = cv2.copyMakeBorder(solid, 96, 96, 96, 96, cv2.BORDER_CONSTANT)
+    rounded = cv2.GaussianBlur(padded, (0, 0), 30.0)[96:-96, 96:-96]
+    shape = smoothstep((rounded - 0.46) * 14.0 + 0.5)
+    distance = cv2.distanceTransform((shape > 0.5).astype(np.uint8), cv2.DIST_L2, 5)
+
+    rgb = rgba[:, :, :3].astype(np.float32)
+    depth = cv2.distanceTransform((rgba[:, :, 3] > 250).astype(np.uint8), cv2.DIST_L2, 5)
+    luma = luminance_of(rgb)
+    hair = (depth > 18) & (luma > 18) & (luma < 75)
+    if not hair.any() or not zone.any():
+        return rgba
+    colour = np.median(rgb[hair & zone] if (hair & zone).any() else rgb[hair], axis=0)
+    new = np.zeros_like(rgb)
+    new[:] = colour
+    pen = Pen(record, rgba.shape[:2])
+    crown = (896, 560)
+    for index, angle in enumerate(range(-158, -14, 12)):
+        a, bend = math.radians(angle), math.radians(angle + 9)
+        start = (crown[0] + 150 * math.cos(a) + 40, crown[1] + 150 * math.sin(a))
+        middle = (crown[0] + 270 * math.cos(bend) + 40, crown[1] + 250 * math.sin(bend))
+        end = (crown[0] + 345 * math.cos(a) + 40, crown[1] + 320 * math.sin(a))
+        paint(new, pen.stroke(curve(start, middle, end), 15.0 if index % 2 else 10.0, 0.1), (84, 50, 34), 0.85)
+    ink = np.clip(13.0 - distance, 0.0, 1.0)[:, :, None]
+    new = new * (1.0 - ink) + np.array(OUTLINE, np.float32) * ink
+
+    blend = (soften(zone.astype(np.float32), 3.0) * zone)[:, :, None]
+    out = premultiply(rgba) * (1.0 - blend)
+    alpha = shape * 255.0
+    out += np.dstack([new * alpha[:, :, None] / 255.0, alpha]).astype(np.float32) * blend
+    return to_straight_u8(out)
+
+
+def fill_ear_gap(records: dict[str, dict], pieces: dict[str, np.ndarray], name: str) -> np.ndarray:
+    """Com o chapéu girado sobrava uma frestinha de fundo junto à orelha: entra contorno atrás da cabeça."""
+    rgba, record = pieces[name], records[name]
+    hat = piece("hat_straw")
+    union = np.maximum(on_canvas(rgba, record), on_canvas(pieces[hat], records[hat], record["hat_matrix"]))
+    x0, y0, x1, y1 = 420, 700, 560, 920
+    window = (union[y0 - 40:y1 + 40, x0 - 40:x1 + 40] > 128).astype(np.uint8)
+    closed = cv2.morphologyEx(window, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (37, 37)))
+    gap = cv2.dilate(((closed > 0) & (window == 0)).astype(np.uint8), np.ones((5, 5), np.uint8))[40:-40, 40:-40]
+    behind = np.zeros((CANVAS_HEIGHT, CANVAS_WIDTH, 4), np.float32)
+    behind[y0:y1, x0:x1] = soften(gap.astype(np.float32), 0.8)[:, :, None] * np.array((*OUTLINE, 255), np.float32)
+    ox, oy = record["offset"]
+    height, width = rgba.shape[:2]
+    under = cv2.warpAffine(behind, np.float32([[1, 0, -ox], [0, 1, -oy]]), (width, height), flags=cv2.INTER_NEAREST)
+    top = premultiply(rgba)
+    return to_straight_u8(top + under * (1.0 - top[:, :, 3:4] / 255.0))
+
+
+def paint_eyelids(rgba: np.ndarray, record: dict) -> np.ndarray:
+    """Pálpebra com volume: brilho no alto, sombra junto aos cílios e o traço mais cheio no meio."""
+    pen = Pen(record, rgba.shape[:2])
+    rgb = rgba[:, :, :3].astype(np.float32)
+    skin = ((rgba[:, :, 3] > 0) & (luminance_of(rgb) > 80)).astype(np.float32)
+    for light, shade, lash, low in (
+        (curve((808, 668), (852, 650), (900, 668)), curve((790, 708), (851, 750), (916, 706)),
+         curve((774, 710), (851, 778), (932, 706)), curve((804, 764), (852, 786), (900, 762))),
+        (curve((1080, 664), (1108, 647), (1138, 662)), curve((1068, 702), (1110, 728), (1150, 697)),
+         curve((1056, 703), (1110, 752), (1163, 696)), curve((1078, 744), (1110, 758), (1140, 740))),
+    ):
+        paint(rgb, soften(pen.stroke(shade, 20.0, 0.2), 5.0) * skin, (146, 74, 48), 0.55)
+        paint(rgb, soften(pen.stroke(light, 13.0, 0.2), 4.0) * skin, (222, 150, 100), 0.6)
+        paint(rgb, soften(pen.stroke(low, 7.0, 0.2), 2.0) * skin, (214, 142, 96), 0.45)
+        paint(rgb, pen.stroke(lash, 19.0, 0.3) * (rgba[:, :, 3] > 0), OUTLINE)
+    return assemble(rgb, rgba[:, :, 3].astype(np.float32))
+
+
+def bare_skin(rgba: np.ndarray, record: dict, centre, rx: float, ry: float) -> np.ndarray:
+    """Retalho da boca sem o desenho antigo: pele refeita dentro da elipse (RGB float32)."""
+    pen = Pen(record, rgba.shape[:2])
+    hole = (pen.ellipse(centre, rx, ry) > 0.5).astype(np.uint8) * 255
+    # o RGB transparente é preto: sem a sangria, o preenchimento puxaria preto da borda do retalho
+    bled = voronoi_bleed(rgba.copy())
+    return cv2.inpaint(np.ascontiguousarray(bled[:, :, :3]), hole, 9, cv2.INPAINT_TELEA).astype(np.float32)
+
+
+def paint_o(rgba: np.ndarray, record: dict, centre: tuple[float, float], size: float, teeth: bool) -> np.ndarray:
+    """
+    Boca redonda no traço da boca aberta (contorno, fundo em dois tons, língua e sombra do lábio) sobre o retalho do
+    "O" limpo. 'size' 1 é o "O" cheio; o bico em "U" é o mesmo desenho menor e sem dentes.
+    """
+    pen = Pen(record, rgba.shape[:2])
+    rgb = bare_skin(rgba, record, (950, 914), 76, 88)
+    opaque = (rgba[:, :, 3] > 0).astype(np.float32)
+    cx, cy = centre
+
+    def oval(dx: float, dy: float, rx: float, ry: float, angle: float = -7.0) -> np.ndarray:
+        return pen.ellipse((cx + dx * size, cy + dy * size), rx * size, ry * size, angle)
+
+    def line(p0, p1, p2, width: float) -> np.ndarray:
+        return pen.stroke(curve(*[(cx + x * size, cy + y * size) for x, y in (p0, p1, p2)]), width, 0.2)
+
+    paint(rgb, soften(oval(0, 3, 61, 71), 5.0), (150, 74, 50), 0.45)        # volume dos lábios
+    ink = 11.0 / size                                                        # o traço não afina no bico
+    paint(rgb, oval(0, 0, 41 + ink, 50 + ink), OUTLINE)
+    inner = oval(0, 1, 41, 50)
+    paint(rgb, inner, (84, 33, 31))
+    paint(rgb, soften(oval(7, 7, 27, 34), 4.0) * inner, (112, 45, 40), 0.9)
+    paint(rgb, oval(2, 50, 41, 30) * inner, (92, 30, 28))
+    tongue = oval(3, 52, 37, 26) * inner
+    paint(rgb, tongue, (203, 98, 90))
+    paint(rgb, soften(oval(-7, 40, 17, 8, -14.0), 1.5) * tongue, (226, 134, 118))
+    paint(rgb, line((3, 34), (6, 42), (5, 52), 4.0) * tongue, (170, 72, 66), 0.8)
+    if teeth:
+        paint(rgb, oval(-5, -50, 47, 26) * inner, (196, 176, 178))
+        paint(rgb, oval(-5, -53, 46, 24) * inner, (248, 241, 230))
+    paint(rgb, line((-16, 76), (5, 84), (26, 71), 7.0) * opaque, (146, 72, 48), 0.9)
+    paint(rgb, soften(line((-15, 65), (3, 70), (22, 61), 6.0), 2.0) * opaque, (216, 142, 98), 0.7)
+    return assemble(rgb, rgba[:, :, 3].astype(np.float32))
+
+
+def derive(records: dict[str, dict], pieces: dict[str, np.ndarray]) -> None:
+    """Aplica os retoques nas peças ainda geradas e monta as peças derivadas (tudo em memória)."""
+    intact = intact_pieces(records)
+    original, source_records = dict(pieces), dict(records)
+
+    if piece("backpack") in intact:
+        pieces[piece("backpack")] = paint_backpack(original[piece("backpack")], records[piece("backpack")])
+    if piece("torso_vest") in intact:
+        pieces[piece("torso_vest")] = paint_torso(original[piece("torso_vest")], records[piece("torso_vest")])
+    if piece("eyelid__closed") in intact:
+        lids = piece("eyelid__closed")
+        pieces[lids] = paint_eyelids(original[lids], records[lids])
+
+    # o "U" usa a pele do retalho do "O" (o do biquinho traz a boca ondulada): os dois precisam estar como gerados
+    round_o, pursed = piece("mouth_round_o"), piece("mouth_pursed")
+    if pursed in intact and round_o in intact:
+        pieces[pursed] = paint_o(original[round_o], records[round_o], (963, 902), 0.6, teeth=False)
+        records[pursed] = dict(records[pursed], offset=records[round_o]["offset"])
+    if round_o in intact:
+        pieces[round_o] = paint_o(original[round_o], records[round_o], (950, 905), 1.0, teeth=True)
+
+    for name in (piece(p) for p in HEADS.values()):
+        if name in intact:
+            pieces[name] = smooth_hair(records, original, name)
+            if "hat_matrix" in records[name]:
+                pieces[name] = fill_ear_gap(records, pieces, name)
+
+    for name, (source,) in DERIVED_PIECES.items():
+        pieces[name] = original[source]
+        records[name] = dict(source_records[source], file=name + ".png")
 
 
 def load_pieces() -> tuple[dict[str, dict], dict[str, np.ndarray]]:
@@ -514,6 +996,7 @@ def load_pieces() -> tuple[dict[str, dict], dict[str, np.ndarray]]:
     for side in ("l", "r"):
         name = piece(f"arm_{side}_fore")
         pieces[name] = close_elbow(pieces[name], records[name], side)
+    derive(records, pieces)
     return records, pieces
 
 
@@ -824,7 +1307,7 @@ def build_provenance(records: dict[str, dict], out_art: Path) -> dict:
     sources = []
     for region in REGIONS:
         entries = []
-        for name in region.sources:
+        for name in (source for used in region.sources for source in DERIVED_PIECES.get(used, (used,))):
             path = boards.LOTE_DIR / records[name]["folder"] / records[name]["file"]
             raw = path.read_bytes()
             entries.append({"path": display_path(path), "sha256": hashlib.sha256(raw).hexdigest(), **c2pa_info(raw)})

@@ -96,6 +96,8 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     private ToonAtlas? _boundAtlas;
     private int _boundAtlasGeneration = -1;
     private float _boundAtlasScale;
+    // Escala em que a carga falhou (atlas local ausente): não repetir a tentativa a cada quadro
+    private float _missingAtlasScale = float.NaN;
 
     private ToonSprite _bgOcean;
     private ToonSprite _causticsTile;
@@ -180,6 +182,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             _islandHoverLerp[i] = 0f;
         }
 
+        _missingAtlasScale = float.NaN;
         EnsureWorldMapAtlasBound();
         RefreshProfileMetrics(_profile);
 
@@ -310,10 +313,14 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             return;
         }
 
-        Services.AtlasPreload.ActivateContext(
+        if (_missingAtlasScale == profile.ToonAtlasScale)
+            return;
+
+        var load = Services.AtlasPreload.ActivateContext(
             ToonAtlasPreloadCoordinator.WorldMapContext,
             profile,
             profile.WorldRenderScale);
+        _missingAtlasScale = load.IsLoaded ? float.NaN : profile.ToonAtlasScale;
 
         if (!Services.ToonAtlases.TryGetAtlas(ToonAtlasPreloadCoordinator.WorldMapContext, out var atlas)
             || atlas.IsDisposed)

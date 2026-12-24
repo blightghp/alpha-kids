@@ -26,6 +26,11 @@ public readonly record struct LessonInstructionActions(bool SpeakerClicked, bool
 /// </summary>
 public static class LessonHudKit
 {
+    private static readonly string[] StarLabels = ["0/3", "1/3", "2/3", "3/3"];
+
+    private static readonly CachedText<(int Current, int Total)> ChallengeLabel = new(static k =>
+        string.Create(CultureInfo.InvariantCulture, $"Desafio {k.Current} de {k.Total}"));
+
     /// <summary>Altura máxima fixa da barra superior para nunca sobrepor a barra de instrução (<c>y: 84+</c>).</summary>
     public const int TopBarHeightPx = 74;
 
@@ -71,7 +76,7 @@ public static class LessonHudKit
         DrawDyslexiaSafeProgressBar(
             new Rectangle(370f, 16f, 408f, 42f),
             progress,
-            string.Create(CultureInfo.InvariantCulture, $"Desafio {current} de {total}"));
+            ChallengeLabel.For((current, total)));
 
         // Contador em pílula de estrelas (PR-G3: PillCounter!)
         ToonUiKit.PillCounter(
@@ -79,7 +84,7 @@ public static class LessonHudKit
             height: 46f,
             width: 118f,
             ToonIcon.Star,
-            string.Create(CultureInfo.InvariantCulture, $"{Math.Clamp(earnedStars, 0, 3)}/3"));
+            StarLabels[Math.Clamp(earnedStars, 0, 3)]);
 
         // Botões rápidos de Voz e Música em pílulas cartum PR-G3
         var vozLabel = speechEnabled ? "Voz: ON" : "Voz: OFF";
@@ -129,7 +134,7 @@ public static class LessonHudKit
         DrawDyslexiaSafeProgressBar(
             new Rectangle(356f, 16f, 548f, 42f),
             progress,
-            string.Create(CultureInfo.InvariantCulture, $"Desafio {current} de {total}"));
+            ChallengeLabel.For((current, total)));
 
         return ToonUiKit.LabelButton(
             new Rectangle(1022f, 15f, 234f, 44f),

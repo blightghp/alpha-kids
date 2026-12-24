@@ -1,8 +1,11 @@
+using AlphaKids.Application.Abstractions;
+using AlphaKids.Application.Services;
 using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Core;
+using AlphaKids.Infrastructure.Reports;
 
 namespace AlphaKids.Game.Scenes;
 
@@ -58,28 +61,36 @@ public static class DevSceneLauncher
                 var worldId = services.App.Learning.RecommendedWorld(services.CurrentProfile!);
                 return new SessionScene(services, worldId);
             }),
-            "session_lucas" => CreateWithProfile(services, () =>
-            {
-                services.CurrentProfile!.Settings.VoicePersona = VoicePersona.LucasJovem;
-                services.ApplySettings(services.CurrentProfile.Settings);
-                services.Speech.Persona = VoicePersona.LucasJovem;
-                return new SessionScene(services, 1, "p1_rimas");
-            }),
-            "session_bia" => CreateWithProfile(services, () =>
-            {
-                services.CurrentProfile!.Settings.VoicePersona = VoicePersona.BiaSuave;
-                services.ApplySettings(services.CurrentProfile.Settings);
-                services.Speech.Persona = VoicePersona.BiaSuave;
-                return new SessionScene(services, 1, "p1_rimas");
-            }),
+            "session_lucas" => CreateWithVoice(services, VoicePersona.LucasJovem, () => new SessionScene(services, 1, "p1_rimas")),
+            "session_bia" => CreateWithVoice(services, VoicePersona.BiaSuave, () => new SessionScene(services, 1, "p1_rimas")),
+            "boss_bia" => CreateWithVoice(services, VoicePersona.BiaSuave, () => new SessionScene(services, 1, "p_boss_farol")),
+            "placement_bia" => CreateWithVoice(services, VoicePersona.BiaSuave, () => new PlacementScene(services)),
+            "settings_bia" => CreateWithVoice(services, VoicePersona.BiaSuave, () => new SettingsScene(services, initialTab: 0)),
+            "album_bia" => CreateWithVoice(services, VoicePersona.BiaSuave, () => new StickerAlbumScene(services)),
             "boss_praia" => CreateWithProfile(services, () => new SessionScene(services, 1, "p_boss_farol")),
             "boss_arraial" => CreateWithProfile(services, () => new SessionScene(services, 3, "a_boss_fogueira")),
             "result" => CreateWithProfile(services, () => new ResultScene(services, CreateDemoSummary(services.CurrentProfile!))),
             "album" => CreateWithProfile(services, () => new StickerAlbumScene(services)),
             "educator" => CreateWithProfile(services, () => new EducatorPanelScene(services)),
             "educator_system" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSystemTab: true)),
+            "educator_skills" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSkillsTab: true)),
+            // Painel com padrões de erro, sessões e habilidades preenchidos, e o desenho vetorial de cada aba
+            "educator_erros" => CreateEducatorWithErrors(services, illustratedArt: true),
+            "educator_erros_vetorial" => CreateEducatorWithErrors(services, illustratedArt: false),
+            "educator_vetorial" => CreateWithProfile(services, () => new EducatorPanelScene(services, illustratedArt: false)),
+            "educator_system_vetorial" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSystemTab: true, illustratedArt: false)),
+            "educator_skills_vetorial" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSkillsTab: true, illustratedArt: false)),
             "settings" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 0)),
             "settings_graphics" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 1)),
+            // Desenho vetorial (o mesmo do clone limpo) e prêmio no Modo Conforto, para conferir sem mexer na arte local
+            "settings_vetorial" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 0, illustratedArt: false)),
+            "settings_graphics_vetorial" => CreateWithProfile(services, () => new SettingsScene(services, initialTab: 1, illustratedArt: false)),
+            "result_vetorial" => CreateWithProfile(services, () => new ResultScene(services, CreateDemoSummary(services.CurrentProfile!), illustratedArt: false)),
+            "result_calmo" => CreateWithProfile(services, () =>
+            {
+                services.QualityManager.SetVisualComfortMode(true);
+                return new ResultScene(services, CreateDemoSummary(services.CurrentProfile!));
+            }),
             "style_pilot" => CreateWithProfile(services, () => new StyleGuidePilotScene(services, initialTab: 0)),
             "style_pilot_cast" => CreateWithProfile(services, () => new StyleGuidePilotScene(services, initialTab: 1)),
             "style_pilot_palette" => CreateWithProfile(services, () => new StyleGuidePilotScene(services, initialTab: 2)),
@@ -97,6 +108,16 @@ public static class DevSceneLauncher
         EnsureDemoProfile(services);
         return factory();
     }
+
+    // Cena com a voz (e o guia) pedida, para conferir cada personagem na tela
+    private static IScene CreateWithVoice(GameServices services, VoicePersona persona, Func<IScene> factory) =>
+        CreateWithProfile(services, () =>
+        {
+            services.CurrentProfile!.Settings.VoicePersona = persona;
+            services.ApplySettings(services.CurrentProfile.Settings);
+            services.Speech.Persona = persona;
+            return factory();
+        });
 
     private static IScene CreateMockupWorldMapScene(GameServices services)
     {
@@ -120,6 +141,66 @@ public static class DevSceneLauncher
 
         services.SelectProfile(profile);
         return new WorldMapScene(services, initialSelectedWorldId: 3);
+    }
+
+    // Respostas com troca B/D e E/I o bastante para os dois alertas, sessões recentes e habilidades para rolar a lista
+    private static IScene CreateEducatorWithErrors(GameServices services, bool illustratedArt)
+    {
+        var profile = services.App.Profiles.Create("Maria Eduarda", "avatar_arara");
+        profile.PlacementCompleted = true;
+        profile.PlacementLevel = ReadingLevel.PreSilabico;
+        profile.Level = ReadingLevel.Ortografico;
+        profile.SessionsCompleted = 3;
+
+        var now = DateTimeOffset.Now;
+        for (var i = 0; i < 8; i++)
+        {
+            var mirror = i % 2 == 0;
+            profile.RecentAnswers.Add(new AnswerRecord
+            {
+                At = now,
+                SkillId = mirror ? "D.ESPELHADAS" : "L.E",
+                ExerciseType = mirror ? "MirrorLetters" : "LetterSound",
+                Expected = mirror ? "B" : "E",
+                Wrong = [mirror ? "D" : "I"],
+                FirstTryCorrect = false,
+                Seconds = 12,
+            });
+        }
+
+        for (var day = 3; day >= 1; day--)
+        {
+            profile.History.Add(new SessionSummary
+            {
+                StartedAt = now.AddDays(-day).AddMinutes(-9),
+                EndedAt = now.AddDays(-day),
+                WorldId = day,
+                Exercises = 8,
+                FirstTryCorrect = 4,
+                Stars = 2,
+            });
+        }
+
+        var practiced = 0;
+        foreach (var skill in WorldCatalog.Get(1).Skills.Concat(WorldCatalog.Get(2).Skills))
+        {
+            var mastered = practiced++ % 3 == 0;
+            profile.Skills[skill.Value] = new SkillState
+            {
+                SkillId = skill.Value,
+                PKnown = mastered ? 0.96 : 0.55,
+                Attempts = 6,
+                FirstTryCorrect = mastered ? 6 : 3,
+                Mastered = mastered,
+            };
+        }
+
+        services.SelectProfile(profile);
+        // Os serviços de demonstração devolvem um relatório fixo: aqui o relatório é calculado do perfil acima
+        var reports = new EducatorReportService(
+            new HtmlReportExporter(Path.Combine(Path.GetTempPath(), "alphakids_dev_relatorios")),
+            new SystemClock());
+        return new EducatorPanelScene(services, illustratedArt: illustratedArt, reports: reports);
     }
 
     private static ChildProfile EnsureDemoProfile(GameServices services)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 using AlphaKids.Domain.Progress;
@@ -23,8 +24,24 @@ public static class Text
     public static float SpacingFor(float size) => size * 0.08f;
 
     /// <summary>Formats a reading target (letter, syllable, word, sentence) respecting <see cref="Case"/>.</summary>
-    public static string FormatReading(string text) =>
-        Case == LetterCase.Lower ? text.ToLower(PtBr) : text.ToUpper(PtBr);
+    public static string FormatReading(string text)
+    {
+        // Guarda o resultado: converter a cada quadro criava uma string nova sempre que a caixa mudava o texto
+        var lower = Case == LetterCase.Lower;
+        var cache = lower ? LowerReadingCache : UpperReadingCache;
+        if (cache.TryGetValue(text, out var formatted))
+            return formatted;
+
+        formatted = lower ? text.ToLower(PtBr) : text.ToUpper(PtBr);
+        if (cache.Count >= ReadingCacheCapacity)
+            cache.Clear();
+        cache[text] = formatted;
+        return formatted;
+    }
+
+    private const int ReadingCacheCapacity = 1024;
+    private static readonly ConcurrentDictionary<string, string> UpperReadingCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, string> LowerReadingCache = new(StringComparer.Ordinal);
 
     /// <summary>True when <paramref name="text"/> contains Unicode arrow glyphs rendered via inline vector fallback when absent from Lexend TTF.</summary>
     internal static bool ContainsInlineArrow(string? text) =>
@@ -218,26 +235,26 @@ public static class Text
     {
         if (syllables.Count == 0) return;
 
-        var formatted = syllables.Select(FormatReading).ToArray();
         var useColors = colorSyllables || AlwaysColorSyllables;
-        if (!useColors)
-        {
-            DrawCentered(string.Concat(formatted), center, size, normalColor, bold);
-            return;
-        }
-
         var font = bold ? Fonts.Bold : Fonts.Regular;
         var spacing = SpacingFor(size);
-        var gap = size * 0.14f; // subtle visual breathing room between syllables
-        var widths = formatted.Select(s => Raylib.MeasureTextEx(font, s, size, spacing).X).ToArray();
-        var totalWidth = widths.Sum() + (gap * Math.Max(0, formatted.Length - 1));
+        // Sem cores, o espaço entre sílabas é o mesmo entre letras: o resultado é a palavra inteira
+        var gap = useColors ? size * 0.14f : spacing;
+        var count = syllables.Count;
+        Span<float> widths = count <= 32 ? stackalloc float[count] : new float[count];
+        var totalWidth = gap * (count - 1);
+        for (var i = 0; i < count; i++)
+        {
+            widths[i] = Raylib.MeasureTextEx(font, FormatReading(syllables[i]), size, spacing).X;
+            totalWidth += widths[i];
+        }
+
         var x = center.X - (totalWidth / 2f);
         var y = center.Y - (size / 2f);
-
-        for (var i = 0; i < formatted.Length; i++)
+        for (var i = 0; i < count; i++)
         {
-            var col = i % 2 == 0 ? Theme.SyllableA : Theme.SyllableB;
-            Raylib.DrawTextEx(font, formatted[i], new Vector2(x, y), size, spacing, col);
+            var col = !useColors ? normalColor : i % 2 == 0 ? Theme.SyllableA : Theme.SyllableB;
+            Raylib.DrawTextEx(font, FormatReading(syllables[i]), new Vector2(x, y), size, spacing, col);
             x += widths[i] + gap;
         }
     }
@@ -256,8 +273,10 @@ public static class Text
         var lines = WrapLines(text, maxWidth, size, bold);
         var step = size * lineSpacing;
         var y = topLeft.Y;
-        foreach (var line in lines)
+        // for, e não foreach: percorrer a interface criaria um enumerador a cada quadro
+        for (var i = 0; i < lines.Count; i++)
         {
+            var line = lines[i];
             if (centerLines)
             {
                 var m = Measure(line, size, bold);
@@ -274,8 +293,13 @@ public static class Text
         return lines.Count * step;
     }
 
-    public static List<string> WrapLines(string text, float maxWidth, float size, bool bold = false)
+    public static IReadOnlyList<string> WrapLines(string text, float maxWidth, float size, bool bold = false)
     {
+        // A quebra mede e concatena palavra a palavra: o resultado fica guardado para não refazer a cada quadro
+        var key = (text, maxWidth, size, bold, (bold ? Fonts.Bold : Fonts.Regular).Texture.Id);
+        if (WrapCache.TryGetValue(key, out var cached))
+            return cached;
+
         var lines = new List<string>();
         foreach (var paragraph in text.Split('\n'))
         {
@@ -304,6 +328,10 @@ public static class Text
             lines.Add(current);
         }
 
-        return lines;
+        if (WrapCache.Count >= ReadingCacheCapacity)
+            WrapCache.Clear();
+        return WrapCache[key] = [.. lines];
     }
+
+    private static readonly ConcurrentDictionary<(string Text, float Width, float Size, bool Bold, uint Font), string[]> WrapCache = new();
 }

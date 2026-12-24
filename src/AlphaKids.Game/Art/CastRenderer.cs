@@ -548,7 +548,7 @@ public static class CastRenderer
         var velvet = Theme.Hex(0x282E4F);
         Raylib.DrawRectangleRounded(new Rectangle(boiPos.X - 24f * s, boiPos.Y - 2f * s, 48f * s, 30f * s), 0.38f, 6, velvet);
         // Festive colorful embroidered skirt ribbons
-        Color[] ribbons = [Theme.Red, Theme.Yellow, Theme.Green, Theme.Pink, Theme.Primary];
+        ReadOnlySpan<Color> ribbons = [Theme.Red, Theme.Yellow, Theme.Green, Theme.Pink, Theme.Primary];
         for (var r = 0; r < ribbons.Length; r++)
         {
             var rx = boiPos.X - 18f * s + (r * 9f * s);

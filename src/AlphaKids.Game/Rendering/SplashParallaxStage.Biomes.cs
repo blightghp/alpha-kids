@@ -488,6 +488,13 @@ public sealed partial class SplashParallaxStage
         var signPos = new Vector2(1070f + dx, 588f + dy);
         DrawWoodenArrowSignpost(signPos);
 
+        // Com o rig local, o Tico texturizado (com o galho dele) ocupa a placa
+        if (ShowsTexturedHost)
+        {
+            _tico!.Draw();
+            return;
+        }
+
         var cheerHop = _hostCheerTimer > 0f ? MathF.Abs(MathF.Sin(_hostCheerTimer * 9f)) * 12f : 0f;
         var ticoPos = new Vector2(signPos.X, signPos.Y - 62f - cheerHop);
         CastRenderer.DrawTicoTucano(ticoPos, 1.06f, _frameTime, flipX: true);

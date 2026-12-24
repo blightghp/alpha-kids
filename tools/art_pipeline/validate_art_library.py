@@ -15,6 +15,11 @@ Executa sem dependências externas obrigatórias (lê cabeçalho binário IHDR d
   6. Com --require-lote3 (Lucas, Bia e Tico): as 34 poses canônicas com o sha256 e o tamanho registrados nos manifestos
      (lado maior <= 1024 px), e o rig texturizado do Lucas (job, masters 4×, proveniência e invariantes do
      lucas.rig.json). Também não depende de art/export_* nem de assets/art/_inbox_raw.
+  7. Com --require-lote3b (Bia e Tico): os rigs texturizados (job, masters 4×, proveniência, invariantes do
+     bia.rig.json e do tico.rig.json) e os atlas bia_rig e tico_rig.
+  8. Com --require-lote4 (casca do app): a biblioteca ui do manifesto lote4_ui_provenance.json, o job e o atlas
+     ui_universal e o ui_universal.9slice.json que o jogo lê.
+     Nenhum dos dois depende de art/export_* nem de assets/art/_inbox_raw.
 """
 from __future__ import annotations
 
@@ -83,6 +88,47 @@ def read_png_dimensions(png_path: Path) -> tuple[int, int]:
     return int(width), int(height)
 
 
+# ───────────────────────────── Leitura protegida ─────────────────────────────
+
+MAX_JSON_BYTES = 4 << 20
+MAX_PNG_BYTES = 32 << 20
+# JSON válido com formato errado vira erro de validação, nunca exceção
+MALFORMED = (AttributeError, TypeError, KeyError, ValueError, IndexError, OverflowError, RecursionError)
+
+
+def read_confined(path: Path, root: Path, limit: int) -> bytes:
+    """Lê um arquivo que precisa estar dentro de `root` (CWE-22) e não passar de `limit` bytes (CWE-400)."""
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root.resolve()):
+        raise ValueError(f"caminho fora de {root.name}")
+    if not resolved.is_file():
+        raise ValueError("não é um arquivo comum")
+    with resolved.open("rb") as handle:
+        data = handle.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"passa de {limit} bytes")
+    return data
+
+
+def read_checked(path: Path, root: Path, limit: int, errors: list[str], lote: str) -> bytes | None:
+    name = path.relative_to(REPO_ROOT).as_posix()
+    if not path.is_file():
+        errors.append(f"Arquivo do {lote} ausente: {name}")
+        return None
+    try:
+        return read_confined(path, root, limit)
+    except (OSError, ValueError) as exc:
+        errors.append(f"Arquivo recusado ({name}): {exc}")
+        return None
+
+
+def png_size(data: bytes) -> tuple[int, int] | None:
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    width, height = struct.unpack(">II", data[16:24])
+    return int(width), int(height)
+
+
 # ─────────────────────────── LOTE 2 — Splash da Ilha 1 e rig texturizado da Lalá ───────────────────────────
 
 JOBS_DIR = REPO_ROOT / "art" / "jobs"
@@ -140,8 +186,8 @@ def load_json_object(path: Path, errors: list[str], lote: str = "Lote 2") -> dic
         errors.append(f"Arquivo do {lote} ausente: {path.relative_to(REPO_ROOT).as_posix()}")
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        data = json.loads(read_confined(path, REPO_ROOT, MAX_JSON_BYTES).decode("utf-8"))
+    except (OSError, ValueError, RecursionError) as exc:
         errors.append(f"JSON ilegível ({path.name}): {exc}")
         return None
     if not isinstance(data, dict):
@@ -346,9 +392,16 @@ LOTE3_POSES = {
 LOTE3_MANIFESTS = {"lote3_provenance.json": ("lucas",), "lote3b_provenance.json": ("bia", "tico")}
 POSE_MAX_SIDE = 1024
 
-LUCAS_RIG_DIR = "characters/lucas/rig"
-LUCAS_BONE_COUNT = 19
-LUCAS_TIER_VERTEX_LIMITS = {"LOW": 96, "MEDIUM": 112, "HIGH": 112}
+# Rigs texturizados de 19 ossos; master = 4× o tamanho lógico do job <personagem>_rig
+RIG_BONE_COUNT = 19
+RIG_TIER_VERTEX_LIMITS = {"LOW": 96, "MEDIUM": 112, "HIGH": 112}
+TEXTURED_RIGS = {
+    # personagem: (rigId, driver, artigo para as mensagens)
+    "lucas": ("lucas_textured", "poses", "do Lucas"),
+    "bia": ("bia_textured", "poses", "da Bia"),
+    "tico": ("tico", "domainSkeleton", "do Tico"),
+}
+TICO_HOST_CLIPS = ("greet", "speak", "sneeze", "celebrate")    # sem eles o TicoHostActor fica no desenho em código
 ATLAS_ID_RE = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")    # ToonAtlasNaming.IsValidId
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
@@ -404,70 +457,79 @@ def check_pose_manifest(name: str, characters: tuple[str, ...], errors: list[str
     return present
 
 
-def check_lucas_masters(errors: list[str]) -> tuple[set[str], int]:
-    """Ids do job lucas_rig e quantos masters (4× o lógico) estão em characters/lucas/rig."""
-    job = load_json_object(JOBS_DIR / "lucas_rig.job.json", errors, "Lote 3")
+def check_rig_masters(character: str, lote: str, errors: list[str]) -> tuple[set[str], int]:
+    """Ids do job <personagem>_rig e quantos masters (4× o lógico) estão em characters/<personagem>/rig."""
+    context = f"{character}_rig"
+    owner = TEXTURED_RIGS[character][2]
+    rig_dir = ART_ROOT / "characters" / character / "rig"
+    job = load_json_object(JOBS_DIR / f"{context}.job.json", errors, lote)
     if job is None:
         return set(), 0
-    if job.get("context") != "lucas_rig":
-        errors.append(f"[lucas_rig.job.json] context = '{job.get('context')}' (esperado 'lucas_rig')")
+    if job.get("context") != context:
+        errors.append(f"[{context}.job.json] context = '{job.get('context')}' (esperado '{context}')")
 
     ids: set[str] = set()
+    hashes: dict[str, str] = {}
     present = 0
     for drawing in job.get("drawings") or []:
         drawing_id = str(drawing.get("id", ""))
         if not ATLAS_ID_RE.fullmatch(drawing_id) or len(drawing_id) > 96 or drawing_id in ids:
-            errors.append(f"[lucas_rig.job.json] id inválido ou repetido: '{drawing_id}'")
+            errors.append(f"[{context}.job.json] id inválido ou repetido: '{drawing_id}'")
             continue
         ids.add(drawing_id)
-        path = ART_ROOT / LUCAS_RIG_DIR / f"{drawing_id}.png"
+        path = rig_dir / f"{drawing_id}.png"
         if not path.is_file():
-            errors.append(f"Master do rig do Lucas ausente: {path.relative_to(ART_ROOT).as_posix()}")
+            errors.append(f"Master do rig {owner} ausente: {path.relative_to(ART_ROOT).as_posix()}")
+            continue
+        data = read_checked(path, ART_ROOT, MAX_PNG_BYTES, errors, lote)
+        if data is None:
             continue
         present += 1
-        try:
-            size = read_png_dimensions(path)
-        except ValueError:
-            continue
+        hashes[drawing_id] = hashlib.sha256(data).hexdigest()
+        size = png_size(data)
+        if size is None:
+            continue    # já relatado pela varredura geral
         expected = (int(drawing.get("width", 0)) * 4, int(drawing.get("height", 0)) * 4)
         if size != expected:
             errors.append(f"Master {path.name} mede {size[0]}x{size[1]} (esperado {expected[0]}x{expected[1]})")
 
-    provenance = load_json_object(REPO_ROOT / "art" / "manifest" / "lucas_rig_provenance.json", errors, "Lote 3")
+    name = f"{context}_provenance.json"
+    provenance = load_json_object(REPO_ROOT / "art" / "manifest" / name, errors, lote)
     if provenance is not None:
         covered = set()
         for region in provenance.get("regions") or []:
-            covered.add(region.get("region"))
-            master = ART_ROOT / LUCAS_RIG_DIR / f"{region.get('region')}.png"
-            if region.get("region") in ids and master.is_file() \
-                    and hashlib.sha256(master.read_bytes()).hexdigest() != region.get("output_sha256"):
-                errors.append(f"Master {master.name} difere do output_sha256 da proveniência "
-                              "(o retoque vai nas peças, depois build_lucas_rig.py sem --from-masters)")
+            region_id = str(region.get("region"))
+            covered.add(region_id)
+            if region_id in hashes and hashes[region_id] != region.get("output_sha256"):
+                errors.append(f"Master {region_id}.png difere do output_sha256 da proveniência "
+                              f"(o retoque vai nas peças, depois build_{context}.py sem --from-masters)")
             for source in region.get("sources") or []:
                 if not is_repo_relative(str(source.get("path", ""))) or not SHA256_RE.fullmatch(str(source.get("sha256", ""))):
-                    errors.append(f"[lucas_rig_provenance.json] fonte inválida na região {region.get('region')}")
+                    errors.append(f"[{name}] fonte inválida na região {region_id}")
         if missing := sorted(ids - covered):
-            errors.append(f"[lucas_rig_provenance.json] sem proveniência: {missing[:4]} ({len(missing)} ids)")
+            errors.append(f"[{name}] sem proveniência: {missing[:4]} ({len(missing)} ids)")
     return ids, present
 
 
-def check_lucas_rig(region_ids: set[str], errors: list[str]) -> bool:
+def check_textured_rig(character: str, region_ids: set[str], lote: str, errors: list[str]) -> bool:
     before = len(errors)
-    rig = load_json_object(ART_ROOT / LUCAS_RIG_DIR / "lucas.rig.json", errors, "Lote 3")
+    rig_id, driver, _ = TEXTURED_RIGS[character]
+    file_name = f"{character}.rig.json"
+    rig = load_json_object(ART_ROOT / "characters" / character / "rig" / file_name, errors, lote)
     if rig is None:
         return False
 
     def fail(message: str) -> None:
-        errors.append(f"[lucas.rig.json] {message}")
+        errors.append(f"[{file_name}] {message}")
 
-    for key, expected in (("schemaVersion", 1), ("rigId", "lucas_textured"), ("atlasContext", "lucas_rig"),
-                          ("driver", "poses")):
+    for key, expected in (("schemaVersion", 1), ("rigId", rig_id), ("atlasContext", f"{character}_rig"),
+                          ("driver", driver)):
         if rig.get(key) != expected:
             fail(f"{key} = {rig.get(key)!r} (esperado {expected!r})")
 
     bones = rig.get("bones") or []
-    if rig.get("boneCount") != LUCAS_BONE_COUNT or len(bones) != LUCAS_BONE_COUNT:
-        fail(f"boneCount/bones != {LUCAS_BONE_COUNT}")
+    if rig.get("boneCount") != RIG_BONE_COUNT or len(bones) != RIG_BONE_COUNT:
+        fail(f"boneCount/bones != {RIG_BONE_COUNT}")
     names = [bone.get("id") for bone in bones]
     if len(set(names)) != len(names):
         fail("ossos com id repetido")
@@ -475,6 +537,8 @@ def check_lucas_rig(region_ids: set[str], errors: list[str]) -> bool:
         parent = bone.get("parent", -2)
         if (parent != -1) if index == 0 else not 0 <= parent < index:
             fail(f"osso '{bone.get('id')}' precisa ter um pai de índice menor")
+        if driver == "domainSkeleton" and index < len(LALA_CANONICAL_PARENTS) and parent != LALA_CANONICAL_PARENTS[index]:
+            fail(f"osso '{bone.get('id')}' diverge do esqueleto canônico (LalaBoneId)")
 
     # Mesmas referências que o TexturedRigDocument do jogo recusa (senão o Lucas cai no desenho em código sem aviso)
     def need_bone(bone, where: str) -> None:
@@ -482,8 +546,17 @@ def check_lucas_rig(region_ids: set[str], errors: list[str]) -> bool:
             fail(f"{where}: osso inexistente {bone!r}")
 
     roles = rig.get("roles") or {}
-    for role in sorted({"root", "chest", "head", *roles}):
-        need_bone(roles.get(role), f"roles.{role}")
+    if driver == "poses":    # no esqueleto do domínio os papéis são os ossos canônicos
+        for role in sorted({"root", "chest", "head", *roles}):
+            need_bone(roles.get(role), f"roles.{role}")
+    else:
+        crest = rig.get("crest") or {}
+        links = (crest.get("root"), crest.get("mid"), crest.get("tip"))
+        if not (all(isinstance(i, int) and 0 <= i < len(bones) for i in links)
+                and bones[links[1]].get("parent") == links[0] and bones[links[2]].get("parent") == links[1]):
+            fail("cadeia do cachecol (crest) inválida")
+        if (rig.get("perch") or {}).get("region") not in region_ids:
+            fail("região do poleiro inexistente")
 
     point = (rig.get("ik") or {}).get("point") or {}
     chain = (point.get("upper"), point.get("lower"), point.get("tip"))
@@ -529,7 +602,7 @@ def check_lucas_rig(region_ids: set[str], errors: list[str]) -> bool:
             fail(f"malha {mesh_id}: UV fora de [0, 1]")
         weights = mesh.get("weights", [])
         if len(weights) != count or any(
-                not 1 <= len(pairs) <= 4 or any(not 0 <= b < LUCAS_BONE_COUNT or w < 0 for b, w in pairs)
+                not 1 <= len(pairs) <= 4 or any(not 0 <= b < RIG_BONE_COUNT or w < 0 for b, w in pairs)
                 for pairs in weights):
             fail(f"malha {mesh_id}: pesos inválidos")
 
@@ -598,13 +671,15 @@ def check_lucas_rig(region_ids: set[str], errors: list[str]) -> bool:
             fail(f"clipe {clip.get('id')}: expressão sem estado")
         if not clip.get("loop") and not max(clip.get("durationSeconds", 0), clip.get("maxSeconds", 0)) > 0:
             fail(f"clipe {clip.get('id')}: sem duração")
+    if character == "tico" and (absent := [c for c in TICO_HOST_CLIPS if c not in {clip.get("id") for clip in clips}]):
+        fail(f"faltam os clipes do anfitrião: {absent}")
 
     if len(errors) == before:
-        check_lucas_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail)
+        check_rig_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail)
     return len(errors) == before
 
 
-def check_lucas_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail) -> None:
+def check_rig_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail) -> None:
     """Pior caso visível de cada estado (boca mais densa e pálpebra quando a cabeça pisca) dentro do perfil."""
     for state, chosen in states.items():
         visible: list[tuple[str, dict]] = []
@@ -617,7 +692,7 @@ def check_lucas_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_level
                 visible.append((slot_id, slots[slot_id][name]))
         if chosen.get("head") in (blink.get("whenHead") or []):
             visible.append((blink["slot"], slots[blink["slot"]][blink["attachment"]]))
-        for tier, limit in LUCAS_TIER_VERTEX_LIMITS.items():
+        for tier, limit in RIG_TIER_VERTEX_LIMITS.items():
             total = 0
             for slot_id, attachment in visible:
                 lite = tier == "LOW" or (tier == "MEDIUM" and slot_id != "torso")
@@ -626,22 +701,211 @@ def check_lucas_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_level
                 fail(f"estado {state} no perfil {tier}: {total} vértices visíveis (limite {limit})")
 
 
+def check_rig(character: str, lote: str, errors: list[str]) -> tuple[int, int, bool]:
+    """Masters presentes, total do job e se o rig JSON passou; estrutura inesperada vira erro, nunca exceção."""
+    region_ids: set[str] = set()
+    masters = 0
+    try:
+        region_ids, masters = check_rig_masters(character, lote, errors)
+        rig_ok = check_textured_rig(character, region_ids, lote, errors)
+    except MALFORMED as exc:
+        errors.append(f"[rig {TEXTURED_RIGS[character][2]}] estrutura inesperada ({type(exc).__name__}: {exc})")
+        rig_ok = False
+    return masters, len(region_ids), rig_ok
+
+
 def check_lote3(errors: list[str]) -> str:
     poses: dict[str, int] = {}
     for name, characters in LOTE3_MANIFESTS.items():
         poses.update(check_pose_manifest(name, characters, errors))
-    region_ids, masters = check_lucas_masters(errors)
-    try:
-        rig_ok = check_lucas_rig(region_ids, errors)
-    except (AttributeError, TypeError, KeyError, ValueError) as exc:
-        errors.append(f"[lucas.rig.json] estrutura inesperada ({type(exc).__name__}: {exc})")
-        rig_ok = False
+    masters, total, rig_ok = check_rig("lucas", "Lote 3", errors)
     counted = " · ".join(f"{c} {poses.get(c, 0)}/{len(LOTE3_POSES[c])}" for c in LOTE3_POSES)
-    return (f"Prontidão Lote 3 : poses {counted} | rig do Lucas: {masters}/{len(region_ids)} masters "
+    return (f"Prontidão Lote 3 : poses {counted} | rig do Lucas: {masters}/{total} masters "
             f"· lucas.rig.json: {'OK' if rig_ok else 'FALHA'}")
 
 
-def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, require_lote3: bool = False) -> int:
+# ───────────────────────────── Atlas empacotado ─────────────────────────────
+
+ATLAS_DIR = REPO_ROOT / "src" / "AlphaKids.Game" / "Assets" / "Toon" / "atlas"
+ATLAS_SCALES = (0.5, 1.0, 1.5, 2.0)
+
+
+def check_atlas(context: str, lote: str, errors: list[str]) -> bool:
+    """O atlas tem os mesmos desenhos do job (tamanho e pivô), nas quatro escalas, com as páginas declaradas."""
+    before = len(errors)
+    name = f"{context}.atlas.json"
+    job = load_json_object(JOBS_DIR / f"{context}.job.json", errors, lote)
+    atlas = load_json_object(ATLAS_DIR / name, errors, lote)
+    if job is None or atlas is None:
+        return False
+
+    def fail(message: str) -> None:
+        errors.append(f"[{name}] {message}")
+
+    try:
+        if atlas.get("schema_version") != 1 or atlas.get("context") != context:
+            fail(f"schema_version/context inesperados ({atlas.get('context')!r})")
+
+        page_sizes: dict[float, list[tuple[int, int]]] = {}
+        for variant in atlas.get("variants") or []:
+            sizes = page_sizes.setdefault(float(variant["scale"]), [])
+            for page in variant.get("pages") or []:
+                file = str(page.get("file", ""))
+                if not re.fullmatch(rf"{context}@[0-9]+(\.[0-9]+)?x_[0-9]+\.png", file):
+                    fail(f"nome de página inesperado: '{file}'")
+                    continue
+                sizes.append((int(page["width"]), int(page["height"])))
+                data = read_checked(ATLAS_DIR / file, ATLAS_DIR, MAX_PNG_BYTES, errors, lote)
+                if data is not None and (png_size(data) != sizes[-1] or max(sizes[-1]) > 4096):
+                    fail(f"página {file} mede {png_size(data)} (declarado {sizes[-1]}, até 4096 px)")
+        if sorted(page_sizes) != list(ATLAS_SCALES):
+            fail(f"escalas {sorted(page_sizes)} (esperado {list(ATLAS_SCALES)})")
+
+        def shape(drawing: dict) -> tuple:
+            return tuple(drawing.get(key) for key in ("width", "height", "pivot_x", "pivot_y"))
+
+        wanted = {d.get("id"): shape(d) for d in job.get("drawings") or []}
+        packed = {d.get("id"): d for d in atlas.get("drawings") or []}
+        if set(wanted) != set(packed) or len(packed) != len(atlas.get("drawings") or []):
+            fail(f"desenhos diferem do job: faltam {sorted(set(wanted) - set(packed))[:4]}, "
+                 f"sobram {sorted(set(packed) - set(wanted))[:4]}")
+        for drawing_id, drawing in packed.items():
+            if drawing_id in wanted and shape(drawing) != wanted[drawing_id]:
+                fail(f"{drawing_id}: tamanho ou pivô diferem do job (empacote de novo)")
+            rects = drawing.get("rects") or []
+            if sorted(float(r["scale"]) for r in rects) != list(ATLAS_SCALES):
+                fail(f"{drawing_id}: precisa de um retângulo por escala")
+                continue
+            for rect in rects:
+                pages = page_sizes.get(float(rect["scale"]), [])
+                x, y, w, h = (int(rect[key]) for key in ("x", "y", "width", "height"))
+                page = int(rect["page"])
+                if not (0 <= page < len(pages) and x >= 0 and y >= 0 and w > 0 and h > 0
+                        and x + w <= pages[page][0] and y + h <= pages[page][1]):
+                    fail(f"{drawing_id}: retângulo fora da página na escala {rect['scale']}")
+    except MALFORMED as exc:
+        fail(f"estrutura inesperada ({type(exc).__name__}: {exc})")
+    return len(errors) == before
+
+
+# ─────────────────────────── LOTE 3B — rigs texturizados de Bia e Tico ───────────────────────────
+
+def check_lote3b(errors: list[str]) -> str:
+    parts = []
+    for character in ("bia", "tico"):
+        masters, total, rig_ok = check_rig(character, "Lote 3B", errors)
+        atlas_ok = check_atlas(f"{character}_rig", "Lote 3B", errors)
+        parts.append(f"rig {TEXTURED_RIGS[character][2]}: {masters}/{total} masters · {character}.rig.json: "
+                     f"{'OK' if rig_ok else 'FALHA'} · atlas: {'OK' if atlas_ok else 'FALHA'}")
+    return "Prontidão Lote 3B: " + " | ".join(parts)
+
+
+# ─────────────────────────── LOTE 4 — casca do app (ui_universal) ───────────────────────────
+
+LOTE4_CONTEXT = "ui_universal"
+LOTE4_MANIFEST = "lote4_ui_provenance.json"
+SLICE_SIDES = ("left", "top", "right", "bottom")
+
+
+def check_margins(cut: object, size: object, where: str, errors: list[str]) -> None:
+    """Margens inteiras, não negativas e que deixam miolo para esticar."""
+    if not (isinstance(cut, dict) and set(cut) == set(SLICE_SIDES)
+            and all(isinstance(v, int) and v >= 0 for v in cut.values())):
+        errors.append(f"{where}: margens 9-slice incompletas ou inválidas")
+    elif cut["left"] + cut["right"] >= size[0] or cut["top"] + cut["bottom"] >= size[1]:
+        errors.append(f"{where}: margens 9-slice não cabem em {size[0]}x{size[1]}")
+
+
+def check_lote4_library(errors: list[str]) -> tuple[dict[str, dict], int]:
+    """Cada região do manifesto e os masters dela (com o SHA-256 gravado na promoção). Devolve as regiões por id."""
+    manifest = load_json_object(REPO_ROOT / "art" / "manifest" / LOTE4_MANIFEST, errors, "Lote 4")
+    if manifest is None:
+        return {}, 0
+    if manifest.get("schema_version") != 1 or manifest.get("lote") != "lote4_ui_shell":
+        errors.append(f"[{LOTE4_MANIFEST}] schema_version/lote inesperados")
+
+    ui_root = ART_ROOT / "ui"
+    regions: dict[str, dict] = {}
+    present = 0
+    for region in manifest.get("regions") or []:
+        region_id, library = str(region.get("id", "")), str(region.get("library_name", ""))
+        if not ATLAS_ID_RE.fullmatch(region_id) or region_id != library.replace("__", "_") or region_id in regions:
+            errors.append(f"[{LOTE4_MANIFEST}] id inválido ou repetido: '{region_id}' ({library})")
+            continue
+        regions[region_id] = region
+
+        source = region.get("source") or {}
+        if not is_repo_relative(str(source.get("path", ""))) or not SHA256_RE.fullmatch(str(source.get("sha256", ""))):
+            errors.append(f"[{LOTE4_MANIFEST}] fonte inválida: {region_id}")
+
+        cut = region.get("slice")
+        expected = {f"{library}.png"} | ({f"{library}.9slice.json"} if cut else set())
+        found: set[str] = set()
+        complete = True
+        for rel, digest in (region.get("masters") or {}).items():
+            if not is_repo_relative(rel) or not rel.startswith("assets/art/ui/"):
+                errors.append(f"[{LOTE4_MANIFEST}] master fora de assets/art/ui: '{rel}'")
+                complete = False
+                continue
+            path = REPO_ROOT / rel
+            found.add(path.name)
+            data = read_checked(path, ui_root, MAX_PNG_BYTES, errors, "Lote 4")
+            if data is None:
+                complete = False
+                continue
+            if hashlib.sha256(data).hexdigest() != digest:
+                errors.append(f"[{LOTE4_MANIFEST}] {rel} mudou depois da promoção")
+            if path.suffix == ".json":
+                meta = json.loads(data.decode("utf-8"))
+                if {side: meta.get(f"logical_{side}") for side in SLICE_SIDES} != cut \
+                        or [meta.get("logical_width"), meta.get("logical_height")] != region.get("logical_size"):
+                    errors.append(f"{path.name}: margens ou tamanho lógico diferem do manifesto")
+        if found != expected:
+            errors.append(f"[{LOTE4_MANIFEST}] {region_id}: masters {sorted(found)} (esperado {sorted(expected)})")
+        present += complete and found == expected
+    return regions, present
+
+
+def check_lote4(errors: list[str]) -> str:
+    regions: dict[str, dict] = {}
+    present = sliced = 0
+    slices_ok = False
+    try:
+        regions, present = check_lote4_library(errors)
+
+        job = load_json_object(JOBS_DIR / f"{LOTE4_CONTEXT}.job.json", errors, "Lote 4")
+        if job is not None:
+            drawings = {d.get("id"): [d.get("width"), d.get("height")] for d in job.get("drawings") or []}
+            library = {key: region.get("logical_size") for key, region in regions.items()}
+            if job.get("context") != LOTE4_CONTEXT or drawings != library:
+                errors.append(f"[{LOTE4_CONTEXT}.job.json] context, ids ou tamanhos diferem do manifesto")
+
+        before = len(errors)
+        name = f"{LOTE4_CONTEXT}.9slice.json"
+        sidecar = load_json_object(ATLAS_DIR / name, errors, "Lote 4")
+        if sidecar is not None:
+            slices = sidecar.get("slices") or {}
+            sliced = len(slices)
+            if sidecar.get("schema_version") != 1 or sidecar.get("context") != LOTE4_CONTEXT:
+                errors.append(f"[{name}] schema_version/context inesperados")
+            wanted = {key: region["slice"] for key, region in regions.items() if region.get("slice")}
+            if slices != wanted:
+                errors.append(f"[{name}] margens diferem do manifesto: "
+                              f"{sorted(k for k in set(slices) | set(wanted) if slices.get(k) != wanted.get(k))[:4]}")
+            for key, cut in slices.items():
+                if key in regions:
+                    check_margins(cut, regions[key].get("logical_size"), f"[{name}] {key}", errors)
+            slices_ok = len(errors) == before
+    except MALFORMED as exc:
+        errors.append(f"[Lote 4] estrutura inesperada ({type(exc).__name__}: {exc})")
+
+    atlas_ok = check_atlas(LOTE4_CONTEXT, "Lote 4", errors)
+    return (f"Prontidão Lote 4 : biblioteca ui: {present}/{len(regions)} regiões · 9-slice: {sliced} "
+            f"({'OK' if slices_ok else 'FALHA'}) · atlas {LOTE4_CONTEXT}: {'OK' if atlas_ok else 'FALHA'}")
+
+
+def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, require_lote3: bool = False,
+                      require_lote3b: bool = False, require_lote4: bool = False) -> int:
     errors: list[str] = []
     png_count = 0
     slice_count = 0
@@ -708,6 +972,8 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
 
     lote2_summary = check_lote2(errors) if require_lote2 else None
     lote3_summary = check_lote3(errors) if require_lote3 else None
+    lote3b_summary = check_lote3b(errors) if require_lote3b else None
+    lote4_summary = check_lote4(errors) if require_lote4 else None
 
     print("=== AUDITORIA ISO DA BIBLIOTECA VISUAL (/assets/art/) ===")
     print(f"PNGs catalogados : {png_count} | Sidecars 9-Slice: {slice_count} | Rigs/Meshes 2D: {rig_count}")
@@ -716,6 +982,10 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
         print(lote2_summary)
     if lote3_summary is not None:
         print(lote3_summary)
+    if lote3b_summary is not None:
+        print(lote3b_summary)
+    if lote4_summary is not None:
+        print(lote4_summary)
 
     if errors:
         print(f"\nFALHA NA VALIDAÇÃO ({len(errors)} erros):", file=sys.stderr)
@@ -732,8 +1002,11 @@ def main() -> None:
     parser.add_argument("--require-lote1", action="store_true")
     parser.add_argument("--require-lote2", action="store_true")
     parser.add_argument("--require-lote3", action="store_true")
+    parser.add_argument("--require-lote3b", action="store_true")
+    parser.add_argument("--require-lote4", action="store_true")
     args = parser.parse_args()
-    sys.exit(validate_art_tree(args.require_lote1, args.require_lote2, args.require_lote3))
+    sys.exit(validate_art_tree(args.require_lote1, args.require_lote2, args.require_lote3,
+                               args.require_lote3b, args.require_lote4))
 
 
 if __name__ == "__main__":

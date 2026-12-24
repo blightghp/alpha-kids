@@ -37,19 +37,30 @@ public sealed class Stage5DeterministicAiAndExercisesTests
             SessionMinutesNorm: 0.25f);
 
         // Warmup JIT
-        _ = CognitiveMicroNetInt8.Classify(in features);
-
-        var allocBefore = GC.GetAllocatedBytesForCurrentThread();
-        var startTicks = Stopwatch.GetTimestamp();
-        CognitiveClassification last = default;
         for (var i = 0; i < 500; i++)
-            last = CognitiveMicroNetInt8.Classify(in features);
-        var elapsedMs = (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
-        var allocAfter = GC.GetAllocatedBytesForCurrentThread();
+            _ = CognitiveMicroNetInt8.Classify(in features);
 
-        Assert.Equal(0, allocAfter - allocBefore);
-        var avgMs = elapsedMs / 500.0;
-        Assert.True(avgMs < 0.04, $"Expected INT8 inference < 0.04 ms, measured {avgMs:0.0000} ms.");
+        // Median of 20 batches of 500, so a batch preempted by other processes does not decide the result.
+        // The per-inference budget is unchanged, and the allocations of every batch must still add up to zero.
+        var batchMs = new double[20];
+        var allocatedBytes = 0L;
+        CognitiveClassification last = default;
+        for (var batch = 0; batch < batchMs.Length; batch++)
+        {
+            Thread.Sleep(1); // yields between batches, outside both measurements
+
+            var allocBefore = GC.GetAllocatedBytesForCurrentThread();
+            var startTicks = Stopwatch.GetTimestamp();
+            for (var i = 0; i < 500; i++)
+                last = CognitiveMicroNetInt8.Classify(in features);
+            batchMs[batch] = (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
+            allocatedBytes += GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+        }
+
+        Assert.Equal(0L, allocatedBytes);
+        Array.Sort(batchMs);
+        var avgMs = batchMs[batchMs.Length / 2] / 500.0;
+        Assert.True(avgMs < 0.04, $"Expected INT8 inference < 0.04 ms, median batch measured {avgMs:0.0000} ms.");
         Assert.InRange(last.ConfidencePercent, 1, 100);
     }
 

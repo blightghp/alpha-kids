@@ -350,7 +350,10 @@ public sealed class TexturedMeshRig2D
         }
 
         Rlgl.End();
-        Rlgl.SetTexture(0);
+
+        // SetTexture(0) não troca a textura do lote: linhas e triângulos desenhados depois (chão, rabicho do balão) caíam
+        // no mesmo modo de desenho e amostravam o atlas, sumindo da tela
+        Rlgl.SetTexture(Rlgl.GetTextureIdDefault());
     }
 
     private static readonly JsonSerializerOptions JsonOpts = new()

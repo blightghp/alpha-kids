@@ -71,6 +71,8 @@ public sealed class BiomeIslandTerrain3D : IDisposable
         new(-1.3f, 0f, -2.55f),
     ];
 
+    private static readonly Vector3[] LanternAnchors = [new(-4.2f, 3.1f, -2.8f), new(0.2f, 3.35f, -3.4f), new(4.1f, 3.05f, -2.5f)];
+
     private readonly int _worldId;
     private readonly WorldTheme _theme;
     private readonly SphericalHarmonicsL2 _biomeSh;
@@ -159,20 +161,26 @@ public sealed class BiomeIslandTerrain3D : IDisposable
         if (_disposed) return;
         EnsureBuilt();
 
+        // Os delegados são criados uma vez e leem os argumentos deste quadro: sem fecho novo a cada Draw
+        _frame = (map, unlockedIds, completedCount, features);
+        _drawScene ??= () => Draw3DScene(_frame.Map, _frame.Unlocked, _frame.Completed, _frame.Features);
+        _drawSky ??= DrawSkyBackdrop;
+
         var passGraph = RenderPassGraph.Active;
         if (passGraph is not null)
         {
-            passGraph.ExecuteWorld3DPass(
-                _camera,
-                () => Draw3DScene(map, unlockedIds, completedCount, features),
-                drawSkyBackdrop2D: DrawSkyBackdrop);
+            passGraph.ExecuteWorld3DPass(_camera, _drawScene, drawSkyBackdrop2D: _drawSky);
         }
         else
         {
             DrawSkyBackdrop();
-            VirtualScreen.Draw3D(_camera, () => Draw3DScene(map, unlockedIds, completedCount, features));
+            VirtualScreen.Draw3D(_camera, _drawScene);
         }
     }
+
+    private (IslandStageMap Map, IReadOnlySet<string> Unlocked, int Completed, GraphicsFeatureSet Features) _frame;
+    private Action? _drawScene;
+    private Action? _drawSky;
 
     private void DrawSkyBackdrop()
     {
@@ -228,6 +236,9 @@ public sealed class BiomeIslandTerrain3D : IDisposable
         var dcs = 0;
 
         var (sunDir, sunCol, skyCol, deepWater, shallowWater, fogCol, shadowTint) = GetLightingPalette(_theme);
+        _toon = new ToonFrame(sh, hasSty, useLowRim, useHullInk, pack, sunDir, sunCol, fogCol, shadowTint);
+        _assetTris = 0;
+        _assetDcs = 0;
 
         // 1. Animated Biome Water / River / Nocturnal Lagoon
         if (_waterMesh.IsValid)
@@ -251,43 +262,6 @@ public sealed class BiomeIslandTerrain3D : IDisposable
             dcs++;
         }
 
-        void ConfigureToon(float wind = 0.08f, float desat = 0f, float emissive = 0f, float metallic = 0f)
-        {
-            if (!hasSty) return;
-            sh!.ConfigureStylizedPass(
-                _biomeSh,
-                _time,
-                _camera.Position,
-                sunDir,
-                sunCol,
-                fogCol,
-                new Vector2(22f, 52f),
-                groundY: 0f,
-                windStrength: wind,
-                metallic: metallic,
-                emissiveBoost: emissive,
-                desaturate: desat,
-                shadowTint: shadowTint,
-                rimInkStrength: useLowRim ? 0.36f : 0f,
-                inkColor: PindoramaPalette.InkCoastalIndigo.ToNormalized());
-        }
-
-        void DrawAsset(string id, Vector3 pos, float rotY = 0f, float scale = 1f, float wind = 0.08f, float desat = 0f, float emissive = 0f, float outlineW = 0.50f)
-        {
-            if (pack is null || !pack.TryGetMesh(id, out var m)) return;
-            ConfigureToon(wind, desat, emissive);
-            var mat = MakeTransform(pos, rotY, scale);
-            if (hasSty)
-                dcs += sh!.DrawMeshToonInk(m.Mesh, mat, enableInvertedHullOutline: useHullInk && outlineW > 0.05f, outlineWidth: outlineW);
-            else
-            {
-                Raylib.DrawMesh(m.Mesh, default, mat);
-                dcs++;
-            }
-
-            tris += m.TriangleCount;
-        }
-
         // 2. Sculpted Biome Island Landform (gradual Borrão Cinzento recession as stages are completed!)
         var terrainDesat = Math.Clamp(0.24f - (completedCount * 0.05f), 0f, 0.24f);
         if (_terrainMesh.IsValid)
@@ -305,8 +279,10 @@ public sealed class BiomeIslandTerrain3D : IDisposable
         }
 
         // 3. Curved 3D Stepping-Stone Trails + Diegetic Buoy Locks on locked paths
-        foreach (var edge in map.Edges)
+        // Por índice: percorrer a interface criaria um enumerador a cada quadro
+        for (var e = 0; e < map.Edges.Count; e++)
         {
+            var edge = map.Edges[e];
             var p0 = GetStationWorldPos(edge.FromId);
             var p1 = GetStationWorldPos(edge.ToId);
             var open = unlockedIds.Contains(edge.FromId) && unlockedIds.Contains(edge.ToId);
@@ -346,11 +322,71 @@ public sealed class BiomeIslandTerrain3D : IDisposable
         }
 
         // 4. Biome-Specific Conditioned CC0/MIT Landmarks + Bespoke Sculpted Centerpieces + v4.0 Portal Markers!
-        DrawBiomeLandmarks(unlockedIds, hasSty, useHullInk, ConfigureToon, DrawAsset, ref tris, ref dcs);
+        _configureToon ??= ConfigureToon;
+        _drawAsset ??= DrawAsset;
+        DrawBiomeLandmarks(unlockedIds, hasSty, useHullInk, _configureToon, _drawAsset, ref tris, ref dcs);
+        tris += _assetTris;
+        dcs += _assetDcs;
 
         GraphicsQualityRuntime.Last3DTriangles = tris;
         GraphicsQualityRuntime.Last3DDrawCalls = dcs;
         GraphicsQualityRuntime.Last3DMeshVramBytes = ResidentVramBytes;
+    }
+
+    // Iluminação e contadores do quadro em curso, lidos pelos dois auxiliares de desenho abaixo. São métodos, e não
+    // funções locais, porque passá-los como delegados criaria um fecho a cada quadro
+    private readonly record struct ToonFrame(
+        Stylized3DShaderLibrary? Shaders,
+        bool Stylized,
+        bool LowRim,
+        bool HullInk,
+        MeshPackLoader? Pack,
+        Vector3 SunDirection,
+        Vector3 SunColor,
+        Vector4 FogColor,
+        Vector3 ShadowTint);
+
+    private ToonFrame _toon;
+    private int _assetTris;
+    private int _assetDcs;
+    private Action<float, float, float, float>? _configureToon;
+    private Action<string, Vector3, float, float, float, float, float, float>? _drawAsset;
+
+    private void ConfigureToon(float wind = 0.08f, float desat = 0f, float emissive = 0f, float metallic = 0f)
+    {
+        if (!_toon.Stylized) return;
+        _toon.Shaders!.ConfigureStylizedPass(
+            _biomeSh,
+            _time,
+            _camera.Position,
+            _toon.SunDirection,
+            _toon.SunColor,
+            _toon.FogColor,
+            new Vector2(22f, 52f),
+            groundY: 0f,
+            windStrength: wind,
+            metallic: metallic,
+            emissiveBoost: emissive,
+            desaturate: desat,
+            shadowTint: _toon.ShadowTint,
+            rimInkStrength: _toon.LowRim ? 0.36f : 0f,
+            inkColor: PindoramaPalette.InkCoastalIndigo.ToNormalized());
+    }
+
+    private void DrawAsset(string id, Vector3 pos, float rotY, float scale, float wind, float desat, float emissive, float outlineW)
+    {
+        if (_toon.Pack is null || !_toon.Pack.TryGetMesh(id, out var m)) return;
+        ConfigureToon(wind, desat, emissive);
+        var mat = MakeTransform(pos, rotY, scale);
+        if (_toon.Stylized)
+            _assetDcs += _toon.Shaders!.DrawMeshToonInk(m.Mesh, mat, enableInvertedHullOutline: _toon.HullInk && outlineW > 0.05f, outlineWidth: outlineW);
+        else
+        {
+            Raylib.DrawMesh(m.Mesh, default, mat);
+            _assetDcs++;
+        }
+
+        _assetTris += m.TriangleCount;
     }
 
     private void DrawBiomeLandmarks(
@@ -436,10 +472,9 @@ public sealed class BiomeIslandTerrain3D : IDisposable
                 // 3 Floating glowing São João paper lanterns drifting softly across the sunset sky!
                 if (_accentOrbMesh.IsValid)
                 {
-                    Vector3[] lanterns = [new(-4.2f, 3.1f, -2.8f), new(0.2f, 3.35f, -3.4f), new(4.1f, 3.05f, -2.5f)];
-                    for (var i = 0; i < lanterns.Length; i++)
+                    for (var i = 0; i < LanternAnchors.Length; i++)
                     {
-                        var lp = lanterns[i] + new Vector3(MathF.Sin((_time * 0.7f) + i) * 0.25f, MathF.Cos((_time * 1.1f) + i) * 0.14f, 0f);
+                        var lp = LanternAnchors[i] + new Vector3(MathF.Sin((_time * 0.7f) + i) * 0.25f, MathF.Cos((_time * 1.1f) + i) * 0.14f, 0f);
                         configureToon(0f, 0f, 0.42f, 0f);
                         Raylib.DrawMesh(_accentOrbMesh.Mesh, hasSty ? sh!.StylizedMaterial : default, MakeTransform(lp, (_time * 0.5f) + i, 1.0f));
                         tris += _accentOrbMesh.TriangleCount;
