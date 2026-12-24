@@ -240,19 +240,21 @@ public sealed class Stage2SimulationAndMaterialsTests
         var folcloreMean = bufB.Take(64 * 64 * 4).Where((_, idx) => idx % 4 == 0).Average(b => (double)b);
         Assert.True(praiaMean > folcloreMean + 100.0);
 
-        // Verify SIMD-accelerated decode speed on 128x128 Eco biome tile (best of 5 runs avoids single-slice OS preemption on shared CI VMs)
+        // Verify SIMD-accelerated decode speed on 128x128 Eco biome tile. Best of 25 spaced runs, so one burst
+        // of CPU contention (parallel test projects, shared CI VMs) cannot cover every trial.
         var ecoTile = new byte[128 * 128 * 4];
         praia.DecodeTileRgba(128, 128, ecoTile); // warm-up JIT
         var bestMs = double.MaxValue;
-        for (var trial = 0; trial < 5; trial++)
+        for (var trial = 0; trial < 25; trial++)
         {
+            Thread.Sleep(1); // yields between trials, outside the timed region
             var sw = Stopwatch.StartNew();
             praia.DecodeTileRgba(128, 128, ecoTile);
             sw.Stop();
             if (sw.Elapsed.TotalMilliseconds < bestMs)
                 bestMs = sw.Elapsed.TotalMilliseconds;
         }
-        Assert.True(bestMs < 35.0, $"Expected snappy Eco BCF1 decode, best of 5 was {bestMs:0.1} ms");
+        Assert.True(bestMs < 35.0, $"Expected snappy Eco BCF1 decode, best of 25 was {bestMs:0.0} ms");
     }
 
     [Fact]

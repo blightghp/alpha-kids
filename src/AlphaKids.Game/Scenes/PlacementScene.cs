@@ -37,6 +37,11 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
     private Phase _phase = Phase.Intro;
     private ReadingLevel _resultLevel = ReadingLevel.PreSilabico;
     private float _revealPop;
+
+    // Textos com o nome da criança e o resultado: montados uma vez, não a cada quadro
+    private string _welcomeText = "";
+    private string _stageLine = "";
+    private string _islandsLine = "";
     private readonly LalaTutorStageView _tutorView = new();
 
     public override SubtitleDockMode SubtitleDock =>
@@ -56,6 +61,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         _currentMiniGame = null;
         _phase = Phase.Intro;
         _revealPop = 0f;
+        _welcomeText = $"Oi, {_profile.Name}! Antes de viajar pelo Brasil, vamos fazer uma pequena aventura para eu conhecer o que você já sabe. Não tem problema errar — é só brincar!";
         Services.Sfx.SetMusicTheme(Services.ActivePreferredTheme);
 
         Services.Speech.Speak(
@@ -186,7 +192,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         ToonZoneA.SpeechBalloon(
             bubble,
             new Vector2(408f, 326f),
-            $"Oi, {_profile!.Name}! Antes de viajar pelo Brasil, vamos fazer uma pequena aventura para eu conhecer o que você já sabe. Não tem problema errar — é só brincar!",
+            _welcomeText,
             fontSize: 22.5f);
 
         // CTA verde cartum (>= 96 px altura infantil, tinta escura #2B2B2B — nunca branco sobre verde!)
@@ -245,20 +251,12 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         ToonShapes.InkStar(new Vector2(badgeCard.X + 58f, badgeCard.Y + 83f), 32f, ToonPalette.Star, Time * 18f * motionAmp);
         Text.Draw("Seu título de explorador:", badgeCard.X + 108f, badgeCard.Y + 26f, 20f, Theme.TextSoft, bold: true);
         Text.Draw(_resultLevel.ChildTitle(), badgeCard.X + 108f, badgeCard.Y + 62f, 30f, ToonPalette.ReadText, bold: true);
-        Text.Draw($"Etapa: {_resultLevel.DisplayName()}", badgeCard.X + 108f, badgeCard.Y + 114f, 19f, Theme.TextSoft);
-
-        var unlockedNames = _profile!.UnlockedWorlds
-            .OrderBy(id => id)
-            .Select(id => WorldCatalog.Get(id).Name)
-            .ToArray();
-        var islandsLine = unlockedNames.Length == 1
-            ? $"Ilha pronta para explorar: {unlockedNames[0]}!"
-            : $"Ilhas abertas no mapa: {string.Join(", ", unlockedNames)}!";
+        Text.Draw(_stageLine, badgeCard.X + 108f, badgeCard.Y + 114f, 19f, Theme.TextSoft);
 
         var islandsBox = new Rectangle(card.X + 305f, card.Y + 298f, card.Width - 348f, 96f);
         ToonShapes.InkRoundedRect(islandsBox, 0.20f, ToonPalette.ReadBackground, 2.2f);
         Text.DrawWrapped(
-            islandsLine,
+            _islandsLine,
             new Vector2(islandsBox.X + 20f, islandsBox.Y + 18f),
             islandsBox.Width - 40f,
             20.5f,
@@ -272,7 +270,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
             Services.Sfx.Play(SfxId.Click);
             if (mutedDone) Services.ToggleNarration();
             Services.Speech.Speak(
-                $"Parabéns, {_profile.Name}! Você é {_resultLevel.ChildTitle()}! Vamos explorar o mapa do Brasil!",
+                $"Parabéns, {_profile!.Name}! Você é {_resultLevel.ChildTitle()}! Vamos explorar o mapa do Brasil!",
                 interrupt: true);
         }
 
@@ -304,6 +302,14 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         if (_phase == Phase.Complete || _session is null || _profile is null) return;
         _resultLevel = _session.Complete();
         Services.SaveProfile();
+        _stageLine = $"Etapa: {_resultLevel.DisplayName()}";
+        var unlockedNames = _profile.UnlockedWorlds
+            .OrderBy(id => id)
+            .Select(id => WorldCatalog.Get(id).Name)
+            .ToArray();
+        _islandsLine = unlockedNames.Length == 1
+            ? $"Ilha pronta para explorar: {unlockedNames[0]}!"
+            : $"Ilhas abertas no mapa: {string.Join(", ", unlockedNames)}!";
         _phase = Phase.Complete;
         _currentMiniGame = null;
         _revealPop = 0f;

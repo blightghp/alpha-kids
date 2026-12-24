@@ -34,11 +34,11 @@ if ($Version -notmatch '^\d{1,3}\.\d{1,3}\.\d{1,4}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)
 $core = $Version -replace '-.*$', ''
 
 if (-not $SkipPublish) {
-    Write-Host "[1/3] Publishing compressed single-file AlphaKids.exe (win-x64, v$Version)..." -ForegroundColor Cyan
+    Write-Host "[1/3] Publishing single-file AlphaKids.exe (win-x64, v$Version)..." -ForegroundColor Cyan
     dotnet publish src\AlphaKids.Game\AlphaKids.Game.csproj `
         -c Release -r win-x64 --self-contained true `
         -p:PublishSingleFile=true `
-        -p:EnableCompressionInSingleFile=true `
+        -p:EnableCompressionInSingleFile=false `
         -p:IncludeNativeLibrariesForSelfExtract=true `
         -p:DebugType=none `
         -p:DebugSymbols=false `

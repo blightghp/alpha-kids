@@ -51,6 +51,12 @@ public sealed partial class SplashParallaxStage : IDisposable
     private float _parallaxBaseX;
     private float _parallaxBaseY;
     private float _hostCheerTimer;
+
+    // Tico texturizado na placa do cenário vetorial (na arte pintada ele já faz parte da camada 4)
+    private const float TicoSignHeight = 130f;
+    private static readonly Vector2 TicoSignFeet = new(1070f, 557f);
+    private TicoHostActor? _tico;
+    private bool _ticoTried;
     private int _activeBreezeCount = 32;
     private bool _atlasLoaded; // splash_fx ligado; lido também pelos biomas procedurais
     private bool _disposed;
@@ -205,7 +211,21 @@ public sealed partial class SplashParallaxStage : IDisposable
         }
     }
 
-    public void TriggerHostCheer() => _hostCheerTimer = 2.1f;
+    public void TriggerHostCheer()
+    {
+        _hostCheerTimer = 2.1f;
+        if (ShowsTexturedHost)
+            _tico?.Talk();
+    }
+
+    /// <summary>Verdadeiro quando o anfitrião da placa é o Tico texturizado (cenário vetorial da Ilha 1).</summary>
+    public bool ShowsTexturedHost =>
+        _spec.Id == SplashWallpaperId.Ilha1Praia && !IsIllustratedActive && _tico is { IsDrawable: true };
+
+    internal TicoHostActor? TexturedHost => _tico;
+
+    /// <summary>Toque no corpo do Tico texturizado (a cabeça passa do círculo de <see cref="HostClickAnchor"/>).</summary>
+    public bool HitsTexturedHost(Vector2 point) => ShowsTexturedHost && _tico!.HitTest(point);
 
     /// <summary>
     /// Garante os atlas do wallpaper ativo via <see cref="ToonAtlasPreloadCoordinator"/>: <c>splash_fx</c> e, na Ilha 1, o
@@ -223,6 +243,33 @@ public sealed partial class SplashParallaxStage : IDisposable
             BindAtlases(services, profile);
 
         SyncExclusionZones();
+        EnsureTexturedHost(services, profile);
+    }
+
+    // Criado uma vez, e só quando o cenário vetorial aparece; a primeira pose já carrega o atlas dele
+    private void EnsureTexturedHost(GameServices services, GraphicsQualityProfile profile)
+    {
+        if (_ticoTried || _spec.Id != SplashWallpaperId.Ilha1Praia || IsIllustratedActive)
+            return;
+
+        _ticoTried = true;
+        _tico = TicoHostActor.TryCreate(services);
+        if (_tico is not null)
+            _tico.Facing = -1; // de frente para o título, como o tucano vetorial
+
+        UpdateTexturedHost(0f, profile);
+    }
+
+    private void UpdateTexturedHost(float dt, GraphicsQualityProfile profile)
+    {
+        if (_tico is null || _spec.Id != SplashWallpaperId.Ilha1Praia || IsIllustratedActive)
+            return;
+
+        var layer = SplashWallpaperCatalog.Layer4ForegroundFactor;
+        var feet = new Vector2(
+            TicoSignFeet.X + (_parallaxBaseX * layer),
+            TicoSignFeet.Y + (_parallaxBaseY * layer));
+        _tico.Update(dt, feet, TicoSignHeight, profile);
     }
 
     private bool IsAtlasBindingCurrent(ToonAtlasLibrary library, GraphicsQualityProfile profile) =>
@@ -306,6 +353,7 @@ public sealed partial class SplashParallaxStage : IDisposable
         var lerp = Math.Clamp(clampedDt * 3.5f, 0f, 1f);
         _parallaxBaseX += (targetX - _parallaxBaseX) * lerp;
         _parallaxBaseY += (targetY - _parallaxBaseY) * lerp;
+        UpdateTexturedHost(clampedDt, profile);
 
         // Teto de partículas escalado pelos 4 perfis (respeitando estritamente profile.MaxParticles)
         var targetBreeze = profile.Level switch

@@ -416,7 +416,8 @@ public sealed partial class SplashScene : Scene, IDisposable
     private void HandleHostEasterEggClick()
     {
         var anchor = _parallaxStage.HostClickAnchor;
-        if (!Input.ClickedInCircle(anchor, 82f))
+        var onTico = Input.Pressed && _parallaxStage.HitsTexturedHost(Input.Mouse) && Input.ConsumeClick();
+        if (!onTico && !Input.ClickedInCircle(anchor, 82f))
             return;
 
         _parallaxStage.TriggerHostCheer();

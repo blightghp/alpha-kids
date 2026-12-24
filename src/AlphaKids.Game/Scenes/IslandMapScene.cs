@@ -8,6 +8,7 @@ using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Map3D;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -64,6 +65,12 @@ public sealed partial class IslandMapScene(
     private float _flagRaiseProgress = 1f;
     private string? _statusWhisper;
     private float _whisperTimer;
+
+    // Textos montados e o id do cartão ficam guardados: o mapa parado não aloca por quadro
+    private readonly string _bottomCardId = $"island_bottom_{Math.Clamp(worldId, 1, 5)}";
+    private readonly CachedText<string> _titleText = new(static name => $"{name} — Mapa de Fases");
+    private readonly CachedText<(int Earned, int Max)> _starCountText = new(static k => $"{k.Earned} / {k.Max}");
+    private readonly CachedText<int> _stageBadgeText = new(static order => $"ETAPA {order}");
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
 
@@ -137,6 +144,7 @@ public sealed partial class IslandMapScene(
 
         _avatarPos = GetNodeScreenPos(startNode);
 
+        EnterTicoHost();
         BuildXpbdBiomeDecorations();
         ConfigureDyslexiaSafeFauna();
 
@@ -242,6 +250,10 @@ public sealed partial class IslandMapScene(
         _praiaTerrain3D?.Update(dt, _lastFlightPose.WorldPosition);
         _biomeTerrain3D?.Update(dt, _lastFlightPose.WorldPosition);
 
+        // Anfitrião da ilha: depois da câmera, para o apoio acompanhar o terreno no mesmo quadro
+        UpdateTicoHost(dt);
+        HandleHostTap();
+
         // Step XPBD physical festive ropes scaled by active GraphicsFeatureSet
         var feat = Services.EffectiveFeatures;
         if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0 && _ropes.Count > 0)
@@ -270,8 +282,7 @@ public sealed partial class IslandMapScene(
         }
         else if (_biomeTerrain3D is not null)
         {
-            var completedCount = _map.Nodes.Count(n => _map.GetBestStars(_profile, n.Id) > 0);
-            _biomeTerrain3D.Draw(_map, _unlockedIds, completedCount, Services.EffectiveFeatures);
+            _biomeTerrain3D.Draw(_map, _unlockedIds, CountCompletedStages(_profile), Services.EffectiveFeatures);
         }
 
         // 2. Festive XPBD bunting ropes framing Arraial Junino above the 3D plaza
@@ -333,23 +344,29 @@ public sealed partial class IslandMapScene(
 
     private void HandleKeyboardSelection()
     {
+        var forward = Input.KeyPressed(KeyboardKey.Right) || Input.KeyPressed(KeyboardKey.D);
+        var backward = !forward && (Input.KeyPressed(KeyboardKey.Left) || Input.KeyPressed(KeyboardKey.A));
+        var launch = !forward && !backward && (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space));
+        if (!forward && !backward && !launch)
+            return; // a lista abaixo só é montada quando há tecla: sem isso ela alocava a cada quadro
+
         var unlockedNodes = _map.Nodes.Where(n => _unlockedIds.Contains(n.Id)).OrderBy(n => n.Order).ToList();
         if (unlockedNodes.Count == 0) return;
 
         var curIdx = unlockedNodes.FindIndex(n => string.Equals(n.Id, _selectedStageId, StringComparison.OrdinalIgnoreCase));
         if (curIdx < 0) curIdx = 0;
 
-        if (Input.KeyPressed(KeyboardKey.Right) || Input.KeyPressed(KeyboardKey.D))
+        if (forward)
         {
             var next = unlockedNodes[(curIdx + 1) % unlockedNodes.Count];
             SelectAndWalkTo(next);
         }
-        else if (Input.KeyPressed(KeyboardKey.Left) || Input.KeyPressed(KeyboardKey.A))
+        else if (backward)
         {
             var prev = unlockedNodes[(curIdx - 1 + unlockedNodes.Count) % unlockedNodes.Count];
             SelectAndWalkTo(prev);
         }
-        else if (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space))
+        else
         {
             LaunchSelectedStage();
         }
@@ -419,11 +436,25 @@ public sealed partial class IslandMapScene(
         }
     }
 
+    private static readonly string[] VowelStages = ["p1_rimas", "p2_silabas", "p3_som_inicial", "p4_vogais_ae", "p5_vogais_iou"];
+
+    private int CountCompletedStages(ChildProfile profile)
+    {
+        var completed = 0;
+        // for, e não LINQ: o delegado e o enumerador seriam criados a cada quadro
+        for (var i = 0; i < _map.Nodes.Count; i++)
+        {
+            if (_map.GetBestStars(profile, _map.Nodes[i].Id) > 0)
+                completed++;
+        }
+
+        return completed;
+    }
+
     private int CountLitPraiaVowelLenses(ChildProfile profile)
     {
         var lit = 0;
-        string[] vowelStages = ["p1_rimas", "p2_silabas", "p3_som_inicial", "p4_vogais_ae", "p5_vogais_iou"];
-        foreach (var id in vowelStages)
+        foreach (var id in VowelStages)
         {
             if (_map.GetBestStars(profile, id) > 0)
                 lit++;

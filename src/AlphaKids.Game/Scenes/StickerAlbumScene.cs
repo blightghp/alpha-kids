@@ -25,6 +25,14 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
     private string? _whisper;
     private float _whisperTimer;
 
+    // Calculados uma vez: a coleção não muda nesta tela, e montar os textos no desenho criava lixo a cada quadro
+    private int _collected;
+    private readonly CachedText<(int Collected, int Total)> _progressText = new(static k => $"{k.Collected} de {k.Total} figurinhas");
+    private readonly CachedText<int> _islandText = new(static island => $"Ilha {island} • Pindorama Sonora");
+    private static readonly Dictionary<string, string> CardIds =
+        StickerCatalog.All.ToDictionary(s => s.Key, s => $"sticker_{s.Key}");
+    private static readonly string[] SlotNumbers = [.. Enumerable.Range(1, StickerCatalog.All.Count).Select(n => $"#{n}")];
+
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
 
     public override void Enter()
@@ -41,7 +49,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         _whisper = null;
         _whisperTimer = 0f;
 
-        var count = CountCollected(_profile);
+        var count = _collected = CountCollected(_profile);
         Services.Speech.Speak(
             count == 0
                 ? "Este é o seu Caderno da Expedição de Pindorama Sonora! Complete desafios nas ilhas para colecionar!"
@@ -145,14 +153,14 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         Text.Draw("Caderno da Expedição", 104, 28, 34f, Theme.PrimaryDark, bold: true);
 
         // Collection progress bar pill
-        var collected = CountCollected(profile);
+        var collected = _collected;
         var total = StickerCatalog.All.Count;
         var ratio = (float)collected / Math.Max(1, total);
         Widgets.ProgressBar(
             new Rectangle(548, 28, 340, 38),
             ratio,
             Theme.Orange,
-            $"{collected} de {total} figurinhas");
+            _progressText.For((collected, total)));
 
         // Spread category tag
         var sectionLabel = _spreadIndex == 0 ? "Fauna do Brasil" : "Folclore e Cultura";
@@ -231,7 +239,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         {
             var accent = Theme.Playful[index % Theme.Playful.Length];
             var (cardRect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-                CardId: $"sticker_{sticker.Key}",
+                CardId: CardIds[sticker.Key],
                 Rect: rect,
                 Fill: Theme.Background,
                 Border: hover ? Theme.Yellow : accent,
@@ -283,7 +291,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
             Raylib.DrawCircleV(mysteryCenter, 48f, Theme.Gray.WithAlpha(0.28f));
             Raylib.DrawCircleLinesV(mysteryCenter, 48f, Theme.Gray.WithAlpha(0.55f));
             Text.DrawCentered("?", mysteryCenter, 46f, Theme.TextSoft.WithAlpha(0.7f), bold: true);
-            Text.DrawCentered($"#{index + 1}", drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 162f, 18f, Theme.TextSoft);
+            Text.DrawCentered(SlotNumbers[index], drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 162f, 18f, Theme.TextSoft);
 
             if (!modalOpen && Input.ClickedIn(rect))
             {
@@ -360,7 +368,7 @@ public sealed class StickerAlbumScene(GameServices services) : Scene(services)
         Text.Draw(sticker.Name, card.X + 306f, card.Y + 34f, 34f, Theme.PrimaryDark, bold: true);
         var islTag = new Rectangle(card.X + 306f, card.Y + 76f, 210f, 26f);
         Shapes.DrawCard(islTag, Theme.Green.WithAlpha(0.16f), Theme.Green.WithAlpha(0.55f), 0.5f, 1.5f, shadow: false);
-        Text.DrawInRect($"Ilha {sticker.IslandNumber} • Pindorama Sonora", islTag, 13f, Theme.GreenDark, bold: true);
+        Text.DrawInRect(_islandText.For(sticker.IslandNumber), islTag, 13f, Theme.GreenDark, bold: true);
 
         var factBox = new Rectangle(card.X + 302f, card.Y + 112f, card.Width - 336f, 224f);
         Shapes.DrawCard(factBox, Theme.Background, Theme.Primary.WithAlpha(0.35f), 0.14f, 2f, shadow: false);

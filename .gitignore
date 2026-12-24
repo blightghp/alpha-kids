@@ -20,6 +20,7 @@ __pycache__/
 /art/
 /assets/
 /docs/toons/
+/docs/Elementos Minijogos/
 /src/AlphaKids.Game/Assets/Toon/atlas/world_map*
 /src/AlphaKids.Game/Assets/Toon/atlas/splash_ilha1*
 /src/AlphaKids.Game/Assets/Toon/atlas/lala_rig*
@@ -29,3 +30,10 @@ __pycache__/
 /src/AlphaKids.Game/Assets/Toon/atlas/ui_universal*
 /src/AlphaKids.Game/Assets/Toon/atlas/splash_ilha[2-6]*
 /src/AlphaKids.Game/Assets/Toon/atlas/island_map*
+/src/AlphaKids.Game/Assets/Toon/atlas/minigame*
+/src/AlphaKids.Game/Assets/Toon/atlas/mg_*
+/src/AlphaKids.Game/Assets/Toon/atlas/vfx_*
+/src/AlphaKids.Game/Assets/Toon/atlas/lexicon*
+/src/AlphaKids.Game/Assets/Toon/atlas/boss*
+/src/AlphaKids.Game/Assets/Toon/atlas/tileset*
+/src/AlphaKids.Game/Assets/Toon/atlas/typo_*

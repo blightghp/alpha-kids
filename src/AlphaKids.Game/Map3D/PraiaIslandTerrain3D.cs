@@ -159,20 +159,26 @@ public sealed class PraiaIslandTerrain3D : IDisposable
         if (_disposed) return;
         EnsureBuilt();
 
+        // Os delegados são criados uma vez e leem os argumentos deste quadro: sem fecho novo a cada Draw
+        _frame = (map, unlockedIds, litVowelLenses, features);
+        _drawScene ??= () => Draw3DScene(_frame.Map, _frame.Unlocked, _frame.Lenses, _frame.Features);
+        _drawSky ??= DrawPraiaSkyBackdrop;
+
         var passGraph = RenderPassGraph.Active;
         if (passGraph is not null)
         {
-            passGraph.ExecuteWorld3DPass(
-                _camera,
-                () => Draw3DScene(map, unlockedIds, litVowelLenses, features),
-                drawSkyBackdrop2D: DrawPraiaSkyBackdrop);
+            passGraph.ExecuteWorld3DPass(_camera, _drawScene, drawSkyBackdrop2D: _drawSky);
         }
         else
         {
             DrawPraiaSkyBackdrop();
-            VirtualScreen.Draw3D(_camera, () => Draw3DScene(map, unlockedIds, litVowelLenses, features));
+            VirtualScreen.Draw3D(_camera, _drawScene);
         }
     }
+
+    private (IslandStageMap Map, IReadOnlySet<string> Unlocked, int Lenses, GraphicsFeatureSet Features) _frame;
+    private Action? _drawScene;
+    private Action? _drawSky;
 
     private void DrawPraiaSkyBackdrop()
     {
@@ -275,8 +281,10 @@ public sealed class PraiaIslandTerrain3D : IDisposable
         }
 
         // 3. Curved stepping-stone trails drawn directly ON the 3D sand terrain!
-        foreach (var edge in map.Edges)
+        // Por índice: percorrer a interface criaria um enumerador a cada quadro
+        for (var e = 0; e < map.Edges.Count; e++)
         {
+            var edge = map.Edges[e];
             var p0 = GetStationWorldPos(edge.FromId);
             var p1 = GetStationWorldPos(edge.ToId);
             var open = unlockedIds.Contains(edge.FromId) && unlockedIds.Contains(edge.ToId);

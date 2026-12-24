@@ -104,6 +104,8 @@ public sealed class TreasureChest3D : IDisposable
     public Vector2 GetChestScreenPos() =>
         VirtualScreen.WorldToVirtual(new Vector3(0f, 1.05f, 0f), _camera);
 
+    private Action? _draw3DScene;
+
     public void Draw(Action? drawSkyBackdrop2D = null)
     {
         if (_disposed) return;
@@ -113,12 +115,13 @@ public sealed class TreasureChest3D : IDisposable
         var taa = Taa3DPass.Active;
         if (taa is not null)
         {
-            taa.Execute3DPass(_camera, Draw3DChestScene, drawSkyBackdrop2D);
+            // Delegate guardado: converter o método a cada quadro criaria um objeto novo
+            taa.Execute3DPass(_camera, _draw3DScene ??= Draw3DChestScene, drawSkyBackdrop2D);
         }
         else
         {
             drawSkyBackdrop2D?.Invoke();
-            VirtualScreen.Draw3D(_camera, Draw3DChestScene);
+            VirtualScreen.Draw3D(_camera, _draw3DScene ??= Draw3DChestScene);
         }
     }
 

@@ -5,7 +5,7 @@
   <p><strong>Aprender a ler brincando — Alfabetização gamificada baseada em neurociência para crianças brasileiras com dislexia (do nível 0 ao leitor fluente).</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Est%C3%A1gio-v0.4.0--alpha.1%20(Alpha)-E67E22?style=for-the-badge" alt="Estágio atual: v0.4.0-alpha.1 (Alpha)" />
+    <img src="https://img.shields.io/badge/Est%C3%A1gio-v0.4.0--alpha.2%20(Alpha)-E67E22?style=for-the-badge" alt="Estágio atual: v0.4.0-alpha.2 (Alpha)" />
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
       <img src="https://img.shields.io/badge/Release%20Anterior-Windows%20x64%20(v3.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Última Release Publicada Windows x64" />
     </a>
@@ -13,7 +13,7 @@
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-2003%20Aprovados-1E6FD9?style=for-the-badge" alt="2003 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-2156%20Aprovados-1E6FD9?style=for-the-badge" alt="2156 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -42,13 +42,13 @@ O projeto está em plena transição para a **arquitetura ilustrada em 2D artesa
 
 ## Galeria — Nova Arte Ilustrada
 
-> Capturas reais do cliente desktop após a repaginação ilustrada das telas do **Lote 1** (*Mapa das Ilhas*) e do **Lote 2** (*Tela Inicial da Ilha 1 — Praia das Vogais e rig texturizado da Lalá*).
+> Capturas reais do cliente desktop após a repaginação ilustrada das telas do **Lote 1** (*Mapa das Ilhas*), **Lote 2 & 3B** (*Tela Inicial da Ilha 1 com Lalá e Tico texturizados*) e **Lote 4** (*Configurações e Painel do Educador com o kit `ui_universal` em `9-slice`*).
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/toon2d/lote2_splash_ultra.png" alt="Tela Inicial da Ilha 1 Praia das Vogais ilustrada com Lalá texturizada no poleiro (perfil Muito Alto)" />
-      <br /><sub><strong>Tela Inicial — Ilha 1: Praia das Vogais (Muito Alto)</strong><br />5 camadas parallax ilustradas, 3 veleiros, caranguejo animado, feixe do farol, notas flutuantes, botões <code>9-slice</code> e <strong>Lalá texturizada</strong> no poleiro (18 ossos, piscar, topete, IK apontando para o JOGAR!, comemoração e susto ao toque)</sub>
+      <img src="docs/screenshots/toon2d/lote3b_splash_lala_tico.png" alt="Tela Inicial da Ilha 1 Praia das Vogais ilustrada com Lalá e Tico texturizados nos poleiros (v0.4.0-alpha.2)" />
+      <br /><sub><strong>Tela Inicial — Ilha 1: Praia das Vogais (v0.4.0-alpha.2)</strong><br />5 camadas parallax ilustradas, 3 veleiros, caranguejo animado, feixe do farol, notas flutuantes, botões <code>9-slice</code> e rigs texturizados da <strong>Lalá</strong> e do <strong>Tico</strong></sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/toon2d/lote2_splash_low.png" alt="Tela Inicial da Ilha 1 Praia das Vogais ilustrada no perfil Baixo" />
@@ -65,16 +65,28 @@ O projeto está em plena transição para a **arquitetura ilustrada em 2D artesa
       <br /><sub><strong>Mapa das Ilhas — Arquipélago (Baixo)</strong><br />Variante enxuta com residência única por cena, <code>0 B/quadro</code> de alocação GC e preservação integral da legibilidade na Zona A</sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/toon2d/lote4_settings_illustrated.png" alt="Painel de Configurações ilustrado com molduras de bambu e pergaminho em 9-slice" />
+      <br /><sub><strong>Painel de Configurações Ilustrado (Lote 4 — <code>ui_universal</code>)</strong><br />Casca 100 % ilustrada em <code>9-slice</code> com abas de madeira e ondas turquesa, controles de leitura anti-dislexia, retratos de voz e <code>0 B/quadro</code> GC</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/toon2d/lote4_educator_illustrated.png" alt="Painel do Educador ilustrado com indicadores de nível psicogenético, padrões de erro e síntese pedagógica" />
+      <br /><sub><strong>Painel do Educador Ilustrado (Lote 4 — 3 Abas)</strong><br />Cartões KPI em <code>9-slice</code>, diagnóstico de padrões de erro disléxicos, recomendações HTN/ZPD e exportação de relatório HTML imprimível</sub>
+    </td>
+  </tr>
 </table>
 
-### Estado Atual da Repaginação (Fase 0 ISO)
+### Estado Atual da Repaginação (Fase 0 ISO — `v0.4.0-alpha.2`)
 
 | Entrega | Status | Escopo |
 | :--- | :---: | :--- |
 | **Fundação ISO (`WBS 0.1–0.3`)** | ✅ Concluído | Requisitos e arquitetura ISO (`21502/29148/25010/42010/12207`), `NineSliceSprite`, `TexturedMeshRig2D` e `ManifestAudioEngine` (substituindo TTS sintetizado e áudio procedural, com legendas WCAG AAA) |
 | **Lote 1 (`WBS 0.4`)** | ✅ Concluído | `WorldMapScene` 100 % ilustrada em 4 perfis (`Baixo` → `Muito Alto`), `0 B/quadro` GC |
 | **Lote 2 (`WBS 0.5`)** | ✅ Concluído | `SplashScene` da Ilha 1 (*Praia das Vogais*) ilustrada em 5 camadas parallax + rig texturizado da Lalá (18 ossos, 148 vértices) com comemoração, susto ao toque, piscada e sincronia labial |
-| **Lote 3 (`WBS 0.5.2`)** | 🔄 Em andamento | Saneamento de infraestrutura (instalador levando `Assets/Toon` e `Assets/Audio`, limpeza do botão creme, correção da mola do bico, Emenda 1 do ADR-0029), paleta e retrato canônicos do Lucas (`DEC-10`) e rigs texturizados da Lalá e do Lucas como guias da lição; retoque manual das peças pendente |
+| **Lotes 3 & 3B (`WBS 0.5.2`)** | ✅ Concluído (retoque fino pendente) | Rigs texturizados guiados por dados dos 4 protagonistas/anfitriões (**Lalá**, **Lucas**, **Bia** com Caderno-Semente e **Tico** anfitrião tocável na Ilha 1 e na abertura), integrados às lições, nivelamento, chefes e configurações |
+| **Lote 4 (`WBS 0.5.1`)** | ✅ Concluído | Atlas `ui_universal` (86 regiões, 47 em `9-slice`) e `IllustratedUiKit`: casca ilustrada em **Configurações**, **Painel do Educador** (3 abas) e **Resultado / Prêmio** com **Baú 2D** animado em 4 estados e `0 B/quadro` GC |
+| **Lotes 5 & 6 (`WBS 0.5.3–0.5.6`)** | 🔄 Em andamento | Mapas internos ilustrados das 6 ilhas (`IslandMapScene`), splashes parallax das Ilhas 2–6, repaginação integral dos 15 minijogos brasileiros, atlas globais de VFX 2D e cartões/figurinhas do léxico |
 
 ---
 
@@ -101,7 +113,7 @@ O projeto está em plena transição para a **arquitetura ilustrada em 2D artesa
 Para proteger os direitos autorais da **Lexikognos Apoio A Educacao LTDA** (Lei nº 9.610/1998):
 
 - Este repositório público contém **código-fonte completo, núcleo pedagógico, camada de aplicação/infraestrutura, motor gráfico e de áudio, ferramentas de pipeline, testes automatizados e documentação técnica**;
-- **Documentos artísticos individuais, pranchas de referência, masters, planilhas/gravações de áudio, manifestos de proveniência e atlas ilustrados (`art/`, `assets/`, `docs/toons/` e atlas `world_map`, `splash_ilha1`, `lala_rig` e `lucas_rig`) NÃO são distribuídos neste repositório remoto nem em forks**;
+- **Documentos artísticos individuais, pranchas de referência, masters, planilhas/gravações de áudio, manifestos de proveniência e atlas ilustrados (`art/`, `assets/`, `docs/toons/` e atlas `world_map`, `splash_ilha*`, `lala_rig`, `lucas_rig`, `bia_rig`, `tico_rig`, `ui_universal` e lotes subsequentes) NÃO são distribuídos neste repositório remoto nem em forks**;
 - Qualquer pessoa pode **fazer fork** no próprio perfil do GitHub para estudar, auditar, compilar e executar o software: na ausência do acervo artístico privado local, o jogo compila sem avisos, passa na suíte de testes e executa normalmente usando o renderizador procedural de fallback e o fallback determinístico de legendas sincronizadas.
 - **Contribuições:** apenas o mantenedor proprietário (`blightghp`) tem permissão de envio de commits e criação de branches neste repositório oficial.
 

@@ -5,6 +5,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -12,38 +13,99 @@ namespace AlphaKids.Game.Scenes;
 
 public sealed partial class IslandMapScene
 {
+    // Altura do Tico texturizado e onde ele se agarra ao galho, em relação ao ponto do anfitrião
+    private const float TicoHostHeight = 100f;
+    private static readonly Vector2 TicoFeetOffset = new(0f, 20f);
+
+    private TicoHostActor? _ticoHost;
+
+    /// <summary>Tico texturizado da Ilha 1; <c>null</c> nas outras ilhas ou sem o rig local.</summary>
+    internal TicoHostActor? TicoHost => _ticoHost;
+
+    internal Vector2 HostAnchor() => _praiaTerrain3D is not null
+        ? _praiaTerrain3D.GetTicoWelcomeScreenPos() + new Vector2(0f, -26f)
+        : _biomeTerrain3D is not null
+            ? _biomeTerrain3D.GetHostScreenPos() + new Vector2(0f, -24f)
+            : new Vector2(124f, 340f);
+
+    private (string Label, Color Accent, SfxId Sfx, string Whisper, string Speech) HostLines() => _worldId switch
+    {
+        1 => ("Tico Tucano", Theme.Orange, SfxId.Pop,
+            "Tico Tucano: \"Atchim! Clac! Acenda as 5 lentes do Farol do A-E-I-O-U!\"",
+            "O Tico Tucano espirrou! Atchim! Clac! Acenda as cinco lentes coloridas do Farol do A, E, I, O, U!"),
+        2 => ("Caju Sapo", Theme.Green, SfxId.Drum,
+            "Caju Sapo: \"Poim! Vamos saltar pelas sílabas até a Grande Samaúma!\"",
+            "Poim! O Caju Sapo bateu o papo-tambor! Vamos pular pelas famílias silábicas da Floresta Amazônica!"),
+        3 => ("Dona Capivara", Theme.Red, SfxId.Sparkle,
+            "Dona Capivara: \"No compasso da sanfona, cada palavra vira festa no Arraial!\"",
+            "Dona Capivara abriu a sanfona de oito baixos! Vamos ler palavras no compasso da festa junina!"),
+        4 => ("Pipoca", Theme.Pink, SfxId.Splash,
+            "Pipoca: \"Tchibum! Os dígrafos brilham no Encontro das Águas!\"",
+            "Tchibum! O boto Pipoca deu uma pirueta no rio! Vamos desvendar os dígrafos juntos!"),
+        _ => ("Saci & Boi Estrela", Theme.Purple, SfxId.Drum,
+            "Saci & Boi Estrela: \"O Vento das Frases chegou! Leia e ilumine o Sítio!\"",
+            "O Saci girou no redemoinho e o Boi Estrela dançou! Vamos ler frases brilhantes no Sítio do Folclore!"),
+    };
+
+    private Rectangle HostTagRect(Vector2 anchor)
+    {
+        var tagW = _worldId == 5 ? 132f : 114f;
+        return new Rectangle(anchor.X - (tagW * 0.5f) + (_worldId == 5 ? 8f : 0f), anchor.Y + 34f, tagW, 22f);
+    }
+
+    private void EnterTicoHost()
+    {
+        _ticoHost = _worldId == 1 ? TicoHostActor.TryCreate(Services) : null;
+
+        // Voltando de uma etapa concluída ele comemora; chegando na ilha, só acena
+        if (string.IsNullOrWhiteSpace(_newlyCompletedStageId))
+            _ticoHost?.Greet();
+        else
+            _ticoHost?.Celebrate();
+
+        UpdateTicoHost(0f);
+    }
+
+    internal void UpdateTicoHost(float dt) =>
+        _ticoHost?.Update(dt, HostAnchor() + TicoFeetOffset, TicoHostHeight, Services.QualityManager.ActiveProfile);
+
+    internal void HandleHostTap()
+    {
+        // Fora da faixa do mapa (câmera arrastada) o toque é da barra superior ou do cartão da etapa
+        if (!Input.Pressed || Input.Mouse.Y is <= 82f or >= 568f)
+            return;
+
+        var anchor = HostAnchor();
+        // A malha soma área ao círculo de 48 px, nunca tira: ao lado do corpo o toque continua valendo
+        var onBody = (_ticoHost is { } tico && tico.HitTest(Input.Mouse)) || Input.IsHoverCircle(anchor, 48f);
+        if (!(onBody || Input.IsHover(HostTagRect(anchor))) || !Input.ConsumeClick())
+            return;
+
+        var (_, _, sfx, whisper, speech) = HostLines();
+        _hostReactionTimer = 0.95f;
+        Services.Sfx.Play(sfx);
+        Particles.BurstSparkles(anchor + new Vector2(18f, -10f), Theme.Yellow, 14, 85f);
+        _statusWhisper = whisper;
+        _whisperTimer = 3.8f;
+        Services.Speech.Speak(speech, interrupt: true);
+        _ticoHost?.Sneeze();
+    }
+
     private void DrawBiomeHost()
     {
-        var anchor = _praiaTerrain3D is not null
-            ? _praiaTerrain3D.GetTicoWelcomeScreenPos() + new Vector2(0f, -26f)
-            : _biomeTerrain3D is not null
-                ? _biomeTerrain3D.GetHostScreenPos() + new Vector2(0f, -24f)
-                : new Vector2(124f, 340f);
-
+        var anchor = HostAnchor();
         var reacting = _hostReactionTimer > 0f;
-        var (hostLabel, accent, sfx, whisper, speech) = _worldId switch
-        {
-            1 => ("Tico Tucano", Theme.Orange, SfxId.Pop,
-                "Tico Tucano: \"Atchim! Clac! Acenda as 5 lentes do Farol do A-E-I-O-U!\"",
-                "O Tico Tucano espirrou! Atchim! Clac! Acenda as cinco lentes coloridas do Farol do A, E, I, O, U!"),
-            2 => ("Caju Sapo", Theme.Green, SfxId.Drum,
-                "Caju Sapo: \"Poim! Vamos saltar pelas sílabas até a Grande Samaúma!\"",
-                "Poim! O Caju Sapo bateu o papo-tambor! Vamos pular pelas famílias silábicas da Floresta Amazônica!"),
-            3 => ("Dona Capivara", Theme.Red, SfxId.Sparkle,
-                "Dona Capivara: \"No compasso da sanfona, cada palavra vira festa no Arraial!\"",
-                "Dona Capivara abriu a sanfona de oito baixos! Vamos ler palavras no compasso da festa junina!"),
-            4 => ("Pipoca", Theme.Pink, SfxId.Splash,
-                "Pipoca: \"Tchibum! Os dígrafos brilham no Encontro das Águas!\"",
-                "Tchibum! O boto Pipoca deu uma pirueta no rio! Vamos desvendar os dígrafos juntos!"),
-            _ => ("Saci & Boi Estrela", Theme.Purple, SfxId.Drum,
-                "Saci & Boi Estrela: \"O Vento das Frases chegou! Leia e ilumine o Sítio!\"",
-                "O Saci girou no redemoinho e o Boi Estrela dançou! Vamos ler frases brilhantes no Sítio do Folclore!"),
-        };
+        var (hostLabel, accent, _, _, _) = HostLines();
 
         switch (_worldId)
         {
+            case 1 when _ticoHost is { IsDrawable: true }:
+                _ticoHost.Draw();
+                break;
             case 1:
-                CastRenderer.DrawTicoTucano(anchor, 0.72f, Time, flipX: false, sneezing: reacting);
+                // No modo de conforto o tucano vetorial não treme
+                var sneezing = reacting && !Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+                CastRenderer.DrawTicoTucano(anchor, 0.72f, Time, flipX: false, sneezing);
                 break;
             case 2:
                 CastRenderer.DrawCajuSapo(anchor + new Vector2(0f, 8f), 0.78f, Time, puffing: reacting);
@@ -59,20 +121,9 @@ public sealed partial class IslandMapScene
                 break;
         }
 
-        var tagW = _worldId == 5 ? 132f : 114f;
-        var tagRect = new Rectangle(anchor.X - (tagW * 0.5f) + (_worldId == 5 ? 8f : 0f), anchor.Y + 34f, tagW, 22f);
+        var tagRect = HostTagRect(anchor);
         Shapes.DrawCard(tagRect, Theme.Panel.WithAlpha(0.94f), accent, 0.5f, 1.5f, shadow: false);
         Text.DrawInRect(hostLabel, tagRect, 12f, accent.Darken(0.25f), bold: true);
-
-        if (Input.ClickedInCircle(anchor, 48f) || Input.ClickedIn(tagRect))
-        {
-            _hostReactionTimer = 0.95f;
-            Services.Sfx.Play(sfx);
-            Particles.BurstSparkles(anchor + new Vector2(18f, -10f), Theme.Yellow, 14, 85f);
-            _statusWhisper = whisper;
-            _whisperTimer = 3.8f;
-            Services.Speech.Speak(speech, interrupt: true);
-        }
     }
 
     private static string GetIslandWelcomeSpeech(int worldId) => worldId switch
@@ -112,7 +163,7 @@ public sealed partial class IslandMapScene
 
     private void DrawXpbdFestiveRopes()
     {
-        Color[] flagColors = [Theme.Red, Theme.Yellow, Theme.Primary, Theme.Green, Theme.Pink, Theme.Orange];
+        ReadOnlySpan<Color> flagColors = [Theme.Red, Theme.Yellow, Theme.Primary, Theme.Green, Theme.Pink, Theme.Orange];
 
         foreach (var rope in _ropes)
         {
@@ -143,8 +194,10 @@ public sealed partial class IslandMapScene
     {
         var darkWorld = _map.Theme == WorldTheme.Folclore;
 
-        foreach (var node in _map.Nodes)
+        // Por índice: percorrer a interface criaria um enumerador a cada quadro
+        for (var index = 0; index < _map.Nodes.Count; index++)
         {
+            var node = _map.Nodes[index];
             var pos = GetNodeScreenPos(node);
             var unlocked = _unlockedIds.Contains(node.Id);
             var stars = _map.GetBestStars(profile, node.Id);
@@ -287,14 +340,17 @@ public sealed partial class IslandMapScene
         var accent = CardDeckRenderer.GetBiomeAccent(_map.Theme);
         var titlePill = new Rectangle(216f, 16f, 478f, 56f);
         Shapes.DrawCard(titlePill, Theme.Panel.WithAlpha(0.96f), accent, 0.45f, 2.8f, shadow: true);
-        Text.DrawInRect($"{_world.Name} — Mapa de Fases", titlePill, 21f, accent.Darken(0.24f), bold: true);
+        Text.DrawInRect(_titleText.For(_world.Name), titlePill, 21f, accent.Darken(0.24f), bold: true);
 
         // Island star mastery counter
-        var earned = _map.GetTotalStars(profile);
+        var earned = 0;
+        for (var i = 0; i < _map.Nodes.Count; i++)
+            earned += _map.GetBestStars(profile, _map.Nodes[i].Id);
+
         var starPill = new Rectangle(704f, 16f, 154f, 56f);
         Shapes.DrawCard(starPill, Theme.Panel.WithAlpha(0.96f), Theme.Yellow, 0.45f, 2.5f, shadow: true);
         Shapes.DrawStar(new Vector2(starPill.X + 28f, starPill.Y + 28f), 14f, Theme.Yellow);
-        Text.Draw($"{earned} / {_map.MaxPossibleStars}", starPill.X + 50f, starPill.Y + 15f, 22f, Theme.Text, bold: true);
+        Text.Draw(_starCountText.For((earned, _map.MaxPossibleStars)), starPill.X + 50f, starPill.Y + 15f, 22f, Theme.Text, bold: true);
 
         // Child-safe quick Narration ON/OFF button
         var vozOn = Services.Speech.Enabled;
@@ -331,7 +387,7 @@ public sealed partial class IslandMapScene
 
         var cardRect = new Rectangle(84f, 576f, 1112f, 126f);
         var (drawRect, _, _) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-            CardId: $"island_bottom_{_worldId}",
+            CardId: _bottomCardId,
             Rect: cardRect,
             Fill: Theme.Panel.WithAlpha(0.98f),
             Border: accent,
@@ -353,7 +409,7 @@ public sealed partial class IslandMapScene
             StageNodeKind.BossGate => ("PORTÃO MESTRE", Theme.Orange),
             StageNodeKind.Bonus => ("FASE BÔNUS", Theme.Yellow.Darken(0.18f)),
             StageNodeKind.Remediation => ("PONTE DE REFORÇO", Theme.Sea),
-            _ => ($"ETAPA {node.Order}", accent),
+            _ => (_stageBadgeText.For(node.Order), accent),
         };
 
         var badgeRect = new Rectangle(drawRect.X + 26f, drawRect.Y + 18f, 196f, 30f);

@@ -34,6 +34,7 @@ public sealed class ManifestSpeechService : ISpeechService
     private readonly Queue<QueuedVoiceItem> _queue = new(MaxQueueSize);
 
     private VoicePersona _persona = VoicePersona.LalaJovem;
+    private string? _voiceName;
     private SpeechSpeed _speed = SpeechSpeed.Normal;
     private float _volume = 1f;
     private bool _enabled = true;
@@ -77,12 +78,16 @@ public sealed class ManifestSpeechService : ISpeechService
     public VoicePersona Persona
     {
         get => _persona;
-        set => _persona = Enum.IsDefined(value) ? value : VoicePersona.LalaJovem;
+        set
+        {
+            _persona = Enum.IsDefined(value) ? value : VoicePersona.LalaJovem;
+            _voiceName = null;
+        }
     }
 
     public IReadOnlyList<VoicePersona> AvailableDistinctPersonas => SupportedPersonas;
 
-    public string VoiceName => VoicePersonaCatalog.Get(_persona).DisplayName;
+    public string VoiceName => _voiceName ??= VoicePersonaCatalog.Get(_persona).DisplayName;
 
     public string EngineName => "Manifesto Pré-Gravado ISO 1.0 (Zero TTS)";
 
