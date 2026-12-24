@@ -23,7 +23,7 @@ Decisões arquiteturais: [ADR-0023 a ADR-0029](../adr/README.md).
 
 ## Estado
 
-**TA-00, TA-01, TA-02 e TA-04 — entregues.** Higiene das 76 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito,
+**TA-00, TA-01, TA-02 e TA-04 — entregues.** Higiene das 89 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito,
 fundação Toon testada, kit de UI procedural, Zona A cartum (`ToonZoneA` + legendas do kit), transição de íris,
 pipeline de atlas/flipbook/sockets, empacotador CLI, atlas de exemplo `toon_lab` e laboratório com 4 abas.
 

@@ -1,4 +1,5 @@
 using System.Numerics;
+using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Legal;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Core;
@@ -13,13 +14,17 @@ namespace AlphaKids.Game.UI;
 /// </summary>
 public static class BrandFooter
 {
-    public static void Draw(bool lightText = false, bool rightAligned = false, float y = 702f)
+    // Composed once: the footer is drawn every frame
+    private static readonly string CreditWithVersion = LegalDocuments.FooterCredit + "  •  " + AppVersionInfo.DisplayLabel;
+
+    public static void Draw(bool lightText = false, bool rightAligned = false, float y = 702f, bool showVersion = false)
     {
         var col = lightText
             ? Color.White.WithAlpha(0.80f)
             : Theme.TextSoft.WithAlpha(0.82f);
 
-        var textSize = Text.Measure(LegalDocuments.FooterCredit, 14f, bold: false);
+        var credit = showVersion ? CreditWithVersion : LegalDocuments.FooterCredit;
+        var textSize = Text.Measure(credit, 14f, bold: false);
         const float markSize = 14f;
         const float gap = 7f;
         var totalW = markSize + gap + textSize.X;
@@ -29,6 +34,6 @@ public static class BrandFooter
             : (VirtualScreen.Width - totalW) * 0.5f;
 
         BrandLogoRenderer.DrawLexikognosMark(new Vector2(startX + (markSize * 0.5f), y), markSize, col);
-        Text.Draw(LegalDocuments.FooterCredit, new Vector2(startX + markSize + gap, y - (textSize.Y * 0.5f)), 14f, col);
+        Text.Draw(credit, new Vector2(startX + markSize + gap, y - (textSize.Y * 0.5f)), 14f, col);
     }
 }

@@ -65,7 +65,7 @@ public static class CompanionRenderer
             isSpeaking: speechAmplitude > 0.05f || mood == MascotMood.Talking,
             speechAmplitude: speechAmplitude);
 
-        var dt = Raylib.IsWindowReady() ? Math.Clamp(Raylib.GetFrameTime(), 1f / 240f, 1f / 20f) : 1f / 60f;
+        var dt = Math.Clamp(RenderClock.Delta, 1f / 240f, 1f / 20f);
         var rigScale = MathF.Max(0.4f, scale * 1.95f);
         var rootPos = center + new Vector2(0f, 24f * rigScale);
         var input = new LalaRigStepInput(

@@ -5,14 +5,15 @@
   <p><strong>Aprender a ler brincando — Alfabetização gamificada baseada em neurociência para crianças brasileiras com dislexia (do nível 0 ao leitor fluente).</strong></p>
 
   <p>
+    <img src="https://img.shields.io/badge/Est%C3%A1gio-v0.4.0--alpha.1%20(Alpha)-E67E22?style=for-the-badge" alt="Estágio atual: v0.4.0-alpha.1 (Alpha)" />
     <a href="https://github.com/blightghp/alpha-kids/releases/latest">
-      <img src="https://img.shields.io/badge/Baixar%20Instalador-Windows%20x64%20(Setup%20v3.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Instalador Oficial Windows x64" />
+      <img src="https://img.shields.io/badge/Release%20Anterior-Windows%20x64%20(v3.0.0)-2EC96B?style=for-the-badge&logo=windows" alt="Última Release Publicada Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-1933%20Aprovados-1E6FD9?style=for-the-badge" alt="1933 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-2003%20Aprovados-1E6FD9?style=for-the-badge" alt="2003 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -73,13 +74,15 @@ O projeto está em plena transição para a **arquitetura ilustrada em 2D artesa
 | **Fundação ISO (`WBS 0.1–0.3`)** | ✅ Concluído | Requisitos e arquitetura ISO (`21502/29148/25010/42010/12207`), `NineSliceSprite`, `TexturedMeshRig2D` e `ManifestAudioEngine` (substituindo TTS sintetizado e áudio procedural, com legendas WCAG AAA) |
 | **Lote 1 (`WBS 0.4`)** | ✅ Concluído | `WorldMapScene` 100 % ilustrada em 4 perfis (`Baixo` → `Muito Alto`), `0 B/quadro` GC |
 | **Lote 2 (`WBS 0.5`)** | ✅ Concluído | `SplashScene` da Ilha 1 (*Praia das Vogais*) ilustrada em 5 camadas parallax + rig texturizado da Lalá (18 ossos, 148 vértices) com comemoração, susto ao toque, piscada e sincronia labial |
-| **Lote 3 (`WBS 0.5.2`)** | 🔄 Em andamento | Saneamento de infraestrutura (instalador levando `Assets/Toon` e `Assets/Audio`, limpeza do botão creme, correção da mola do bico, Emenda 1 do ADR-0029), paleta e retrato canônicos do Lucas (`DEC-10`) e preparação do pipeline de retoque do Lucas |
+| **Lote 3 (`WBS 0.5.2`)** | 🔄 Em andamento | Saneamento de infraestrutura (instalador levando `Assets/Toon` e `Assets/Audio`, limpeza do botão creme, correção da mola do bico, Emenda 1 do ADR-0029), paleta e retrato canônicos do Lucas (`DEC-10`) e rigs texturizados da Lalá e do Lucas como guias da lição; retoque manual das peças pendente |
 
 ---
 
 ## Download Rápido (Windows)
 
-> **Última release compilada:** **[Releases → v3.0.0](https://github.com/blightghp/alpha-kids/releases/latest)** (não exige instalar o .NET separadamente).
+> **Última release publicada:** **[Releases → v3.0.0](https://github.com/blightghp/alpha-kids/releases/latest)** (não exige instalar o .NET separadamente).
+>
+> A numeração foi reiniciada em **`0.4.0-alpha.1`** (estágio Alpha). A `v3.0.0` pertence à linha antiga; a nova versão ainda não foi publicada.
 
 1. Baixe e execute **`AlphaKids-Setup-v3.0.0-win-x64.exe`**:
    - Instala em **`Arquivos de Programas\Alpha Kids`** com desinstalador oficial integrado;
@@ -98,7 +101,7 @@ O projeto está em plena transição para a **arquitetura ilustrada em 2D artesa
 Para proteger os direitos autorais da **Lexikognos Apoio A Educacao LTDA** (Lei nº 9.610/1998):
 
 - Este repositório público contém **código-fonte completo, núcleo pedagógico, camada de aplicação/infraestrutura, motor gráfico e de áudio, ferramentas de pipeline, testes automatizados e documentação técnica**;
-- **Documentos artísticos individuais, pranchas de referência, masters, planilhas/gravações de áudio, manifestos de proveniência e atlas ilustrados (`art/`, `assets/`, `docs/toons/` e atlas `world_map`, `splash_ilha1` e `lala_rig`) NÃO são distribuídos neste repositório remoto nem em forks**;
+- **Documentos artísticos individuais, pranchas de referência, masters, planilhas/gravações de áudio, manifestos de proveniência e atlas ilustrados (`art/`, `assets/`, `docs/toons/` e atlas `world_map`, `splash_ilha1`, `lala_rig` e `lucas_rig`) NÃO são distribuídos neste repositório remoto nem em forks**;
 - Qualquer pessoa pode **fazer fork** no próprio perfil do GitHub para estudar, auditar, compilar e executar o software: na ausência do acervo artístico privado local, o jogo compila sem avisos, passa na suíte de testes e executa normalmente usando o renderizador procedural de fallback e o fallback determinístico de legendas sincronizadas.
 - **Contribuições:** apenas o mantenedor proprietário (`blightghp`) tem permissão de envio de commits e criação de branches neste repositório oficial.
 
@@ -198,7 +201,7 @@ src/
   AlphaKids.Application/     Casos de uso e serviços (perfis, onboarding/LGPD, avaliação, sessões, relatórios e contratos de expansão)
   AlphaKids.AI/              Camada opcional de IA local (Gemma 3 270M/1B com SHA-256, OWASP LLM01/LLM05 e auto-descarga 90 s)
   AlphaKids.Infrastructure/  Persistência JSON atômica + `.alphakids`, ManifestAudioEngine (audio_manifest.json + envelope lip-sync 60 Hz + auto-ducking -9 dB + fallback dev), update check e exportador HTML5
-  AlphaKids.Game/            Cliente desktop Raylib-cs (renderizadores ilustrados + fallback procedural, NineSliceSprite, TexturedMeshRig2D, LalaTexturedRig, 16 telas e 15 minijogos)
+  AlphaKids.Game/            Cliente desktop Raylib-cs (renderizadores ilustrados + fallback procedural, NineSliceSprite, TexturedMeshRig2D, TexturedCharacterRig, 16 telas e 15 minijogos)
 tools/
   AlphaKids.AtlasPacker/     Empacotador e validador profundo de atlas multi-escala (0.5x/1x/1.5x/2x/3x, PMA, Voronoi bleed, BC7)
   AlphaKids.ArtBake/         Gerador procedural de flipbooks e efeitos (splash_fx, toon_lab)

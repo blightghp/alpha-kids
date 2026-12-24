@@ -237,7 +237,9 @@ public sealed class RimasMiniGame : MiniGameBase
                 _hoverTimer += dt;
                 if (_hoverTimer >= 0.45f && _lastHoverSpokenId != currentHoveredId && !Services.Speech.IsSpeaking)
                 {
-                    var pad = _pads.Find(p => p.Option.Id == currentHoveredId);
+                    // Copiada para a lambda não capturar a variável do método, o que alocaria um objeto em todo quadro
+                    var hoveredId = currentHoveredId;
+                    var pad = _pads.Find(p => p.Option.Id == hoveredId);
                     if (pad is not null)
                     {
                         _lastHoverSpokenId = currentHoveredId;

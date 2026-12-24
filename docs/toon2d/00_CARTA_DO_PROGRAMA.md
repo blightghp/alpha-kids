@@ -15,7 +15,7 @@ ainda "cru" para servir de vitrine comercial.
 
 A empresa precisa que este produto seja o seu **cartão de visitas**: algo que encante crianças, convença educadores
 e famílias e atraia investimento para outros projetos — e, eventualmente, para a expansão deste. Para isso já
-existe um conjunto de **76 pranchas de referência canônicas** em JPEG real (incluindo os 6 wallpapers animados de tela inicial, os esquemas das fases 6-A e 6-B e os 11 modelos repaginados de Configurações, Mapa das Ilhas, Mapas Internos das 6 Ilhas, Painel do Educador e Prêmio do Baú), mantidas localmente em `docs/toons/` (fora do repositório remoto via `.gitignore`) (elenco, rigging, sprites, kit
+existe um conjunto de **89 pranchas de referência canônicas** em JPEG real (incluindo os 13 guias de animação de chefes e sub-chefes, os 6 wallpapers animados de tela inicial, os esquemas das fases 6-A e 6-B e os 11 modelos repaginados de Configurações, Mapa das Ilhas, Mapas Internos das 6 Ilhas, Painel do Educador e Prêmio do Baú), mantidas localmente em `docs/toons/` (fora do repositório remoto via `.gitignore`) (elenco, rigging, sprites, kit
 de UI, atlas de VFX, kits modulares, parallax e esquemas de fase) que define a direção desejada: **animação 2D
 de cartum clássico** — traço de tinta orgânico, corpos elásticos de "mangueira de borracha", cores chapadas
 quentes, papel e grão de película.
@@ -135,7 +135,7 @@ desfecho na Torre Cifra-Cinza. Pacotes `TB-01…TB-11` em [07](07_ROADMAP_E_PACO
 | R2 | Desempenho insuficiente em iGPU de entrada | Média | Alto | Matriz de tiers, orçamentos por tier, downshift dinâmico, benchmark por pacote | TL/AT |
 | R3 | Regressão de acessibilidade ao "enfeitar" telas | Média | Crítico | Zona A testada, gate G3 obrigatório, revisão PE em toda lição | QA/PE |
 | R4 | Divergências entre pranchas e narrativa | Alta | Médio | Registro de decisões (§9), catálogo de elenco testado contra o lore | DA/PO |
-| R5 | Pranchas com formato real diferente da extensão | Resolvido | Baixo | `ToonBoardRegistry` exige `IsMislabeled == false` e `ActualFormat == Jpeg` em todas as 76 pranchas canônicas (TA-00 concluído) | AT |
+| R5 | Pranchas com formato real diferente da extensão | Resolvido | Baixo | `ToonBoardRegistry` exige `IsMislabeled == false` e `ActualFormat == Jpeg` em todas as 89 pranchas canônicas (TA-00 concluído) | AT |
 | R6 | Telas sem prancha (configurações, painel do educador, fases 6-A/6-B) | Resolvido | Baixo | Entregues `PR-UI-CONFIG`, `PR-UI-MAPA-ILHAS`, `PR-UI-ILHA-1…6`, `PR-UI-PREMIO-BAU`, `PR-UI-EDUCADOR-RESUMO`, `PR-UI-EDUCADOR-IA`, `PR-F6A` e `PR-F6B` | DA |
 | R7 | Excesso de movimento incomoda crianças sensíveis | Média | Alto | Modo conforto, amplitude reduzida, nada se move na Zona A | PE/QA |
 | R8 | Migração estranguladora longa demais (dois visuais em paralelo) | Média | Médio | Data de virada (TA-23) e remoção do caminho antigo logo depois | TL |
@@ -147,7 +147,7 @@ desfecho na Torre Cifra-Cinza. Pacotes `TB-01…TB-11` em [07](07_ROADMAP_E_PACO
 | ID | Decisão | Situação atual | Recomendação | Dono | Prazo |
 |----|---------|----------------|--------------|------|-------|
 | **DEC-01** | Quem é o sub-chefe das fases 4-B e 5-B? | As pranchas de fase citam Capitão Escória e Dr. Espelho-Torto como "sub-chefes"; a prancha de capangas (PR-CAP) e o `BossLoreCatalog` tratam Nando Nuvem-Suja e Zuzu Zumbido como sub-chefes e Escória/Espelho-Torto como chefes das ilhas 4 e 5 | Manter o catálogo (`ToonCastCatalog`), que segue capangas + chefes + lore, e corrigir as pranchas de fase | DA + PO | Antes de TB-01 |
-| **DEC-02** | Higiene das pranchas | **Fechada (TA-00)** — todas as 76 pranchas canônicas em `docs/toons/` (mantidas localmente via `.gitignore`, removidas do remoto) são JPEG reais com extensão coerente (`IsMislabeled == false`), sem duplicatas `prancha_B*` nem ponto duplo | Mantido como regra permanente em teste de repositório | AT | Concluída |
+| **DEC-02** | Higiene das pranchas | **Fechada (TA-00)** — todas as 89 pranchas canônicas em `docs/toons/` (mantidas localmente via `.gitignore`, removidas do remoto) são JPEG reais com extensão coerente (`IsMislabeled == false`), sem duplicatas `prancha_B*` nem ponto duplo | Mantido como regra permanente em teste de repositório | AT | Concluída |
 | **DEC-03** | Paletas dos personagens não protagonistas | Status `Pending` no catálogo | Medir nas pranchas PR-ANF, PR-CAP, PR-CHF, PR-CHF-FINAL e registrar tokens | AT + DA | TA-15 / TA-22 |
 | **DEC-04** | Numeração de versão | O CHANGELOG previa as fases-pilares já na `v4.0.0` | `v4.0.0` = repaginação (fim de A4); fases jogáveis a partir da `v4.1.0` | PO | Fim de A1 |
 | **DEC-05** | Fases 6-A e 6-B sem prancha | **Fechada** — pranchas `PR-F6A` (`FASE 6-A BASE DA TORRE CIFRA-CINZA`) e `PR-F6B` (`FASE 6-B O SAGUÃO DAS ENGRENAGENS E O ROBÔ-COFRE`) entregues e registradas em `ToonCastCatalog` (18/18 fases cobertas) | Manter rastreabilidade até TB-11 | DA | Concluída |
@@ -156,6 +156,7 @@ desfecho na Torre Cifra-Cinza. Pacotes `TB-01…TB-11` em [07](07_ROADMAP_E_PACO
 | **DEC-08** | Fonte de títulos | Lexend em todo texto | Lexend em todo texto que a criança lê; fonte "display" cartum só em logotipo e arte de marca | DA + PE | TA-03 |
 | **DEC-09** | Pranchas dos minijogos | Não existem pranchas específicas para os 15 minijogos | A DA entrega uma prancha por lote, derivada dos kits modulares, do kit universal e do atlas de VFX, como condição de *Ready* do lote | DA | Antes de TA-17…TA-20 |
 | **DEC-10** | Visual do Lucas: o das poses ilustradas ou o das pranchas? | **Fechada (2026-12-23)** — valem as 12 poses de `assets/art/characters/lucas/`: camisa salmão, colete verde-oliva, bermuda oliva, botas marrons com cadarço laranja, chapéu de explorador com faixa e contas, meias listradas e mochila com saco de dormir | Pranchas continuam como referência de pose e movimento, não de cor nem figurino; o Lucas desenhado em código sai quando o rig texturizado entrar | PO + DA | Concluída |
+| **DEC-11** | Visual da Bia: o das poses ilustradas ou o das pranchas e do catálogo? | **Aberta** — as 10 poses de `assets/art/characters/bia/` (conferidas em 2026-12-23) mostram **um** puff afro (não dois coques), **sem** óculos, macacão amarelo comprido com barra dobrada, caderno verde `#5F8648` (marrom `#894728` só na vitória, ΔE00 39,8), tênis em dois tons de roxo e sem o lápis nas poses de queda, pulo, mapa e idle alternativo. A Bíblia de Arte, o `ToonCastCatalog` e o inventário ISO 04 descrevem óculos (o inventário, também dois coques) | Seguir o critério da DEC-10 (valem as poses; pranchas como referência de pose e movimento) e ajustar os textos depois da escolha; o inventário ISO só muda com nova versão aprovada | PO + DA | Antes do rig da Bia |
 
 Decisões fechadas migram para um ADR (técnicas) ou para a seção correspondente da Bíblia de Arte (visuais), com
 data e responsável.

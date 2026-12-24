@@ -177,19 +177,25 @@ public sealed class SceneManagerAndStageP01Tests
         var repoRoot = FindRepoRoot();
         var propsPath = Path.Combine(repoRoot, "Directory.Build.props");
         var propsDoc = XDocument.Load(propsPath);
-        var propsVersion = propsDoc.Descendants("Version").FirstOrDefault()?.Value.Trim();
+        var prefix = propsDoc.Descendants("VersionPrefix").Single().Value.Trim();
+        var suffix = propsDoc.Descendants("VersionSuffix").SingleOrDefault()?.Value.Trim();
+        var propsVersion = string.IsNullOrEmpty(suffix) ? prefix : $"{prefix}-{suffix}";
 
-        Assert.False(string.IsNullOrWhiteSpace(propsVersion));
+        Assert.Empty(propsDoc.Descendants("Version"));
         Assert.Equal(propsVersion, AppVersionInfo.Current);
+        Assert.Equal(prefix + ".0", propsDoc.Descendants("AssemblyVersion").Single().Value.Trim());
+        Assert.Equal(prefix + ".0", propsDoc.Descendants("FileVersion").Single().Value.Trim());
 
-        // AlphaKids.Game.csproj must NOT duplicate <Version>
+        // AlphaKids.Game.csproj must NOT duplicate the version
         var gameCsproj = XDocument.Load(Path.Combine(repoRoot, "src", "AlphaKids.Game", "AlphaKids.Game.csproj"));
         Assert.Empty(gameCsproj.Descendants("Version"));
+        Assert.Empty(gameCsproj.Descendants("VersionPrefix"));
 
         // installer/AlphaKids.iss must NOT hardcode a literal MyAppVersion string
         var iss = File.ReadAllText(Path.Combine(repoRoot, "installer", "AlphaKids.iss"));
-        Assert.DoesNotContain("#define MyAppVersion \"2.", iss, StringComparison.Ordinal);
-        Assert.Contains("GetVersionNumbersString", iss, StringComparison.Ordinal);
+        Assert.DoesNotContain("#define MyAppVersion \"", iss, StringComparison.Ordinal);
+        Assert.Contains("GetStringFileInfo", iss, StringComparison.Ordinal);
+        Assert.Contains("VersionScheme", iss, StringComparison.Ordinal);
 
         // Directory.Build.props NoWarn must not contain duplicate codes
         var noWarn = propsDoc.Descendants("NoWarn").FirstOrDefault()?.Value ?? "";

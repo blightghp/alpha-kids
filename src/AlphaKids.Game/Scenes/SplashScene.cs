@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using AlphaKids.Application.Abstractions;
+using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Legal;
 using AlphaKids.Domain.Progress;
@@ -36,6 +37,8 @@ namespace AlphaKids.Game.Scenes;
 /// </summary>
 public sealed partial class SplashScene : Scene, IDisposable
 {
+    private static readonly string VersionHeadline = "Versão " + AppVersionInfo.DisplayLabel;
+
     // Comemoração da Lalá antes do fade: com a transição (0,3 s) dá os 0,9 s do clipe
     private const float CheerBeforeFadeSeconds = 0.6f;
 
@@ -318,7 +321,7 @@ public sealed partial class SplashScene : Scene, IDisposable
         var darkBottom = _activeWallpaperId is SplashWallpaperId.Ilha3Arraial
             or SplashWallpaperId.Ilha4Rio
             or SplashWallpaperId.Ilha6Torre;
-        BrandFooter.Draw(lightText: darkBottom, rightAligned: false, y: 702f);
+        BrandFooter.Draw(lightText: darkBottom, rightAligned: false, y: 702f, showVersion: true);
     }
 
     private void DrawTopControls(float motionAmp)
@@ -433,10 +436,9 @@ public sealed partial class SplashScene : Scene, IDisposable
         var modal = new Rectangle(210f, 96f, 860f, 526f);
         ToonUiKit.WoodPanel(modal, readingSurface: true);
 
-        var verLabel = Services.AppVersion;
-
         BrandLogoRenderer.DrawCompactLogo(new Vector2(modal.X + 154f, modal.Y + 52f), 0.98f, Time);
-        Text.Draw($"Versão {verLabel} — Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 282f, modal.Y + 42f), 18f, Theme.TextSoft, bold: true);
+        Text.Draw(VersionHeadline, new Vector2(modal.X + 282f, modal.Y + 30f), 18f, Theme.TextSoft, bold: true);
+        Text.Draw("Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 282f, modal.Y + 56f), 18f, Theme.TextSoft, bold: true);
 
         Text.DrawWrapped(
             "O Alpha Kids é uma ferramenta gamificada de apoio à alfabetização para crianças brasileiras com dislexia, construída com base na neurociência da leitura, no método fônico estruturado e na cultura do Brasil.",

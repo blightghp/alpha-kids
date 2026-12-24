@@ -80,12 +80,15 @@ public sealed class TexturedMeshRig2D
     public int TotalVertices { get; }
     public IReadOnlyList<DeformableUvSubMesh2D> Meshes => _meshes;
 
+    /// <summary>Outra instância sobre as mesmas malhas (imutáveis), com buffers de deformação próprios.</summary>
+    internal TexturedMeshRig2D CreateInstance() => new(RigId, BoneCount, _meshes);
+
     /// <summary>Carrega e valida um arquivo <c>*.rig.json</c> com proteção contra symlinks e excesso de memória (CWE-59/CWE-400).</summary>
     public static TexturedMeshRig2D LoadFromFile(string rigJsonPath) => ParseJson(ReadRigText(rigJsonPath));
 
     /// <summary>
     /// Lê o texto do rig com as mesmas proteções de <see cref="LoadFromFile"/>, para quem também interpreta os metadados
-    /// extras do mesmo arquivo (ver <see cref="LalaRigDocument"/>).
+    /// extras do mesmo arquivo (ver <see cref="TexturedRigDocument"/>).
     /// </summary>
     internal static string ReadRigText(string rigJsonPath)
     {

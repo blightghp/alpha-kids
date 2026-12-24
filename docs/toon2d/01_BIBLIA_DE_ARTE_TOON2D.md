@@ -1,7 +1,7 @@
 # 01 — Bíblia de Arte Toon 2D
 
 > **Dono:** Direção de Arte · **Fonte de verdade visual:** pranchas locais em `docs/toons/` (registro
-> `ToonBoardRegistry`, 76 pranchas canônicas, fora do remoto via `.gitignore`) · **Fonte de verdade em código:** `src/AlphaKids.Domain/Toon/`
+> `ToonBoardRegistry`, 89 pranchas canônicas, fora do remoto via `.gitignore`) · **Fonte de verdade em código:** `src/AlphaKids.Domain/Toon/`
 >
 > Quando este texto e uma prancha divergirem, vale a prancha — e a divergência é registrada como decisão
 > em [00 §9](00_CARTA_DO_PROGRAMA.md#9-decisões-abertas). Exceção registrada: no Lucas, cor e figurino seguem as

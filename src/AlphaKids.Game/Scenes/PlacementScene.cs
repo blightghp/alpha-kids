@@ -52,6 +52,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
         }
 
         _session = Services.App.Placement.Start(_profile);
+        _tutorView.UseTexturedGuides(Services);
         _currentMiniGame = null;
         _phase = Phase.Intro;
         _revealPop = 0f;
@@ -82,7 +83,8 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
                 expression: expr,
                 speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
                 profile: qualityProfile,
-                plaqueLabel: "boas-vindas");
+                plaqueLabel: "boas-vindas",
+                persona: Services.Speech.Persona);
             return;
         }
 
@@ -96,7 +98,8 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
                 expression: LalaExpression.Victory,
                 speechAmplitude: Services.Speech.CurrentSpeechAmplitude,
                 profile: qualityProfile,
-                plaqueLabel: "vitória!");
+                plaqueLabel: "vitória!",
+                persona: Services.Speech.Persona);
             return;
         }
 

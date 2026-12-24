@@ -2,11 +2,13 @@ using System.Globalization;
 using System.Numerics;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
+using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -54,6 +56,12 @@ public sealed class SettingsScene(
 
     private ChildProfile? _profile;
     private ProfileSettings _settings = new();
+
+    // Retratos texturizados das vozes (um por persona); sem a arte local o selo usa o desenho vetorial
+    private const float PortraitSide = 38f;
+    private readonly CharacterRigActor?[] _portraits = new CharacterRigActor?[Enum.GetValues<VoicePersona>().Length];
+    private readonly bool[] _portraitTried = new bool[Enum.GetValues<VoicePersona>().Length];
+    private readonly Vector2[] _portraitCenters = new Vector2[Enum.GetValues<VoicePersona>().Length];
     private int _activeTab = Math.Clamp(initialTab, 0, 1);
     private bool _savedFlash;
     private float _savedFlashTimer;
@@ -81,6 +89,8 @@ public sealed class SettingsScene(
 
         for (var i = 0; i < _voiceCardLift.Length; i++)
             _voiceCardLift[i].Step(dt);
+
+        UpdateVoicePortraits(dt);
 
         // Play live voice sample right when the adult finishes dragging/clicking the Narration Volume slider!
         if (_narrationVolumeDirty && !Input.Down)
@@ -190,6 +200,41 @@ public sealed class SettingsScene(
     // -------------------------------------------------------------------------
     // TAB 0: READING, ACCESSIBILITY & NATURAL VOICES
     // -------------------------------------------------------------------------
+    // Retratos das vozes: o cartão é desenhado primeiro e o centro do selo alimenta a pose no quadro seguinte
+    private void UpdateVoicePortraits(float dt)
+    {
+        var profile = Services.QualityManager.ActiveProfile;
+        for (var persona = 0; persona < _portraitCenters.Length; persona++)
+        {
+            var center = _portraitCenters[persona];
+            if (center == default)
+                continue;
+
+            if (!_portraitTried[persona])
+            {
+                _portraitTried[persona] = true;
+                _portraits[persona] = CharacterRigActor.TryCreate(Services, CharacterRigCatalog.CharacterIdFor((VoicePersona)persona));
+            }
+
+            if (_portraits[persona] is not { } portrait)
+                continue;
+
+            var (min, max) = portrait.Rig.HeadRestBounds;
+            var scale = PortraitSide * 0.94f / MathF.Max(1f, MathF.Max(max.X - min.X, max.Y - min.Y));
+            var talking = _settings.VoicePersona == (VoicePersona)persona && Services.Speech.IsSpeaking;
+            portrait.Update(
+                dt,
+                center - ((min + max) * 0.5f * scale),
+                portrait.Rig.RestHeight * scale,
+                facing: 1,
+                talking ? LalaExpression.Speaking : LalaExpression.Neutral,
+                pointTarget: null,
+                talking ? Services.Speech.CurrentSpeechAmplitude : 0f,
+                protectedZone: null,
+                profile);
+        }
+    }
+
     private void DrawReadingCard(ProfileSettings settings)
     {
         var card = new Rectangle(32, 144, 594, 464);
@@ -357,16 +402,33 @@ public sealed class SettingsScene(
                 settings.NarrationEnabled ? accent : Theme.Gray);
 
             var badgeCenter = new Vector2(drawRect.X + 27f, drawRect.Y + 31f);
-            Raylib.DrawCircleV(badgeCenter, 16f, (settings.NarrationEnabled ? accent : Theme.Gray).WithAlpha(0.18f));
-            Raylib.DrawCircleLinesV(badgeCenter, 16f, settings.NarrationEnabled ? accent : Theme.Gray);
-            var guideMood = selected && Services.Speech.IsSpeaking ? MascotMood.Talking : selected ? MascotMood.Happy : MascotMood.Idle;
-            CompanionRenderer.DrawActiveGuide(
-                v.Persona,
-                badgeCenter + new Vector2(0f, 2f),
-                0.22f,
-                guideMood,
-                Time,
-                speechAmplitude: selected ? Services.Speech.CurrentSpeechAmplitude : 0f);
+            var badgeColor = settings.NarrationEnabled ? accent : Theme.Gray;
+            var persona = (int)v.Persona;
+            _portraitCenters[persona] = badgeCenter;
+            if (_portraits[persona] is { IsDrawable: true } portrait)
+            {
+                // Retrato texturizado: recorte quadrado em volta da cabeça do rig
+                var box = new Rectangle(badgeCenter.X - (PortraitSide / 2f), badgeCenter.Y - (PortraitSide / 2f), PortraitSide, PortraitSide);
+                Raylib.DrawRectangleRounded(box, 0.4f, 8, badgeColor.WithAlpha(0.18f));
+                VirtualScreen.BeginClip(box);
+                portrait.Draw();
+                VirtualScreen.EndClip();
+                Raylib.DrawRectangleRoundedLinesEx(box, 0.4f, 8, 1.5f, badgeColor);
+            }
+            else
+            {
+                Raylib.DrawCircleV(badgeCenter, 16f, badgeColor.WithAlpha(0.18f));
+                Raylib.DrawCircleLinesV(badgeCenter, 16f, badgeColor);
+                var guideMood = selected && Services.Speech.IsSpeaking ? MascotMood.Talking : selected ? MascotMood.Happy : MascotMood.Idle;
+                CompanionRenderer.DrawActiveGuide(
+                    v.Persona,
+                    badgeCenter + new Vector2(0f, 2f),
+                    0.22f,
+                    guideMood,
+                    Time,
+                    speechAmplitude: selected ? Services.Speech.CurrentSpeechAmplitude : 0f);
+            }
+
             Text.Draw(v.ShortName, drawRect.X + 50f, drawRect.Y + 21f, 18.5f, Theme.Text, bold: true);
             if (selected)
             {

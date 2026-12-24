@@ -41,9 +41,10 @@ public sealed record ToonBoardSpec(string Id, string FileName, string Title, Too
 }
 
 /// <summary>
-/// Registro canônico das 76 pranchas de <c>docs/toons</c> (mantidas localmente em <c>.gitignore</c>, fora do
-/// repositório remoto/CI) — 100% em JPEG real (incluindo os 6 wallpapers animados de tela inicial, os esquemas
-/// 6-A/6-B e os 11 modelos repaginados de telas de sistema, mapas internos das 6 ilhas e prêmio do baú; pacotes
+/// Registro canônico das 89 pranchas de <c>docs/toons</c> (mantidas localmente em <c>.gitignore</c>, fora do
+/// repositório remoto/CI) — 100% em JPEG real (incluindo os 13 guias de animação de chefes e sub-chefes, os 6
+/// wallpapers animados de tela inicial, os esquemas 6-A/6-B e os 11 modelos repaginados de telas de sistema, mapas
+/// internos das 6 ilhas e prêmio do baú; pacotes
 /// TA-00 / DEC-02 e DEC-05 concluídos). Toda prancha nova deve ser registrada aqui; no ambiente local com
 /// <c>docs/toons</c>, o teste de repositório falha se existir arquivo não registrado, extensão mentirosa
 /// (<see cref="ToonBoardSpec.IsMislabeled"/>) ou formato real divergente.
@@ -66,6 +67,21 @@ public static class ToonBoardRegistry
         new("PR-SPR-CHF", "sprites_chefes.jpg", "Sprites dos chefes", ToonBoardKind.SpriteSheet, ToonImageFormat.Jpeg),
         new("PR-CHF-FINAL", "chefe_final.jpg", "Chefe final (Ilha 6)", ToonBoardKind.Character, ToonImageFormat.Jpeg),
         new("PR-SPR-CHF-FINAL", "sprites_chefe_final.jpg", "Sprites do chefe final", ToonBoardKind.SpriteSheet, ToonImageFormat.Jpeg),
+
+        // ── Guias de animação individuais dos chefes e sub-chefes, 8 poses cada (JPEG reais) ──
+        new("PR-RIG-CHF1", "Prancha de Animação - Chefão 1 (Ilha 1) Murilo Muro-Alto.jpeg", "Guia de animação do chefe Murilo Muro-Alto — Ilha 1", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF2", "Prancha de Animação - Chefão 2 (Ilha 2) Coronel Bento Bauxita.jpeg", "Guia de animação do chefe Coronel Bento Bauxita — Ilha 2", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF3", "Prancha de Animação - Chefão 3 (Ilha 3) Condessa Clotilde.jpeg", "Guia de animação da chefe Condessa Clotilde — Ilha 3", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF4", "Prancha de Animação - Chefão 4 (Ilha 4) Capitão Escória.jpeg", "Guia de animação do chefe Capitão Escória — Ilha 4", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF5", "Prancha de Animação - Chefão 5 (Ilha 5) Doutor Espelho-Torto.jpeg", "Guia de animação do chefe Doutor Espelho-Torto — Ilha 5", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF6-E1", "Prancha de Animação - Chefão 6 (Ilha 6) Cofre-Aranha Dourado.jpeg", "Guia de animação do Cofre-Aranha Dourado — Ilha 6, encontro 1", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF6-E2", "Prancha de Animação - Chefão 6 (Ilha 6) -Encontro 2 - Barão Aurélio Mudo-Ouro no Cofre-Aranha Dourado.jpeg", "Guia de animação do Barão Aurélio no Cofre-Aranha — Ilha 6, encontro 2", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-CHF6-E3", "Prancha de Animação - Chefão 6 (Ilha 6) -Encontro Final - Barão Aurélio Mudo-Ouro.jpeg", "Guia de animação do Barão Aurélio — Ilha 6, encontro final", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-SUB1", "Prancha de Animação - Sub-chefe 1 (Ilha 1) Beto Betoneira.jpeg", "Guia de animação do sub-chefe Beto Betoneira — Ilha 1", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-SUB2", "Prancha de Animação - Sub-chefe 2 (Ilha 2) Ze Faisca.jpeg", "Guia de animação do sub-chefe Zé Faísca — Ilha 2", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-SUB3", "Prancha de Animação - Sub-chefe 3 (Ilha 3) Tio Tedio.jpeg", "Guia de animação do sub-chefe Tio Tédio — Ilha 3", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-SUB4", "Prancha de Animação - Sub-chefe 4 (Ilha 4) Nando Nuvem-Suja.jpeg", "Guia de animação do sub-chefe Nando Nuvem-Suja — Ilha 4", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
+        new("PR-RIG-SUB5", "Prancha de Animação - Sub-chefe 5 (Ilha 5) Zuzu Zumbido.jpeg", "Guia de animação do sub-chefe Zuzu Zumbido — Ilha 5", ToonBoardKind.AnimationGuide, ToonImageFormat.Jpeg),
 
         // ── Parallax por ilha (JPEG reais) ──
         new("PR-PLX-1", "parallax_ilha1.jpg", "Camadas de parallax — Ilha 1", ToonBoardKind.Parallax, ToonImageFormat.Jpeg),

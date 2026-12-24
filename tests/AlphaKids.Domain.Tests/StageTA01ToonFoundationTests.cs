@@ -118,7 +118,7 @@ public sealed partial class StageTA01ToonFoundationTests
     [Fact]
     public void Boards_IdsAndFileNamesAreUnique()
     {
-        Assert.Equal(76, ToonBoardRegistry.All.Count);
+        Assert.Equal(89, ToonBoardRegistry.All.Count);
         Assert.Equal(ToonBoardRegistry.All.Count, ToonBoardRegistry.All.Select(b => b.Id).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(ToonBoardRegistry.All.Count, ToonBoardRegistry.All.Select(b => b.FileName).Distinct(StringComparer.Ordinal).Count());
         Assert.All(ToonBoardRegistry.All, b => Assert.StartsWith("PR-", b.Id, StringComparison.Ordinal));
@@ -143,6 +143,30 @@ public sealed partial class StageTA01ToonFoundationTests
             Assert.Equal(ToonImageFormat.Jpeg, kit.ActualFormat);
             Assert.False(kit.IsMislabeled);
         }
+    }
+
+    [Fact]
+    public void Boards_EveryBossAndSubBossHasItsOwnAnimationGuide()
+    {
+        var villains = ToonCastCatalog.All
+            .Where(c => c.Role is ToonRole.SubBoss or ToonRole.IslandBoss or ToonRole.FinalBoss)
+            .ToList();
+        Assert.Equal(12, villains.Count);
+
+        var linked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var villain in villains)
+        {
+            var guides = villain.BoardRefs.Where(b => b.StartsWith("PR-RIG-", StringComparison.Ordinal)).ToList();
+            Assert.True(guides.Count >= 1, $"{villain.Key} sem guia de animação individual");
+            linked.UnionWith(guides);
+        }
+
+        var guideIds = ToonBoardRegistry.All
+            .Where(b => b.Id.StartsWith("PR-RIG-CHF", StringComparison.Ordinal) || b.Id.StartsWith("PR-RIG-SUB", StringComparison.Ordinal))
+            .Select(b => b.Id)
+            .ToList();
+        Assert.Equal(13, guideIds.Count);
+        Assert.All(guideIds, id => Assert.Contains(id, linked));
     }
 
     [Fact]

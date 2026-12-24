@@ -7,14 +7,31 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
 
-# Single source of truth: read <Version> directly from Directory.Build.props (ADR-0015)
-if ([string]::IsNullOrWhiteSpace($Version)) {
-    [xml]$propsXml = Get-Content -Path (Join-Path $RepoRoot "Directory.Build.props")
-    $Version = ($propsXml.Project.PropertyGroup.Version | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1).Trim()
-    if ([string]::IsNullOrWhiteSpace($Version)) {
-        throw "Could not resolve <Version> from Directory.Build.props."
-    }
+# Single source of truth: VersionPrefix[-VersionSuffix] from Directory.Build.props (ADR-0015), e.g. 0.4.0-alpha.1
+function Get-PropsValue([xml]$Props, [string]$Name) {
+    $value = $Props.Project.PropertyGroup.$Name |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+        Select-Object -First 1
+    if ($null -eq $value) { return "" }
+    return "$value".Trim()
 }
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    [xml]$propsXml = Get-Content -Path (Join-Path $RepoRoot "Directory.Build.props") -Encoding UTF8
+    $prefix = Get-PropsValue $propsXml "VersionPrefix"
+    $suffix = Get-PropsValue $propsXml "VersionSuffix"
+    if ([string]::IsNullOrWhiteSpace($prefix)) {
+        throw "Could not resolve <VersionPrefix> from Directory.Build.props."
+    }
+    $Version = if ($suffix) { "$prefix-$suffix" } else { $prefix }
+}
+
+if ($Version -notmatch '^\d{1,3}\.\d{1,3}\.\d{1,4}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') {
+    throw "Invalid version '$Version' (expected Major.Minor.Patch[-prerelease], e.g. 0.4.0-alpha.1)."
+}
+
+# The same version goes into the exe and the installer, also when -Version overrides Directory.Build.props
+$core = $Version -replace '-.*$', ''
 
 if (-not $SkipPublish) {
     Write-Host "[1/3] Publishing compressed single-file AlphaKids.exe (win-x64, v$Version)..." -ForegroundColor Cyan
@@ -25,9 +42,21 @@ if (-not $SkipPublish) {
         -p:IncludeNativeLibrariesForSelfExtract=true `
         -p:DebugType=none `
         -p:DebugSymbols=false `
+        -p:Version=$Version `
+        -p:AssemblyVersion="$core.0" `
+        -p:FileVersion="$core.0" `
         -o publish\win-x64 `
         --nologo
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+}
+
+$publishedExe = Join-Path $RepoRoot "publish\win-x64\AlphaKids.exe"
+if (-not (Test-Path $publishedExe)) {
+    throw "Published AlphaKids.exe not found at $publishedExe (run without -SkipPublish)."
+}
+$exeVersion = "$((Get-Item $publishedExe).VersionInfo.ProductVersion)" -replace '\+.*$', ''
+if ($exeVersion -ne $Version) {
+    throw "Published AlphaKids.exe is v$exeVersion but the installer would be v$Version (run without -SkipPublish)."
 }
 
 $isccCandidates = @(

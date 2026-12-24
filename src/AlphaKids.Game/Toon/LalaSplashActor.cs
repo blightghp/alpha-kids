@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text.Json;
 using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Game.Core;
@@ -8,7 +7,7 @@ using Raylib_cs;
 namespace AlphaKids.Game.Toon;
 
 /// <summary>
-/// A Lalá texturizada da tela inicial: poleiro, rig (<see cref="LalaTexturedRig"/>) e o roteiro de clipes do
+/// A Lalá texturizada da tela inicial: poleiro, rig (<see cref="TexturedCharacterRig"/>) e o roteiro de clipes do
 /// <c>lala.rig.json</c> (saudação com a fala, apontar o JOGAR de tempos em tempos, comemorar, susto no toque e dúvida).
 /// Só usa o atlas que o palco já carregou (<c>TryGetAtlas</c>): sem ele não desenha nada, nunca primitivas.
 /// <b>0 B alocados por quadro</b> em <see cref="Update"/> e nos desenhos.
@@ -32,34 +31,34 @@ public sealed class LalaSplashActor
     public static readonly Vector2 PrimaryCtaPoint = new(640f, 412f);
 
     private readonly GameServices _services;
-    private readonly LalaRigDocument _document;
-    private readonly LalaTexturedRig _rig;
+    private readonly TexturedRigDocument _document;
+    private readonly TexturedCharacterRig _rig;
     private readonly LalaRigController _controller = new();
 
     private ToonAtlas? _perchAtlas;
     private ToonSprite _perch;
     private Vector2 _parallax;
-    private LalaRigClip _clip;
+    private RigClip _clip;
     private float _clipTime;
     private float _timerCountdown;
     private bool _heardSpeech;
     private long _heardSequence;
     private GraphicsQualityProfile _profile;
 
-    private LalaSplashActor(GameServices services, LalaRigDocument document, LalaTexturedRig rig, GraphicsQualityProfile profile)
+    private LalaSplashActor(GameServices services, TexturedCharacterRig rig, GraphicsQualityProfile profile)
     {
         _services = services;
-        _document = document;
+        _document = rig.Document;
         _rig = rig;
         _profile = profile;
-        _clip = document.IdleClip;
-        _timerCountdown = document.TimerClip?.FirstDelaySeconds ?? 0f;
+        _clip = _document.IdleClip;
+        _timerCountdown = _document.TimerClip?.FirstDelaySeconds ?? 0f;
     }
 
     /// <summary>Rig copiado para a saída do jogo (item do <c>AlphaKids.Game.csproj</c>).</summary>
-    public static string DefaultRigPath => Path.Combine(AppContext.BaseDirectory, "Assets", "Toon", "rig", "lala.rig.json");
+    public static string DefaultRigPath => Path.Combine(CharacterRigCatalog.DefaultDirectory, "lala.rig.json");
 
-    public LalaTexturedRig Rig => _rig;
+    public TexturedCharacterRig Rig => _rig;
 
     /// <summary>Id do clipe em execução (<c>idle</c> quando nada foi disparado).</summary>
     public string CurrentClipId => _clip.Id;
@@ -69,22 +68,14 @@ public sealed class LalaSplashActor
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(profile);
-        try
-        {
-            var json = TexturedMeshRig2D.ReadRigText(DefaultRigPath);
-            var meshes = TexturedMeshRig2D.ParseJson(json);
-            var document = LalaRigDocument.Parse(json, meshes);
-            var actor = new LalaSplashActor(services, document, new LalaTexturedRig(meshes, document), profile);
-
-            // Pose válida já antes do primeiro Update (desenho e toque)
-            actor.ApplyPose(0f, 0f, isSpeaking: false, profile);
-            return actor;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
-        {
-            System.Diagnostics.Debug.WriteLine("[Lalá] rig texturizado indisponível: " + ex.Message);
+        if (services.CharacterRigs.TryCreate("lala") is not { } rig || rig.Document.PerchRegionId.Length == 0)
             return null;
-        }
+
+        var actor = new LalaSplashActor(services, rig, profile);
+
+        // Pose válida já antes do primeiro Update (desenho e toque)
+        actor.ApplyPose(0f, 0f, isSpeaking: false, profile);
+        return actor;
     }
 
     /// <summary>Avança o roteiro de clipes e a pose.</summary>
@@ -205,7 +196,7 @@ public sealed class LalaSplashActor
         return _clipTime >= limit;
     }
 
-    private void Play(LalaRigClip clip)
+    private void Play(RigClip clip)
     {
         _clip = clip;
         _clipTime = 0f;
@@ -225,7 +216,7 @@ public sealed class LalaSplashActor
             amplitude = isSpeaking ? speechAmplitude : 0f;
         }
 
-        var pose = new LalaArtPose(
+        var pose = new RigArtPose(
             FeetAnchor + _parallax,
             ArtScale,
             Facing,

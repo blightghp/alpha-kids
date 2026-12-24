@@ -11,7 +11,26 @@ public static class AppVersionInfo
 {
     public static string Current { get; } = ResolveVersion(typeof(AppVersionInfo).Assembly);
 
-    /// <summary>Resolves the clean <c>Major.Minor.Patch</c> version from <paramref name="assembly"/>.</summary>
+    /// <summary>Product label shown to families, e.g. <c>v0.4.0-alpha.1 (Alpha)</c> (cached: 0 B per frame).</summary>
+    public static string DisplayLabel { get; } = FormatDisplayLabel(Current);
+
+    /// <summary><c>v{version}</c> plus the maturity stage of its pre-release tag; a stable version gets no suffix.</summary>
+    public static string FormatDisplayLabel(string version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        var dash = version.IndexOf('-');
+        var tag = dash >= 0 ? version[(dash + 1)..] : string.Empty;
+        var stage = tag.StartsWith("alpha", StringComparison.OrdinalIgnoreCase) ? " (Alpha)"
+            : tag.StartsWith("beta", StringComparison.OrdinalIgnoreCase) ? " (Beta)"
+            : tag.StartsWith("rc", StringComparison.OrdinalIgnoreCase) ? " (Release Candidate)"
+            : string.Empty;
+        return "v" + version + stage;
+    }
+
+    /// <summary>
+    /// Resolves the clean semantic version from <paramref name="assembly"/>: the informational version without build
+    /// metadata, keeping the pre-release tag (<c>0.4.0-alpha.1</c>).
+    /// </summary>
     public static string ResolveVersion(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

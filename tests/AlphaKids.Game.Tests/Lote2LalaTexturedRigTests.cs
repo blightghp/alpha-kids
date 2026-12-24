@@ -22,13 +22,13 @@ public sealed class Lote2LalaTexturedRigTests
         && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Toon", "atlas", "lala_rig.atlas.json"));
 
     [Theory]
-    [InlineData(GraphicsQualityLevel.Low, LalaRigDetail.Lite, 28)]
-    [InlineData(GraphicsQualityLevel.Medium, LalaRigDetail.Torso, 40)]
-    [InlineData(GraphicsQualityLevel.High, LalaRigDetail.Full, 84)]
-    [InlineData(GraphicsQualityLevel.VeryHigh, LalaRigDetail.Full, 84)]
+    [InlineData(GraphicsQualityLevel.Low, RigDetail.Lite, 28)]
+    [InlineData(GraphicsQualityLevel.Medium, RigDetail.Torso, 40)]
+    [InlineData(GraphicsQualityLevel.High, RigDetail.Full, 84)]
+    [InlineData(GraphicsQualityLevel.VeryHigh, RigDetail.Full, 84)]
     public void VisibleVertices_StayWithinTheProfileBudgetInEveryExpression(
         GraphicsQualityLevel level,
-        LalaRigDetail detail,
+        RigDetail detail,
         int budget)
     {
         if (!HasLocalRigAssets()) return;
@@ -63,7 +63,7 @@ public sealed class Lote2LalaTexturedRigTests
         for (var i = 0; i < 90; i++)
         {
             Pose(rig, controller, profile, LalaExpression.Speaking, 0.8f, null);
-            opened |= rig.IsBeakOpen && rig.VisibleRegion(head) == "chr_lala_head_base_open";
+            opened |= rig.IsMouthOpen && rig.VisibleRegion(head) == "chr_lala_head_base_open";
         }
 
         Assert.True(opened);
@@ -71,7 +71,7 @@ public sealed class Lote2LalaTexturedRigTests
         for (var i = 0; i < 30; i++)
             Pose(rig, controller, profile, LalaExpression.Neutral, 0f, null);
 
-        Assert.False(rig.IsBeakOpen);
+        Assert.False(rig.IsMouthOpen);
         Assert.Equal("chr_lala_head_base_closed", rig.VisibleRegion(head));
     }
 
@@ -89,9 +89,9 @@ public sealed class Lote2LalaTexturedRigTests
         for (var i = 0; i < 300; i++)
         {
             Pose(rig, controller, profile, LalaExpression.Speaking, 0.35f + (0.28f * MathF.Sin(i * Step * 20f)), null);
-            run = rig.IsBeakOpen ? run + 1 : 0;
+            run = rig.IsMouthOpen ? run + 1 : 0;
             longest = Math.Max(longest, run);
-            open += rig.IsBeakOpen ? 1 : 0;
+            open += rig.IsMouthOpen ? 1 : 0;
         }
 
         Assert.InRange(open, 90, 195); // aberto entre 30% e 65% do tempo
@@ -100,7 +100,7 @@ public sealed class Lote2LalaTexturedRigTests
         for (var i = 0; i < 30; i++)
             Pose(rig, controller, profile, LalaExpression.Speaking, 0f, null);
 
-        Assert.False(rig.IsBeakOpen);
+        Assert.False(rig.IsMouthOpen);
     }
 
     [Theory]
@@ -193,7 +193,7 @@ public sealed class Lote2LalaTexturedRigTests
         if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
-        var slot = rig.Document.FarWingSlot;
+        var slot = rig.Document.PointIk!.Value.Slot;
 
         Pose(rig, controller, profile, LalaExpression.Encouraging, 0f, null);
         Assert.Equal(-1, rig.VisibleMesh(slot));
@@ -202,7 +202,7 @@ public sealed class Lote2LalaTexturedRigTests
             Pose(rig, controller, profile, LalaExpression.Encouraging, 0f, LalaSplashActor.PrimaryCtaPoint);
 
         Assert.Equal("chr_lala_wing_far_point", rig.VisibleRegion(slot));
-        var ik = rig.Document.FarWing;
+        var ik = rig.Document.PointIk!.Value;
         Assert.True(rig.BonePosition(ik.Tip).X > rig.BonePosition(ik.Upper).X + 20f); // aponta para o JOGAR, à direita
     }
 
@@ -360,26 +360,26 @@ public sealed class Lote2LalaTexturedRigTests
         var broken = json.Replace(original, replacement, StringComparison.Ordinal);
         Assert.NotEqual(json, broken);
 
-        Assert.Throws<InvalidDataException>(() => LalaRigDocument.Parse(broken, TexturedMeshRig2D.ParseJson(broken)));
+        Assert.Throws<InvalidDataException>(() => TexturedRigDocument.Parse(broken, TexturedMeshRig2D.ParseJson(broken)));
     }
 
-    private static LalaTexturedRig LoadRig(out LalaRigController controller)
+    private static TexturedCharacterRig LoadRig(out LalaRigController controller)
     {
         var json = File.ReadAllText(LalaSplashActor.DefaultRigPath);
         var meshes = TexturedMeshRig2D.ParseJson(json);
         controller = new LalaRigController();
-        return new LalaTexturedRig(meshes, LalaRigDocument.Parse(json, meshes));
+        return new TexturedCharacterRig(meshes, TexturedRigDocument.Parse(json, meshes));
     }
 
     private static void Pose(
-        LalaTexturedRig rig,
+        TexturedCharacterRig rig,
         LalaRigController controller,
         GraphicsQualityProfile profile,
         LalaExpression expression,
         float speech,
         Vector2? target)
     {
-        var pose = new LalaArtPose(LalaSplashActor.FeetAnchor, 1f, 1, expression, target, speech);
+        var pose = new RigArtPose(LalaSplashActor.FeetAnchor, 1f, 1, expression, target, speech);
         rig.Pose(controller, in pose, profile, Step);
     }
 

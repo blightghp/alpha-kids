@@ -34,6 +34,8 @@ public enum LalaPerchKind : byte
 ///   <item>Aponta a asa via <b>2-Bone IK analítico</b> para vogais/sílabas ativas com <i>clamp</i> rigoroso
 ///         fora da Zona A (<see cref="LalaRect2D"/>), sem jamais cobrir texto de leitura.</item>
 ///   <item>Renderiza o balão de retorno em <see cref="ToonZoneA.SpeechBalloon"/> (<c>#FBF5E6</c> / <c>#2B2B2B</c> Lexend 1.0×).</item>
+///   <item>Com a arte local presente (<see cref="UseTexturedGuides"/>), a guia da voz escolhida é desenhada pelo rig
+///         texturizado (<see cref="CharacterRigActor"/>): Lalá e Lucas; sem ela, o desenho vetorial.</item>
 /// </list>
 /// </summary>
 public sealed class LalaTutorStageView
@@ -42,6 +44,9 @@ public sealed class LalaTutorStageView
     public static readonly LalaRect2D DefaultReadingZoneA = new(195f, 172f, 890f, 415f);
 
     private readonly LalaRigController _rig = new();
+    private GameServices? _services;
+    private CharacterRigActor? _textured;
+    private string? _texturedId;
 
     public LalaRigController Rig => _rig;
     public LalaExpression ActiveExpression => _rig.VisualState.Expression;
@@ -49,6 +54,20 @@ public sealed class LalaTutorStageView
     public string ActivePlaqueText { get; private set; } = "sílabas";
     public Vector2 PerchRootPosition { get; private set; } = new(90f, 654f);
     public Vector2? ActivePointTarget { get; private set; }
+
+    /// <summary>Guia texturizada pronta para desenhar; <c>null</c> quando vale o desenho vetorial.</summary>
+    public CharacterRigActor? TexturedGuide => _textured is { IsDrawable: true } ? _textured : null;
+
+    /// <summary>Altura em px da guia texturizada para a escala do poleiro.</summary>
+    public static float GuideHeight(VoicePersona persona, float scale) =>
+        (persona == VoicePersona.LalaJovem ? 66f : 90f) * scale;
+
+    /// <summary>Liga os guias texturizados locais; sem isso (ou sem a arte) o desenho é sempre vetorial.</summary>
+    public void UseTexturedGuides(GameServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        _services = services;
+    }
 
     /// <summary>Seleciona placa de madeira ou galho tropical coerente com o bioma da ilha.</summary>
     public static LalaPerchKind ResolvePerchForTheme(WorldTheme theme) => theme switch
@@ -111,7 +130,8 @@ public sealed class LalaTutorStageView
         Vector2? pointTargetWorld = null,
         LalaRect2D? protectedZoneA = null,
         string? plaqueLabel = null,
-        int facingDir = 1)
+        int facingDir = 1,
+        VoicePersona persona = VoicePersona.LalaJovem)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
@@ -139,6 +159,33 @@ public sealed class LalaTutorStageView
             UseLeftWingForPointing: facingDir < 0);
 
         _rig.Step(dt, in input, profile);
+        UpdateTexturedGuide(dt, persona, perchAnchor, scale, facingDir, expression, speechAmplitude, protectedZoneA, profile);
+    }
+
+    private void UpdateTexturedGuide(
+        float dt,
+        VoicePersona persona,
+        Vector2 feet,
+        float scale,
+        int facingDir,
+        LalaExpression expression,
+        float speechAmplitude,
+        LalaRect2D? protectedZoneA,
+        GraphicsQualityProfile profile)
+    {
+        if (_services is null)
+            return;
+
+        var id = CharacterRigCatalog.CharacterIdFor(persona);
+        if (!string.Equals(id, _texturedId, StringComparison.Ordinal))
+        {
+            _texturedId = id;
+            _textured = CharacterRigActor.TryCreate(_services, id);
+        }
+
+        _textured?.Update(
+            dt, feet, GuideHeight(persona, scale), facingDir, expression, ActivePointTarget, speechAmplitude,
+            protectedZoneA, profile);
     }
 
     /// <summary>
@@ -160,8 +207,12 @@ public sealed class LalaTutorStageView
         // 1) Placa de madeira ou galho tropical ancorado exatamente sob o ponto pivô verde (0, 0) da Lalá!
         DrawPerchSupport(PerchRootPosition, _rig.Skeleton.Scale, ActivePerch, ActivePlaqueText);
 
-        // 2) Guia animado pousado no poleiro
-        if (persona == VoicePersona.LalaJovem)
+        // 2) Guia animado pousado no poleiro: a arte texturizada quando pronta, senão o desenho vetorial
+        if (TexturedGuide is { } guide && string.Equals(guide.CharacterId, CharacterRigCatalog.CharacterIdFor(persona), StringComparison.Ordinal))
+        {
+            guide.Draw();
+        }
+        else if (persona == VoicePersona.LalaJovem)
         {
             LalaRig2DRenderer.Draw(_rig, drawGroundShadow: false);
         }

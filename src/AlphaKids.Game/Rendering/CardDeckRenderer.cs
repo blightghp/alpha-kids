@@ -59,7 +59,7 @@ public static class CardDeckRenderer
         }
 
         var state = GetOrCreateState(spec.CardId);
-        var dt = Math.Clamp(Raylib.GetFrameTime(), 1f / 240f, 1f / 20f);
+        var dt = Math.Clamp(RenderClock.Delta, 1f / 240f, 1f / 20f);
         var frame = Input.Frame;
 
         // Sweep stale card entries once per 120 frames so memory stays tightly bounded (< 16 KB)

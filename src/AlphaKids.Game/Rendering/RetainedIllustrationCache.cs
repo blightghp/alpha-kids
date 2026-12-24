@@ -55,7 +55,7 @@ public sealed class RetainedIllustrationCache : IDisposable
         Vector2 center,
         float size,
         float time,
-        Action<Vector2, float> bakeAction,
+        Action<string, Vector2, float> bakeAction,
         float alpha = 1f,
         float tiltDeg = 0f,
         bool animateMicroMotion = true)
@@ -78,7 +78,7 @@ public sealed class RetainedIllustrationCache : IDisposable
         tile.LastUsedTick = ++_frameUseCounter;
 
         // Subtle organic GPU micro-animation (0 CPU re-tessellation!)
-        var hashPhase = (normalizedKey.GetHashCode(StringComparison.Ordinal) & 0xFF) * 0.06f;
+        var hashPhase = (StableHash(normalizedKey) & 0xFF) * 0.06f;
         var breathe = animateMicroMotion ? 1f + (MathF.Sin((time * 2.2f) + hashPhase) * 0.018f) : 1f;
         var bobY = animateMicroMotion ? MathF.Sin((time * 1.9f) + hashPhase) * (size * 0.014f) : 0f;
         var gentleRot = tiltDeg + (animateMicroMotion ? MathF.Sin((time * 1.5f) + hashPhase) * 1.1f : 0f);
@@ -92,6 +92,15 @@ public sealed class RetainedIllustrationCache : IDisposable
 
         Raylib.DrawTexturePro(tile.Target.Texture, src, dst, origin, gentleRot, tint);
         return true;
+    }
+
+    // FNV-1a: igual em todas as execuções, ao contrário de string.GetHashCode
+    internal static uint StableHash(string key)
+    {
+        var hash = 2166136261u;
+        foreach (var c in key)
+            hash = (hash ^ c) * 16777619u;
+        return hash;
     }
 
     public void Clear()
@@ -110,7 +119,7 @@ public sealed class RetainedIllustrationCache : IDisposable
         Clear();
     }
 
-    private CachedTile? BakeTile(string key, Action<Vector2, float> bakeAction)
+    private CachedTile? BakeTile(string key, Action<string, Vector2, float> bakeAction)
     {
         // IMPORTANT: Because GameApp renders inside BeginTextureMode(_target), switching render targets mid-frame
         // in Raylib MUST restore the active screen target! We track active target via Core.VirtualScreen.
@@ -147,7 +156,7 @@ public sealed class RetainedIllustrationCache : IDisposable
 
             // Subtle warm storybook backing glow behind baked illustrations for smoother cohesion
             Raylib.DrawCircleV(tileCenter + new Vector2(0f, logicalSize * 0.08f), logicalSize * 0.44f, new Color(255, 248, 232, 28));
-            bakeAction(tileCenter, logicalSize);
+            bakeAction(key, tileCenter, logicalSize);
         }
         finally
         {

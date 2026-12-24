@@ -3,6 +3,7 @@ using System.Numerics;
 using AlphaKids.AI;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
+using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
@@ -36,6 +37,8 @@ public sealed class EducatorPanelScene(
         Habilidades,
         SistemaIa,
     }
+
+    private static readonly string InstalledVersionLine = "Versão instalada: Alpha Kids " + AppVersionInfo.DisplayLabel;
 
     private readonly ChildProfile? _explicitProfile = explicitProfile;
     private readonly bool _returnToProfiles = returnToProfiles;
@@ -680,7 +683,7 @@ public sealed class EducatorPanelScene(
         var upd = Services.UpdateChecker.LatestResult;
         var updCol = upd.Status == UpdateCheckStatus.UpdateAvailable ? Theme.Green : Theme.Primary;
         Shapes.DrawCard(updBox, updCol.WithAlpha(0.08f), updCol.WithAlpha(0.45f), 0.14f, 2f, shadow: false);
-        Text.Draw($"Versão instalada: Alpha Kids v{Services.AppVersion}", updBox.X + 16f, updBox.Y + 10f, 17f, Theme.Text, bold: true);
+        Text.Draw(InstalledVersionLine, updBox.X + 16f, updBox.Y + 10f, 17f, Theme.Text, bold: true);
 
         var updLine = _checkingUpdateNow
             ? "Consultando GitHub Releases (somente leitura, sem envio de dados)..."

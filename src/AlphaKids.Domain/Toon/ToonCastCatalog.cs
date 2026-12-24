@@ -154,33 +154,33 @@ public static class ToonCastCatalog
 
         // ── Sub-chefes das fases extras (prancha "capangas") ──
         new("beto_betoneira", "Beto Betoneira", "pedreiro com betoneira", ToonRole.SubBoss, 1, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C1-INIMIGOS"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C1-INIMIGOS", "PR-RIG-SUB1"]),
         new("ze_faisca", "Zé Faísca", "operador de garra mecânica com abafador", ToonRole.SubBoss, 2, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C2-INIMIGOS"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C2-INIMIGOS", "PR-RIG-SUB2"]),
         new("tio_tedio", "Tio Tédio", "o fiscal do psiu, de apito e placa de proibido", ToonRole.SubBoss, 3, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C3-INIMIGOS"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C3-INIMIGOS", "PR-RIG-SUB3"]),
         new("nando_nuvem_suja", "Nando Nuvem-Suja", "piloto de mochila a jato fumacenta", ToonRole.SubBoss, 4, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C4-INIMIGOS"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C4-INIMIGOS", "PR-RIG-SUB4"]),
         new("zuzu_zumbido", "Zuzu Zumbido", "patinador do megafone e dos panfletos", ToonRole.SubBoss, 5, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C5-INIMIGOS"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CAP", "PR-SPR-CAP", "PR-C5-INIMIGOS", "PR-RIG-SUB5"]),
 
         // ── Chefes das ilhas (nomes idênticos ao BossLoreCatalog) ──
         new("murilo_muro_alto", "Murilo Muro-Alto", "chefe da Praia das Vogais", ToonRole.IslandBoss, 1, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C1-INIMIGOS", "PR-G2"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C1-INIMIGOS", "PR-G2", "PR-RIG-CHF1"]),
         new("coronel_bento_bauxita", "Coronel Bento Bauxita", "chefe da Floresta Amazônica", ToonRole.IslandBoss, 2, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-G2"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-G2", "PR-RIG-CHF2"]),
         new("condessa_clotilde", "Condessa Clotilde Sem-Ritmo", "chefe do Arraial Junino", ToonRole.IslandBoss, 3, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-G2"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-G2", "PR-RIG-CHF3"]),
         new("capitao_escoria", "Capitão Escória", "chefe do Rio dos Botos", ToonRole.IslandBoss, 4, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C4-INIMIGOS", "PR-G2"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C4-INIMIGOS", "PR-G2", "PR-RIG-CHF4"]),
         new("dr_espelho_torto", "Dr. Espelho-Torto", "chefe do Sítio do Folclore", ToonRole.IslandBoss, 5, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C5-INIMIGOS", "PR-G2"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF", "PR-SPR-CHF", "PR-C5-INIMIGOS", "PR-G2", "PR-RIG-CHF5"]),
 
         // ── Chefe final (Ilha 6) ──
         new("barao_aurelio", "Barão Aurélio Mudo-Ouro", "barão das moedas e dos cofres (chefe final)", ToonRole.FinalBoss, 6, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL", "PR-C6-NPCS-FORTES", "PR-C6-INIMIGOS", "PR-G2"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL", "PR-C6-NPCS-FORTES", "PR-C6-INIMIGOS", "PR-G2", "PR-RIG-CHF6-E2", "PR-RIG-CHF6-E3"]),
         new("cofre_aranha", "Cofre-Aranha Dourado", "máquina-cofre de pernas mecânicas do Barão", ToonRole.FinalBoss, 6, 0f, 0, false,
-            ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL"]),
+            ToonPaletteStatus.Pending, Empty, ["PR-CHF-FINAL", "PR-SPR-CHF-FINAL", "PR-RIG-CHF6-E1", "PR-RIG-CHF6-E2"]),
     ];
 
     public static readonly IReadOnlyList<ToonIslandRoster> Islands =

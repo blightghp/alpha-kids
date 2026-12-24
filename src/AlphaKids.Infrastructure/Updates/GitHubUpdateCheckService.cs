@@ -7,18 +7,28 @@ namespace AlphaKids.Infrastructure.Updates;
 
 /// <summary>
 /// Privacy-preserving, read-only online release checker (Etapa 6 / SEC-32).
-/// When the computer has internet access, performs a single non-blocking HTTPS GET to the pinned
-/// public GitHub Releases API (<c>api.github.com/repos/blightghp/alpha-kids/releases/latest</c>)
-/// sending ZERO PII, ZERO child identifiers, and ZERO telemetry.
+/// When the computer has internet access, performs a single non-blocking HTTPS GET to a pinned
+/// public GitHub Releases API address sending ZERO PII, ZERO child identifiers, and ZERO telemetry:
+/// <c>releases/latest</c> for a stable install, the newest releases of the list for an alpha/beta/rc one.
 /// Never auto-downloads or auto-executes binaries: only notifies the family/educator with a
 /// validated link to the official GitHub Releases page so they can download the new installer.
 /// </summary>
 public sealed class GitHubUpdateCheckService : IUpdateCheckService
 {
     public const string PinnedApiEndpoint = "https://api.github.com/repos/blightghp/alpha-kids/releases/latest";
+
+    /// <summary>Used by pre-release installs: GitHub never returns a pre-release from <c>releases/latest</c>.</summary>
+    public const string PinnedReleaseListEndpoint = "https://api.github.com/repos/blightghp/alpha-kids/releases?per_page=5";
+    public const int MaxListResponseBytes = 262_144; // five releases with their assets and notes (CWE-400)
     public const string CanonicalReleasesPageUrl = "https://github.com/blightghp/alpha-kids/releases/latest";
     public const int MaxResponseBytes = 65_536; // 64 KB cap against memory DoS (CWE-400)
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// When the product numbering restarted at <c>0.4.0-alpha.1</c>. Releases <c>1.0.0</c> or higher published before this
+    /// instant are the retired line and are never offered as updates.
+    /// </summary>
+    public static readonly DateTimeOffset NumberingRestartUtc = new(2026, 12, 23, 0, 0, 0, TimeSpan.Zero);
 
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
@@ -74,7 +84,9 @@ public sealed class GitHubUpdateCheckService : IUpdateCheckService
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
             linked.CancelAfter(RequestTimeout);
 
-            using var req = new HttpRequestMessage(HttpMethod.Get, PinnedApiEndpoint);
+            var readList = SemanticVersion.TryParse(currentNorm, out var installed) && installed.IsPrerelease;
+            var maxBytes = readList ? MaxListResponseBytes : MaxResponseBytes;
+            using var req = new HttpRequestMessage(HttpMethod.Get, readList ? PinnedReleaseListEndpoint : PinnedApiEndpoint);
             using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
@@ -83,15 +95,17 @@ public sealed class GitHubUpdateCheckService : IUpdateCheckService
                 return offline;
             }
 
-            if (resp.Content.Headers.ContentLength is { } contentLen && contentLen > MaxResponseBytes)
+            if (resp.Content.Headers.ContentLength is { } contentLen && contentLen > maxBytes)
             {
                 var oversized = new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: _clock.Now);
                 _latestResult = oversized;
                 return oversized;
             }
 
-            var json = await ReadBoundedUtf8Async(resp.Content, MaxResponseBytes, linked.Token).ConfigureAwait(false);
-            var parsed = ParseReleaseJson(json, currentNorm, _clock.Now);
+            var json = await ReadBoundedUtf8Async(resp.Content, maxBytes, linked.Token).ConfigureAwait(false);
+            var parsed = readList
+                ? ParseReleaseListJson(json, currentNorm, _clock.Now)
+                : ParseReleaseJson(json, currentNorm, _clock.Now);
             _latestResult = parsed;
 
             if (parsed.Status is UpdateCheckStatus.UpToDate or UpdateCheckStatus.UpdateAvailable)
@@ -108,94 +122,155 @@ public sealed class GitHubUpdateCheckService : IUpdateCheckService
         }
     }
 
-    /// <summary>Parses a GitHub Releases JSON payload safely with strict SemVer &amp; URL pinning validation.</summary>
+    /// <summary>Parses one GitHub release safely with strict SemVer &amp; URL pinning validation.</summary>
     public static UpdateCheckResult ParseReleaseJson(string? json, string currentVersion, DateTimeOffset checkedAtUtc)
     {
         var currentNorm = NormalizeVersionString(currentVersion);
-        if (string.IsNullOrWhiteSpace(json))
-            return new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
+        var unavailable = new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
+        if (string.IsNullOrWhiteSpace(json) || !SemanticVersion.TryParse(currentNorm, out var localVer))
+            return unavailable;
 
         try
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-                return new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
+            if (!TryReadCandidate(doc.RootElement, localVer, out var remoteVer))
+                return unavailable;
 
-            // Ignore draft / prerelease entries so schools only see audited stable installers
-            if (root.TryGetProperty("draft", out var draftProp) && draftProp.ValueKind == JsonValueKind.True)
-                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, currentNorm, currentNorm, CanonicalReleasesPageUrl, CheckedAtUtc: checkedAtUtc);
-            if (root.TryGetProperty("prerelease", out var preProp) && preProp.ValueKind == JsonValueKind.True)
-                return new UpdateCheckResult(UpdateCheckStatus.UpToDate, currentNorm, currentNorm, CanonicalReleasesPageUrl, CheckedAtUtc: checkedAtUtc);
-
-            if (!root.TryGetProperty("tag_name", out var tagProp) || tagProp.ValueKind != JsonValueKind.String)
-                return new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
-
-            var rawTag = tagProp.GetString();
-            if (!TryParseSemVer(rawTag, out var remoteVer))
-                return new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
-
-            if (!TryParseSemVer(currentNorm, out var localVer))
-                localVer = new Version(2, 0, 0);
-
-            var remoteNorm = $"{remoteVer.Major}.{remoteVer.Minor}.{remoteVer.Build}";
-            string? htmlUrl = null;
-            if (root.TryGetProperty("html_url", out var urlProp) && urlProp.ValueKind == JsonValueKind.String)
-                htmlUrl = urlProp.GetString();
-
-            var safeUrl = ValidateSafeDownloadUrl(htmlUrl);
-            string? summary = null;
-            if (root.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String)
-            {
-                var rawName = nameProp.GetString()?.Trim();
-                if (!string.IsNullOrWhiteSpace(rawName))
-                    summary = rawName.Length > 96 ? rawName[..96].TrimEnd() + "..." : rawName;
-            }
-
-            var status = remoteVer > localVer
-                ? UpdateCheckStatus.UpdateAvailable
-                : UpdateCheckStatus.UpToDate;
-
-            return new UpdateCheckResult(status, currentNorm, remoteNorm, safeUrl, summary, checkedAtUtc);
+            return remoteVer is null
+                ? UpToDate(currentNorm, checkedAtUtc)
+                : ResultFor(doc.RootElement, remoteVer, localVer, currentNorm, checkedAtUtc);
         }
         catch
         {
-            return new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
+            return unavailable;
         }
     }
 
-    /// <summary>Strictly parses semantic version tags like <c>v2.0.0</c>, <c>2.1.3</c>, or <c>v2.1.0-etapa6</c>.</summary>
-    public static bool TryParseSemVer(string? raw, out Version version)
+    /// <summary>Parses a GitHub release list and offers its highest version of the current line.</summary>
+    public static UpdateCheckResult ParseReleaseListJson(string? json, string currentVersion, DateTimeOffset checkedAtUtc)
     {
-        version = new Version(0, 0, 0);
-        if (string.IsNullOrWhiteSpace(raw))
+        var currentNorm = NormalizeVersionString(currentVersion);
+        var unavailable = new UpdateCheckResult(UpdateCheckStatus.OfflineOrUnavailable, currentNorm, CheckedAtUtc: checkedAtUtc);
+        if (string.IsNullOrWhiteSpace(json) || !SemanticVersion.TryParse(currentNorm, out var localVer))
+            return unavailable;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                return unavailable;
+
+            SemanticVersion? best = null;
+            var bestRelease = default(JsonElement);
+            foreach (var release in doc.RootElement.EnumerateArray())
+            {
+                // An unreadable entry must not hide the others
+                if (TryReadCandidate(release, localVer, out var candidate)
+                    && candidate is not null
+                    && (best is null || candidate > best))
+                {
+                    best = candidate;
+                    bestRelease = release;
+                }
+            }
+
+            return best is null
+                ? UpToDate(currentNorm, checkedAtUtc)
+                : ResultFor(bestRelease, best, localVer, currentNorm, checkedAtUtc);
+        }
+        catch
+        {
+            return unavailable;
+        }
+    }
+
+    // False when the entry cannot be read; a null candidate means it is readable but not for this install
+    private static bool TryReadCandidate(JsonElement release, SemanticVersion local, out SemanticVersion? candidate)
+    {
+        candidate = null;
+        if (release.ValueKind != JsonValueKind.Object)
             return false;
 
-        var trimmed = raw.Trim();
-        if (trimmed.StartsWith('v') || trimmed.StartsWith('V'))
-            trimmed = trimmed[1..];
+        // Ignore draft entries so schools only see published installers
+        if (release.TryGetProperty("draft", out var draftProp) && draftProp.ValueKind == JsonValueKind.True)
+            return true;
 
-        // Strip any pre-release or build metadata suffix
-        var dash = trimmed.IndexOfAny(['-', '+', ' ']);
-        if (dash >= 0)
-            trimmed = trimmed[..dash];
-
-        var parts = trimmed.Split('.', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is < 2 or > 4)
+        if (!release.TryGetProperty("tag_name", out var tagProp)
+            || tagProp.ValueKind != JsonValueKind.String
+            || !SemanticVersion.TryParse(tagProp.GetString(), out var remote))
+        {
             return false;
+        }
 
-        if (!int.TryParse(parts[0], out var major) || major is < 0 or > 999)
-            return false;
-        if (!int.TryParse(parts[1], out var minor) || minor is < 0 or > 999)
-            return false;
+        // Stable installs only see audited stable releases; an alpha/beta/rc install also sees newer pre-releases
+        var isPrerelease = remote.IsPrerelease
+            || (release.TryGetProperty("prerelease", out var preProp) && preProp.ValueKind == JsonValueKind.True);
+        if (isPrerelease && !local.IsPrerelease)
+            return true;
 
-        var patch = 0;
-        if (parts.Length >= 3 && (!int.TryParse(parts[2], out patch) || patch is < 0 or > 9999))
-            return false;
-
-        version = new Version(major, minor, patch);
+        // Releases 1.0.0–3.0.0 belong to the old numbering: offering one to 0.4.0-alpha.1 would be a downgrade
+        if (!IsLegacyNumberingRelease(release, remote))
+            candidate = remote;
         return true;
     }
+
+    private static UpdateCheckResult ResultFor(
+        JsonElement release,
+        SemanticVersion remote,
+        SemanticVersion local,
+        string currentNorm,
+        DateTimeOffset checkedAtUtc)
+    {
+        if (remote <= local)
+            return UpToDate(currentNorm, checkedAtUtc);
+
+        string? htmlUrl = null;
+        if (release.TryGetProperty("html_url", out var urlProp) && urlProp.ValueKind == JsonValueKind.String)
+            htmlUrl = urlProp.GetString();
+
+        string? summary = null;
+        if (release.TryGetProperty("name", out var nameProp) && nameProp.ValueKind == JsonValueKind.String)
+        {
+            var rawName = nameProp.GetString()?.Trim();
+            if (!string.IsNullOrWhiteSpace(rawName))
+                summary = rawName.Length > 96 ? rawName[..96].TrimEnd() + "..." : rawName;
+        }
+
+        return new UpdateCheckResult(
+            UpdateCheckStatus.UpdateAvailable,
+            currentNorm,
+            remote.ToString(),
+            ValidateSafeDownloadUrl(htmlUrl),
+            summary,
+            checkedAtUtc);
+    }
+
+    /// <summary>
+    /// Numeric core (<c>Major.Minor.Patch</c>) of a tag like <c>v2.0.0</c> or <c>v0.4.0-alpha.1</c>. To order versions,
+    /// use <see cref="SemanticVersion"/>, which also compares the pre-release part.
+    /// </summary>
+    public static bool TryParseSemVer(string? raw, out Version version)
+    {
+        if (SemanticVersion.TryParse(raw, out var semantic))
+        {
+            version = semantic.Core;
+            return true;
+        }
+
+        version = new Version(0, 0, 0);
+        return false;
+    }
+
+    private static UpdateCheckResult UpToDate(string currentNorm, DateTimeOffset checkedAtUtc) =>
+        new(UpdateCheckStatus.UpToDate, currentNorm, currentNorm, CanonicalReleasesPageUrl, CheckedAtUtc: checkedAtUtc);
+
+    // The old line (v1.0.0 … v3.0.0) was published before the numbering restart; 1.0.0 of the new line comes later
+    private static bool IsLegacyNumberingRelease(JsonElement release, SemanticVersion remote) =>
+        remote.Major >= 1
+        && release.TryGetProperty("published_at", out var published)
+        && published.ValueKind == JsonValueKind.String
+        && published.TryGetDateTimeOffset(out var publishedAt)
+        && publishedAt < NumberingRestartUtc;
 
     /// <summary>Validates that a download URL strictly targets our official GitHub Releases page over HTTPS (CWE-601).</summary>
     public static string ValidateSafeDownloadUrl(string? candidateUrl)
@@ -215,8 +290,9 @@ public sealed class GitHubUpdateCheckService : IUpdateCheckService
         return CanonicalReleasesPageUrl;
     }
 
+    /// <summary>Canonical text (pre-release kept, build metadata dropped); <c>0.0.0</c> when unreadable.</summary>
     public static string NormalizeVersionString(string? raw) =>
-        TryParseSemVer(raw, out var v) ? $"{v.Major}.{v.Minor}.{v.Build}" : "2.0.0";
+        SemanticVersion.TryParse(raw, out var v) ? v.ToString() : "0.0.0";
 
     private static async Task<string> ReadBoundedUtf8Async(HttpContent content, int maxBytes, CancellationToken ct)
     {

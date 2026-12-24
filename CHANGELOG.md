@@ -4,9 +4,38 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed — Versão 0.4.0-alpha.1 (estágio Alpha, numeração reiniciada)
+- Assemblies, telas e instalador passam a informar `0.4.0-alpha.1`; o rodapé da Tela Inicial e o painel mostram `v0.4.0-alpha.1 (Alpha)`. A versão vem só de `VersionPrefix`/`VersionSuffix` em `Directory.Build.props`.
+- As releases e tags `v1.0.0`–`v3.0.0` são a linha antiga. A checagem de atualização ignora releases `1.0.0` ou superiores publicadas antes de 23/12/2026, e o instalador trata uma instalação sem o valor `VersionScheme` como anterior (atualização, não rebaixamento).
+- Instalador `AlphaKids-Setup-v0.4.0-alpha.1-win-x64.exe`, com comparação SemVer 2.0 (`alpha.2 < alpha.10 < beta.1 < rc.1 < 0.4.0`).
+- Uma versão instalada mais nova que o instalador só é substituída com a caixa marcada na tela (em modo silencioso, `/ALLOWDOWNGRADE=1`); sem isso o Setup encerra sem alterar nada. `build-installer.ps1 -Version` passa a valer também para o executável.
+- Instalações alpha/beta/rc consultam a lista das releases mais novas (`/releases?per_page=5`, até 256 KB), porque o GitHub nunca devolve pré-lançamentos em `releases/latest`; instalações estáveis continuam em `releases/latest`.
+
+### Added — Guias de ensino texturizados: Lalá e Lucas na lição (Lote 3)
+- Rig texturizado guiado por dados (`TexturedCharacterRig`, `CharacterRigCatalog`, `CharacterRigActor`), no lugar de `LalaTexturedRig`/`LalaRigDocument`, e rig do Lucas montado a partir das poses canônicas (`tools/art_pipeline/build_lucas_rig.py`; atlas `lucas_rig`, só local).
+- O poleiro da lição, do nivelamento e dos minijogos mostra o guia da voz escolhida: braço ou asa com IK apontando a dica, vitória, dúvida gentil, incentivo e sincronia labial. Ajustes ganha retratos texturizados das vozes. Sem a arte local, tudo cai no desenho procedural.
+- Cena de desenvolvimento `--scene toon_rigs` com as expressões de cada rig, e `validate_art_library.py --require-lote3`.
+
+### Added — Pranchas de chefes e sub-chefes
+- Os 13 guias de animação entram no `ToonBoardRegistry` (89 pranchas) e no `ToonCastCatalog`.
+
+### Added — Poses da Bia e do Tico, kits de retoque e recortes da interface
+- 22 masters da Bia (10) e do Tico (12) em `assets/art/characters/` (1024 px, um fator por personagem, sangria de borda) e `art/manifest/lote3b_provenance.json`; os originais com C2PA ficam fora do Git (`tools/art_pipeline/promote_lote3b_bia_tico.py`).
+- `extract_lote3b_bia.py` e `extract_lote3b_tico.py`: peças de rig, cabeças, mãos, adereços, projetos `.ora`, folhas de contato e guia de retoque, na pasta local `assets/art/_inbox_raw/lote3b_bia_tico_krita_review/`. Os rigs da Bia e do Tico ainda não foram montados.
+- `extract_lote4_ui_shell.py`: molduras 9-slice, botões e ícones sem texto, com `.ora`, em `assets/art/_inbox_raw/lote4_ui_krita_review/`.
+
+### Fixed — Memória por quadro
+- **Mapa-Múndi:** depois de uma troca de qualidade que mantinha o mesmo atlas (queda para Baixo, volta de Alto para Médio), o mapa reativava o atlas e alocava 136 B em todos os quadros.
+- **Minijogo de rimas:** uma lambda criava um objeto de 24 B em todos os quadros.
+- **Ícones das palavras:** cada ícone desenhado criava uma lambda nas telas de lição.
+- Testes novos: o mapa depois da troca de qualidade, e o `Update` das 35 fases com as 3 vozes.
+
+### Fixed — Capturas de tela determinísticas
+- A mesma cena sai sempre com os mesmos pixels: cartas e desenhos seguiam o relógio real e o `GetHashCode` do texto, e o confete era sorteado a cada execução. A data exibida no painel do educador continua sendo a atual.
+
 ### Added — Ativos ISO, Lote 3: poses do Lucas e peças de rig para retoque
 - 12 masters do Lucas em `assets/art/characters/lucas/` (1024 px, escala única, sangria de borda) e `art/manifest/lote3_provenance.json`; os originais com C2PA ficam fora do Git.
-- `tools/art_pipeline/promote_lote3_to_art_library.py`, `extract_lote3_boards.py` e `extract_lote3_faces.py`: recortam das poses 48 peças (corpo, cabeças, expressões, mãos e adereços), projetos `.ora`, folha de contato e guia de retoque, na pasta local `assets/art/_inbox_raw/lote3_krita_review/`. O rig e o atlas do Lucas ainda não existem.
+- `tools/art_pipeline/promote_lote3_to_art_library.py`, `extract_lote3_boards.py` e `extract_lote3_faces.py`: recortam das poses 48 peças (corpo, cabeças, expressões, mãos e adereços), projetos `.ora`, folha de contato e guia de retoque, na pasta local `assets/art/_inbox_raw/lote3_krita_review/`.
 
 ### Changed — Visual do Lucas (DEC-10)
 - As 12 poses passam a ser a referência de cor e figurino do Lucas. Paleta atualizada no `ToonCastCatalog` e na bíblia de arte; exceção registrada nos requisitos (versão 1.1.0) e no inventário ISO.

@@ -1,4 +1,5 @@
 using System.Numerics;
+using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Toon;
 using AlphaKids.Domain.Worlds;
 using AlphaKids.Game.Audio;
@@ -22,6 +23,8 @@ namespace AlphaKids.Game.Tests;
 ///         e <see cref="TexturedMeshRig2D"/> (<c>0 Bytes</c> de alocação gerenciada em 12.000 ciclos de deformação LBS 2D).</item>
 /// </list>
 /// </summary>
+// Usa o Input headless e mede 0 B numa cena que lê a qualidade gráfica global: não pode rodar junto com outras coleções
+[Collection("HeadlessInput")]
 public sealed class IsoPhase0ComplianceAndPipelineTests
 {
     [Fact]
@@ -305,19 +308,7 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
         var rng = new Random(42);
 
         using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
-        var services = new GameServices
-        {
-            App = DevAppServices.Create(rng),
-            Speech = new SilentSpeechService(),
-            Sfx = new NoOpSfx(),
-            Scenes = new SceneManager(),
-            Options = LaunchOptions.Parse(["--dev", "--hidden"]),
-            Random = rng,
-            AtlasPreload = coordinator,
-            UsingDevServices = true,
-        };
-
-        var scene = Assert.IsType<Scenes.WorldMapScene>(Scenes.DevSceneLauncher.TryCreate("map_mockup", services));
+        var (services, scene) = OpenMapMockup(coordinator, rng);
         services.Scenes.Go(scene);
 
         Assert.NotNull(scene.ActiveWorldMapAtlas);
@@ -325,24 +316,23 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
 
         // Warm-up de 15 quadros headless
         Input.ResetHeadlessForTest();
-        for (var i = 0; i < 15; i++)
-        {
-            Input.SetHeadlessFrameForTest(new Vector2(640f, 360f));
-            scene.Update(1f / 60f);
-            scene.Draw();
-        }
+        RunMapFrames(scene, 15);
 
         // Steady-state: 600 quadros (10 s a 60 FPS) estritamente 0 B de alocação GC!
+        // Guardado quadro a quadro para a falha dizer onde alocou; o vetor é criado antes da medição
+        var perFrame = new long[600];
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 600; i++)
+        for (var i = 0; i < perFrame.Length; i++)
         {
-            Input.SetHeadlessFrameForTest(new Vector2(640f, 360f));
-            scene.Update(1f / 60f);
-            scene.Draw();
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            RunMapFrames(scene, 1);
+            perFrame[i] = GC.GetAllocatedBytesForCurrentThread() - start;
         }
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(0L, allocated);
+        Assert.True(allocated == 0,
+            $"{allocated} B em {perFrame.Length} quadros (qualidade {GraphicsQualityRuntime.ActiveProfile.Level}). Quadros com alocação: "
+            + string.Join(", ", perFrame.Select((bytes, frame) => (bytes, frame)).Where(x => x.bytes != 0).Take(10).Select(x => $"{x.frame} ({x.bytes} B)")));
 
         // Navegação por teclado entre ilhas abertas (3 -> 1 porque 4 e 5 estão bloqueadas no map_mockup!)
         Input.SetHeadlessFrameForTest(new Vector2(640f, 360f), pressedKey: KeyboardKey.Right);
@@ -350,6 +340,130 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
         Assert.Equal(1, scene.SelectedWorldId);
 
         Input.ResetHeadlessForTest();
+    }
+
+    [Theory]
+    [Trait("Category", "Iso25010Perf")]
+    [InlineData(Domain.Graphics.GraphicsQualityLevel.Low)]
+    [InlineData(Domain.Graphics.GraphicsQualityLevel.High)]
+    public void WorldMapScene_AfterAQualityChange_GoesBackToZeroBytesPerFrame(Domain.Graphics.GraphicsQualityLevel other)
+    {
+        var atlasDir = Path.Combine(FindRepoRoot(), "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
+        if (!File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")))
+            return; // Atlas ilustrado privado é local-only e não sobe ao repositório público.
+
+        using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
+        var (services, scene) = OpenMapMockup(coordinator, new Random(42));
+        var original = GraphicsQualityRuntime.ActiveProfile;
+        try
+        {
+            var medium = Domain.Graphics.GraphicsQualityProfiles.ForLevel(Domain.Graphics.GraphicsQualityLevel.Medium);
+            GraphicsQualityRuntime.ActiveProfile = medium;
+            services.Scenes.Go(scene);
+            Input.ResetHeadlessForTest();
+            RunMapFrames(scene, 15);
+
+            // É o que o governador de qualidade faz com o mapa aberto: a troca pode alocar uma vez, os quadros seguintes não
+            foreach (var profile in new[] { Domain.Graphics.GraphicsQualityProfiles.ForLevel(other), medium })
+            {
+                GraphicsQualityRuntime.ActiveProfile = profile;
+                RunMapFrames(scene, 15);
+
+                var swaps = coordinator.TotalSwaps;
+                Assert.Equal(0L, AllocatedInAWindow(() => RunMapFrames(scene, 120)));
+                Assert.Equal(swaps, coordinator.TotalSwaps);
+            }
+        }
+        finally
+        {
+            GraphicsQualityRuntime.ActiveProfile = original;
+            Input.ResetHeadlessForTest();
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Iso25010Perf")]
+    public void SessionScene_EveryStageAndVoice_UpdatesWithZeroBytesPerFrame()
+    {
+        var atlasDir = Path.Combine(FindRepoRoot(), "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
+        var leaks = new List<string>();
+        foreach (var map in IslandStageCatalog.All)
+        foreach (var node in map.Nodes)
+        foreach (var voice in Enum.GetValues<VoicePersona>())
+        {
+            Input.ResetHeadlessForTest();
+            var rng = new Random(42);
+            using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
+            var services = CreateServices(coordinator, rng);
+            var profile = services.App.Profiles.Create("Teste", "avatar_arara");
+            profile.PlacementCompleted = true;
+            profile.UnlockedWorlds = [1, 2, 3, 4, 5];
+            profile.Settings.VoicePersona = voice;
+            services.SelectProfile(profile);
+            services.Scenes.Go(new Scenes.SessionScene(services, map.WorldId, node.Id));
+
+            // Só o Update: o desenho sem janela não roda por inteiro. 5 s para a abertura do minijogo assentar
+            RunUpdates(services, 300);
+            var allocated = AllocatedInAWindow(() => RunUpdates(services, 120));
+            if (allocated != 0)
+                leaks.Add($"{node.Id} ({voice}): {allocated} B");
+        }
+
+        Input.ResetHeadlessForTest();
+        Assert.True(leaks.Count == 0, "Alocação por quadro em: " + string.Join(", ", leaks));
+    }
+
+    // Quem aloca a cada quadro aloca em qualquer janela; um soluço isolado do runtime, com a máquina cheia, não se repete
+    private static long AllocatedInAWindow(Action window)
+    {
+        var allocated = 0L;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            window();
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (allocated == 0)
+                break;
+        }
+
+        return allocated;
+    }
+
+    private static (GameServices Services, Scenes.WorldMapScene Scene) OpenMapMockup(ToonAtlasPreloadCoordinator coordinator, Random rng)
+    {
+        var services = CreateServices(coordinator, rng);
+        return (services, Assert.IsType<Scenes.WorldMapScene>(Scenes.DevSceneLauncher.TryCreate("map_mockup", services)));
+    }
+
+    private static GameServices CreateServices(ToonAtlasPreloadCoordinator coordinator, Random rng) => new()
+    {
+        App = DevAppServices.Create(rng),
+        Speech = new SilentSpeechService(),
+        Sfx = new NoOpSfx(),
+        Scenes = new SceneManager(),
+        Options = LaunchOptions.Parse(["--dev", "--hidden"]),
+        Random = rng,
+        AtlasPreload = coordinator,
+        UsingDevServices = true,
+    };
+
+    private static void RunUpdates(GameServices services, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            Input.SetHeadlessFrameForTest(new Vector2(640f, 360f));
+            services.Scenes.Update(1f / 60f);
+        }
+    }
+
+    private static void RunMapFrames(Scenes.WorldMapScene scene, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            Input.SetHeadlessFrameForTest(new Vector2(640f, 360f));
+            scene.Update(1f / 60f);
+            scene.Draw();
+        }
     }
 
     private sealed class NoOpSfx : Audio.ISoundEffects

@@ -8,8 +8,9 @@
 ;  3. Cria icone no Menu Iniciar (Alpha Kids + Desinstalar Alpha Kids)
 ;  4. Pergunta na TELA DE CONCLUSAO com caixa de checagem se deseja criar icone na Area de Trabalho
 ;  5. Detecta instalacao existente:
-;     - Mesma versao ou mais recente: oferece "Reparar instalacao atual" ou "Instalar novamente"
+;     - Mesma versao: oferece "Reparar instalacao atual" ou "Instalar novamente"
 ;     - Versao anterior instalada: oferece "Atualizar e substituir a versao atual" (preservando perfis!)
+;     - Versao mais nova instalada: so volta a anterior com a caixa marcada (silencioso: /ALLOWDOWNGRADE=1)
 ;  6. Na desinstalacao, pergunta com caixas de selecao claras:
 ;     - "Desinstalar apenas o software (manter perfis e progresso)"
 ;     - "Desinstalar tudo (remover software, pasta oculta .alphakids, registros e temporarios)"
@@ -26,11 +27,32 @@
 #define MyAppExeName "AlphaKids.exe"
 
 ; Fonte unica de versao (ADR-0015): injetada por build-installer.ps1 a partir de Directory.Build.props
-; ou lida diretamente dos metadados compilados do AlphaKids.exe publicado.
+; (ex.: 0.4.0-alpha.1) ou lida dos metadados do AlphaKids.exe publicado: ProductVersion sem o "+commit"
+; e, se faltar, os tres primeiros numeros do FileVersion.
 #ifndef MyAppVersion
-  #define RawExeVersion GetVersionNumbersString(PublishDir + "\" + MyAppExeName)
-  #define MyAppVersion Copy(RawExeVersion, 1, RPos(".", RawExeVersion) - 1)
+  #define RawProductVersion GetStringFileInfo(PublishDir + "\" + MyAppExeName, "ProductVersion")
+  ; sem #elif: o ISPP avalia a expressao do #elif mesmo quando o bloco externo e ignorado
+  #if RawProductVersion == ""
+    #define RawExeVersion GetVersionNumbersString(PublishDir + "\" + MyAppExeName)
+    #define MyAppVersion Copy(RawExeVersion, 1, RPos(".", RawExeVersion) - 1)
+  #else
+    #if Pos("+", RawProductVersion) > 0
+      #define MyAppVersion Copy(RawProductVersion, 1, Pos("+", RawProductVersion) - 1)
+    #else
+      #define MyAppVersion RawProductVersion
+    #endif
+  #endif
 #endif
+
+; Nucleo numerico (sem -alpha.N) para os campos de versao do PE, que so aceitam numeros
+#if Pos("-", MyAppVersion) > 0
+  #define MyAppVersionCore Copy(MyAppVersion, 1, Pos("-", MyAppVersion) - 1)
+#else
+  #define MyAppVersionCore MyAppVersion
+#endif
+
+; Esquema 2 = numeracao reiniciada em 0.4.0-alpha.1. Instalacoes sem este valor sao da linha antiga (1.x-3.x)
+#define MyVersionScheme "2"
 
 #define MyAppName "Alpha Kids"
 #define MyAppPublisher "Lexikognos Apoio A Educacao LTDA"
@@ -43,6 +65,8 @@ AppId={#MyAppId}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} v{#MyAppVersion}
+VersionInfoVersion={#MyAppVersionCore}
+VersionInfoProductTextVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
@@ -94,6 +118,7 @@ Name: "{group}\Desinstalar {#MyAppName}"; Filename: "{uninstallexe}"; IconFilena
 ; Metadados oficiais de instalacao da maquina (HKLM) — sem nenhum dado pessoal infantil
 Root: HKLM; Subkey: "{#MyRegKey}"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "{#MyRegKey}"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "{#MyRegKey}"; ValueType: string; ValueName: "VersionScheme"; ValueData: "{#MyVersionScheme}:{#MyAppVersion}"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "{#MyRegKey}"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "{#MyRegKey}"; ValueType: string; ValueName: "Publisher"; ValueData: "{#MyAppPublisher}"; Flags: uninsdeletekey
 
@@ -109,51 +134,133 @@ var
   ExistingVersion: String;
   ExistingInstallDir: String;
   IsUpgradeInstall: Boolean;
+  IsDowngradeInstall: Boolean;
   MaintenancePage: TInputOptionWizardPage;
   DesktopIconCheck: TNewCheckBox;
   DesktopShortcutCreated: Boolean;
   PurgeAllUserDataOnUninstall: Boolean;
 
-function ParseVersionPart(var S: String): Integer;
+{ Takes the next dot-separated token of S }
+function TakeVersionToken(var S: String): String;
 var
   DotPos: Integer;
-  Token: String;
 begin
   DotPos := Pos('.', S);
   if DotPos > 0 then
   begin
-    Token := Copy(S, 1, DotPos - 1);
+    Result := Copy(S, 1, DotPos - 1);
     Delete(S, 1, DotPos);
   end
   else
   begin
-    Token := S;
+    Result := S;
     S := '';
   end;
-  Result := StrToIntDef(Trim(Token), 0);
+end;
+
+function ParseVersionPart(var S: String): Integer;
+begin
+  Result := StrToIntDef(Trim(TakeVersionToken(S)), 0);
+end;
+
+{ Removes the leading "v" and "+build"; returns the core in V and the pre-release tag in Pre }
+procedure SplitSemVer(var V, Pre: String);
+var
+  P: Integer;
+begin
+  V := Trim(V);
+  if (Length(V) > 0) and ((V[1] = 'v') or (V[1] = 'V')) then
+    Delete(V, 1, 1);
+  P := Pos('+', V);
+  if P > 0 then
+    V := Copy(V, 1, P - 1);
+  Pre := '';
+  P := Pos('-', V);
+  if P > 0 then
+  begin
+    Pre := Copy(V, P + 1, Length(V));
+    V := Copy(V, 1, P - 1);
+  end;
+end;
+
+function CompareNumbers(A, B: Integer): Integer;
+begin
+  if A < B then
+    Result := -1
+  else if A > B then
+    Result := 1
+  else
+    Result := 0;
+end;
+
+{ SemVer 2.0 §11: stable > pre-release; numeric identifiers compare as numbers and rank below text ones }
+function ComparePrerelease(P1, P2: String): Integer;
+var
+  T1, T2: String;
+  N1, N2: Integer;
+begin
+  if P1 = P2 then
+    Result := 0
+  else if P1 = '' then
+    Result := 1
+  else if P2 = '' then
+    Result := -1
+  else
+  begin
+    Result := 0;
+    while (Result = 0) and ((P1 <> '') or (P2 <> '')) do
+    begin
+      if P1 = '' then
+        Result := -1
+      else if P2 = '' then
+        Result := 1
+      else
+      begin
+        T1 := TakeVersionToken(P1);
+        T2 := TakeVersionToken(P2);
+        N1 := StrToIntDef(T1, -1);
+        N2 := StrToIntDef(T2, -1);
+        if (N1 >= 0) and (N2 >= 0) then
+          Result := CompareNumbers(N1, N2)
+        else if N1 >= 0 then
+          Result := -1
+        else if N2 >= 0 then
+          Result := 1
+        else
+          Result := CompareNumbers(CompareStr(T1, T2), 0);
+      end;
+    end;
+  end;
 end;
 
 { Returns -1 if V1 < V2, 0 if equal, +1 if V1 > V2 }
 function CompareSemVer(V1, V2: String): Integer;
 var
-  A1, A2, A3, B1, B2, B3: Integer;
+  Pre1, Pre2: String;
+  I: Integer;
 begin
-  if (Length(V1) > 0) and ((V1[1] = 'v') or (V1[1] = 'V')) then
-    Delete(V1, 1, 1);
-  if (Length(V2) > 0) and ((V2[1] = 'v') or (V2[1] = 'V')) then
-    Delete(V2, 1, 1);
-
-  A1 := ParseVersionPart(V1);
-  A2 := ParseVersionPart(V1);
-  A3 := ParseVersionPart(V1);
-  B1 := ParseVersionPart(V2);
-  B2 := ParseVersionPart(V2);
-  B3 := ParseVersionPart(V2);
-
-  if A1 <> B1 then begin if A1 < B1 then Result := -1 else Result := 1; Exit; end;
-  if A2 <> B2 then begin if A2 < B2 then Result := -1 else Result := 1; Exit; end;
-  if A3 <> B3 then begin if A3 < B3 then Result := -1 else Result := 1; Exit; end;
+  SplitSemVer(V1, Pre1);
+  SplitSemVer(V2, Pre2);
   Result := 0;
+  for I := 1 to 3 do
+    if Result = 0 then
+      Result := CompareNumbers(ParseVersionPart(V1), ParseVersionPart(V2));
+  if Result = 0 then
+    Result := ComparePrerelease(Pre1, Pre2);
+end;
+
+{ True when the registered installation belongs to the retired 1.x-3.x numbering. VersionScheme carries the version
+  it was written with: an old setup run on top of the new line rewrites Version and leaves this value behind }
+function IsLegacyNumbering(): Boolean;
+var
+  Scheme, Version: String;
+begin
+  if not RegQueryStringValue(HKLM, '{#MyRegKey}', 'VersionScheme', Scheme) then
+    Result := True
+  else if RegQueryStringValue(HKLM, '{#MyRegKey}', 'Version', Version) then
+    Result := Scheme <> '{#MyVersionScheme}:' + Version
+  else
+    Result := False;
 end;
 
 procedure DetectExistingInstallation();
@@ -164,6 +271,7 @@ begin
   ExistingVersion := '';
   ExistingInstallDir := '';
   IsUpgradeInstall := False;
+  IsDowngradeInstall := False;
 
   if RegQueryStringValue(HKLM, '{#MyRegKey}', 'Version', ExistingVersion) then
   begin
@@ -172,7 +280,8 @@ begin
   end
   else
   begin
-    UninstKey := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';
+    { MyAppId carries the [Setup] escape "{{"; ExpandConstant turns it back into the real key name }
+    UninstKey := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#MyAppId}') + '_is1';
     if RegQueryStringValue(HKLM, UninstKey, 'DisplayVersion', ExistingVersion) then
     begin
       RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', ExistingInstallDir);
@@ -192,9 +301,28 @@ begin
 
   if ExistingInstallFound then
   begin
-    if (ExistingVersion = 'anterior') or (CompareSemVer(ExistingVersion, '{#MyAppVersion}') < 0) then
-      IsUpgradeInstall := True;
+    { The retired numbering (e.g. 3.0.0) is always older than the current line, whatever its digits say }
+    if (ExistingVersion = 'anterior') or IsLegacyNumbering() or (CompareSemVer(ExistingVersion, '{#MyAppVersion}') < 0) then
+      IsUpgradeInstall := True
+    else if CompareSemVer(ExistingVersion, '{#MyAppVersion}') > 0 then
+      IsDowngradeInstall := True;
+
+    if IsUpgradeInstall then
+      Log('Instalação existente v' + ExistingVersion + ': atualização.')
+    else if IsDowngradeInstall then
+      Log('Instalação existente v' + ExistingVersion + ': mais nova que este instalador.')
+    else
+      Log('Instalação existente v' + ExistingVersion + ': mesma versão.');
   end;
+end;
+
+{ Explains why "3.0.0" counts as older than "0.4.0-alpha.1" }
+function LegacyNumberingNote(): String;
+begin
+  if IsLegacyNumbering() and (ExistingVersion <> 'anterior') then
+    Result := ', da numeração antiga'
+  else
+    Result := '';
 end;
 
 procedure InitializeWizard();
@@ -210,7 +338,7 @@ begin
       MaintenancePage := CreateInputOptionPage(
         wpWelcome,
         'Atualização do Alpha Kids Detectada',
-        'Uma versão anterior (' + ExistingVersion + ') já está instalada neste computador.',
+        'Uma versão anterior (' + ExistingVersion + LegacyNumberingNote() + ') já está instalada neste computador.',
         'Este instalador atualizará o Alpha Kids para a versão v{#MyAppVersion} em Arquivos de Programas, preservando todos os perfis e o progresso salvos na pasta oculta do usuário.',
         True,
         False
@@ -218,6 +346,20 @@ begin
       MaintenancePage.Add('Atualizar e substituir a versão atual pela v{#MyAppVersion} (Recomendado)');
       MaintenancePage.Add('Instalar novamente do zero (substituir todos os arquivos do programa)');
       MaintenancePage.SelectedValueIndex := 0;
+    end
+    else if IsDowngradeInstall then
+    begin
+      { Caixa desmarcada: voltar a uma versao anterior precisa de uma escolha explicita (/ALLOWDOWNGRADE=1) }
+      MaintenancePage := CreateInputOptionPage(
+        wpWelcome,
+        'Há uma versão mais nova instalada',
+        'Este computador tem o Alpha Kids v' + ExistingVersion + ', mais novo que este instalador (v{#MyAppVersion}).',
+        'Para manter a versão atual, clique em Cancelar. Para voltar à versão anterior, marque a caixa abaixo; os perfis e o progresso das crianças são preservados.',
+        False,
+        False
+      );
+      MaintenancePage.Add('Voltar para a v{#MyAppVersion} e substituir a versão mais nova');
+      MaintenancePage.Values[0] := ExpandConstant('{param:ALLOWDOWNGRADE|0}') = '1';
     end
     else
     begin
@@ -289,6 +431,16 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  { Em modo silencioso o Setup simula o clique e, com False, encerra sem alterar nada }
+  if IsDowngradeInstall and (MaintenancePage <> nil) and (CurPageID = MaintenancePage.ID) and (not MaintenancePage.Values[0]) then
+  begin
+    Log('Rebaixamento recusado: v' + ExistingVersion + ' instalada. Use /ALLOWDOWNGRADE=1 para voltar a v{#MyAppVersion}.');
+    if not WizardSilent() then
+      MsgBox('Para voltar a uma versão anterior, marque a caixa. Para manter a versão atual, clique em Cancelar.', mbInformation, MB_OK);
+    Result := False;
+    Exit;
+  end;
+
   if (CurPageID = wpFinished) and (DesktopIconCheck <> nil) and DesktopIconCheck.Checked and (not DesktopShortcutCreated) then
   begin
     CreateShellLink(

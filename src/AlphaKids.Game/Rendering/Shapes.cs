@@ -1,4 +1,5 @@
 using System.Numerics;
+using AlphaKids.Game.Core;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Rendering;
@@ -189,7 +190,7 @@ public static class Shapes
                 74f * scale,
                 color,
                 color.Darken(0.05f),
-                (float)Raylib.GetTime()))
+                RenderClock.Time))
         {
             return;
         }
