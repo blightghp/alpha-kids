@@ -97,6 +97,23 @@ public sealed partial class SplashScene
         Services.Sfx.Play(SfxId.Pop);
     }
 
+    // ───────────────────────────── Logo pintado ─────────────────────────────
+
+    // Cresce a partir do centro na entrada e balança de leve (parado no Modo Conforto)
+    private bool DrawPaintedLogo(float motionAmp)
+    {
+        if (!_parallaxStage.TryGetHeroLogo(out var logo, out var place))
+            return false;
+
+        var size = logo.LogicalSize;
+        var center = place.Position + (((size * 0.5f) - logo.Pivot) * place.Scale);
+        var scale = place.Scale * _logoAppear;
+        var bob = _frameProfile.VisualComfortModeActive ? 0f : MathF.Sin(Time * 1.6f) * 3f * motionAmp;
+        var position = center + ((logo.Pivot - (size * 0.5f)) * scale) + new Vector2(0f, bob);
+        logo.Draw(position, scale, 0f, Color.White.WithAlpha(Math.Clamp(_logoAppear, 0f, 1f)));
+        return true;
+    }
+
     // ───────────────────────────── Controles em 9-slice ─────────────────────────────
 
     // Sem o conjunto completo de peças, todos os controles seguem no desenho procedural

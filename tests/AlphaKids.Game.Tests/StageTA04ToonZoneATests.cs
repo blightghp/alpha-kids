@@ -142,4 +142,22 @@ public sealed class StageTA04ToonZoneATests : IDisposable
         Assert.Equal(0f, toonOverlay.LastAlpha, 3);
         Assert.False(toonOverlay.LastRenderedToonKitStyle);
     }
+
+    [Theory]
+    [InlineData(1, 22f)]
+    [InlineData(2, 18.5f)]
+    [InlineData(2, 22f)]
+    [InlineData(3, 18.5f)]
+    public void SpeechBalloon_GrowsUpwardOnlyWhenTheWrappedTextDoesNotFit(int lines, float fontSize)
+    {
+        var balloon = new Rectangle(178f, 622f, 624f, 68f);
+        var textHeight = ((lines - 1) * fontSize * ToonZoneA.MinSentenceLineSpacing) + fontSize;
+
+        var fitted = ToonZoneA.FitBalloonToLines(balloon, lines, fontSize);
+
+        Assert.Equal(balloon.Y + balloon.Height, fitted.Y + fitted.Height, 3);
+        Assert.True(fitted.Height >= textHeight + 16f, "sobra margem em cima e embaixo do texto");
+        if (textHeight + 20f <= balloon.Height)
+            Assert.Equal(balloon, fitted);
+    }
 }

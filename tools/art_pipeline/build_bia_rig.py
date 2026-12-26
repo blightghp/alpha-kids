@@ -8,13 +8,15 @@ Entrada (somente leitura; o retoque é sempre feito nestas peças, nunca nos mas
   assets/art/_inbox_raw/lote3b_bia_tico_krita_review/02_bia_cabecas_e_expressoes/
   assets/art/_inbox_raw/lote3b_bia_tico_krita_review/03_bia_maos_e_aderecos/
   (registros em 00_GUIAS_E_PROJETOS_KRITA/lote3b_bia_pieces.json)
+  assets/art/_inbox_raw/lote6_acervo_minijogos_vfx_rigs/01_rigs_esqueleto_cutout/   prancha L6-RIG-BIA (BOARD_FILE)
 
 Saídas (determinísticas: mesmas entradas => mesmos bytes):
   1. assets/art/characters/bia/rig/<região>.png   masters versionados localmente, 1 px = 2 px do canvas idle_alt
-  2. assets/art/characters/bia/rig/bia.rig.json   ossos, papéis, IK, lip-sync, poses, slots, estados, clipes e malhas
+  2. assets/art/characters/bia/rig/bia.rig.json   ossos, papéis, IK, lip-sync, poses, looks, slots, estados, clipes e
+                                                  malhas
   3. art/jobs/bia_rig.job.json                    job do AlphaKids.AtlasPacker (contexto bia_rig)
   4. art/export_bia_rig/<e>x/<id>@<e>x.png        exportações (alfa direto, RGB=0 onde A=0, sem bleed)
-  5. art/manifest/bia_rig_provenance.json         SHA-256 das peças e dos masters, com a origem C2PA das poses
+  5. art/manifest/bia_rig_provenance.json         SHA-256 das peças, da prancha e dos masters, com a origem C2PA
 
 Uso (na raiz do repositório):
   python tools/art_pipeline/build_bia_rig.py
@@ -23,13 +25,15 @@ Uso (na raiz do repositório):
 Coordenadas: canvas = px da pose chr_bia_pose_idle_alt (1728x2304, x para a direita, y para baixo); unidade =
 (canvas - pivô do chão (856, 2222)) / 8, o espaço de "bind" das malhas e ossos (Bia olhando para a direita).
 
-Retoques derivados feitos aqui, em memória, sem tocar no kit. Os que redesenham uma peça (antebraço esquerdo, braço
-esquerdo, caderno, mochila, cabeça de susto, pálpebra, boca em O e franja das mãos) só valem enquanto o PNG ainda é o
-que o extrator gravou (lote3b_bia_hashes_gerados.json): peça repintada no Krita entra como o artista deixou.
-Os desenhos que o kit não tem (mão apontando, mão direita aberta, caderno na mão direita) são montados a partir das
-peças. Peças que ainda pedem pintura manual estão em MANUAL_RETOUCH.
+Visual (DEC-11): marias-chiquinhas e óculos redondos lilás em todos os estados; o look "sem_oculos" volta ao coque
+único sem óculos do Lote 3B.
 
-Visual: um coque e sem óculos. chr_bia_glasses fica como camada opcional que nenhum estado mostra (DEC-11 em aberto).
+Da prancha L6-RIG-BIA saem os braços, antebraços e mãos (recoloridos para a camiseta roxa e a pele do jogo), as
+marias-chiquinhas, os óculos (deformados para o rosto de 3/4) e as bocas. Uma peça do kit que ela substitui só é
+trocada enquanto o PNG ainda é o que o extrator gravou (lote3b_bia_hashes_gerados.json): peça repintada no Krita entra
+como o artista deixou. O mesmo vale para os retoques derivados do caderno, da mochila, da pálpebra, da franja das
+mãos, da borda do cabelo das cabeças (restos das fitas do coque) e do contorno da lateral do macacão. Peças que ainda
+pedem pintura manual estão em MANUAL_RETOUCH.
 """
 from __future__ import annotations
 
@@ -46,11 +50,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 import extract_lote3_boards as base
 import extract_lote3b_bia as kit
 from build_lala_rig import (
     RigBuildError,
+    clamp_premultiplied,
     display_path,
     influences,
     lanczos_resize,
@@ -65,6 +71,7 @@ from build_lala_rig import (
     write_text,
 )
 from promote_lote1_to_art_library import voronoi_bleed
+from validate_art_library import read_confined
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT_ART = REPO_ROOT / "assets" / "art" / "characters" / "bia" / "rig"
@@ -91,7 +98,8 @@ MASTER_PX_PER_UNIT = 4        # master = canvas / 2
 
 MAX_RIG_VERTICES = 220        # TexturedMeshRig2D.MaxRigVerticesIsoBudget
 MAX_DRAWING_SIDE = 2048       # ToonAtlasLimits.MaxLogicalDrawingSize
-# Vértices visíveis por perfil: LOW = 1 quad por peça; MÉDIO deforma o tronco; ALTO deforma também o coque
+# Vértices visíveis por perfil: LOW = 1 quad por peça (marias-chiquinhas com 6); MÉDIO deforma o tronco; ALTO deforma
+# também as marias-chiquinhas
 TIER_VERTEX_BUDGET = {"LOW": 96, "MEDIUM": 112, "HIGH": 112}
 
 JOINTS = kit.JOINTS
@@ -137,11 +145,12 @@ class Region:
 
 
 # Famílias que dividem um retângulo (e portanto uma malha)
-HEAD_RECT = (608, 224, 512, 528)
+HEAD_RECT = (576, 224, 544, 528)          # inclui o lápis atrás da orelha, composto nas cabeças
 MOUTH_RECT = (832, 592, 208, 144)
 EYES_RECT = (752, 384, 320, 240)
-HAND_L_RECT = (992, 1248, 304, 320)
+HAND_L_RECT = (992, 1248, 320, 320)
 HAND_R_RECT = (496, 1248, 272, 320)
+PUFFS_RECT = (408, 64, 784, 416)          # marias-chiquinhas (o coque do look "sem_oculos" tem o próprio retângulo)
 
 HEADS = {  # anexo -> peça
     "neutral": "head_base__closed",
@@ -159,6 +168,7 @@ MOUTHS = {
     "laugh": "mouth_laugh",
     "round_o": "mouth_round_o",
     "pursed": "mouth_pursed",
+    "teeth_grin": "mouth_teeth_grin",
 }
 EYES = {
     "neutral": "eyes_neutral",
@@ -186,7 +196,7 @@ def _single(name: str, rect: tuple[int, int, int, int], pivot: tuple[float, floa
 
 def _regions() -> tuple[Region, ...]:
     regions = [
-        _single("arm_l_upper", (944, 768, 192, 368), JOINTS["shoulder_l"]),
+        _single("arm_l_upper", (944, 768, 208, 368), JOINTS["shoulder_l"]),
         _single("arm_l_fore", (1008, 1008, 176, 384), JOINTS["elbow_l"]),
         _single("arm_r_upper", (576, 752, 208, 400), JOINTS["shoulder_r"]),
         _single("arm_r_fore", (576, 1040, 160, 336), JOINTS["elbow_r"]),
@@ -201,7 +211,7 @@ def _regions() -> tuple[Region, ...]:
         _single("neck", (752, 576, 192, 304), JOINTS["neck"]),
         _single("torso_overalls", (672, 720, 400, 464), JOINTS["waist"]),
         _single("hair_puff", (400, 80, 480, 624), JOINTS["hair_tie"]),
-        _single("pencil", (576, 384, 224, 224), JOINTS["ear"]),
+        _single("hair_puffs", PUFFS_RECT, JOINTS["hair_tie"]),
         _single("glasses", (672, 416, 432, 208), JOINTS["eyes"]),
         _single("eyelid__closed", EYES_RECT, JOINTS["eyes"]),
         _single("prop_seed_notebook", (944, 1104, 320, 352), JOINTS["wrist_l"]),
@@ -220,22 +230,18 @@ REGION_BY_ID = {r.id: r for r in REGIONS}
 
 # Peças que ainda pedem pintura manual no Krita (o gerador usa o preenchimento atual ou o retoque derivado)
 MANUAL_RETOUCH = {
-    region_id("arm_l_fore"): "antebraço atrás do caderno redesenhado como tubo em dois tons: repintar no traço da arte",
-    region_id("arm_l_upper"): "pele sob a manga redesenhada: conferir sombra e junção com a manga",
-    region_id("arm_r_upper"): "pele sob a manga redesenhada: conferir sombra e junção com a manga",
-    region_id("arm_r_fore"): "antebraço redesenhado (o recorte tinha contorno falhado): conferir a sombra",
+    region_id("arm_l_fore"): "antebraço da prancha endireitado e recolorido: conferir traço e sombra",
+    region_id("arm_r_fore"): "antebraço da prancha endireitado e recolorido: conferir traço e sombra",
     region_id("prop_seed_notebook"): "capa, lombada, emblema e folhinhas redesenhados: conferir no traço da arte",
     region_id("prop_seed_notebook_r"): "cópia do caderno para a mão direita: desenhar a mão segurando",
     region_id("backpack"): "volume, bolso e zíper acrescentados sobre o preenchimento chapado",
-    region_id("hand_point_l"): "mão apontando montada (punho direito espelhado + dedo da mão aberta): desenhar no Krita",
-    region_id("hand_spread_r"): "mão esquerda aberta espelhada (a luz fica do lado trocado)",
+    region_id("hand_spread_r"): "mão aberta espelhada da prancha (sombra suavizada)",
     region_id("hand_relaxed_l"): "mão direita espelhada (a luz fica do lado trocado)",
-    region_id("head_startled"): "boca em O sintetizada: conferir o conjunto",
     region_id("eyelid__closed"): "pálpebra fechada sintetizada: conferir cílios",
-    region_id("mouth_round_o"): "boca em O sintetizada: repintar no traço da arte",
-    region_id("mouth_pursed"): "boca de dúvida (sorriso torto): redesenhar em biquinho",
     region_id("hair_puff"): "lado do coque escondido pela cabeça é chapado",
+    region_id("hair_puffs"): "marias-chiquinhas recortadas da prancha: conferir o lado escondido pela cabeça",
     region_id("torso_overalls"): "lateral sob o braço direito é chapada",
+    region_id("hips_overalls"): "contorno da lateral esquerda completado (o braço escondia a falha)",
 }
 
 # ───────────────────────────── Esqueleto ─────────────────────────────
@@ -305,13 +311,58 @@ def poses_block() -> dict[str, dict[str, float]]:
     return block
 
 
-# ───────────────────────────── Direção das mãos ─────────────────────────────
+# ───────────────────────────── Prancha L6-RIG-BIA ─────────────────────────────
 
-POINT_FINGER_DEG = -30.0  # direção do indicador montado, antes de girar para o antebraço
-MIRRORED_SPREAD_AXIS = -117.2  # 180 - axis_deg da hand_spread_l
-POINT_TIP = (260.0, 40.0)  # ponta do indicador na peça espelhada do punho (px)
-FIST_WRIST = (93.0, 197.0)  # punho na peça espelhada do punho (px)
-POINT_TIP_LENGTH = round(math.hypot(POINT_TIP[0] - FIST_WRIST[0], POINT_TIP[1] - FIST_WRIST[1]) * UNITS_PER_PX, 1)
+BOARD_FILE = ("lote6_acervo_minijogos_vfx_rigs", "01_rigs_esqueleto_cutout",
+              "rig_cutout_bia_pecas_oculos_maos_bocas_olhos__4a82a2179d33ad58.jpeg")
+BOARD_SOURCE = "@prancha"          # marca, na proveniência, o que foi recortado dela
+BOARD_SIZE = (2688, 1512)          # as caixas abaixo só valem para esta prancha
+MAX_BOARD_BYTES = 32 * 1024 * 1024
+BOARD_UPSCALE = 4
+BOARD_PAD = 4
+# caixas (x, y, largura, altura) em px da prancha; os demais pontos desta seção são px do recorte com folga BOARD_PAD,
+# ampliado BOARD_UPSCALE vezes
+BOARD_BOXES = {
+    "puffs": (795, 173, 330, 201),
+    "glasses": (1172, 243, 235, 83),
+    "arm_upper": (337, 510, 137, 185),
+    "arm_bent": (1179, 515, 243, 151),
+    "hand_spread": (526, 510, 172, 191),
+    "hand_point": (752, 513, 152, 138),
+    "hand_open": (1473, 514, 208, 129),
+    "hand_thumbsup": (2001, 527, 155, 132),
+    "mouth_laugh": (148, 1314, 89, 104),
+    "mouth_open_wide": (336, 1325, 123, 86),
+    "mouth_open_small": (747, 1328, 80, 77),
+    "mouth_pursed": (930, 1347, 125, 35),
+    "mouth_round_o": (1158, 1313, 75, 106),
+    "mouth_teeth_grin": (1771, 1334, 141, 71),
+}
+
+# braço com a manga: ombro, cotovelo e largura (px do canvas por px do recorte, atravessado ao braço)
+UPPER_ARM = {"shoulder": (170.0, 150.0), "elbow": (440.0, 630.0), "across": 0.45}
+# antebraço do braço dobrado: cotovelo, punho e o trecho amostrado a partir do cotovelo (pula a dobra)
+FOREARM = {"elbow": (490.0, 495.0), "wrist": (915.0, 215.0), "sample": (130.0, 489.0)}
+# mãos: caixa, punho, direção do antebraço no recorte (graus), escala e espelhada
+BOARD_HANDS = {
+    "hand_point_l": ("hand_point", (215.0, 390.0), -31.3, 0.47, False),
+    "hand_open_l": ("hand_open", (400.0, 272.0), 26.8, 0.48, False),
+    "hand_spread_l": ("hand_spread", (315.0, 440.0), -47.5, 0.47, False),
+    "hand_spread_r": ("hand_spread", (315.0, 440.0), -47.5, 0.47, True),
+    "hand_thumbsup_l": ("hand_thumbsup", (350.0, 395.0), 180.0, 0.47, True),
+}
+POINT_TIP = (600.0, 40.0)          # ponta do indicador no recorte do apontar
+
+
+def _point_geometry() -> tuple[float, float]:
+    """Comprimento punho-ponta (unidades) e direção do indicador no repouso (graus) da mão que aponta."""
+    _, (wx, wy), axis, scale, _ = BOARD_HANDS["hand_point_l"]
+    dx, dy = POINT_TIP[0] - wx, POINT_TIP[1] - wy
+    return (round(math.hypot(dx, dy) * scale * UNITS_PER_PX, 1),
+            round(math.degrees(math.atan2(dy, dx)) - axis + BIND_FORE["l"], 2))
+
+
+POINT_TIP_LENGTH, POINT_AIM_DEG = _point_geometry()
 
 
 # ───────────────────────────── Slots, estados e clipes ─────────────────────────────
@@ -350,15 +401,14 @@ def slots_block() -> list[dict]:
         quad("neck", 120, "neck", "neck"),
         {"id": "torso", "order": 130,
          "attachments": {"default": _attachment("torso", region_id("torso_overalls"), lite="torso_q")}},
-        # o runtime trata o slot "hat" como adereço da cabeça no enquadramento dos retratos: na Bia é o coque
-        {"id": "hat", "order": 195,
-         "attachments": {"default": _attachment("hair_puff", region_id("hair_puff"), lite="hair_puff_q")}},
+        # o runtime trata o slot "hat" como adereço da cabeça no enquadramento dos retratos: na Bia é o cabelo preso
+        {"id": "hat", "order": 195, "attachments": {
+            "puffs": _attachment("hair_puffs", region_id("hair_puffs"), lite="hair_puffs_q"),
+            "coque": _attachment("hair_puff", region_id("hair_puff"), lite="hair_puff_q")}},
         family("head", 200, "head", HEADS),
         family("mouth", 201, "mouth", MOUTHS),
         family("eyes", 202, "eyes", EYES),
         {"id": "eyelid", "order": 203, "attachments": {"closed": _attachment("eyes", region_id("eyelid__closed"))}},
-        quad("pencil", 210, "pencil", "pencil"),
-        # camada opcional (DEC-11): nenhum estado a mostra
         {"id": "glasses", "order": 215, "attachments": {"on": _attachment("glasses", region_id("glasses"))}},
         quad("arm_r_upper", 220, "arm_r_upper", "arm_r_upper"),
         quad("arm_r_fore", 230, "arm_r_fore", "arm_r_fore"),
@@ -371,8 +421,11 @@ def slots_block() -> list[dict]:
 _BODY = {
     slot: "default"
     for slot in ("arm_l_upper", "arm_l_fore", "backpack", "leg_l_shin", "sneaker_l", "leg_r_shin", "sneaker_r",
-                 "leg_l_thigh", "leg_r_thigh", "hips", "neck", "torso", "hat", "pencil", "arm_r_upper", "arm_r_fore")
-}
+                 "leg_l_thigh", "leg_r_thigh", "hips", "neck", "torso", "arm_r_upper", "arm_r_fore")
+} | {"hat": "puffs", "glasses": "on"}  # DEC-11: marias-chiquinhas e óculos em todos os estados
+
+# Visual alternativo (desligado por padrão): o coque único sem óculos do Lote 3B
+LOOKS = {"sem_oculos": {"hat": "coque", "glasses": None}}
 
 
 def state(head: str, hand_l: str = "default", hand_r: str = "default", **extra: str) -> dict[str, str]:
@@ -403,8 +456,10 @@ LIP_SYNC = {
     "slot": "mouth",
     "levels": [
         {"attachment": "closed"},
-        {"attachment": "open_small", "open": 0.18, "close": 0.10},
-        {"attachment": "open_wide", "open": 0.55, "close": 0.42},
+        {"attachment": "open_small", "open": 0.15, "close": 0.09},
+        {"attachment": "teeth_grin", "open": 0.34, "close": 0.26},
+        {"attachment": "open_wide", "open": 0.55, "close": 0.44},
+        {"attachment": "laugh", "open": 0.82, "close": 0.70},
     ],
 }
 BLINK = {"slot": "eyelid", "attachment": "closed", "whenHead": ["neutral"]}
@@ -437,7 +492,7 @@ def point_ik() -> dict:
         "slot": "hand_l",
         "attachment": "point",
         "fallback": "open",
-        "aimDeg": number(BIND_FORE["l"], 2),
+        "aimDeg": number(POINT_AIM_DEG, 2),
         "tipLength": POINT_TIP_LENGTH,
     }
 
@@ -632,6 +687,52 @@ class Kit:
         return self.intact[piece(name)]
 
 
+# ───────────────────────────── Leitura protegida da prancha ─────────────────────────────
+
+INBOX_RAW = REPO_ROOT / "assets" / "art" / "_inbox_raw"
+
+
+def read_inbox(parts: tuple[str, ...], limit: int) -> tuple[Path, bytes]:
+    """
+    Arquivo de assets/art/_inbox_raw: recusa caminho que saia da pasta, link simbólico ou junção no trajeto (CWE-22/59)
+    e arquivo acima do limite (CWE-400).
+    """
+    path = INBOX_RAW
+    for part in parts:
+        if part in ("", ".", "..") or "/" in part or "\\" in part or ":" in part:
+            raise RigBuildError(f"caminho recusado na pasta de entrada: {'/'.join(parts)}")
+        path = path / part
+        if path.is_symlink() or path.is_junction():
+            raise RigBuildError(f"link ou junção recusado na pasta de entrada: {display_path(path)}")
+    if not path.is_file():
+        raise RigBuildError(f"arquivo ausente: {display_path(path)}. A prancha L6-RIG-BIA é necessária; sem ela use "
+                            "--from-masters.")
+    try:
+        return path, read_confined(path, INBOX_RAW, limit)
+    except (OSError, ValueError) as exc:
+        raise RigBuildError(f"arquivo recusado ({display_path(path)}): {exc}") from exc
+
+
+class Board:
+    """Prancha de recortes L6-RIG-BIA (fundo branco): braços, mãos, marias-chiquinhas, óculos e bocas."""
+
+    def __init__(self) -> None:
+        self.path, raw = read_inbox(BOARD_FILE, MAX_BOARD_BYTES)
+        try:
+            with Image.open(io.BytesIO(raw), formats=("JPEG",)) as image:
+                if image.size != BOARD_SIZE:
+                    raise RigBuildError(f"{display_path(self.path)} mede {image.size[0]}x{image.size[1]}; as caixas "
+                                        f"de recorte valem para {BOARD_SIZE[0]}x{BOARD_SIZE[1]}.")
+                self.pixels = np.array(image.convert("RGB"), dtype=np.uint8)
+        except OSError as exc:
+            raise RigBuildError(f"não consegui abrir {display_path(self.path)}: {exc}") from exc
+        self.sha256 = hashlib.sha256(raw).hexdigest()
+        self.c2pa = c2pa_info(raw)["c2pa"]
+
+    def cut(self, name: str, *, holes: bool = False, every_part: bool = False) -> np.ndarray:
+        return matte(self.pixels, BOARD_BOXES[name], holes=holes, every_part=every_part)
+
+
 # ───────────────────────────── Retoques derivados ─────────────────────────────
 
 
@@ -644,89 +745,44 @@ def defringe(layer: Layer, line: tuple[int, int, int]) -> Layer:
     return Layer(premultiply(rgba.round().clip(0, 255).astype(np.uint8)), layer.x, layer.y)
 
 
-def tube(box, a, b, ra: float, rb: float, fill, shade, line, line_width: float, outline_from: float) -> Layer:
-    """
-    Membro em dois tons entre as juntas a e b. O contorno só começa 'outline_from' px depois de a: na junta de cima
-    quem desenha o contorno é a peça pai, e o cotovelo não aparece riscado.
-    """
-    ax, ay = a
-    dx, dy = b[0] - ax, b[1] - ay
-    length = math.hypot(dx, dy)
-    ux, uy = dx / length, dy / length
-    nx, ny = uy, -ux  # para o lado direito da tela num membro que desce
-
-    def at(along: float, across: float) -> tuple[float, float]:
-        return ax + ux * along + nx * across, ay + uy * along + ny * across
-
-    def radius(along: float) -> float:
-        return ra + (rb - ra) * along / length
-
-    sheet = Sheet(box)
-    start = max(outline_from, 0.0)
-    outer = [at(start, radius(start) + line_width), at(length, rb + line_width),
-             at(length, -rb - line_width), at(start, -radius(start) - line_width)]
-    sheet.polygon(outer, (*line, 255))
-    sheet.disc(b, rb + line_width, (*line, 255))
-    sheet.polygon([at(0, ra), at(length, rb), at(length, -rb), at(0, -ra)], (*fill, 255))
-    sheet.disc(a, ra, (*fill, 255))
-    sheet.disc(b, rb, (*fill, 255))
-    # sombra do lado de dentro (virado para o tronco)
-    sheet.polygon([at(0, -ra), at(38, -ra * 0.32), at(length, -rb * 0.3), at(length, -rb)], (*shade, 255))
-    return sheet.layer()
+# canto do cabelo (canvas) onde as fitas do coque deixaram restos coloridos na borda das cabeças do kit
+HAIR_EDGE_LIMIT = (800, 520)
 
 
-def limb_colors(pieces: Kit) -> tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]]:
-    source = pieces.get("arm_r_fore")
-    skin = sample(source, lambda r, g, b: (r > 110) & (g < 0.62 * r) & (b < 0.5 * r))
-    line = sample(source, lambda r, g, b: (r < 45) & (g < 35) & (b < 35))
-    shade = scaled_color(skin, 0.8)[:3]
-    return skin, shade, line
+def clean_hair_edge(layer: Layer) -> Layer:
+    """Restos coloridos das fitas na borda do cabelo viram traço (com as marias-chiquinhas elas não os cobrem)."""
+    rgba = straight(layer).round().clip(0, 255).astype(np.uint8)
+    rgb = rgba[:, :, :3].astype(np.int16)
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    yy, xx = np.mgrid[0:rgba.shape[0], 0:rgba.shape[1]]
+    corner = (xx + layer.x < HAIR_EDGE_LIMIT[0]) & (yy + layer.y < HAIR_EDGE_LIMIT[1])
+    edge = ndimage.distance_transform_edt(np.pad(rgba[:, :, 3] > 60, 1))[1:-1, 1:-1] < 6.0
+    # o cabelo é castanho escuro (R > G > B, pouco croma); tudo o mais na borda é fita
+    ribbon = (rgb.max(axis=2) - rgb.min(axis=2) > 40) | (b > r + 4) | (g > r + 4)
+    fringe = corner & edge & ribbon & (rgba[:, :, 3] > 0)
+    rgba[:, :, :3][fringe] = LINE
+    return Layer(premultiply(rgba), layer.x, layer.y)
 
 
-def redraw_forearm(pieces: Kit, side: str) -> Layer:
-    """
-    Antebraço novo, do cotovelo ao punho: o esquerdo fica atrás do caderno e não existe em pose nenhuma; o direito saiu
-    da pose com o contorno falhado, que aparecia serrilhado com o braço levantado.
-    """
-    skin, shade, line = limb_colors(pieces)
-    elbow, wrist = JOINTS[f"elbow_{side}"], JOINTS[f"wrist_{side}"]
-    x, y, w, h = REGION_BY_ID[region_id(f"arm_{side}_fore")].rect
-    return tube((x, y, x + w, y + h), elbow, wrist, 41.0, 31.0, skin, shade, line, 11.0, 4.0)
+# lateral esquerda do macacão sem contorno (aparece quando o braço direito sobe): (linha do canvas, largura do traço),
+# afinando até encontrar o traço da coxa
+HIP_EDGE = ((1150.0, 8.0), (1285.0, 8.0), (1352.0, 3.0))
 
 
-# Barra de cada manga no canvas (x, y): abaixo dela a pele do braço é redesenhada
-SLEEVE_HEMS = {
-    "l": ((985.0, 996.0, 1040.0, 1085.0), (984.0, 983.0, 984.0, 964.0)),
-    "r": ((590.0, 606.0, 672.0, 737.0, 752.0), (957.0, 958.0, 975.0, 1001.0, 1003.0)),
-}
-UPPER_ARM_SKIN = {"l": ((1050, 950), 33.0, 37.0), "r": ((672, 955), 39.0, 38.0)}  # início, raio inicial e no cotovelo
-
-
-def redraw_upper_arm(pieces: Kit, side: str) -> Layer:
-    """Sob a manga, a pele tinha emenda e contorno falhado: braço novo, com a manga original por cima."""
-    skin, shade, line = limb_colors(pieces)
-    sleeve = pieces.get(f"arm_{side}_upper")
-    h, w = sleeve.pixels.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    hem_x, hem_y = SLEEVE_HEMS[side]
-    hem = np.interp(xx + sleeve.x, hem_x, hem_y)
-    keep = np.clip(hem - (yy + sleeve.y) + 0.5, 0.0, 1.0)
-    cut = Layer(sleeve.pixels * keep[:, :, None], sleeve.x, sleeve.y)
-
-    start, start_radius, elbow_radius = UPPER_ARM_SKIN[side]
-    x, y, width, height = REGION_BY_ID[region_id(f"arm_{side}_upper")].rect
-    box = (x, y, x + width, y + height)
-    arm = tube(box, start, JOINTS[f"elbow_{side}"], start_radius, elbow_radius, skin, shade, line, 11.0, 0.0)
-    # sombra que a manga projeta na pele
-    band = Sheet(box)
-    edge = list(zip(hem_x, hem_y))
-    band.polygon(edge + [(px, py + 24.0) for px, py in reversed(edge)], (*scaled_color(skin, 0.74)[:3], 255))
-    cast = band.layer()
-    lum = straight(arm)[:, :, :3] @ np.array([0.299, 0.587, 0.114], np.float32)
-    cover = cast.pixels[:, :, 3:4] / 255.0 * ((arm.pixels[:, :, 3] > 250) & (lum > 55)).astype(np.float32)[:, :, None]
-    shaded = Layer(np.dstack([arm.pixels[:, :, :3] * (1.0 - cover) + cast.pixels[:, :, :3] * cover,
-                              arm.pixels[:, :, 3]]).astype(np.float32), arm.x, arm.y)
-    return over(shaded, cut)
+def outline_left_edge(layer: Layer, profile: tuple[tuple[float, float], ...]) -> Layer:
+    """Traço por fora só na borda esquerda da peça, com a largura dada por linha do canvas (perfil linear)."""
+    pad = int(math.ceil(max(width for _, width in profile))) + 2
+    alpha = np.pad(layer.pixels[:, :, 3], pad)
+    solid = alpha > 127
+    h, w = solid.shape
+    first = np.where(solid.any(axis=1), solid.argmax(axis=1), 0)
+    rows = np.arange(h, dtype=np.float32) + layer.y - pad
+    lines, widths = zip(*profile)
+    width = np.interp(rows, lines, widths, left=0.0, right=0.0).astype(np.float32)[:, None]
+    distance = cv2.distanceTransform((~solid).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    ring = np.clip(width + 0.5 - distance, 0.0, 1.0) * (width > 0.0) * (np.arange(w)[None, :] <= first[:, None] + 2)
+    under = np.dstack([ring[:, :, None] * np.array(LINE, np.float32), ring * 255.0]).astype(np.float32)
+    return over(Layer(under, layer.x - pad, layer.y - pad), layer)
 
 
 # Capa do caderno (canto superior esquerdo, superior direito, inferior direito, inferior esquerdo) no canvas
@@ -847,39 +903,6 @@ def volume_backpack(pieces: Kit) -> Layer:
     return Layer(out, source.x, source.y)
 
 
-def round_o(pieces: Kit) -> Layer:
-    """Boca em O: retalho de pele do kit com o O antigo apagado e um novo, com lábios, língua e dentes."""
-    patch = pieces.get("mouth_round_o")
-    rgba = straight(patch)
-    h, w = rgba.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    hole = (((xx + patch.x - 933) / 40.0) ** 2 + ((yy + patch.y - 652) / 46.0) ** 2 <= 1.0).astype(np.uint8) * 255
-    # o RGB transparente é preto: sem a sangria, o preenchimento puxaria preto da borda do retalho
-    bled = voronoi_bleed(rgba.round().astype(np.uint8))
-    rgb = cv2.inpaint(np.ascontiguousarray(bled[:, :, :3]), hole, 9, cv2.INPAINT_TELEA)
-    clean = Layer(premultiply(np.dstack([rgb, rgba[:, :, 3].round().astype(np.uint8)])), patch.x, patch.y)
-
-    line = sample(pieces.get("head_base__closed"), lambda r, g, b: (r < 40) & (g < 25) & (b < 25))
-    sheet = Sheet((880, 596, 988, 708))
-    sheet.ellipse((933, 650), 34, 37, (116, 42, 34, 255))           # lábios
-    sheet.ellipse((933, 667), 25, 17, (158, 68, 54, 255))           # lábio de baixo
-    sheet.ellipse((933, 648), 26, 29, (*line, 255))
-    sheet.ellipse((933, 649), 20, 23, (88, 28, 32, 255))
-    mouth = sheet.layer()
-
-    inside = Sheet((880, 596, 988, 708))
-    inside.ellipse((933, 667), 17, 12, (200, 92, 88, 255))          # língua
-    inside.ellipse((933, 628), 19, 11, (246, 236, 228, 255))        # dentes de cima
-    clip = Sheet((880, 596, 988, 708))
-    clip.ellipse((933, 649), 19.5, 22.5, (255, 255, 255, 255))
-    content = inside.layer()
-    masked = Layer(content.pixels * (clip.layer().pixels[:, :, 3:4] / 255.0), content.x, content.y)
-
-    shine = Sheet((880, 596, 988, 708))
-    shine.stroke(bezier((916, 679), (933, 686), (950, 679)), 4.0, (196, 104, 80, 255))
-    return over(clean, mouth, masked, shine.layer())
-
-
 def closed_eyelid(pieces: Kit) -> Layer:
     """Volume na pálpebra do kit: sombra junto aos cílios e um brilho no alto de cada olho."""
     source = pieces.get("eyelid__closed")
@@ -902,57 +925,6 @@ def closed_eyelid(pieces: Kit) -> Layer:
     return Layer(masked + source.pixels * (1.0 - masked[:, :, 3:4] / 255.0), source.x, source.y)
 
 
-def point_hand(pieces: Kit) -> Layer:
-    """
-    Não há mão apontando no kit: punho direito espelhado (vira esquerdo, com os dedos para a direita) e, sobre o dedo
-    de cima, o indicador esticado da mão aberta. O conjunto gira para o indicador seguir o antebraço em repouso.
-    """
-    wrist = JOINTS["wrist_l"]
-    fist_record = pieces.records[piece("hand_fist_r")]
-    fist = pieces.get("hand_fist_r")
-    width = fist.pixels.shape[1]
-    local_wrist_x = width - 1 - (fist_record["pivot_canvas"][0] - fist_record["offset"][0])
-    local_wrist_y = fist_record["pivot_canvas"][1] - fist_record["offset"][1]
-    origin = (int(round(wrist[0] - local_wrist_x)), int(round(wrist[1] - local_wrist_y)))
-    mirrored = Layer(fist.pixels[:, ::-1].copy(), *origin)
-
-    spread = pieces.get("hand_spread_l")
-    outline = np.array([(147, 56), (163, 58), (169, 74), (162, 106), (155, 140), (152, 156), (124, 154), (126, 134),
-                        (132, 106), (137, 74)], np.float64)
-    h, w = spread.pixels.shape[:2]
-    mask = Sheet((0, 0, w, h))
-    mask.polygon([tuple(p) for p in outline], (255, 255, 255, 255))
-    finger_pixels = spread.pixels * (mask.layer().pixels[:, :, 3:4] / 255.0)
-    # a palma é mais clara que o punho fechado: iguala o tom sem clarear o traço
-    finger_rgba = to_straight_u8(finger_pixels).astype(np.float32)
-    tone_finger = sample(Layer(finger_pixels, 0, 0), lambda r, g, b: (r > 120) & (g < 0.7 * r))
-    tone_fist = sample(fist, lambda r, g, b: (r > 120) & (g < 0.7 * r))
-    lum = finger_rgba[:, :, :3] @ np.array([0.299, 0.587, 0.114], np.float32)
-    skin = np.clip((lum - 35.0) / 40.0, 0.0, 1.0)[:, :, None]
-    ratio = np.array(tone_fist, np.float32) / np.maximum(np.array(tone_finger, np.float32), 1.0)
-    finger_rgba[:, :, :3] *= 1.0 + (ratio - 1.0) * skin
-    finger = Layer(premultiply(finger_rgba.round().clip(0, 255).astype(np.uint8)), 0, 0)
-
-    # base (138,150) e ponta (156,62) da peça; o dedo sai da junta de cima do punho espelhado
-    base_point, tip_point = (139.0, 150.0), (156.0, 61.0)
-    direction = math.degrees(math.atan2(tip_point[1] - base_point[1], tip_point[0] - base_point[0]))
-    reach = math.hypot(tip_point[0] - base_point[0], tip_point[1] - base_point[1])
-    target_tip = (origin[0] + POINT_TIP[0], origin[1] + POINT_TIP[1])
-    rad = math.radians(POINT_FINGER_DEG)
-    target_base = (target_tip[0] - math.cos(rad) * reach * 1.05, target_tip[1] - math.sin(rad) * reach * 1.05)
-    rot = math.radians(POINT_FINGER_DEG - direction)
-    # um pouco mais grosso que o dedo aberto, para casar com os dedos do punho
-    cos, sin = math.cos(rot), math.sin(rot)
-    rotation = np.array([[cos, -sin], [sin, cos]])
-    axis = np.array([math.cos(math.radians(direction)), math.sin(math.radians(direction))])
-    stretch = 1.22 * np.eye(2) + (1.05 - 1.22) * np.outer(axis, axis)
-    matrix = np.zeros((2, 3), np.float64)
-    matrix[:, :2] = rotation @ stretch
-    matrix[:, 2] = np.array(target_base) - matrix[:, :2] @ np.array(base_point)
-    placed = transform(finger, matrix)
-    return turn(over(mirrored, placed), wrist, BIND_FORE["l"] - POINT_FINGER_DEG)
-
-
 def alternative(pieces: Kit, name: str, rotation: float | None = None) -> Layer:
     """Mão alternativa girada em torno do punho para acompanhar o antebraço em repouso (e o IK)."""
     record = pieces.records[piece(name)]
@@ -960,51 +932,651 @@ def alternative(pieces: Kit, name: str, rotation: float | None = None) -> Layer:
     return turn(pieces.get(name), tuple(record["pivot_canvas"]), degrees)
 
 
-def derive(pieces: Kit) -> dict[str, Layer]:
-    """Todas as peças do rig (nome sem prefixo) como camadas no canvas, com os retoques derivados."""
-    out = {name.removeprefix(PREFIX): layer for name, layer in pieces.layers.items()}
-    _, _, line = limb_colors(pieces)
+# ───────────────────────────── Recortes da prancha: alfa, cor e geometria ─────────────────────────────
 
-    redraws = {
-        "arm_l_fore": lambda kit_pieces: redraw_forearm(kit_pieces, "l"),
-        "arm_r_fore": lambda kit_pieces: redraw_forearm(kit_pieces, "r"),
-        "arm_l_upper": lambda kit_pieces: redraw_upper_arm(kit_pieces, "l"),
-        "arm_r_upper": lambda kit_pieces: redraw_upper_arm(kit_pieces, "r"),
-        "prop_seed_notebook": redraw_notebook,
-        "backpack": volume_backpack,
-        "mouth_round_o": round_o,
-        "eyelid__closed": closed_eyelid,
-    }
-    for name, redraw in redraws.items():
+LUMA = np.array([0.299, 0.587, 0.114], np.float32)
+LINE = (12, 3, 3)                                    # traço da arte do jogo
+SKIN = (150, 73, 47)                                 # pele da Bia
+BOARD_SKIN = (188, 120, 83)
+BOARD_SLEEVE, SLEEVE = (231, 181, 88), (159, 86, 169)  # manga: mostarda da prancha -> roxo da camiseta
+BOARD_CUFF, CUFF = (233, 203, 146), (134, 68, 146)     # barra da manga
+# cabelo: luminância na prancha -> cor do cabelo do jogo (traço, base e brilho)
+HAIR_LUMA = (0.0, 35.0, 60.0, 90.0, 140.0)
+HAIR_TONES = ((6, 2, 1), (11, 4, 3), (32, 17, 15), (58, 30, 25), (82, 46, 38))
+
+
+def matte(board: np.ndarray, box: tuple[int, int, int, int], *, holes: bool, every_part: bool) -> np.ndarray:
+    """
+    Recorte da prancha ampliado e com alfa, sem halo branco: o fundo branco (ligado à borda; com "holes", também o
+    fechado) vira transparência e, na borda, a cor é a do desenho vizinho com o alfa que explica a mistura com o branco.
+    """
+    x, y, w, h = box
+    pad = BOARD_PAD
+    crop = board[y - pad:y + h + pad, x - pad:x + w + pad]
+    up = cv2.resize(crop, None, fx=BOARD_UPSCALE, fy=BOARD_UPSCALE, interpolation=cv2.INTER_LANCZOS4)
+    up = cv2.bilateralFilter(up, 7, 24, 4)  # tira o ruído do JPEG sem borrar o traço
+    low, high = up.min(axis=2).astype(np.int16), up.max(axis=2).astype(np.int16)
+    background = (low > 232) & (high - low < 18)
+    if not holes:
+        labels, _ = ndimage.label(background)
+        border = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+        background = np.isin(labels, border[border > 0])
+    inside = ~background
+    if not every_part:
+        labels, count = ndimage.label(inside)
+        if count > 1:
+            sizes = ndimage.sum_labels(inside, labels, np.arange(1, count + 1))
+            inside = labels == int(np.argmax(sizes)) + 1
+    mask = inside.astype(np.uint8)
+    core = cv2.erode(mask, np.ones((7, 7), np.uint8)).astype(bool)
+    rows, cols = ndimage.distance_transform_edt(~core, return_distances=False, return_indices=True)
+    front = up[rows, cols].astype(np.float32)
+    colour = up.astype(np.float32)
+    toward = 255.0 - front
+    mixed = np.clip(((255.0 - colour) * toward).sum(axis=2) / np.maximum((toward * toward).sum(axis=2), 1.0), 0.0, 1.0)
+    edge = cv2.dilate(mask, np.ones((5, 5), np.uint8)).astype(bool) & ~core
+    alpha = np.where(core, 1.0, 0.0).astype(np.float32)
+    alpha[edge] = mixed[edge]
+    rgb = np.where(edge[:, :, None], front, colour)
+    return np.dstack([rgb, alpha * 255.0]).round().clip(0, 255).astype(np.uint8)
+
+
+def line_weight(lum: np.ndarray) -> np.ndarray:
+    return np.clip((95.0 - lum) / 60.0, 0.0, 1.0)
+
+
+def fill_materials(rgba: np.ndarray, classify) -> np.ndarray:
+    """Material de cada região fechada pelo traço (matiz e saturação medianas); o resto herda o vizinho mais próximo."""
+    rgb = rgba[:, :, :3]
+    lum = rgb.astype(np.float32) @ LUMA
+    solid = ((rgba[:, :, 3] > 200) & (line_weight(lum) <= 0.02)).astype(np.uint8)
+    solid = cv2.erode(solid, np.ones((3, 3), np.uint8))
+    labels, count = ndimage.label(solid)
+    if count == 0:
+        raise RigBuildError("recorte da prancha sem área preenchida: confira as caixas BOARD_BOXES.")
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV).astype(np.float32)
+    index = np.arange(1, count + 1)
+    sizes = ndimage.sum_labels(solid, labels, index)
+    hues = ndimage.median(hsv[:, :, 0], labels, index)
+    saturations = ndimage.median(hsv[:, :, 1], labels, index)
+    materials = np.zeros(count + 1, np.uint8)
+    for i, (size, hue, sat) in enumerate(zip(sizes, hues, saturations), start=1):
+        if size >= 60:
+            materials[i] = classify(hue, sat)
+    out = materials[labels]
+    rows, cols = ndimage.distance_transform_edt(out == 0, return_distances=False, return_indices=True)
+    return out[rows, cols]
+
+
+def recolour_limb(rgba: np.ndarray, sleeve: bool = False) -> np.ndarray:
+    """Pele (e, com "sleeve", manga e barra) da prancha na paleta do jogo; o traço vira o traço do jogo."""
+    rgb = rgba[:, :, :3].astype(np.float32)
+    lum = rgb @ LUMA
+    skin = np.array(SKIN, np.float32) * np.clip(rgb / np.array(BOARD_SKIN, np.float32), 0.0, 1.6)
+    out = skin
+    if sleeve:
+        material = fill_materials(rgba, lambda hue, sat: 1 if hue < 15 else (2 if sat >= 125 else 3))
+        for label, source, target in ((2, BOARD_SLEEVE, SLEEVE), (3, BOARD_CUFF, CUFF)):
+            shade = np.clip(lum / float(np.array(source, np.float32) @ LUMA), 0.0, 1.25)
+            out = np.where((material == label)[:, :, None], np.array(target, np.float32) * shade[:, :, None], out)
+    weight = line_weight(lum)[:, :, None]
+    out = out * (1.0 - weight) + np.array(LINE, np.float32) * weight
+    return np.dstack([out.round().clip(0, 255), rgba[:, :, 3]]).astype(np.uint8)
+
+
+def soften_shade(rgba: np.ndarray, amount: float) -> np.ndarray:
+    """Aproxima a pele (não o traço) do tom médio."""
+    rgb = rgba[:, :, :3].astype(np.float32)
+    mix = (amount * (1.0 - line_weight(rgb @ LUMA)))[:, :, None]
+    out = rgb * (1.0 - mix) + np.array(SKIN, np.float32) * mix
+    return np.dstack([out.round().clip(0, 255), rgba[:, :, 3]]).astype(np.uint8)
+
+
+def recolour_hair(rgb: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """Fios da prancha no castanho escuro do jogo (pela luminância); em "keep" (contas) a cor original fica."""
+    lum = rgb.astype(np.float32) @ LUMA
+    tones = np.stack([np.interp(lum, HAIR_LUMA, [tone[k] for tone in HAIR_TONES]) for k in range(3)], axis=2)
+    return np.where(keep[:, :, None], rgb.astype(np.float32), tones).round().clip(0, 255).astype(np.uint8)
+
+
+def axis_matrix(a_src, angle_src: float, a_dst, angle_dst: float, along: float, across: float) -> np.ndarray:
+    """
+    Afim que leva o ponto a_src (eixo na direção angle_src, graus) ao ponto a_dst (direção angle_dst), escalando ao
+    longo do eixo e atravessado a ele.
+    """
+    def basis(angle: float) -> np.ndarray:
+        rad = math.radians(angle)
+        return np.array([[math.cos(rad), -math.sin(rad)], [math.sin(rad), math.cos(rad)]])
+
+    linear = basis(angle_dst) @ np.diag([along, across]) @ basis(angle_src).T
+    offset = np.array(a_dst, np.float64) - linear @ np.array(a_src, np.float64)
+    return np.column_stack([linear, offset])
+
+
+def direction(a, b) -> float:
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def segment(rgba: np.ndarray, a_src, b_src, a_dst, b_dst, across: float) -> Layer:
+    """Recorte esticado para o segmento a_src->b_src cair em a_dst->b_dst, com a largura na escala "across"."""
+    along = math.dist(a_dst, b_dst) / math.dist(a_src, b_src)
+    matrix = axis_matrix(a_src, direction(a_src, b_src), a_dst, direction(a_dst, b_dst), along, across)
+    return transform(Layer(premultiply(rgba), 0, 0), matrix)
+
+
+def along_axis(layer: Layer, origin, angle: float) -> np.ndarray:
+    """Posição (px do canvas) de cada pixel da camada ao longo do eixo que sai de "origin" na direção "angle"."""
+    h, w = layer.pixels.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    rad = math.radians(angle)
+    return (xx + layer.x - origin[0]) * math.cos(rad) + (yy + layer.y - origin[1]) * math.sin(rad)
+
+
+def scale_alpha(layer: Layer, factor: np.ndarray) -> Layer:
+    return Layer((layer.pixels * factor[:, :, None]).astype(np.float32), layer.x, layer.y)
+
+
+def thicken(layer: Layer, width: float, keep: np.ndarray | None = None) -> Layer:
+    """
+    Engrossa o contorno por fora: a prancha desenha o traço com metade da espessura da arte do jogo. "keep" (0..1,
+    mesmo tamanho da camada) tira o reforço de onde a peça emenda em outra.
+    """
+    pad = int(math.ceil(width)) + 2
+    alpha = np.pad(layer.pixels[:, :, 3], pad)
+    big = cv2.resize(alpha, None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR) > 127.0
+    distance = cv2.distanceTransform((~big).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE) / 2.0
+    ring = cv2.resize(np.clip(width + 0.5 - distance, 0.0, 1.0).astype(np.float32), alpha.shape[::-1],
+                      interpolation=cv2.INTER_AREA)
+    if keep is not None:
+        ring *= np.pad(keep, pad, mode="edge")
+    under = np.dstack([ring[:, :, None] * np.array(LINE, np.float32), ring * 255.0]).astype(np.float32)
+    return over(Layer(under, layer.x - pad, layer.y - pad), layer)
+
+
+def disc_layer(center, radius: float, color) -> Layer:
+    box = (int(center[0] - radius) - 4, int(center[1] - radius) - 4,
+           int(center[0] + radius) + 5, int(center[1] + radius) + 5)
+    sheet = Sheet(box)
+    sheet.disc(center, radius, (*color, 255))
+    return sheet.layer()
+
+
+# ───────────────────────────── Braços e mãos ─────────────────────────────
+
+ELBOW_FILL, ELBOW_OUTER = 39.0, 50.0       # raio do cotovelo sem e com o contorno
+WRIST_FILL, WRIST_OUTER = 31.0, 40.0
+ARM_LINE = 4.5                            # reforço do contorno dos braços e das mãos
+HAND_OVERLAP = 40.0                       # quanto a mão passa do punho para cobrir a emenda
+WRIST_FIT = (-6.0, 18.0)                  # ao longo do punho: até o 1º a largura é a do antebraço; no 2º, a da mão
+
+
+def board_upper_arm(board: Board, side: str) -> Layer:
+    """
+    Manga e braço da prancha, espelhados para a luz vir da direita como no resto da arte, sobre um disco com contorno
+    no cotovelo (aparece quando o braço dobra).
+    """
+    source = recolour_limb(board.cut("arm_upper"), sleeve=True)[:, ::-1]
+    width = source.shape[1]
+    (sx, sy), (ex, ey) = UPPER_ARM["shoulder"], UPPER_ARM["elbow"]
+    shoulder_src, elbow_src = (width - 1 - sx, sy), (width - 1 - ex, ey)
+    shoulder, elbow = JOINTS[f"shoulder_{side}"], JOINTS[f"elbow_{side}"]
+    art = segment(source, shoulder_src, elbow_src, shoulder, elbow, UPPER_ARM["across"])
+
+    angle = direction(shoulder, elbow)
+    beyond = along_axis(art, elbow, angle)
+    h, w = art.pixels.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    radius = np.hypot(xx + art.x - elbow[0], yy + art.y - elbow[1])
+    # além do cotovelo só o que cabe no disco: o antebraço cobre o resto
+    art = scale_alpha(art, np.where(beyond > 0, np.clip(ELBOW_FILL + 0.5 - radius, 0.0, 1.0), 1.0))
+    art = thicken(art, ARM_LINE, keep=np.clip((-along_axis(art, elbow, angle)) / 6.0, 0.0, 1.0))
+    return over(disc_layer(elbow, ELBOW_OUTER, LINE), disc_layer(elbow, ELBOW_FILL, SKIN), art)
+
+
+def board_forearm(board: Board, side: str) -> Layer:
+    """
+    Antebraço do braço dobrado da prancha, "endireitado" entre o cotovelo e o punho: cada seção é amostrada na
+    perpendicular ao eixo e reescalada para a largura do rig. Cotovelo sem contorno (vem do braço) e punho coberto
+    pela mão.
+    """
+    source = premultiply(recolour_limb(board.cut("arm_bent")))
+    start, stop = np.array(FOREARM["elbow"]), np.array(FOREARM["wrist"])
+    unit = (stop - start) / np.linalg.norm(stop - start)
+    normal = np.array([-unit[1], unit[0]])
+    first, last = FOREARM["sample"]
+
+    ts = np.arange(first, last + 1.0, dtype=np.float32)
+    qs = np.arange(-170.0, 171.0, dtype=np.float32)
+    probe = start + ts[:, None, None] * unit + qs[None, :, None] * normal
+    inside = cv2.remap(source[:, :, 3], probe[:, :, 0].astype(np.float32), probe[:, :, 1].astype(np.float32),
+                       cv2.INTER_LINEAR) > 127.0
+    middle = len(qs) // 2
+    centres, halves = np.zeros(len(ts)), np.zeros(len(ts))
+    for i, row in enumerate(inside):
+        if not row[middle]:
+            raise RigBuildError("antebraço da prancha fora da caixa esperada (confira FOREARM).")
+        low = middle - int(np.argmin(row[middle::-1])) + 1
+        high = middle + int(np.argmin(row[middle:])) - 1
+        centres[i], halves[i] = (qs[low] + qs[high]) / 2.0, (qs[high] - qs[low]) / 2.0
+    centres = ndimage.uniform_filter1d(centres, 31, mode="nearest")
+    halves = ndimage.uniform_filter1d(halves, 31, mode="nearest")
+
+    elbow, wrist = np.array(JOINTS[f"elbow_{side}"], np.float64), np.array(JOINTS[f"wrist_{side}"], np.float64)
+    length = float(np.linalg.norm(wrist - elbow))
+    forward = (wrist - elbow) / length
+    lateral = np.array([-forward[1], forward[0]])
+    x, y, w, h = REGION_BY_ID[region_id(f"arm_{side}_fore")].rect
+    yy, xx = np.mgrid[y:y + h, x:x + w].astype(np.float32)
+    t = (xx - elbow[0]) * forward[0] + (yy - elbow[1]) * forward[1]
+    q = (xx - elbow[0]) * lateral[0] + (yy - elbow[1]) * lateral[1]
+
+    share = np.clip(t / length, 0.0, 1.0)
+    outer = ELBOW_OUTER + (WRIST_OUTER - ELBOW_OUTER) * share - ARM_LINE      # largura vinda da prancha
+    source_t = first + share * (last - first)
+    source_q = np.interp(source_t, ts, centres) + q * np.interp(source_t, ts, halves) / outer
+    map_x = (start[0] + source_t * unit[0] + source_q * normal[0]).astype(np.float32)
+    map_y = (start[1] + source_t * unit[1] + source_q * normal[1]).astype(np.float32)
+    art = cv2.remap(source, map_x, map_y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
+    art = clamp_premultiplied(art)
+
+    caps = np.ones_like(t)
+    caps = np.where(t < 0, np.clip(ELBOW_FILL + 0.5 - np.hypot(t, q), 0.0, 1.0), caps)
+    caps = np.where(t > length, np.clip(WRIST_FILL + 0.5 - np.hypot(t - length, q), 0.0, 1.0), caps)
+    caps *= np.clip(outer + 0.5 - np.abs(q), 0.0, 1.0)
+    layer = scale_alpha(Layer(art.astype(np.float32), x, y), caps)
+    keep = np.clip(t / 8.0, 0.0, 1.0) * np.clip((length - t) / 8.0, 0.0, 1.0)
+    return thicken(layer, ARM_LINE, keep=keep)
+
+
+def fit_wrist(layer: Layer, wrist, angle: float, half: float) -> Layer:
+    """
+    Antes do punho, o trecho de braço da mão é afinado para a largura do antebraço (a emenda fica sem degrau); entre
+    WRIST_FIT as seções voltam aos poucos à forma da mão. Cada seção é reamostrada na perpendicular ao eixo.
+    """
+    h, w = layer.pixels.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    ux, uy = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    dx, dy = xx + layer.x - wrist[0], yy + layer.y - wrist[1]
+    t, q = dx * ux + dy * uy, dy * ux - dx * uy
+    start, end = WRIST_FIT
+    first = -HAND_OVERLAP - 8.0
+    solid = (layer.pixels[:, :, 3] > 127) & (t >= first) & (t <= end + 1.0)
+    bins = np.round(t[solid] - first).astype(np.int64)
+    count = int(round(end + 1.0 - first)) + 1
+    low, high = np.full(count, np.inf), np.full(count, -np.inf)
+    np.minimum.at(low, bins, q[solid])
+    np.maximum.at(high, bins, q[solid])
+    valid = np.isfinite(low) & np.isfinite(high)
+    if not valid.any():
+        raise RigBuildError("mão da prancha sem o trecho do punho (confira BOARD_HANDS).")
+    at = np.arange(count, dtype=np.float32)
+    low = ndimage.uniform_filter1d(np.interp(at, at[valid], low[valid]), 7, mode="nearest")
+    high = ndimage.uniform_filter1d(np.interp(at, at[valid], high[valid]), 7, mode="nearest")
+
+    share = np.clip((t - start) / (end - start), 0.0, 1.0)
+    share = share * share * (3.0 - 2.0 * share)
+    lo, hi = np.interp(t - first, at, low), np.interp(t - first, at, high)
+    target_lo, target_hi = -half * (1.0 - share) + lo * share, half * (1.0 - share) + hi * share
+    source_q = lo + (q - target_lo) * (hi - lo) / np.maximum(target_hi - target_lo, 1.0)
+    fit = (t >= first) & (t <= end)
+    source_q = np.where(fit, source_q, q)
+    map_x = (wrist[0] + t * ux - source_q * uy - layer.x).astype(np.float32)
+    map_y = (wrist[1] + t * uy + source_q * ux - layer.y).astype(np.float32)
+    pixels = cv2.remap(layer.pixels, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    return Layer(pixels, layer.x, layer.y)
+
+
+def board_hand(board: Board, name: str) -> Layer:
+    """Mão da prancha com o punho no punho do rig, o antebraço dela alinhado ao repouso e a emenda sem contorno."""
+    box, (wx, wy), axis, scale, mirrored = BOARD_HANDS[name]
+    source = recolour_limb(board.cut(box))
+    if name == "hand_spread_r":  # espelhada, a sombra cairia do lado da luz: fica mais suave
+        source = soften_shade(source, 0.55)
+    if mirrored:
+        source = source[:, ::-1]
+        wx, axis = source.shape[1] - 1 - wx, 180.0 - axis
+    side = "r" if name.endswith("_r") else "l"
+    wrist, rest = JOINTS[f"wrist_{side}"], BIND_FORE[side]
+    art = transform(Layer(premultiply(source), 0, 0), axis_matrix((wx, wy), axis, wrist, rest, scale, scale))
+    art = fit_wrist(art, wrist, rest, WRIST_OUTER - ARM_LINE)
+    art = scale_alpha(art, np.clip((along_axis(art, wrist, rest) + HAND_OVERLAP) / 6.0, 0.0, 1.0))
+    return thicken(art, ARM_LINE, keep=np.clip((along_axis(art, wrist, rest) + 16.0) / 10.0, 0.0, 1.0))
+
+
+# ───────────────────────────── Marias-chiquinhas ─────────────────────────────
+
+# polígonos no recorte: cada bola com as contas e o começo da trança (que some atrás da cabeça e fecha a fresta entre
+# a bola e o couro cabeludo), sem o fio solto que desce pela frente; os centros das contas, que mantêm a cor
+PUFF_BALLS = {
+    "left": ((0, 0), (560, 0), (560, 235), (520, 330), (470, 398), (400, 420), (330, 442), (290, 465), (258, 478),
+             (215, 490), (196, 515), (188, 540), (0, 540)),
+    "right": ((795, 0), (1352, 0), (1352, 600), (1060, 600), (1040, 560), (1000, 560), (955, 540), (890, 485),
+              (838, 420), (802, 335), (792, 242)),
+}
+PUFF_BEADS = ((262, 358), (295, 316), (343, 276), (397, 253),
+              (836, 284), (890, 309), (940, 350), (980, 404), (1010, 455), (1022, 496))
+BEAD_LINE_LUM = 55.0      # o traço que contorna cada conta
+BEAD_MAX_AREA = 7000      # px do recorte: maior que isso, o preenchimento vazou para o cabelo
+# (centro da bola no recorte, centro no canvas, escala, giro em graus, reforço do contorno)
+PUFF_PLACEMENT = {
+    "right": ((1070.0, 303.0), (1030.0, 232.0), 0.53, 4.0, 7.0),
+    "left": ((272.0, 268.0), (590.0, 290.0), 0.68, -4.0, 6.0),
+}
+
+
+def polygon_mask(shape, points) -> np.ndarray:
+    mask = np.zeros(shape, np.uint8)
+    cv2.fillPoly(mask, [np.array(points, np.int32)], 255, lineType=cv2.LINE_AA)
+    return mask.astype(np.float32) / 255.0
+
+
+def bead_mask(rgb: np.ndarray) -> np.ndarray:
+    """Cada conta é a mancha clara fechada pelo traço que contém o seu centro (a azul tem pouco croma)."""
+    labels, _ = ndimage.label((rgb.astype(np.float32) @ LUMA) > BEAD_LINE_LUM)
+    mask = np.zeros(rgb.shape[:2], bool)
+    for x, y in PUFF_BEADS:
+        blob = labels == labels[y, x]
+        if labels[y, x] == 0 or int(blob.sum()) > BEAD_MAX_AREA:
+            raise RigBuildError(f"conta das marias-chiquinhas fora do lugar no recorte: ({x}, {y})")
+        mask |= ndimage.binary_fill_holes(blob)
+    return cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+
+
+def board_puffs(board: Board) -> Layer:
+    """As duas marias-chiquinhas (bola e contas) da prancha, atrás da cabeça, no castanho do jogo."""
+    source = board.cut("puffs")
+    rgb = source[:, :, :3].copy()
+    shape = rgb.shape[:2]
+    keep = bead_mask(rgb)
+    chroma = rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
+    # os ganchos brancos desenhados na borda das bolas saem (preenchidos com o cabelo em volta)
+    hooks = ((rgb.min(axis=2) > 150) & (chroma < 50) & (source[:, :, 3] > 40) & ~keep).astype(np.uint8)
+    hooks = cv2.dilate(hooks, np.ones((5, 5), np.uint8))
+    rgb = cv2.inpaint(np.ascontiguousarray(rgb), hooks, 9, cv2.INPAINT_TELEA)
+    hair = recolour_hair(rgb, keep)
+
+    layers = []
+    for name, (centre, target, scale, turn_deg, line) in PUFF_PLACEMENT.items():
+        alpha = source[:, :, 3].astype(np.float32) * polygon_mask(shape, PUFF_BALLS[name])
+        ball = np.dstack([hair, alpha.round().astype(np.uint8)])
+        matrix = axis_matrix(centre, 0.0, target, turn_deg, scale, scale)
+        layers.append(thicken(transform(Layer(premultiply(ball), 0, 0), matrix), line))
+    return over(*layers)
+
+
+# ───────────────────────────── Óculos ─────────────────────────────
+
+# Recorte espelhado (a haste longa vai para a orelha visível): aro de perto e de longe como (centro, raios, espessura)
+GLASSES_RINGS = {
+    "near": (((412.5, 182.5), (153.5, 162.5), 24.0), ((850.0, 531.0), (66.0, 64.0), 15.0)),
+    "far": (((788.5, 178.5), (142.5, 156.5), 24.0), ((1002.0, 531.0), (50.0, 60.0), 13.0)),
+}
+GLASSES_GLINTS = (((850.0, 531.0), 47.0, 46.0), ((1002.0, 531.0), 34.0, 43.0))  # (centro, raios do brilho)
+
+
+def ring_layer(premul: np.ndarray, source, target) -> Layer:
+    """Aro redondo redesenhado como aro elíptico (perspectiva de 3/4), com a espessura escolhida."""
+    (sx, sy), (srx, sry), source_width = source
+    (cx, cy), (rx, ry), width = target
+    x0, y0 = int(math.floor(cx - rx)) - 4, int(math.floor(cy - ry)) - 4
+    x1, y1 = int(math.ceil(cx + rx)) + 5, int(math.ceil(cy + ry)) + 5
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    dx, dy = (xx - cx) / rx, (yy - cy) / ry
+    rho, theta = np.hypot(dx, dy), np.arctan2(dy, dx)
+    depth = (1.0 - rho) * (rx + ry) / 2.0                        # distância para dentro da borda de fora
+    source_rho = 1.0 - depth * (source_width / width) / ((srx + sry) / 2.0)
+    map_x = (sx + source_rho * srx * np.cos(theta)).astype(np.float32)
+    map_y = (sy + source_rho * sry * np.sin(theta)).astype(np.float32)
+    art = clamp_premultiplied(cv2.remap(premul, map_x, map_y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT))
+    keep = np.clip(depth + 2.0, 0.0, 1.0) * np.clip(width + 1.0 - depth, 0.0, 1.0)     # só o aro
+    return scale_alpha(Layer(art.astype(np.float32), x0, y0), keep)
+
+
+def board_glasses(board: Board) -> Layer:
+    """Óculos redondos lilás da prancha no rosto de 3/4: haste até a orelha, ponte, aros e um brilho em cada lente."""
+    source = board.cut("glasses", holes=True)[:, ::-1]
+    premul = premultiply(source)
+    h, w = source.shape[:2]
+    xs = np.arange(w)[None, :]
+    temple = source * (xs < 262)[:, :, None].astype(np.uint8)
+    bridge = source * ((xs >= 560) & (xs <= 650))[:, :, None].astype(np.uint8)
+    nub = source * (xs >= 922)[:, :, None].astype(np.uint8)
+    near, far = GLASSES_RINGS["near"], GLASSES_RINGS["far"]
+    layers = [
+        segment(temple, (256.0, 165.0), (66.0, 137.0), (792.0, 521.0), (716.0, 522.0), 0.55),
+        segment(nub, (930.0, 165.0), (952.0, 165.0), (1050.0, 521.0), (1058.0, 522.0), 0.45),
+        ring_layer(premul, *far),
+        segment(bridge, (562.0, 170.0), (648.0, 170.0), (913.0, 519.0), (956.0, 519.0), 0.55),
+        ring_layer(premul, *near),
+    ]
+    glint = Sheet((780, 460, 1060, 600))
+    for (cx, cy), rx, ry in GLASSES_GLINTS:
+        arc = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(-1.02, -0.52, 9)]
+        glint.stroke(arc, 5.0, (255, 255, 255, 190))
+        glint.disc((cx + rx * math.cos(-0.24), cy + ry * math.sin(-0.24)), 3.0, (255, 255, 255, 190))
+    return over(*layers, glint.layer())
+
+
+# ───────────────────────────── Bocas ─────────────────────────────
+
+# boca pintada na cabeça neutra (sorriso fechado), apagada com pele antes de cada boca aberta
+MOUTH_PATCH = ((862, 628), (880, 616), (932, 612), (975, 618), (1000, 628), (985, 652), (970, 668), (955, 682),
+               (915, 684), (890, 667), (875, 650))
+# anexo: (caixa, largura, altura, giro em graus, topo dos lábios no canvas)
+BOARD_MOUTHS = {
+    "mouth_open_small": ("mouth_open_small", 74.0, 60.0, 0.0, 616.0),
+    "mouth_teeth_grin": ("mouth_teeth_grin", 112.0, 54.0, 0.0, 618.0),
+    "mouth_open_wide": ("mouth_open_wide", 112.0, 74.0, 0.0, 616.0),
+    "mouth_laugh": ("mouth_laugh", 102.0, 88.0, -3.0, 614.0),
+    "mouth_round_o": ("mouth_round_o", 58.0, 76.0, 0.0, 616.0),
+    "mouth_pursed": ("mouth_pursed", 76.0, 26.0, -5.0, 624.0),
+}
+MOUTH_CENTRE_X = 931.0
+# cores das bocas do kit: lábios (o de cima mais escuro), céu da boca, língua, dentes e traço
+INTERIOR, TONGUE, TEETH, MOUTH_LINE = (92, 31, 35), (182, 79, 75), (244, 237, 230), (10, 3, 3)
+UPPER_LIP, LOWER_LIP = (104, 40, 32), (137, 56, 42)
+LIPS_MATERIAL, INTERIOR_MATERIAL, TONGUE_MATERIAL, TEETH_MATERIAL = 1, 2, 3, 4
+MOUTH_LINE_LUM = 52.0     # abaixo disto é traço na prancha (o céu da boca fica em ~67)
+MOUTH_MIN_REGION = 120    # px do recorte: manchas menores (brilhos, ruído do JPEG) herdam a vizinha
+
+
+def mouth_material(colour: np.ndarray) -> int:
+    """Material de uma região da boca da prancha pela cor mediana."""
+    r, g, b = colour
+    lum = float(np.array([r, g, b], np.float32) @ LUMA)
+    if lum > 185.0 and r - b < 60.0:
+        return TEETH_MATERIAL
+    if lum < 100.0:
+        return INTERIOR_MATERIAL
+    # a língua é rosada (verde perto do azul); o lábio é pêssego
+    return TONGUE_MATERIAL if g - b < 22.0 else LIPS_MATERIAL
+
+
+def recolour_mouth(rgba: np.ndarray) -> np.ndarray:
+    """
+    Cada região fechada pelo traço vira um material do kit inteiro (sem manchas), com o sombreado suavizado da prancha;
+    o traço e os risquinhos dos dentes viram o traço do kit.
+    """
+    rgb = rgba[:, :, :3].astype(np.float32)
+    lum = rgb @ LUMA
+    opaque = rgba[:, :, 3] > 127
+    light = cv2.erode((opaque & (lum > MOUTH_LINE_LUM)).astype(np.uint8), np.ones((3, 3), np.uint8))
+    labels, count = ndimage.label(light)
+    if count == 0:
+        raise RigBuildError("boca da prancha sem área preenchida: confira as caixas BOARD_BOXES.")
+    index = np.arange(1, count + 1)
+    sizes = ndimage.sum_labels(light, labels, index)
+    colours = np.stack([ndimage.median(rgb[:, :, k], labels, index) for k in range(3)], axis=1)
+    materials = np.zeros(count + 1, np.uint8)
+    references = np.zeros(count + 1, np.float32)
+    for i, (size, colour) in enumerate(zip(sizes, colours), start=1):
+        if size >= MOUTH_MIN_REGION:
+            materials[i] = mouth_material(colour)
+            references[i] = float(colour.astype(np.float32) @ LUMA)
+    rows, cols = ndimage.distance_transform_edt(materials[labels] == 0, return_distances=False, return_indices=True)
+    nearest = labels[rows, cols]
+    material, ref_lum = materials[nearest], references[nearest]
+
+    line_lum = 40.0
+    weight = np.clip((ref_lum * 0.86 - lum) / np.maximum(ref_lum * 0.86 - line_lum, 1.0), 0.0, 1.0)
+    # sombreado: média do brilho relativo só nos pixels de preenchimento (o traço não escurece a borda)
+    fill_mask = (weight < 0.2).astype(np.float32)
+    ratio = np.where(fill_mask > 0, lum / np.maximum(ref_lum, 1.0), 0.0).astype(np.float32)
+    blurred = cv2.GaussianBlur(ratio, (0, 0), 2.0)
+    support = cv2.GaussianBlur(fill_mask, (0, 0), 2.0)
+    shade = np.clip(np.where(support > 0.05, blurred / np.maximum(support, 0.05), 1.0), 0.9, 1.1)
+
+    # o traço de contorno da boca (a maior parte; o risquinho sob o lábio não conta para decidir o lábio de cima)
+    labels, count = ndimage.label(opaque)
+    sizes = ndimage.sum_labels(opaque, labels, np.arange(1, count + 1))
+    main = labels == int(np.argmax(sizes)) + 1
+    opening = main & (((material != LIPS_MATERIAL) & (weight < 0.5)) | (weight > 0.8))
+    rows, _ = ndimage.distance_transform_edt(~opening, return_distances=False, return_indices=True)
+    upper = np.clip((rows - np.arange(rgb.shape[0])[:, None]) / 6.0 + 0.5, 0.0, 1.0)[:, :, None]
+    lips = np.array(LOWER_LIP, np.float32) * (1.0 - upper) + np.array(UPPER_LIP, np.float32) * upper
+
+    targets = np.stack([lips, np.full_like(rgb, INTERIOR), np.full_like(rgb, TONGUE), np.full_like(rgb, TEETH)])
+    fill = np.take_along_axis(targets, (material.astype(np.int64) - 1)[None, :, :, None].repeat(3, axis=3), axis=0)[0]
+    out = fill * shade[:, :, None] * (1.0 - weight[:, :, None]) + np.array(MOUTH_LINE, np.float32) * weight[:, :, None]
+    return np.dstack([out.round().clip(0, 255), rgba[:, :, 3]]).astype(np.uint8)
+
+
+def mouth_skin(head: Layer) -> Layer:
+    """Retalho de pele da cabeça neutra sem a boca pintada: um plano de cor ajustado à pele em volta."""
+    x, y, w, h = MOUTH_RECT
+    crop = to_straight_u8(render_region(Region("skin", "head", MOUTH_RECT, (0.0, 0.0)), {"head": head}))
+    points = np.array(MOUTH_PATCH, np.int32) - (x, y)
+    hole = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(hole, [points], 255, lineType=cv2.LINE_AA)
+    mask = hole > 127
+    lum = crop[:, :, :3].astype(np.float32) @ LUMA
+    around = cv2.dilate(hole, np.ones((27, 27), np.uint8)) > 127
+    around &= ~(cv2.dilate(hole, np.ones((5, 5), np.uint8)) > 127)
+    around &= (crop[:, :, 3] > 250) & (lum > 60)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    xx, yy = xx / w - 0.5, yy / h - 0.5
+    basis = np.stack([np.ones_like(xx), xx, yy, xx * xx, xx * yy, yy * yy], axis=2)
+    skin = crop[:, :, :3].astype(np.float64)
+    weights = np.ones(int(around.sum()))
+    for _ in range(3):  # reponderado: sombras e traços vizinhos quase não puxam o ajuste
+        coefficients, *_ = np.linalg.lstsq(basis[around] * weights[:, None], skin[around] * weights[:, None],
+                                           rcond=None)
+        error = np.linalg.norm(skin[around] - basis[around] @ coefficients, axis=1)
+        weights = 1.0 / (1.0 + (error / 6.0) ** 2)
+    painted = skin.copy()
+    painted[mask] = (basis[mask] @ coefficients).clip(0, 255)
+    soft = cv2.GaussianBlur(cv2.dilate(hole, np.ones((11, 11), np.uint8)).astype(np.float32), (0, 0), 2.0)
+    alpha = np.minimum(soft, crop[:, :, 3].astype(np.float32))
+    patch = np.dstack([painted.round(), alpha.round()]).clip(0, 255).astype(np.uint8)
+    return Layer(premultiply(patch), x, y)
+
+
+def board_mouth(board: Board, name: str) -> Layer:
+    """Boca da prancha recolorida, na largura e altura do rosto, com o topo dos lábios na altura da boca fechada."""
+    box, width, height, turn_deg, top = BOARD_MOUTHS[name]
+    art = recolour_mouth(board.cut(box, every_part=True))
+    solid = art[:, :, 3] > 127
+    labels, count = ndimage.label(solid)
+    sizes = ndimage.sum_labels(solid, labels, np.arange(1, count + 1))
+    rows, cols = np.nonzero(labels == int(np.argmax(sizes)) + 1)
+    source_top = (float(cols.min() + cols.max()) / 2.0, float(rows.min()))
+    sx = width / float(cols.max() - cols.min() + 1)
+    sy = height / float(rows.max() - rows.min() + 1)
+    matrix = axis_matrix(source_top, 0.0, (MOUTH_CENTRE_X, top), turn_deg, sx, sy)
+    return transform(Layer(premultiply(art), 0, 0), matrix)
+
+
+# ───────────────────────────── Peças do rig ─────────────────────────────
+
+MIRRORED_SPREAD_AXIS = -117.2     # 180 - axis_deg da hand_spread_l do kit (mão direita aberta sem a prancha)
+FIST_SKIN = (156, 82, 54)         # pele da mão fechada do kit, um pouco mais clara que a da Bia
+
+
+def tone(layer: Layer, source: tuple[int, int, int], target: tuple[int, int, int]) -> Layer:
+    """Iguala o tom de pele sem mexer no traço."""
+    rgba = straight(layer)
+    lum = rgba[:, :, :3] @ LUMA
+    skin = np.clip((lum - 35.0) / 40.0, 0.0, 1.0)[:, :, None]
+    ratio = np.array(target, np.float32) / np.array(source, np.float32)
+    rgba[:, :, :3] *= 1.0 + (ratio - 1.0) * skin
+    return Layer(premultiply(rgba.round().clip(0, 255).astype(np.uint8)), layer.x, layer.y)
+
+
+def derive(pieces: Kit, board: Board) -> tuple[dict[str, Layer], dict[str, tuple[str, ...]]]:
+    """
+    Todas as peças do rig (nome sem prefixo) como camadas no canvas e de onde cada desenho saiu (peças do kit ou
+    BOARD_SOURCE). Peça repintada à mão entra como o artista deixou: a prancha e os retoques só substituem peça intacta.
+    """
+    out = {name.removeprefix(PREFIX): layer for name, layer in pieces.layers.items()}
+    used: dict[str, tuple[str, ...]] = {name: (name,) for name in out}
+
+    def replaceable(name: str) -> bool:
+        return piece(name) not in pieces.intact or pieces.is_generated(name)
+
+    def put(name: str, layer: Layer, *sources: str) -> None:
+        out[name] = layer
+        used[name] = tuple(dict.fromkeys(sources))
+
+    for name, redraw in (("prop_seed_notebook", redraw_notebook), ("backpack", volume_backpack),
+                         ("eyelid__closed", closed_eyelid)):
         if pieces.is_generated(name):
-            out[name] = redraw(pieces)
+            put(name, redraw(pieces), name)
     for name in ("hand_r", "hand_relaxed_l"):
         if pieces.is_generated(name):
-            out[name] = defringe(pieces.get(name), line)
+            put(name, defringe(pieces.get(name), LINE), name)
+    for name in HEADS.values():
+        if piece(name) in pieces.intact and pieces.is_generated(name):
+            put(name, clean_hair_edge(pieces.get(name)), name)
+    if pieces.is_generated("hips_overalls"):
+        put("hips_overalls", outline_left_edge(pieces.get("hips_overalls"), HIP_EDGE), "hips_overalls")
 
-    if pieces.is_generated("head_startled"):
-        out["head_startled"] = over(pieces.get("head_base__closed"), pieces.get("eyes_startled"), out["mouth_round_o"])
+    for side in ("l", "r"):
+        if replaceable(f"arm_{side}_upper"):
+            put(f"arm_{side}_upper", board_upper_arm(board, side), BOARD_SOURCE)
+        if replaceable(f"arm_{side}_fore"):
+            put(f"arm_{side}_fore", board_forearm(board, side), BOARD_SOURCE)
 
-    wrist_l, wrist_r = JOINTS["wrist_l"], JOINTS["wrist_r"]
+    put("hand_point_l", board_hand(board, "hand_point_l"), BOARD_SOURCE)
     for name in ("hand_open_l", "hand_spread_l", "hand_thumbsup_l"):
-        out[name] = alternative(pieces, name)
+        if replaceable(name):
+            put(name, board_hand(board, name), BOARD_SOURCE)
+        else:
+            put(name, alternative(pieces, name), name)
     record = pieces.records[piece("hand_relaxed_l")]
     out["hand_relaxed_l"] = turn(out["hand_relaxed_l"], tuple(record["pivot_canvas"]), record["rotation_to_rest_deg"])
-    out["hand_point_l"] = point_hand(pieces)
-    out["hand_fist_r"] = alternative(pieces, "hand_fist_r")
+    fist = alternative(pieces, "hand_fist_r")
+    put("hand_fist_r", tone(fist, FIST_SKIN, SKIN) if pieces.is_generated("hand_fist_r") else fist, "hand_fist_r")
 
-    # mão direita aberta: a esquerda espelhada em torno do punho e levada ao punho direito
-    spread = pieces.get("hand_spread_l")
-    pivot = pieces.records[piece("hand_spread_l")]["pivot_canvas"]
-    flipped = mirror(spread, pivot[0])
-    moved = Layer(flipped.pixels, flipped.x + wrist_r[0] - pivot[0], flipped.y + wrist_r[1] - pivot[1])
-    out["hand_spread_r"] = turn(moved, wrist_r, wrap_degrees(BIND_FORE["r"] - MIRRORED_SPREAD_AXIS))
+    wrist_l, wrist_r = JOINTS["wrist_l"], JOINTS["wrist_r"]
+    if replaceable("hand_spread_l"):
+        put("hand_spread_r", board_hand(board, "hand_spread_r"), BOARD_SOURCE)
+    else:  # a mão esquerda repintada vale também para a direita: espelhada em torno do punho e levada ao punho direito
+        pivot = pieces.records[piece("hand_spread_l")]["pivot_canvas"]
+        flipped = mirror(pieces.get("hand_spread_l"), pivot[0])
+        moved = Layer(flipped.pixels, flipped.x + wrist_r[0] - pivot[0], flipped.y + wrist_r[1] - pivot[1])
+        put("hand_spread_r", turn(moved, wrist_r, wrap_degrees(BIND_FORE["r"] - MIRRORED_SPREAD_AXIS)),
+            "hand_spread_l")
+
+    skin = mouth_skin(pieces.get("head_base__closed"))
+    for name in BOARD_MOUTHS:
+        if replaceable(name):
+            put(name, over(skin, board_mouth(board, name)), "head_base__closed", BOARD_SOURCE)
+    if replaceable("head_startled"):
+        put("head_startled", over(out["head_base__closed"], pieces.get("eyes_startled"), out["mouth_round_o"]),
+            "head_base__closed", "eyes_startled", *used["mouth_round_o"])
+    # o lápis atrás da orelha entra em todas as cabeças (nenhum olho nem boca passa por cima dele)
+    for name in HEADS.values():
+        put(name, over(out[name], pieces.get("pencil")), *used[name], "pencil")
+
+    put("hair_puffs", board_puffs(board), BOARD_SOURCE)
+    if replaceable("glasses"):
+        put("glasses", board_glasses(board), BOARD_SOURCE)
 
     # o mesmo caderno, pendurado pela borda de cima na mão direita
     book = turn(out["prop_seed_notebook"], wrist_l, 7.0)
     dx, dy = wrist_r[0] - wrist_l[0] - 16, wrist_r[1] - wrist_l[1] + 238
-    out["prop_seed_notebook_r"] = Layer(book.pixels, book.x + dx, book.y + dy)
-    return out
+    put("prop_seed_notebook_r", Layer(book.pixels, book.x + dx, book.y + dy), "prop_seed_notebook")
+    return out, used
 
 
 # ───────────────────────────── Masters, exportações e job ─────────────────────────────
@@ -1133,6 +1705,10 @@ def quad_mesh(mesh_id: str, region: str, bone: str) -> dict:
 
 # Coque: quanto de cada vértice segue o osso do coque (o resto segue a cabeça). A coluna do meio passa na amarração.
 PUFF_WEIGHTS = ((1.0, 0.8, 0.3), (1.0, 0.0, 0.0), (1.0, 0.9, 0.25))
+# Marias-chiquinhas, colunas: borda esquerda, amarra esquerda, atrás da cabeça e borda direita (a de longe quase só
+# segue a cabeça, com um balanço leve)
+PUFFS_WEIGHTS = ((1.0, 0.8, 0.0, 0.12), (1.0, 0.0, 0.0, 0.08), (1.0, 0.9, 0.0, 0.05))
+PUFFS_SPLIT_X = 850  # canvas: entre as duas, escondido pela cabeça
 
 
 def build_meshes() -> list[dict]:
@@ -1142,6 +1718,7 @@ def build_meshes() -> list[dict]:
     # a barra do tronco fica no quadril: a respiração estica o macacão em vez de descolá-lo do cós
     torso_rows = [((torso, 1.0),), ((torso, 1.0),), ((torso, 0.5), (hips, 0.5)), ((hips, 1.0),)]
     x, y, w, h = REGION_BY_ID[region_id("hair_puff")].rect
+    px, py, pw, ph = REGION_BY_ID[region_id("hair_puffs")].rect
     tie_x, tie_y = JOINTS["hair_tie"]
     return [
         quad_mesh("arm_l_upper", "arm_l_upper", "arm_l_upper"),
@@ -1163,10 +1740,16 @@ def build_meshes() -> list[dict]:
                   [0.0, number((tie_y - y) / h, 5), 1.0],
                   lambda r, c: influences((puff, PUFF_WEIGHTS[r][c]), (head, 1.0 - PUFF_WEIGHTS[r][c]))),
         quad_mesh("hair_puff_q", "hair_puff", "hair_puff"),
+        grid_mesh("hair_puffs", region_id("hair_puffs"),
+                  [0.0, number((tie_x - px) / pw, 5), number((PUFFS_SPLIT_X - px) / pw, 5), 1.0],
+                  [0.0, number((tie_y - py) / ph, 5), 1.0],
+                  lambda r, c: influences((puff, PUFFS_WEIGHTS[r][c]), (head, 1.0 - PUFFS_WEIGHTS[r][c]))),
+        # leve: só a maria-chiquinha de perto balança; a amarra e o resto ficam presos à cabeça
+        grid_mesh("hair_puffs_q", region_id("hair_puffs"), [0.0, number((tie_x - px) / pw, 5), 1.0], [0.0, 1.0],
+                  lambda r, c: influences((puff, 1.0 if c == 0 else 0.0), (head, 0.0 if c == 0 else 1.0))),
         quad_mesh("head", "head_base__closed", "head"),
         quad_mesh("mouth", "mouth_closed_smile", "head"),
         quad_mesh("eyes", "eyes_neutral", "head"),
-        quad_mesh("pencil", "pencil", "head"),
         quad_mesh("glasses", "glasses", "head"),
         quad_mesh("hand_l", "hand_l", "hand_l"),
         quad_mesh("hand_r", "hand_r", "hand_r"),
@@ -1196,6 +1779,7 @@ def build_rig() -> dict:
         "tierVertexBudget": TIER_VERTEX_BUDGET,
         "slots": slots_block(),
         "states": STATES,
+        "looks": LOOKS,
         "clips": CLIPS,
         "meshes": build_meshes(),
     }
@@ -1208,11 +1792,13 @@ ID_RE = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")   # ToonAtlasNaming.IsValidId
 MAX_ID_LENGTH = 96
 
 
-def visible_vertices(rig: dict, state_name: str, tier: str) -> int:
-    """Vértices desenhados no pior caso do estado (inclui a pálpebra quando a cabeça pisca)."""
+def visible_vertices(rig: dict, state_name: str, tier: str, look: str | None = None) -> int:
+    """Vértices desenhados no pior caso do estado (inclui a pálpebra quando a cabeça pisca), com o look dado."""
     counts = {m["id"]: len(m["vertices"]) // 2 for m in rig["meshes"]}
     slots = {s["id"]: s["attachments"] for s in rig["slots"]}
     chosen = dict(rig["states"][state_name])
+    chosen.update(rig.get("looks", {}).get(look, {}))
+    chosen = {slot: name for slot, name in chosen.items() if name is not None}
     if chosen.get("head") in rig["blink"]["whenHead"]:
         chosen[rig["blink"]["slot"]] = rig["blink"]["attachment"]
     lip_slot = rig["lipSync"]["slot"]
@@ -1281,8 +1867,10 @@ def self_check(rig: dict, job: dict) -> list[str]:
                 continue
             if plain not in attachments.get(slot_id, set()):
                 problems.append(f"estado {state_name}: anexo inexistente {slot_id}={name}.")
-        if "glasses" in chosen:
-            problems.append(f"estado {state_name}: os óculos ficam escondidos enquanto a DEC-11 não for decidida.")
+    for look, overrides in rig.get("looks", {}).items():
+        for slot_id, name in overrides.items():
+            if slot_id not in attachments or (name is not None and name not in attachments[slot_id]):
+                problems.append(f"look {look}: anexo inexistente {slot_id}={name}.")
     for clip in rig["clips"]:
         if clip["expression"] not in rig["states"]:
             problems.append(f"clipe {clip['id']}: expressão sem estado {clip['expression']}.")
@@ -1297,42 +1885,35 @@ def self_check(rig: dict, job: dict) -> list[str]:
 
     if not problems:
         for state_name in rig["states"]:
-            for tier, limit in TIER_VERTEX_BUDGET.items():
-                used = visible_vertices(rig, state_name, tier)
-                if used > limit:
-                    problems.append(f"estado {state_name} no tier {tier}: {used} vértices visíveis (limite {limit}).")
+            for look in (None, *rig.get("looks", {})):
+                for tier, limit in TIER_VERTEX_BUDGET.items():
+                    used = visible_vertices(rig, state_name, tier, look)
+                    if used > limit:
+                        problems.append(f"estado {state_name} ({look or 'padrão'}) no tier {tier}: {used} vértices "
+                                        f"visíveis (limite {limit}).")
     return problems
 
 
 # ───────────────────────────── Proveniência ─────────────────────────────
 
-# região derivada -> peças do kit que entram nela (as demais vêm da peça de mesmo nome)
-DERIVED_FROM = {
-    "hand_point_l": ("hand_fist_r", "hand_spread_l"),
-    "hand_spread_r": ("hand_spread_l",),
-    "prop_seed_notebook_r": ("prop_seed_notebook",),
-    "arm_l_fore": ("arm_l_fore", "arm_r_fore"),
-    "arm_l_upper": ("arm_l_upper", "arm_r_fore"),
-    "arm_r_upper": ("arm_r_upper", "arm_r_fore"),
-    "head_startled": ("head_startled", "head_base__closed", "eyes_startled", "mouth_round_o"),
-    "mouth_round_o": ("mouth_round_o", "head_base__closed"),
-}
-
-
 def c2pa_info(raw: bytes) -> dict:
     kinds = [k.decode() for k in (b"compositeWithTrainedAlgorithmicMedia", b"trainedAlgorithmicMedia")
              if re.search(rb"(?<![A-Za-z])" + k, raw)]
     generator = re.search(rb"Google Generative AI", raw)
-    return {"c2pa": b"caBX" in raw, "c2pa_generator": generator.group(0).decode() if generator else None,
+    manifest = b"caBX" in raw or (raw.startswith(b"\xff\xd8") and b"c2pa" in raw)  # PNG (caBX) ou JPEG (JUMBF)
+    return {"c2pa": manifest, "c2pa_generator": generator.group(0).decode() if generator else None,
             "c2pa_digital_source_types": kinds}
 
 
-def build_provenance(pieces: Kit, out_art: Path) -> dict:
+def build_provenance(pieces: Kit, board: Board, used: dict[str, tuple[str, ...]], out_art: Path) -> dict:
     poses: dict[str, dict] = {}
     regions = []
     for region in REGIONS:
         entries = []
-        for source in DERIVED_FROM.get(region.source, (region.source,)):
+        for source in used[region.source]:
+            if source == BOARD_SOURCE:
+                entries.append({"path": display_path(board.path), "sha256": board.sha256, "c2pa": board.c2pa})
+                continue
             name = piece(source)
             path = pieces.paths[name]
             entries.append({"path": display_path(path), "sha256": pieces.digests[name],
@@ -1357,7 +1938,8 @@ def build_provenance(pieces: Kit, out_art: Path) -> dict:
         "rig": RIG_ID,
         "notes": (
             "Arte própria do projeto produzida com IA generativa e recortada em peças (ver c2pa_digital_source_types "
-            "das poses originais). Os masters abaixo são derivados determinísticos das peças."
+            "das poses originais). Os masters abaixo são derivados determinísticos das peças e da prancha de recortes "
+            "L6-RIG-BIA (braços, mãos, marias-chiquinhas, óculos e bocas)."
         ),
         "source_poses": [poses[key] for key in sorted(poses)],
         "regions": regions,
@@ -1373,12 +1955,13 @@ def build(args: argparse.Namespace) -> None:
     job = build_job()
     problems = self_check(rig, job)
 
-    pieces = None
+    pieces = board = used = None
     if args.from_masters:
         masters = read_masters(args.out_art)
     else:
-        pieces = Kit()
-        masters, clipping = render_masters(derive(pieces))
+        pieces, board = Kit(), Board()
+        layers, used = derive(pieces, board)
+        masters, clipping = render_masters(layers)
         problems += clipping
 
     if problems:
@@ -1392,7 +1975,7 @@ def build(args: argparse.Namespace) -> None:
     write_text(args.job, json.dumps(job, indent=2) + "\n")
     write_text(args.out_art / RIG_FILE_NAME, rig_json(rig) + "\n")
     if pieces is not None:
-        provenance = build_provenance(pieces, args.out_art)
+        provenance = build_provenance(pieces, board, used, args.out_art)
         write_text(args.provenance, json.dumps(provenance, ensure_ascii=False, indent=2) + "\n")
         retouched = sorted(name for name, intact in pieces.intact.items() if not intact)
         if retouched:

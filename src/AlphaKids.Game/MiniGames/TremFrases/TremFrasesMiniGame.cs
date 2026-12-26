@@ -17,8 +17,10 @@ namespace AlphaKids.Game.MiniGames.TremFrases;
 /// Extra distractors fade on error while real future words remain playable (zero frustrating dead-ends).
 /// </summary>
 [MiniGame(ExerciseType.SentenceBuild)]
-public sealed class TremFrasesMiniGame : MiniGameBase
+public sealed partial class TremFrasesMiniGame : MiniGameBase
 {
+    protected override int StageArtNumber => 14;
+
     private readonly List<Rectangle> _slotRects = [];
     private readonly List<Rectangle> _tileRects = [];
     private readonly HashSet<string> _placedTileIds = [];
@@ -67,6 +69,8 @@ public sealed class TremFrasesMiniGame : MiniGameBase
             var rx = (VirtualScreen.Width - rowW) * 0.5f;
             _tileRects.Add(new Rectangle(rx + (col * (tileW + tileGapX)), rowStartY + (row * (tileH + tileGapY)), tileW, tileH));
         }
+
+        ResetArtState(slotCount, optCount);
     }
 
     protected override Vector2? GetHintTargetPosition()
@@ -102,6 +106,11 @@ public sealed class TremFrasesMiniGame : MiniGameBase
     {
         if (_whistlePulse > 0f)
             _whistlePulse = MathF.Max(0f, _whistlePulse - (dt * 2.5f));
+        if (_oopsTimer > 0f)
+            _oopsTimer = MathF.Max(0f, _oopsTimer - dt);
+        if (_cheerTimer > 0f)
+            _cheerTimer = MathF.Max(0f, _cheerTimer - dt);
+        GlideWagons(dt);
 
         if (IsCompleting)
         {
@@ -120,12 +129,14 @@ public sealed class TremFrasesMiniGame : MiniGameBase
 
             if (Input.ClickedIn(_tileRects[i]))
             {
-                var cardId = $"sent_{Exercise.Id}_{opt.Id}";
+                var cardId = CardId("sent", opt.Id);
                 if (opt.Text.Equals(expected, StringComparison.OrdinalIgnoreCase))
                 {
                     _placedTileIds.Add(opt.Id);
                     _placedWords.Add(opt.Text);
                     _whistlePulse = 1f;
+                    _cheerTimer = CheerSeconds;
+                    _oopsTimer = 0f;
                     Services.Sfx.Play(SfxId.Pop);
                     CardDeckRenderer.TriggerPopBounce(cardId);
 
@@ -152,6 +163,8 @@ public sealed class TremFrasesMiniGame : MiniGameBase
                 else
                 {
                     CardDeckRenderer.TriggerGentleWobble(cardId);
+                    _oopsTimer = OopsSeconds;
+                    _cheerTimer = 0f;
                     // Only fade true distractor words; keep real future sentence words playable!
                     RecordWrong(opt.Text, optionIdToFade: opt.IsCorrect ? null : opt.Id);
                 }
@@ -165,6 +178,13 @@ public sealed class TremFrasesMiniGame : MiniGameBase
     {
         DrawInstructionBar();
 
+        var art = StageArt;
+        if (art is not null)
+        {
+            DrawStationDecor(art);
+            DrawCelebrationBehind(art);
+        }
+
         // Warm illustrated context badge centered above the tracks (y = 172..246)
         if (!string.IsNullOrWhiteSpace(Exercise.ImageKey))
         {
@@ -174,14 +194,29 @@ public sealed class TremFrasesMiniGame : MiniGameBase
         }
 
         // Railway sleepers & steel rails (y = 350..378)
-        for (var tx = 96f; tx < 1188f; tx += 36f)
-            Raylib.DrawRectangleRounded(new Rectangle(tx, 356f, 18f, 16f), 0.25f, 4, Theme.Hex(0x7E4F27));
-        Raylib.DrawRectangle(84, 353, 1112, 6, Theme.Hex(0x6B7482));
-        Raylib.DrawRectangle(84, 368, 1112, 6, Theme.Hex(0x6B7482));
+        if (!DrawArtTrack(art))
+        {
+            for (var tx = 96f; tx < 1188f; tx += 36f)
+                Raylib.DrawRectangleRounded(new Rectangle(tx, 356f, 18f, 16f), 0.25f, 4, Theme.Hex(0x7E4F27));
+            Raylib.DrawRectangle(84, 353, 1112, 6, Theme.Hex(0x6B7482));
+            Raylib.DrawRectangle(84, 368, 1112, 6, Theme.Hex(0x6B7482));
+        }
 
         // Maria-Fumaça Locomotive (left of the carriages)
         var chugX = -_trainChugOffset;
-        DrawMariaFumaca(new Vector2(182f + chugX, 314f), Time, _whistlePulse);
+        var loco = art?.Prop("mg_14_prop_locomotive") ?? default;
+        var wagon = art?.Prop("mg_14_prop_wagon") ?? default;
+        var artTrain = art is not null && loco.IsAlive && wagon.IsAlive;
+        if (artTrain)
+        {
+            LayoutWagons();
+            DrawArtTrain(art!, loco, chugX);
+            DrawArtSteam(art!, chugX);
+        }
+        else
+        {
+            DrawMariaFumaca(new Vector2(182f + chugX, 314f), Time, _whistlePulse);
+        }
 
         var rc = RadianceCascades2D.Active;
         rc?.BeginFrame();
@@ -194,6 +229,12 @@ public sealed class TremFrasesMiniGame : MiniGameBase
             var slot = new Rectangle(rawSlot.X + chugX, rawSlot.Y, rawSlot.Width, rawSlot.Height);
             var isFilled = i < _placedWords.Count;
             var isNext = i == _placedWords.Count && !IsCompleting;
+
+            if (artTrain)
+            {
+                DrawWagonSlot(wagon, i, chugX, isFilled, isNext, rc);
+                continue;
+            }
 
             // Coupling bar to previous car
             Raylib.DrawLineEx(
@@ -228,12 +269,14 @@ public sealed class TremFrasesMiniGame : MiniGameBase
             }
             else
             {
-                Text.DrawCentered((i + 1).ToString(), slot.X + (slot.Width * 0.5f), slot.Y + (slot.Height * 0.5f), 28f, border, bold: true);
+                var numLabel = i < SlotNumbers.Length ? SlotNumbers[i] : "?";
+                Text.DrawCentered(numLabel, slot.X + (slot.Width * 0.5f), slot.Y + (slot.Height * 0.5f), 28f, border, bold: true);
             }
         }
 
         // Shuffled 3D SDF Word Tiles below the tracks
         var expectedWord = _placedWords.Count < Exercise.TargetSequence.Count ? Exercise.TargetSequence[_placedWords.Count] : null;
+        var tile = art?.Prop("mg_14_tile_word_wide") ?? default;
         for (var i = 0; i < Exercise.Options.Count && i < _tileRects.Count; i++)
         {
             var opt = Exercise.Options[i];
@@ -244,12 +287,13 @@ public sealed class TremFrasesMiniGame : MiniGameBase
             var hinted = HintActive && expectedWord is not null && opt.Text.Equals(expectedWord, StringComparison.OrdinalIgnoreCase);
             var hovered = !eliminated && !IsCompleting && Input.IsHover(rect);
             var accent = hinted ? Theme.Orange : Theme.Playful[i % Theme.Playful.Length];
+            var painted = tile.IsAlive;
 
             var (vis, _, _) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-                CardId: $"sent_{Exercise.Id}_{opt.Id}",
+                CardId: CardId("sent", opt.Id),
                 Rect: rect,
-                Fill: hinted ? Theme.Hex(0xFFF9D9) : Theme.Panel,
-                Border: eliminated ? Theme.TextSoft : accent,
+                Fill: painted ? Theme.Hex(0xE9CFA3) : hinted ? Theme.Hex(0xFFF9D9) : Theme.Panel,
+                Border: eliminated ? Theme.TextSoft : painted && !hinted ? Theme.Hex(0x8A5A32) : accent,
                 Biome: Context.WorldTheme,
                 IsHovered: hovered,
                 IsPressed: hovered && Input.Down,
@@ -265,9 +309,16 @@ public sealed class TremFrasesMiniGame : MiniGameBase
             if (hinted)
                 rc?.AddEmitter(new Vector2(vis.X + (vis.Width * 0.5f), vis.Y + (vis.Height * 0.5f)), 120f, Theme.Yellow, 0.85f);
 
+            var word = Text.FormatReading(opt.Text);
+            if (painted)
+                DrawArtTile(tile, i, word, vis, eliminated ? 0.28f : 1f, hinted);
+
             var col = eliminated ? Theme.TextSoft.WithAlpha(0.4f) : Theme.Text;
-            Text.DrawInRect(Text.FormatReading(opt.Text), vis, 27f, col, bold: true);
+            Text.DrawInRect(word, vis, 27f, col, bold: true);
         }
+
+        if (art is not null)
+            DrawConductor(art);
 
         rc?.RenderAndComposite(Services.EffectiveFeatures.RadianceCascadesEnabled, ambientBoost: 0f, compositeAlpha: 0.34f);
     }

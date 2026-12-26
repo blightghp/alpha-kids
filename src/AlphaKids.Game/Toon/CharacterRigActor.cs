@@ -50,7 +50,8 @@ public sealed class CharacterRigActor
         Vector2? pointTarget,
         float speechAmplitude,
         LalaRect2D? protectedZone,
-        GraphicsQualityProfile profile)
+        GraphicsQualityProfile profile,
+        RigClip? clip = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (!EnsureAtlas(profile))
@@ -60,7 +61,7 @@ public sealed class CharacterRigActor
         }
 
         var pose = new RigArtPose(
-            feet, _rig.ScaleForHeight(heightPx), facing, expression, pointTarget, speechAmplitude, protectedZone);
+            feet, _rig.ScaleForHeight(heightPx), facing, expression, pointTarget, speechAmplitude, protectedZone, clip);
         _rig.Pose(_controller, in pose, profile, dt);
         _posed = true;
     }

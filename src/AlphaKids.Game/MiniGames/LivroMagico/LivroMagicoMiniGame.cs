@@ -6,6 +6,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -15,6 +16,8 @@ namespace AlphaKids.Game.MiniGames.LivroMagico;
 /// Minigame 8 — Livro Mágico (<see cref="ExerciseType.WordRead"/> and <see cref="ExerciseType.SentenceRead"/>).
 /// Enchanted open storybook where the child reads the left page first (never auto-spoken until hint!)
 /// and picks the matching illustrated card on the right page.
+/// With the illustrated art (<c>mg_08</c>) the word cards are painted picture cards and a reading Lalá, a lantern,
+/// fireflies and books decorate the room; every piece that is missing falls back to the vector drawing.
 /// </summary>
 [MiniGame(ExerciseType.WordRead)]
 [MiniGame(ExerciseType.SentenceRead)]
@@ -26,12 +29,38 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
     private static readonly Rectangle LeftPage = new(174, 196, 456, 380);
     private static readonly Rectangle RightPage = new(650, 196, 456, 380);
 
+    private const string BlankCardId = "mg_08_card_blank";
+
+    // Arte nunca ampliada além de ~1,2x o tamanho lógico (o cartão ainda cresce um pouco sob o dedo e no acerto)
+    private const float ArtMaxScale = 1.2f;
+    private const float CardArtScale = 1.15f;
+    private const float OopsSeconds = 1.6f;
+    private const float PageTurnSeconds = 1.1f;
+    private const float BurstSeconds = 0.9f;
+    private const float PopSeconds = 0.45f;
+
+    // Cores de leitura sobre o pergaminho: pelo menos 7:1
+    private static readonly Color DeepBlue = new(16, 65, 129, 255);
+    private static readonly Color DeepGreen = new(20, 83, 45, 255);
+    private static readonly Color CaptionInk = new(74, 74, 74, 255);
+    private static readonly Color HintInk = new(122, 62, 0, 255);
+
+    private static readonly Vector2 HostFeet = new(1206f, 552f);
+
     private readonly List<BookCard> _cards = [];
     private readonly List<MagicMote> _motes = [];
 
     private float _openProgress;
     private string? _chosenCorrectId;
     private string? _revealedId;
+    private bool _allFigureCards;
+    private float _oopsTimer;
+    private float _burstTimer;
+    private Vector2 _burstAnchor;
+
+    protected override int StageArtNumber => 8;
+
+    protected override string StageBackdrop => MiniGameStageArt.LibraryContext;
 
     protected override void OnStart()
     {
@@ -40,6 +69,8 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         _openProgress = 0f;
         _chosenCorrectId = null;
         _revealedId = null;
+        _oopsTimer = 0f;
+        _burstTimer = 0f;
 
         Services.Sfx.Play(SfxId.PageTurn);
         Timeline.Tween(0.46f, v => _openProgress = v, Easing.OutBack);
@@ -50,6 +81,9 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
 
     protected override void OnUpdate(float dt)
     {
+        _oopsTimer = MathF.Max(0f, _oopsTimer - dt);
+        _burstTimer = MathF.Max(0f, _burstTimer - dt);
+
         // Drift gentle golden sparkles around the enchanted book
         for (var i = 0; i < _motes.Count; i++)
         {
@@ -68,6 +102,8 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
 
             if (card.ShakeTimer > 0f)
                 card.ShakeTimer = MathF.Max(0f, card.ShakeTimer - dt);
+
+            card.PopTimer = MathF.Max(0f, card.PopTimer - dt);
 
             var targetAlpha = eliminated ? 0.28f : 1f;
             card.Alpha = Easing.Lerp(card.Alpha, targetAlpha, Math.Clamp(dt * 7f, 0f, 1f));
@@ -94,18 +130,22 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
             if (opt.IsCorrect)
             {
                 _chosenCorrectId = opt.Id;
+                card.PopTimer = PopSeconds;
+                _burstAnchor = BurstAnchor(card.Rect);
+                _burstTimer = BurstSeconds;
                 Particles.BurstSparkles(center, Theme.Yellow, 26, 165f);
                 var spoken = FormatSpokenWord(opt);
                 var praise = Exercise.Type == ExerciseType.WordRead
                     ? $"Que leitura linda! {spoken}!"
                     : $"Muito bem! {spoken}!";
-                CardDeckRenderer.TriggerPopBounce($"livro_{opt.Id}");
+                CardDeckRenderer.TriggerPopBounce(CardId("livro", opt.Id));
                 RecordCorrect(center, praise);
             }
             else
             {
                 card.ShakeTimer = 0.45f;
-                CardDeckRenderer.TriggerGentleWobble($"livro_{opt.Id}", 9f);
+                _oopsTimer = OopsSeconds;
+                CardDeckRenderer.TriggerGentleWobble(CardId("livro", opt.Id), 9f);
                 RecordWrong(opt.Text, opt.Id);
             }
 
@@ -127,8 +167,12 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
     protected override void OnDraw()
     {
         DrawInstructionBar();
+        DrawRoomScenery();
         DrawDeskAndAmbientGlow();
         DrawOpenBook();
+        DrawPageTurn();
+        DrawHost();
+        DrawSparkleBurst();
         DrawMagicMotes();
         RenderBookRadiance2D();
     }
@@ -156,6 +200,8 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
                 continue;
 
             _revealedId = card.Option.Id;
+            _burstAnchor = BurstAnchor(card.Rect);
+            _burstTimer = BurstSeconds;
             Particles.BurstSparkles(GetCardCenter(card.Rect), Theme.Yellow, 22, 130f);
             break;
         }
@@ -167,12 +213,22 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         if (count == 0)
             return;
 
+        // Figuras pintadas só quando TODAS as opções têm cartão: um cartão diferente entregaria a resposta
+        var stage = StageArt;
+        _allFigureCards = stage is not null;
+        for (var i = 0; i < count && _allFigureCards; i++)
+        {
+            var id = FigureCardId(Exercise.Options[i].ImageKey);
+            _allFigureCards = id is not null && stage!.Prop(id).LogicalSize.X > 0f;
+        }
+
         var rects = ComputeRightPageCardRects(count);
         for (var i = 0; i < count; i++)
         {
             var card = new BookCard
             {
                 Option = Exercise.Options[i],
+                ArtId = _allFigureCards ? FigureCardId(Exercise.Options[i].ImageKey) ?? BlankCardId : BlankCardId,
                 Rect = rects[i],
                 Alpha = 1f,
                 Scale = 0f,
@@ -185,6 +241,15 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
             Timeline.Tween(0.38f, v => captured.Scale = v, Easing.OutBack, delaySeconds: 0.14f + (0.06f * i));
         }
     }
+
+    private static string? FigureCardId(string? imageKey) => imageKey switch
+    {
+        "sapo" => "mg_08_card_sapo",
+        "gato" => "mg_08_card_gato",
+        "bola" => "mg_08_card_bola",
+        "casa" => "mg_08_card_casa",
+        _ => null,
+    };
 
     private static List<Rectangle> ComputeRightPageCardRects(int count)
     {
@@ -260,6 +325,82 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
                 Size = 4f + ((float)Services.Random.NextDouble() * 5f),
             });
         }
+    }
+
+    // Lampião, pote de vagalumes e livros nas margens, fora do livro, do poleiro e da barra de instrução
+    private void DrawRoomScenery()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_08_prop_lantern"), new Vector2(72f, 518f), 150f);
+        var drift = new Vector2(MathF.Sin(Time * 0.9f) * 6f, MathF.Sin(Time * 1.4f) * 5f) * Motion;
+        DrawPiece(art.Prop("mg_08_vfx_fireflies_glow"), new Vector2(70f, 300f) + drift, 0.8f);
+        DrawPiece(art.Prop("mg_08_prop_jar_fireflies"), new Vector2(1204f, 280f + (MathF.Sin(Time * 1.2f) * 4f * Motion)), 0.66f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_08_prop_books_stack"), new Vector2(1192f, 636f), 74f);
+    }
+
+    // Lalá leitora na margem direita: vira a página no começo, festeja no acerto e pensa junto num engano
+    private void DrawHost()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        if (IsCompleting && !RevealedAnswer)
+        {
+            var hop = MathF.Abs(MathF.Sin(Time * 5f)) * 6f * Motion;
+            if (MiniGameStageArt.DrawStanding(art.Prop("mg_08_pose_lala_cheer"), HostFeet - new Vector2(0f, hop), 124f))
+                return;
+        }
+        else if (_oopsTimer > 0f && !IsCompleting)
+        {
+            if (MiniGameStageArt.DrawStanding(art.Prop("mg_08_pose_lala_thinking"), HostFeet, 120f))
+                return;
+        }
+        else if (Time < PageTurnSeconds && MiniGameStageArt.DrawStanding(art.Prop("mg_08_pose_lala_turn_page"), HostFeet, 112f))
+        {
+            return;
+        }
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_08_host_lala_reading"), HostFeet, 122f);
+    }
+
+    // Folhas virando no alto do livro enquanto ele se abre
+    private void DrawPageTurn()
+    {
+        if (Time >= PageTurnSeconds || StageArt is not { } art)
+            return;
+
+        var t = Time / PageTurnSeconds;
+        var piece = art.Prop(t < 0.5f ? "mg_08_vfx_page_turn_a" : "mg_08_vfx_page_turn_b");
+        DrawPiece(piece, new Vector2(652f, 214f - (t * 10f * Motion)), 0.9f, MathF.Min(1f, (1f - t) * 2.5f));
+    }
+
+    // Nas frases o cartão traz a palavra no meio: o brilho pintado fica na borda de cima, sem cobrir a leitura
+    private Vector2 BurstAnchor(Rectangle card) =>
+        Exercise.Type == ExerciseType.SentenceRead ? new Vector2(card.X + (card.Width * 0.5f), card.Y) : GetCardCenter(card);
+
+    private void DrawSparkleBurst()
+    {
+        if (_burstTimer <= 0f)
+            return;
+
+        var t = 1f - (_burstTimer / BurstSeconds);
+        DrawPiece(
+            StageArt?.Prop("mg_08_vfx_sparkle_burst") ?? default,
+            _burstAnchor,
+            0.6f + (0.6f * MathF.Min(1f, t * 2f)),
+            MathF.Min(1f, _burstTimer * 2f));
+    }
+
+    // Peça centrada em "center" na escala dada (sem passar de 1,2x); falso quando a peça não existe
+    private static bool DrawPiece(ToonSprite sprite, Vector2 center, float scale, float alpha = 1f)
+    {
+        var size = sprite.LogicalSize * MathF.Min(scale, ArtMaxScale);
+        return MiniGameStageArt.DrawFit(
+            sprite,
+            new Rectangle(center.X - (size.X * 0.5f), center.Y - (size.Y * 0.5f), size.X, size.Y),
+            alpha);
     }
 
     private void DrawDeskAndAmbientGlow()
@@ -406,7 +547,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         var caption = HintActive
             ? "Ouça e acompanhe as sílabas!"
             : "Leia a palavra com calma!";
-        var captionCol = HintActive ? Theme.Orange.Darken(0.15f) : Theme.TextSoft;
+        var captionCol = HintActive ? HintInk : CaptionInk;
         Text.DrawCentered(caption, pageCenterX, LeftPage.Y + LeftPage.Height - 38f, 20f, captionCol, bold: HintActive);
     }
 
@@ -464,7 +605,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         var qLines = Text.WrapLines(question, qMaxW, qSize, bold: true);
         var qHeight = qLines.Count * qSize * 1.28f;
         var qStartY = qBox.Y + MathF.Max(10f, (qBox.Height - qHeight) / 2f);
-        Text.DrawWrapped(question, new Vector2(qTextX, qStartY), qMaxW, qSize, Theme.PrimaryDark, bold: true, lineSpacing: 1.28f);
+        Text.DrawWrapped(question, new Vector2(qTextX, qStartY), qMaxW, qSize, DeepBlue, bold: true, lineSpacing: 1.28f);
     }
 
     private void DrawRightPageCards()
@@ -488,9 +629,18 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
             var h = card.Rect.Height * scale;
             var baseRect = new Rectangle(baseCenter.X - (w / 2f), baseCenter.Y - (h / 2f), w, h);
             var alpha = card.Alpha;
+            var biomeAccent = CardDeckRenderer.GetBiomeAccent(Context.WorldTheme);
+
+            // WordRead com arte: o cartão é a própria figura pintada (mesmo retângulo de toque)
+            var picture = Exercise.Type == ExerciseType.WordRead ? StageArt?.Prop(card.ArtId) ?? default : default;
+            if (picture.LogicalSize.X > 0f)
+            {
+                var visual = DrawPictureCard(card, picture, biomeAccent, isCorrectShown, isHinted);
+                DrawCardMarks(visual, isHinted, isCorrectShown);
+                continue;
+            }
 
             // Card fill and biome-harmonized border
-            var biomeAccent = CardDeckRenderer.GetBiomeAccent(Context.WorldTheme);
             var fill = isCorrectShown
                 ? Theme.Green.Lighten(0.78f)
                 : isHinted
@@ -507,7 +657,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
                         : Theme.Hex(0xD8C6A2);
 
             var (rect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-                CardId: $"livro_{opt.Id}",
+                CardId: CardId("livro", opt.Id),
                 Rect: baseRect,
                 Fill: fill,
                 Border: border,
@@ -552,22 +702,78 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
                 Raylib.DrawRectangleRounded(rect, 0.18f, 12, Theme.Hex(0xFFFBF0).WithAlpha(veilAlpha));
             }
 
-            // Orbiting hint stars around the hinted card corners
-            if (isHinted)
-            {
-                var orbit = MathF.Sin(Time * 4f) * 4f;
-                Shapes.DrawStar(new Vector2(rect.X + 14f, rect.Y + 14f + orbit), 10f, Theme.Yellow, Time * 40f);
-                Shapes.DrawStar(new Vector2(rect.X + rect.Width - 14f, rect.Y + 14f - orbit), 10f, Theme.Yellow, -Time * 40f);
-            }
-
-            // Celebratory checkmark badge on selected/revealed correct card
-            if (isCorrectShown)
-            {
-                var checkPos = new Vector2(rect.X + rect.Width - 22f, rect.Y + 22f);
-                Raylib.DrawCircleV(checkPos, 17f, Theme.Green);
-                Shapes.DrawCheck(checkPos, 18f, Color.White);
-            }
+            DrawCardMarks(rect, isHinted, isCorrectShown);
         }
+    }
+
+    private void DrawCardMarks(Rectangle rect, bool isHinted, bool isCorrectShown)
+    {
+        // Orbiting hint stars around the hinted card corners
+        if (isHinted)
+        {
+            var orbit = MathF.Sin(Time * 4f) * 4f;
+            Shapes.DrawStar(new Vector2(rect.X + 14f, rect.Y + 14f + orbit), 10f, Theme.Yellow, Time * 40f);
+            Shapes.DrawStar(new Vector2(rect.X + rect.Width - 14f, rect.Y + 14f - orbit), 10f, Theme.Yellow, -Time * 40f);
+        }
+
+        // Celebratory checkmark badge on selected/revealed correct card
+        if (isCorrectShown)
+        {
+            var checkPos = new Vector2(rect.X + rect.Width - 16f, rect.Y + 16f);
+            Raylib.DrawCircleV(checkPos, 17f, Theme.Green);
+            Shapes.DrawCheck(checkPos, 18f, Color.White);
+        }
+    }
+
+    // Cartão-figura do livro: sobe ao passar o dedo, balança num engano e salta no acerto (só o desenho se mexe)
+    private Rectangle DrawPictureCard(
+        BookCard card,
+        ToonSprite art,
+        Color biomeAccent,
+        bool isCorrectShown,
+        bool isHinted)
+    {
+        var natural = art.LogicalSize;
+        var fit = MathF.Min(CardArtScale, MathF.Min(card.Rect.Width / natural.X, card.Rect.Height / natural.Y));
+        var scale = fit * card.Scale * (1f + (0.05f * card.HoverT)) * (isCorrectShown ? 1.06f : 1f);
+        var size = natural * scale;
+        var wobble = card.ShakeTimer > 0f ? MathF.Sin(card.ShakeTimer * 44f) * 9f * (card.ShakeTimer / 0.45f) : 0f;
+        var hop = card.PopTimer > 0f ? MathF.Sin(card.PopTimer / PopSeconds * MathF.PI) * 12f : 0f;
+        var center = GetCardCenter(card.Rect) + new Vector2(wobble, (-5f * card.HoverT) - hop);
+        var rect = new Rectangle(center.X - (size.X / 2f), center.Y - (size.Y / 2f), size.X, size.Y);
+        var alpha = card.Alpha;
+
+        Raylib.DrawRectangleRounded(
+            new Rectangle(rect.X + 3f, rect.Y + 7f, rect.Width, rect.Height),
+            0.14f,
+            10,
+            new Color(32, 20, 12, (int)(48 * alpha)));
+
+        if (isHinted || isCorrectShown)
+        {
+            var pulse = isHinted ? Easing.SmoothPulse(Time, 5f) : 0.6f;
+            var glow = new Rectangle(rect.X - 8f, rect.Y - 8f, rect.Width + 16f, rect.Height + 16f);
+            var tint = isCorrectShown ? Theme.Green : Theme.Yellow;
+            Raylib.DrawRectangleRounded(glow, 0.18f, 10, tint.WithAlpha(0.3f + (0.35f * pulse)));
+            Raylib.DrawRectangleRoundedLinesEx(glow, 0.18f, 10, 3.5f, isCorrectShown ? Theme.Green : Theme.Orange);
+        }
+
+        MiniGameStageArt.DrawFit(art, rect, alpha);
+
+        // Sem figura pintada para todas as opções: cartão em branco com o mesmo desenho vetorial em todas
+        if (card.ArtId == BlankCardId)
+        {
+            CardDeckRenderer.DrawIllustratedMedallion(
+                card.Option.ImageKey,
+                center - new Vector2(0f, size.Y * 0.08f),
+                size.X * 0.84f,
+                isCorrectShown ? Theme.Green : biomeAccent,
+                Vector2.Zero,
+                Time,
+                alpha);
+        }
+
+        return rect;
     }
 
     private void DrawSentenceOptionContent(
@@ -582,7 +788,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
     {
         var label = Text.FormatReading(opt.Text);
         var textColor = isCorrectShown
-            ? Theme.GreenDark
+            ? DeepGreen
             : eliminated
                 ? Theme.TextSoft.WithAlpha(alpha)
                 : Theme.Text.WithAlpha(alpha);
@@ -599,7 +805,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         if (rect.Width > rect.Height * 1.6f)
         {
             var iconPos = new Vector2(rect.X + 76f, center.Y);
-            CardDeckRenderer.DrawIllustratedMedallion(opt.ImageKey, iconPos, 102f, biomeAccent, parallax, Time, alpha);
+            DrawOptionPicture(opt, iconPos, 102f, biomeAccent, parallax, alpha);
             var textRect = new Rectangle(rect.X + 138f, rect.Y + 12f, rect.Width - 154f, rect.Height - 24f);
             var size = ChooseWordFontSize(label, textRect.Width - 10f, 32f, 20f);
             Text.DrawInRect(label, textRect, size, textColor, bold: true);
@@ -609,11 +815,26 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         // Grid card (3 or 4 options): medallion upper half, crisp Lexend text lower strip
         var iconCenter = new Vector2(center.X, rect.Y + (rect.Height * 0.39f));
         var medallionDiam = MathF.Min(rect.Width * 0.52f, rect.Height * 0.54f);
-        CardDeckRenderer.DrawIllustratedMedallion(opt.ImageKey, iconCenter, medallionDiam, biomeAccent, parallax, Time, alpha);
+        DrawOptionPicture(opt, iconCenter, medallionDiam, biomeAccent, parallax, alpha);
 
         var labelRect = new Rectangle(rect.X + 10f, rect.Y + (rect.Height * 0.67f), rect.Width - 20f, rect.Height * 0.30f);
         var labelSize = ChooseWordFontSize(label, labelRect.Width - 8f, 25f, 17f);
         Text.DrawInRect(label, labelRect, labelSize, textColor, bold: true);
+    }
+
+    // Figura de uma opção de frase: o cartão pintado quando todas têm um, senão o medalhão vetorial
+    private void DrawOptionPicture(ExerciseOption opt, Vector2 center, float diameter, Color accent, Vector2 parallax, float alpha)
+    {
+        if (_allFigureCards && FigureCardId(opt.ImageKey) is { } id)
+        {
+            var art = StageArt?.Prop(id) ?? default;
+            var height = diameter * 1.12f;
+            var width = art.LogicalSize.Y > 0f ? height * art.LogicalSize.X / art.LogicalSize.Y : 0f;
+            if (MiniGameStageArt.DrawFit(art, new Rectangle(center.X - (width / 2f), center.Y - (height / 2f), width, height), alpha))
+                return;
+        }
+
+        CardDeckRenderer.DrawIllustratedMedallion(opt.ImageKey, center, diameter, accent, parallax, Time, alpha);
     }
 
     private void DrawMagicMotes()
@@ -622,6 +843,10 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         {
             var twinkle = 0.35f + (0.65f * MathF.Abs(MathF.Sin((Time * 2.4f) + m.Phase)));
             var pos = new Vector2(m.X + (MathF.Sin((Time * 1.5f) + m.Phase) * 8f), m.Y);
+            // Nas páginas há texto de leitura: os brilhos aparecem só em volta delas
+            if (Raylib.CheckCollisionPointRec(pos, LeftPage) || Raylib.CheckCollisionPointRec(pos, RightPage))
+                continue;
+
             Shapes.DrawSparkle(pos, m.Size * twinkle, Theme.Yellow.WithAlpha(twinkle * 0.72f), Time * 30f);
         }
     }
@@ -647,7 +872,9 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
     private sealed class BookCard
     {
         public required ExerciseOption Option { get; init; }
+        public required string ArtId { get; init; }
         public Rectangle Rect { get; init; }
+        public float PopTimer { get; set; }
         public float Alpha { get; set; }
         public float Scale { get; set; }
         public float HoverT { get; set; }

@@ -9,7 +9,7 @@ Executa sem dependências externas obrigatórias (lê cabeçalho binário IHDR d
   3. Validação de rigs e malhas 2D *.rig.json (orçamento <= 220 vértices, pesos de ossos normalizados = 1.0,
      índices de triângulos dentro dos limites e UV em [0, 1]);
   4. Checklist de prontidão dos 38 ativos do LOTE 1 (Prova de Conceito: Tela de Mapa das Ilhas);
-  5. Com --require-lote2 (Splash da Ilha 1): os 11 masters pintados (2× o tamanho lógico do job), os 18 masters do rig
+  5. Com --require-lote2 (Splash da Ilha 1): os 11 masters pintados (2× o tamanho lógico do job), os 23 masters do rig
      texturizado da Lalá (4×), os dois jobs de atlas, o manifesto de proveniência e os invariantes do lala.rig.json.
      Não depende de art/export_* nem de assets/art/_inbox_raw.
   6. Com --require-lote3 (Lucas, Bia e Tico): as 34 poses canônicas com o sha256 e o tamanho registrados nos manifestos
@@ -20,12 +20,17 @@ Executa sem dependências externas obrigatórias (lê cabeçalho binário IHDR d
   8. Com --require-lote4 (casca do app): a biblioteca ui do manifesto lote4_ui_provenance.json, o job e o atlas
      ui_universal e o ui_universal.9slice.json que o jogo lê.
      Nenhum dos dois depende de art/export_* nem de assets/art/_inbox_raw.
+  9. Com --require-lote5 (parallax, biblioteca, mapas e logo) e --require-lote6 (VFX, bloco creme da Zona A, insígnias e
+     minijogos): o manifesto de proveniência (fontes e peças com sha256 e tamanho), os jobs e atlas, os arquivos de
+     disposição lidos pelo jogo (*.layout.json) e o typo_zona_a.9slice.json. As fontes da caixa de entrada e os
+     exports 2x só são comparados quando existem na máquina.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 import re
 import struct
 import sys
@@ -81,7 +86,8 @@ LOTE1_EXPECTED_REL_PATHS = [
 
 
 def read_png_dimensions(png_path: Path) -> tuple[int, int]:
-    header = png_path.read_bytes()[:24]
+    with png_path.open("rb") as handle:
+        header = handle.read(24)
     if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("Assinatura PNG inválida")
     width, height = struct.unpack(">II", header[16:24])
@@ -135,6 +141,7 @@ JOBS_DIR = REPO_ROOT / "art" / "jobs"
 PROVENANCE_PATH = REPO_ROOT / "art" / "manifest" / "lote2_provenance.json"
 LOTE2_RIG_DIR = "characters/lala/rig"
 LOTE2_RIG_JSON = f"{LOTE2_RIG_DIR}/lala.rig.json"
+LALA_RIG_PROVENANCE_PATH = REPO_ROOT / "art" / "manifest" / "lala_rig_provenance.json"  # gravado por build_lala_rig.py
 
 # id do desenho -> caminho do master (relativo a assets/art); master = 2× o tamanho lógico do job splash_ilha1
 LOTE2_SPLASH_MASTERS = {
@@ -151,17 +158,19 @@ LOTE2_SPLASH_MASTERS = {
     "vfx_floating_notes_beam": "vfx/vfx_floating_notes_beam.png",
 }
 
+# bicos da sincronia labial, do fechado ao mais aberto
+LALA_BEAKS = ("closed", "soft", "round_o", "open_small", "open_mid", "open_wide", "open_max")
+
 # id da região -> arquivo do master em characters/lala/rig; master = 4× o tamanho lógico do job lala_rig
 LOTE2_RIG_MASTERS = {
-    "chr_lala_head_base_open": "chr_lala_head_base__open.png",
-    "chr_lala_head_base_closed": "chr_lala_head_base__closed.png",
+    "chr_lala_head_beakless": "chr_lala_head_beakless.png",
     "chr_lala_head_victory": "chr_lala_head_victory.png",
     "chr_lala_head_gentle_doubt": "chr_lala_head_gentle_doubt.png",
     "chr_lala_head_incentive": "chr_lala_head_incentive.png",
     "chr_lala_head_startled": "chr_lala_head_startled.png",
     "chr_lala_head_courageous": "chr_lala_head_courageous.png",
+    **{f"chr_lala_beak_{name}": f"chr_lala_beak_{name}.png" for name in LALA_BEAKS},
     "chr_lala_eyelid_closed": "chr_lala_eyelid__closed.png",
-    "chr_lala_crest_tuft": "chr_lala_crest_tuft.png",
     "chr_lala_torso_belly": "chr_lala_torso_belly.png",
     "chr_lala_tail_fan": "chr_lala_tail_fan.png",
     "chr_lala_legs_anklet_compass": "chr_lala_legs_anklet_compass.png",
@@ -228,6 +237,38 @@ def check_lote2_masters(context: str, masters: dict[str, str], folder: str, scal
     return present
 
 
+def check_lala_rig_provenance(errors: list[str]) -> set[str]:
+    """Manifesto do build_lala_rig.py: fontes com SHA-256 e cada master igual ao output_sha256 gravado."""
+    data = load_json_object(LALA_RIG_PROVENANCE_PATH, errors)
+    if data is None:
+        return set()
+    name = LALA_RIG_PROVENANCE_PATH.name
+    if data.get("schema_version") != 1 or data.get("rig") != "lala_textured":
+        errors.append(f"[{name}] schema_version/rig inesperados")
+    covered: set[str] = set()
+    for region in data.get("regions") or []:
+        region_id = str(region.get("region"))
+        rel = LOTE2_RIG_MASTERS.get(region_id)
+        if rel is None:
+            errors.append(f"[{name}] região desconhecida: {region_id}")
+            continue
+        covered.add(region_id)
+        sources = region.get("sources") or []
+        if not sources or any(not is_repo_relative(str(s.get("path", "")))
+                              or not SHA256_RE.fullmatch(str(s.get("sha256", "")))
+                              or not isinstance(s.get("c2pa"), bool) for s in sources):
+            errors.append(f"[{name}] fonte inválida na região {region_id}")
+        master = ART_ROOT / LOTE2_RIG_DIR / rel
+        if region.get("produced_by") != master.relative_to(REPO_ROOT).as_posix():
+            errors.append(f"[{name}] produced_by inesperado na região {region_id}")
+        content = read_checked(master, ART_ROOT, MAX_PNG_BYTES, errors, "Lote 2")
+        if content is not None and hashlib.sha256(content).hexdigest() != region.get("output_sha256"):
+            errors.append(f"[{name}] {rel} difere do output_sha256 (o retoque vai nas peças, depois build_lala_rig.py)")
+    if missing := sorted(set(LOTE2_RIG_MASTERS) - covered):
+        errors.append(f"[{name}] sem proveniência: {missing[:4]} ({len(missing)} ids)")
+    return covered
+
+
 def check_lote2_provenance(errors: list[str]) -> bool:
     before = len(errors)
     data = load_json_object(PROVENANCE_PATH, errors)
@@ -247,6 +288,7 @@ def check_lote2_provenance(errors: list[str]) -> bool:
             errors.append(f"[lote2_provenance.json] campo c2pa ausente: {path}")
         covered.update(entry.get("ids") or [])
 
+    covered |= check_lala_rig_provenance(errors)
     missing = sorted((set(LOTE2_SPLASH_MASTERS) | set(LOTE2_RIG_MASTERS)) - covered)
     if missing:
         errors.append(f"[lote2_provenance.json] sem fonte registrada para: {missing[:6]} ({len(missing)} ids)")
@@ -323,16 +365,59 @@ def check_lala_rig(errors: list[str]) -> bool:
     if (rig.get("perch") or {}).get("region") not in LOTE2_RIG_MASTERS:
         fail("região do poleiro inexistente")
 
+    # sincronia labial no bico: o silêncio é o bico fechado e os limiares crescem a cada nível
+    lip = rig.get("lipSync") or {}
+    levels = lip.get("levels") or []
+    if lip.get("slot") != "beak" or not 2 <= len(levels) <= 8:
+        fail("lipSync deve usar o slot 'beak' com 2 a 8 níveis")
+    previous = 0.0
+    for index, level in enumerate(levels):
+        if level.get("attachment") not in slots.get("beak", {}):
+            fail(f"lipSync: anexo inexistente {level.get('attachment')}")
+        if index == 0:
+            if level.get("attachment") != "closed":
+                fail("lipSync: o silêncio deve ser o bico fechado")
+            continue
+        opens, closes = level.get("open", 0), level.get("close", 0)
+        if not (0 < closes <= opens <= 1 and opens > previous):
+            fail(f"lipSync: limiares fora de ordem em {level.get('attachment')}")
+        previous = opens
+
+    blink = rig.get("blink") or {}
+    if (blink.get("slot") != "eyelid" or blink.get("attachment") not in slots.get("eyelid", {})
+            or blink.get("whenHead") != ["beakless"] or "beakless" not in slots.get("head", {})):
+        fail("blink deve usar a pálpebra só na cabeça sem bico ('beakless')")
+
     states = rig.get("states") or {}
     if set(states) != set(LALA_EXPRESSIONS):
         fail(f"estados diferentes das expressões do domínio: {sorted(states)}")
     for state, chosen in states.items():
         for slot_id, name in chosen.items():
-            if slot_id == "head" and name == "base":
-                if not {"base_open", "base_closed"} <= set(slots.get("head", {})):
-                    fail(f"estado {state}: 'base' exige base_open e base_closed")
-            elif name not in slots.get(slot_id, {}):
+            if slot_id == "beak" and name == "lip":
+                continue
+            if name not in slots.get(slot_id, {}):
                 fail(f"estado {state}: anexo inexistente {slot_id}/{name}")
+        # a cabeça sem bico precisa do bico da fala; as outras cabeças já têm o bico pintado
+        if (chosen.get("head") == "beakless") != (chosen.get("beak") == "lip"):
+            fail(f"estado {state}: a cabeça 'beakless' e o bico em 'lip' andam juntos")
+    for state in ("Neutral", "Speaking"):
+        if (states.get(state) or {}).get("beak") != "lip":
+            fail(f"estado {state}: o bico precisa seguir a fala")
+
+    looks = rig.get("looks")
+    if looks is not None:
+        if not isinstance(looks, dict) or len(looks) > 8:
+            fail("looks deve ser objeto com no máximo 8 visuais")
+        else:
+            for look_id, overrides in looks.items():
+                if not re.fullmatch(r"[a-z][a-z0-9_]*", str(look_id)) or not isinstance(overrides, dict) or not overrides:
+                    fail(f"visual {look_id!r} inválido ou vazio")
+                    continue
+                for slot_id, name in overrides.items():
+                    if slot_id not in slots:
+                        fail(f"visual {look_id!r}: slot inexistente {slot_id!r}")
+                    elif name is not None and name not in slots[slot_id]:
+                        fail(f"visual {look_id!r}: anexo inexistente {slot_id}/{name}")
 
     clips = rig.get("clips") or []
     if len({c.get("id") for c in clips}) != len(clips):
@@ -344,21 +429,33 @@ def check_lala_rig(errors: list[str]) -> bool:
             fail(f"clipe {clip.get('id')}: expressão sem estado")
         if not clip.get("loop") and not max(clip.get("durationSeconds", 0), clip.get("maxSeconds", 0)) > 0:
             fail(f"clipe {clip.get('id')}: sem duração")
+        clip_overrides = clip.get("overrides")
+        if clip_overrides is not None:
+            if not isinstance(clip_overrides, dict):
+                fail(f"clipe {clip.get('id')}: overrides inválido")
+            else:
+                for slot_id, name in clip_overrides.items():
+                    if slot_id not in slots:
+                        fail(f"clipe {clip.get('id')}: slot inexistente em overrides {slot_id!r}")
+                    elif name is not None and name not in slots[slot_id]:
+                        fail(f"clipe {clip.get('id')}: anexo inexistente em overrides {slot_id}/{name}")
         if clip.get("trigger") == "timer" and not clip.get("repeatSeconds", 0) > 0:
             fail(f"clipe {clip.get('id')}: repetição sem repeatSeconds")
 
     if len(errors) == before:
-        check_lala_vertex_budgets(mesh_vertices, slots, states, fail)
+        check_lala_vertex_budgets(mesh_vertices, slots, states, lip, blink, fail)
     return len(errors) == before
 
 
-def check_lala_vertex_budgets(mesh_vertices: dict, slots: dict, states: dict, fail) -> None:
-    """Pior caso visível de cada estado (com a pálpebra quando a cabeça é "base") dentro do orçamento do perfil."""
+def check_lala_vertex_budgets(mesh_vertices: dict, slots: dict, states: dict, lip: dict, blink: dict, fail) -> None:
+    """Pior caso visível de cada estado (bico da fala e pálpebra do piscar inclusos) dentro do orçamento do perfil."""
     for state, chosen in states.items():
         visible = dict(chosen)
-        if visible.get("head") == "base":
-            visible["head"] = "base_open"
-            visible["eyelid"] = "closed"
+        if visible.get(lip["slot"]) == "lip":
+            visible[lip["slot"]] = max((level["attachment"] for level in lip["levels"]),
+                                       key=lambda name: mesh_vertices[slots[lip["slot"]][name]["mesh"]])
+        if visible.get("head") in blink["whenHead"]:
+            visible[blink["slot"]] = blink["attachment"]
         for tier, limit in LALA_TIER_VERTEX_LIMITS.items():
             total = 0
             for slot_id, name in visible.items():
@@ -442,7 +539,12 @@ def check_pose_manifest(name: str, characters: tuple[str, ...], errors: list[str
             errors.append(f"Master do Lote 3 ausente: {master}")
             continue
         present[expected[master]] += 1
-        if hashlib.sha256(path.read_bytes()).hexdigest() != entry.get("output_sha256"):
+        try:
+            actual_sha = hash_confined(path, REPO_ROOT, MAX_PNG_BYTES)
+        except (OSError, ValueError) as exc:
+            errors.append(f"[{name}] master recusado ({master}): {exc}")
+            continue
+        if actual_sha != entry.get("output_sha256"):
             errors.append(f"[{name}] {master} mudou depois da promoção (rode o script de promoção de novo)")
         try:
             size = read_png_dimensions(path)
@@ -661,6 +763,21 @@ def check_textured_rig(character: str, region_ids: set[str], lote: str, errors: 
             if name not in slots.get(slot_id, {}):
                 fail(f"estado {state}: anexo inexistente {slot_id}/{name}")
 
+    looks = rig.get("looks")
+    if looks is not None:
+        if not isinstance(looks, dict) or len(looks) > 8:
+            fail("looks deve ser objeto com no máximo 8 visuais")
+        else:
+            for look_id, overrides in looks.items():
+                if not re.fullmatch(r"[a-z][a-z0-9_]*", str(look_id)) or not isinstance(overrides, dict) or not overrides:
+                    fail(f"visual {look_id!r} inválido ou vazio")
+                    continue
+                for slot_id, name in overrides.items():
+                    if slot_id not in slots:
+                        fail(f"visual {look_id!r}: slot inexistente {slot_id!r}")
+                    elif name is not None and name not in slots[slot_id]:
+                        fail(f"visual {look_id!r}: anexo inexistente {slot_id}/{name}")
+
     clips = rig.get("clips") or []
     if len({c.get("id") for c in clips}) != len(clips):
         fail("clipes com id repetido")
@@ -671,6 +788,16 @@ def check_textured_rig(character: str, region_ids: set[str], lote: str, errors: 
             fail(f"clipe {clip.get('id')}: expressão sem estado")
         if not clip.get("loop") and not max(clip.get("durationSeconds", 0), clip.get("maxSeconds", 0)) > 0:
             fail(f"clipe {clip.get('id')}: sem duração")
+        clip_overrides = clip.get("overrides")
+        if clip_overrides is not None:
+            if not isinstance(clip_overrides, dict):
+                fail(f"clipe {clip.get('id')}: overrides inválido")
+            else:
+                for slot_id, name in clip_overrides.items():
+                    if slot_id not in slots:
+                        fail(f"clipe {clip.get('id')}: slot inexistente em overrides {slot_id!r}")
+                    elif name is not None and name not in slots[slot_id]:
+                        fail(f"clipe {clip.get('id')}: anexo inexistente em overrides {slot_id}/{name}")
     if character == "tico" and (absent := [c for c in TICO_HOST_CLIPS if c not in {clip.get("id") for clip in clips}]):
         fail(f"faltam os clipes do anfitrião: {absent}")
 
@@ -730,8 +857,13 @@ ATLAS_DIR = REPO_ROOT / "src" / "AlphaKids.Game" / "Assets" / "Toon" / "atlas"
 ATLAS_SCALES = (0.5, 1.0, 1.5, 2.0)
 
 
+ATLAS_MASTER_SCALE = 2.0
+
+
 def check_atlas(context: str, lote: str, errors: list[str]) -> bool:
-    """O atlas tem os mesmos desenhos do job (tamanho e pivô), nas quatro escalas, com as páginas declaradas."""
+    """O atlas tem os mesmos desenhos do job (tamanho e pivô), nas quatro escalas, com as páginas declaradas.
+
+    Só a mestra 2x fica em disco: as variantes menores declaram derived_from e o jogo as monta na carga."""
     before = len(errors)
     name = f"{context}.atlas.json"
     job = load_json_object(JOBS_DIR / f"{context}.job.json", errors, lote)
@@ -748,13 +880,23 @@ def check_atlas(context: str, lote: str, errors: list[str]) -> bool:
 
         page_sizes: dict[float, list[tuple[int, int]]] = {}
         for variant in atlas.get("variants") or []:
-            sizes = page_sizes.setdefault(float(variant["scale"]), [])
+            scale = float(variant["scale"])
+            derived_from = variant.get("derived_from")
+            expected_origin = None if scale == ATLAS_MASTER_SCALE else ATLAS_MASTER_SCALE
+            if (None if derived_from is None else float(derived_from)) != expected_origin:
+                fail(f"escala {scale}: derived_from={derived_from!r} (esperado {expected_origin}; "
+                     "empacote com --single-master-scale 2x)")
+            sizes = page_sizes.setdefault(scale, [])
             for page in variant.get("pages") or []:
                 file = str(page.get("file", ""))
                 if not re.fullmatch(rf"{context}@[0-9]+(\.[0-9]+)?x_[0-9]+\.png", file):
                     fail(f"nome de página inesperado: '{file}'")
                     continue
                 sizes.append((int(page["width"]), int(page["height"])))
+                if derived_from is not None:
+                    if (ATLAS_DIR / file).exists():
+                        fail(f"página {file} de variante derivada não deve existir em disco")
+                    continue
                 data = read_checked(ATLAS_DIR / file, ATLAS_DIR, MAX_PNG_BYTES, errors, lote)
                 if data is not None and (png_size(data) != sizes[-1] or max(sizes[-1]) > 4096):
                     fail(f"página {file} mede {png_size(data)} (declarado {sizes[-1]}, até 4096 px)")
@@ -904,8 +1046,313 @@ def check_lote4(errors: list[str]) -> str:
             f"({'OK' if slices_ok else 'FALHA'}) · atlas {LOTE4_CONTEXT}: {'OK' if atlas_ok else 'FALHA'}")
 
 
+# ─────────────────── LOTES 5 e 6 — ambientes, mapas, logo, VFX, Zona A e minijogos ───────────────────
+
+INBOX_PREFIX = "assets/art/_inbox_raw/"
+MAX_SOURCE_BYTES = 128 << 20
+LAYOUT_MAX_BYTES = 64 << 10       # ToonSceneLayout.MaxFileBytes
+LAYOUT_MAX_ITEMS = 32             # ToonSceneLayout.MaxLayers / MaxNodes
+SCREEN_SIZE = (1280, 720)
+MIN_TOUCH_TARGET = 96
+ISLAND_GRAPH_PATH = REPO_ROOT / "src" / "AlphaKids.Domain" / "Worlds" / "IslandStageGraph.cs"
+STAGE_RE = re.compile(r'new\("([a-z0-9_]+)",\s*([1-9]),\s*[0-9]+,')
+PARALLAX_CONTEXTS = ("splash_ilha2", "splash_ilha3", "splash_ilha4", "splash_ilha5", "mg_biblioteca")
+ISLAND_MAP_CONTEXTS = tuple(f"island_map_isl0{i}" for i in range(1, 7))
+MAP_UI_IDS = ("map_node_locked", "map_node_available", "map_node_done", "map_node_bonus", "map_node_boss",
+              "map_lock", "map_star_full", "map_star_empty", "map_dot", "map_halo")
+LOGO_ID = "typo_logo_alpha_kids"
+VFX_IDS = ("vfx_star", "vfx_sparkle", "vfx_confetti_1", "vfx_confetti_2", "vfx_confetti_3", "vfx_bubble", "vfx_glow",
+           "vfx_note_1", "vfx_note_2", "vfx_leaf_1", "vfx_leaf_2", "vfx_firefly", "vfx_splash", "vfx_ripple",
+           "vfx_godray", "vfx_cloud_1", "vfx_cloud_2", "vfx_sun", "vfx_moon", "vfx_vignette")
+ZONA_A_ID = "zona_a_bloco"
+REQUIRED_MINIGAMES = tuple(f"mg_{i:02d}" for i in range(1, 16))
+ALL_MINIGAME_KITS = tuple(f"mg{i:02d}" for i in range(1, 16))
+
+
+def hash_confined(path: Path, root: Path, limit: int) -> str:
+    """SHA-256 em blocos, com o mesmo confinamento (CWE-22) e teto (CWE-400) das leituras."""
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root.resolve()):
+        raise ValueError(f"caminho fora de {root.name}")
+    if not resolved.is_file():
+        raise ValueError("não é um arquivo comum")
+    digest, total = hashlib.sha256(), 0
+    with resolved.open("rb") as handle:
+        while chunk := handle.read(1 << 20):
+            total += len(chunk)
+            if total > limit:
+                raise ValueError(f"passa de {limit} bytes")
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def check_batch_manifest(lote: str, label: str, errors: list[str]) -> tuple[dict[str, dict[str, dict]], set[str], int]:
+    """Manifesto <lote>_provenance.json: fontes, peças e os arquivos delas.
+
+    Devolve as peças empacotadas por contexto, os caminhos das peças presentes e o total delas."""
+    name = f"{lote}_provenance.json"
+    data = load_json_object(REPO_ROOT / "art" / "manifest" / name, errors, label)
+    if data is None:
+        return {}, set(), 0
+    if data.get("schema_version") != 1 or data.get("lote") != lote:
+        errors.append(f"[{name}] schema_version/lote inesperados")
+
+    sources: set[str] = set()
+    for entry in data.get("sources") or []:
+        path, digest = str(entry.get("path", "")), str(entry.get("sha256", ""))
+        if not is_repo_relative(path) or not path.startswith(INBOX_PREFIX) or path in sources:
+            errors.append(f"[{name}] fonte fora de {INBOX_PREFIX} ou repetida: '{path}'")
+            continue
+        sources.add(path)
+        if not SHA256_RE.fullmatch(digest):
+            errors.append(f"[{name}] sha256 inválido: {path}")
+        elif (REPO_ROOT / path).is_file():    # a caixa de entrada não vai para cópias limpas
+            try:
+                if hash_confined(REPO_ROOT / path, ART_ROOT, MAX_SOURCE_BYTES) != digest:
+                    errors.append(f"[{name}] a fonte mudou depois da promoção: {path}")
+            except (OSError, ValueError) as exc:
+                errors.append(f"[{name}] fonte recusada ({path}): {exc}")
+
+    contexts = [str(c) for c in data.get("atlases") or []]
+    if len(set(contexts)) != len(contexts) or not all(ATLAS_ID_RE.fullmatch(c) for c in contexts):
+        errors.append(f"[{name}] lista de atlas inválida ou repetida")
+    drawings: dict[str, dict[str, dict]] = {context: {} for context in contexts}
+    files: set[str] = set()
+    for asset in data.get("assets") or []:
+        asset_id, context, rel = str(asset.get("id", "")), asset.get("atlas"), str(asset.get("file", ""))
+        if not ATLAS_ID_RE.fullmatch(asset_id) or rel in files:
+            errors.append(f"[{name}] id inválido ou arquivo repetido: '{asset_id}' ({rel})")
+            continue
+        if not is_repo_relative(rel) or not rel.startswith("assets/art/") or rel.startswith(INBOX_PREFIX):
+            errors.append(f"[{name}] peça fora de assets/art: '{rel}'")
+            continue
+        if str(asset.get("source", "")) not in sources:
+            errors.append(f"[{name}] fonte não registrada para {asset_id}")
+        content = read_checked(REPO_ROOT / rel, ART_ROOT, MAX_PNG_BYTES, errors, label)
+        if content is None:
+            continue
+        files.add(rel)
+        if hashlib.sha256(content).hexdigest() != asset.get("sha256"):
+            errors.append(f"[{name}] {rel} mudou depois da promoção")
+        if list(png_size(content) or ()) != asset.get("size"):
+            errors.append(f"[{name}] {rel}: tamanho difere do manifesto")
+        if context is None:
+            continue
+        if context not in drawings or asset_id in drawings[context]:
+            errors.append(f"[{name}] {asset_id}: atlas '{context}' não declarado ou id repetido nele")
+        else:
+            drawings[context][asset_id] = asset
+    return drawings, files, len(files)
+
+
+def check_batch_atlas(context: str, assets: dict[str, dict], label: str, errors: list[str]) -> set[str]:
+    """Atlas válido e job com as mesmas peças do manifesto (mestra 2x = a peça). Devolve os ids do job."""
+    check_atlas(context, label, errors)
+    job = load_json_object(JOBS_DIR / f"{context}.job.json", errors, label)
+    if job is None:
+        return set()
+    sizes = {str(d.get("id")): (d.get("width"), d.get("height")) for d in job.get("drawings") or []}
+    if set(sizes) != set(assets):
+        errors.append(f"[{context}] manifesto e job diferem: sem peça {sorted(set(sizes) - set(assets))[:4]}, "
+                      f"fora do job {sorted(set(assets) - set(sizes))[:4]}")
+    for drawing_id, asset in assets.items():
+        width, height = sizes.get(drawing_id, (None, None))
+        if not (is_number(width) and is_number(height)):
+            continue
+        if asset.get("size") != [2 * width, 2 * height]:
+            errors.append(f"[{context}] {drawing_id}: peça {asset.get('size')} (esperado 2x de {width}x{height})")
+        export = REPO_ROOT / "art" / f"export_{context}" / "2x" / f"{drawing_id}@2x.png"
+        if export.is_file():    # os exports só existem na máquina de arte
+            content = read_checked(export, REPO_ROOT / "art", MAX_PNG_BYTES, errors, label)
+            if content is not None and hashlib.sha256(content).hexdigest() != asset.get("sha256"):
+                errors.append(f"[{context}] export 2x de {drawing_id} difere da peça promovida")
+    return set(sizes)
+
+
+def read_island_stages(errors: list[str]) -> dict[int, set[str]]:
+    """Fases de cada ilha lidas do catálogo do jogo, para os nós dos mapas não ficarem para trás."""
+    try:
+        source = read_confined(ISLAND_GRAPH_PATH, REPO_ROOT, MAX_JSON_BYTES).decode("utf-8-sig")
+    except (OSError, ValueError) as exc:
+        errors.append(f"Catálogo de fases ilegível ({ISLAND_GRAPH_PATH.name}): {exc}")
+        return {}
+    stages: dict[int, set[str]] = {}
+    for stage, island in STAGE_RE.findall(source):
+        stages.setdefault(int(island), set()).add(stage)
+    if sorted(stages) != [1, 2, 3, 4, 5]:
+        errors.append(f"Catálogo de fases: ilhas {sorted(stages)} (esperado 1 a 5)")
+    return stages
+
+
+def check_layout(context: str, job_ids: set[str], stages: set[str], label: str, errors: list[str]) -> None:
+    """Mesmas regras do ToonSceneLayout: camadas do atlas, números finitos e, nos mapas, um nó por fase."""
+    name = f"{context}.layout.json"
+    raw = read_checked(ATLAS_DIR / name, ATLAS_DIR, LAYOUT_MAX_BYTES, errors, label)
+    if raw is None:
+        return
+
+    def fail(message: str) -> None:
+        errors.append(f"[{name}] {message}")
+
+    try:
+        layout = json.loads(raw.decode("utf-8-sig"))
+        if layout.get("schema_version") != 1 or layout.get("context") != context:
+            fail("schema_version/context inesperados")
+        layers, nodes = layout.get("layers") or [], layout.get("nodes") or []
+        if not 1 <= len(layers) <= LAYOUT_MAX_ITEMS or len(nodes) > LAYOUT_MAX_ITEMS:
+            fail(f"{len(layers)} camadas e {len(nodes)} nós (1 a {LAYOUT_MAX_ITEMS})")
+        def within(value: object, low: float, high: float) -> bool:
+            return is_number(value) and low <= value <= high
+
+        for layer in layers:
+            if layer.get("id") not in job_ids:
+                fail(f"camada fora do atlas: {layer.get('id')!r}")
+            if not (within(layer.get("x"), -4096, 4096) and within(layer.get("y"), -4096, 4096)
+                    and within(layer.get("scale"), 0.01, 16) and within(layer.get("parallax"), 0, 4)):
+                fail(f"camada com número fora do aceito pelo jogo: {layer.get('id')!r}")
+        placed: set[str] = set()
+        for node in nodes:
+            x, y, stage = node.get("x"), node.get("y"), node.get("stage")
+            if not (within(x, 0, SCREEN_SIZE[0]) and within(y, 0, SCREEN_SIZE[1])):
+                fail(f"nó fora da tela: {stage!r}")
+            if not (isinstance(stage, str) and 0 < len(stage) <= 64):
+                fail(f"nó sem fase válida: {stage!r}")
+            placed.add(str(stage))
+        if stages - placed:
+            fail(f"fases sem nó: {sorted(stages - placed)[:4]}")
+        size = layout.get("node_size")
+        if size is not None and not within(size, 16, 512):
+            fail(f"node_size {size!r} fora de 16..512")
+        if stages and not (is_number(size) and size >= MIN_TOUCH_TARGET):
+            fail(f"node_size {size!r} menor que o alvo de toque de {MIN_TOUCH_TARGET} px")
+    except MALFORMED as exc:
+        fail(f"estrutura inesperada ({type(exc).__name__}: {exc})")
+
+
+def check_lote5(errors: list[str]) -> str:
+    before = len(errors)
+    total = 0
+    try:
+        drawings, _, total = check_batch_manifest("lote5", "Lote 5", errors)
+        required = {*PARALLAX_CONTEXTS, *ISLAND_MAP_CONTEXTS, "island_map_ui", "typo_logo"}
+        if missing := sorted(required - set(drawings)):
+            errors.append(f"[lote5_provenance.json] atlas ausentes: {missing}")
+        stages = read_island_stages(errors)
+        for context, assets in drawings.items():
+            job_ids = check_batch_atlas(context, assets, "Lote 5", errors)
+            if context == "island_map_ui":
+                if absent := sorted(set(MAP_UI_IDS) - job_ids):
+                    errors.append(f"[island_map_ui] peças ausentes: {absent}")
+                continue
+            island = int(context[-2:]) if context in ISLAND_MAP_CONTEXTS else 0
+            # A ilha 6 só fica reservada: sem mundo no jogo, a disposição dela é opcional
+            if island != 6 or (ATLAS_DIR / f"{context}.layout.json").exists():
+                check_layout(context, job_ids, stages.get(island, set()), "Lote 5", errors)
+            if context == "typo_logo" and LOGO_ID not in job_ids:
+                errors.append(f"[typo_logo] falta o desenho {LOGO_ID}")
+    except MALFORMED as exc:
+        errors.append(f"[Lote 5] estrutura inesperada ({type(exc).__name__}: {exc})")
+    status = "OK" if len(errors) == before else "FALHA"
+    return f"Prontidão Lote 5 : {total} peças · parallax, biblioteca, mapas das ilhas e logo: {status}"
+
+
+def check_zona_a_slices(job_ids: set[str], errors: list[str]) -> None:
+    name = "typo_zona_a.9slice.json"
+    sidecar = load_json_object(ATLAS_DIR / name, errors, "Lote 6")
+    job = load_json_object(JOBS_DIR / "typo_zona_a.job.json", errors, "Lote 6")
+    if sidecar is None or job is None:
+        return
+    slices = sidecar.get("slices") or {}
+    if sidecar.get("schema_version") != 1 or sidecar.get("context") != "typo_zona_a" or ZONA_A_ID not in slices:
+        errors.append(f"[{name}] schema_version/context inesperados ou sem {ZONA_A_ID}")
+    sizes = {d.get("id"): (d.get("width"), d.get("height")) for d in job.get("drawings") or []}
+    for key, cut in slices.items():
+        if key not in job_ids or key not in sizes:
+            errors.append(f"[{name}] região fora do atlas: {key}")
+        else:
+            check_margins(cut, sizes[key], f"[{name}] {key}", errors)
+
+
+def check_lote6(errors: list[str]) -> str:
+    before = len(errors)
+    total = kits = 0
+    try:
+        drawings, files, total = check_batch_manifest("lote6", "Lote 6", errors)
+        required = {"vfx_universal", "typo_zona_a", "typo_medals", *REQUIRED_MINIGAMES}
+        if missing := sorted(required - set(drawings)):
+            errors.append(f"[lote6_provenance.json] atlas ausentes: {missing}")
+        for context, assets in drawings.items():
+            job_ids = check_batch_atlas(context, assets, "Lote 6", errors)
+            if context == "vfx_universal" and (absent := sorted(set(VFX_IDS) - job_ids)):
+                errors.append(f"[vfx_universal] peças ausentes: {absent}")
+            if context == "typo_zona_a":
+                check_zona_a_slices(job_ids, errors)
+        catalog = load_json_object(REPO_ROOT / "art" / "manifest" / "lote6_catalog.json", errors, "Lote 6")
+        kits = sum(any(f.startswith(f"assets/art/minigames/{kit}/") for f in files) for kit in ALL_MINIGAME_KITS)
+        if catalog is not None and kits < len(ALL_MINIGAME_KITS):
+            errors.append(f"[lote6] kits de minijogo catalogados: {kits}/{len(ALL_MINIGAME_KITS)}")
+    except MALFORMED as exc:
+        errors.append(f"[Lote 6] estrutura inesperada ({type(exc).__name__}: {exc})")
+    status = "OK" if len(errors) == before else "FALHA"
+    return (f"Prontidão Lote 6 : {total} peças · {kits}/{len(ALL_MINIGAME_KITS)} kits catalogados · "
+            f"VFX, Zona A e minijogos: {status}")
+
+
+def check_slice_sidecar(path: Path, errors: list[str]) -> None:
+    """Margens do *.9slice.json avulso contra o PNG de mesmo nome."""
+    meta = load_json_object(path, errors, "Biblioteca")
+    if meta is None:
+        return
+    try:
+        cut = {side: int(meta.get(side, -1)) for side in SLICE_SIDES}
+        for side, value in cut.items():
+            if value < 0:
+                errors.append(f"Margem 9-slice '{side}' inválida em {path.name}")
+        target_png = path.with_name(path.name.replace(".9slice.json", ".png"))
+        if target_png.exists():
+            w, h = read_png_dimensions(target_png)
+            if cut["left"] + cut["right"] >= w or cut["top"] + cut["bottom"] >= h:
+                errors.append(f"Margens 9-slice excedem dimensões ({w}x{h}) em {path.name}")
+    except MALFORMED as exc:
+        errors.append(f"9-slice inválido ({path.name}): {exc}")
+
+
+def check_library_rig(path: Path, errors: list[str]) -> None:
+    """Orçamento e coerência das malhas de um *.rig.json da biblioteca."""
+    rig = load_json_object(path, errors, "Biblioteca")
+    if rig is None:
+        return
+    try:
+        total_verts = 0
+        for mesh in rig.get("meshes", []):
+            verts = mesh.get("vertices", [])
+            uvs = mesh.get("uvs", [])
+            tris = mesh.get("triangles", [])
+            weights = mesh.get("weights", [])
+            v_count = len(verts) // 2
+            total_verts += v_count
+            if len(uvs) != len(verts):
+                errors.append(f"[{path.name}] Mesh '{mesh.get('id')}' com UVs != vértices")
+            if len(tris) % 3 != 0 or any(idx < 0 or idx >= v_count for idx in tris):
+                errors.append(f"[{path.name}] Índices de triângulo inválidos em '{mesh.get('id')}'")
+            for w_entry in weights:
+                s = sum(float(pair[1]) for pair in w_entry)
+                if abs(s - 1.0) > 0.01:
+                    errors.append(f"[{path.name}] Pesos LBS não somam 1.0 ({s:.3f}) em '{mesh.get('id')}'")
+                    break
+        if total_verts > 220:
+            errors.append(f"[{path.name}] Excede orçamento ISO de 220 vértices por rig ({total_verts})")
+    except MALFORMED as exc:
+        errors.append(f"Rig inválido ({path.name}): {exc}")
+
+
 def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, require_lote3: bool = False,
-                      require_lote3b: bool = False, require_lote4: bool = False) -> int:
+                      require_lote3b: bool = False, require_lote4: bool = False, require_lote5: bool = False,
+                      require_lote6: bool = False) -> int:
     errors: list[str] = []
     png_count = 0
     slice_count = 0
@@ -932,38 +1379,11 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
 
         elif path.name.endswith(".9slice.json"):
             slice_count += 1
-            meta = json.loads(path.read_text(encoding="utf-8"))
-            target_png = path.with_name(path.name.replace(".9slice.json", ".png"))
-            for side in ("left", "top", "right", "bottom"):
-                if int(meta.get(side, -1)) < 0:
-                    errors.append(f"Margem 9-slice '{side}' inválida em {path.name}")
-            if target_png.exists():
-                w, h = read_png_dimensions(target_png)
-                if meta["left"] + meta["right"] >= w or meta["top"] + meta["bottom"] >= h:
-                    errors.append(f"Margens 9-slice excedem dimensões ({w}x{h}) em {path.name}")
+            check_slice_sidecar(path, errors)
 
         elif path.name.endswith(".rig.json"):
             rig_count += 1
-            rig = json.loads(path.read_text(encoding="utf-8"))
-            total_verts = 0
-            for mesh in rig.get("meshes", []):
-                verts = mesh.get("vertices", [])
-                uvs = mesh.get("uvs", [])
-                tris = mesh.get("triangles", [])
-                weights = mesh.get("weights", [])
-                v_count = len(verts) // 2
-                total_verts += v_count
-                if len(uvs) != len(verts):
-                    errors.append(f"[{path.name}] Mesh '{mesh.get('id')}' com UVs != vértices")
-                if len(tris) % 3 != 0 or any(idx < 0 or idx >= v_count for idx in tris):
-                    errors.append(f"[{path.name}] Índices de triângulo inválidos em '{mesh.get('id')}'")
-                for w_entry in weights:
-                    s = sum(float(pair[1]) for pair in w_entry)
-                    if abs(s - 1.0) > 0.01:
-                        errors.append(f"[{path.name}] Pesos LBS não somam 1.0 ({s:.3f}) em '{mesh.get('id')}'")
-                        break
-            if total_verts > 220:
-                errors.append(f"[{path.name}] Excede orçamento ISO de 220 vértices por rig ({total_verts})")
+            check_library_rig(path, errors)
 
     lote1_ready = sum(1 for rel in LOTE1_EXPECTED_REL_PATHS if (ART_ROOT / rel).exists())
     if require_lote1 and lote1_ready < len(LOTE1_EXPECTED_REL_PATHS):
@@ -974,6 +1394,8 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
     lote3_summary = check_lote3(errors) if require_lote3 else None
     lote3b_summary = check_lote3b(errors) if require_lote3b else None
     lote4_summary = check_lote4(errors) if require_lote4 else None
+    lote5_summary = check_lote5(errors) if require_lote5 else None
+    lote6_summary = check_lote6(errors) if require_lote6 else None
 
     print("=== AUDITORIA ISO DA BIBLIOTECA VISUAL (/assets/art/) ===")
     print(f"PNGs catalogados : {png_count} | Sidecars 9-Slice: {slice_count} | Rigs/Meshes 2D: {rig_count}")
@@ -986,6 +1408,10 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
         print(lote3b_summary)
     if lote4_summary is not None:
         print(lote4_summary)
+    if lote5_summary is not None:
+        print(lote5_summary)
+    if lote6_summary is not None:
+        print(lote6_summary)
 
     if errors:
         print(f"\nFALHA NA VALIDAÇÃO ({len(errors)} erros):", file=sys.stderr)
@@ -1004,9 +1430,11 @@ def main() -> None:
     parser.add_argument("--require-lote3", action="store_true")
     parser.add_argument("--require-lote3b", action="store_true")
     parser.add_argument("--require-lote4", action="store_true")
+    parser.add_argument("--require-lote5", action="store_true")
+    parser.add_argument("--require-lote6", action="store_true")
     args = parser.parse_args()
     sys.exit(validate_art_tree(args.require_lote1, args.require_lote2, args.require_lote3,
-                               args.require_lote3b, args.require_lote4))
+                               args.require_lote3b, args.require_lote4, args.require_lote5, args.require_lote6))
 
 
 if __name__ == "__main__":

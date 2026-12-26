@@ -43,8 +43,24 @@ public sealed class RimasMiniGame : MiniGameBase
     private float _speakingGlowTimer;
     private float _ambientRippleTimer;
 
+    // Só para o desenho: onde o sapo pintado está sentado e as poses breves
+    private LilyPadOption? _frogOnPad;
+    private bool _returningFromWrong;
+    private float _sadTimer;
+    private float _splashTimer;
+    private Vector2 _splashPos;
+    private float _victoryTimer;
+    private bool _showOptionPics;
+
+    protected override int StageArtNumber => 4;
+
     protected override void OnStart()
     {
+        _frogOnPad = null;
+        _returningFromWrong = false;
+        _sadTimer = 0f;
+        _splashTimer = 0f;
+        _victoryTimer = 0f;
         _pads.Clear();
         _ripples.Clear();
 
@@ -62,6 +78,8 @@ public sealed class RimasMiniGame : MiniGameBase
         _speakingOptionId = null;
         _speakingGlowTimer = 0f;
         _ambientRippleTimer = 0.6f;
+        // Só mostra medalhões ilustrados nas opções quando TODAS as opções têm imagem (evita denunciar a resposta certa)
+        _showOptionPics = Exercise.Options.Count > 0 && Exercise.Options.All(o => !string.IsNullOrWhiteSpace(o.ImageKey));
 
         var count = Exercise.Options.Count;
         if (count == 0) return;
@@ -98,6 +116,11 @@ public sealed class RimasMiniGame : MiniGameBase
     protected override void OnUpdate(float dt)
     {
         UpdateRipples(dt);
+
+        _sadTimer = MathF.Max(0f, _sadTimer - dt);
+        _splashTimer = MathF.Max(0f, _splashTimer - dt);
+        if (_frogVictoryBounce)
+            _victoryTimer += dt;
 
         if (_speakingGlowTimer > 0f)
         {
@@ -149,6 +172,8 @@ public sealed class RimasMiniGame : MiniGameBase
         _frogPos = _frogTargetPos;
         SpawnRipple(_frogTargetPos, 115f, 0.9f);
         Particles.BurstBubbles(_frogTargetPos, Theme.Sky.Lighten(0.25f), 10);
+        _splashTimer = 0.55f;
+        _splashPos = _frogTargetPos + new Vector2(0f, 24f);
 
         if (_pendingLandingPad is { } pad)
         {
@@ -166,6 +191,7 @@ public sealed class RimasMiniGame : MiniGameBase
                 var revealed = RecordWrong(pad.Option.Text, pad.Option.Id);
                 if (!revealed)
                 {
+                    _returningFromWrong = true;
                     // Gently hop back to starting lily pad
                     Timeline.After(0.22f, () => StartFrogLeap(StartPadPos, arcHeight: 85f, duration: 0.38f, targetPad: null));
                 }
@@ -174,6 +200,11 @@ public sealed class RimasMiniGame : MiniGameBase
         else
         {
             _frogFacingRight = true;
+            if (_returningFromWrong)
+            {
+                _returningFromWrong = false;
+                _sadTimer = 1.1f;
+            }
         }
     }
 
@@ -283,6 +314,8 @@ public sealed class RimasMiniGame : MiniGameBase
         _frogJumping = true;
         _frogFacingRight = target.X >= _frogStartPos.X;
         _pendingLandingPad = targetPad;
+        _frogOnPad = targetPad;
+        _sadTimer = 0f;
 
         Services.Sfx.Play(SfxId.Splash);
         SpawnRipple(_frogStartPos, 95f, 0.85f);
@@ -307,6 +340,7 @@ public sealed class RimasMiniGame : MiniGameBase
             if (p.Option.IsCorrect)
             {
                 StartFrogLeap(p.CurrentPosition, arcHeight: 120f, duration: 0.45f, targetPad: null);
+                _frogOnPad = p;
                 _frogVictoryBounce = true;
                 Particles.BurstSparkles(p.CurrentPosition, Theme.Yellow, count: 22, spread: 135f);
             }
@@ -328,10 +362,100 @@ public sealed class RimasMiniGame : MiniGameBase
             DrawOptionLilyPad(pad);
 
         DrawFrog();
+        DrawPondEffects();
+    }
+
+    // Lagoa com a arte: margem de grama no traço cartum, água em camadas, vitórias-régias e taboas
+    private void DrawPaintedPond(MiniGameStageArt art)
+    {
+        var center = new Vector2(640f, 404f);
+        var ink = ToonPalette.Ink;
+        var grass = new Color((byte)96, (byte)142, (byte)62, (byte)255);
+        var grassLight = new Color((byte)126, (byte)170, (byte)74, (byte)255);
+
+        for (var i = 0; i < 64; i++)
+            Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i) + 4f, ink);
+        DrawSmoothEllipse(center, 604f, 222f, ink);
+        for (var i = 0; i < 64; i++)
+            Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i), grass);
+        DrawSmoothEllipse(center, 600f, 218f, grass);
+        for (var i = 1; i < 64; i += 4)
+            Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i) * 0.5f, grassLight);
+
+        DrawSmoothEllipse(center, 582f, 204f, new Color((byte)196, (byte)158, (byte)104, (byte)255));
+        DrawSmoothEllipse(center, 568f, 193f, new Color((byte)52, (byte)132, (byte)146, (byte)255));
+        DrawSmoothEllipse(center + new Vector2(0f, -6f), 544f, 176f, new Color((byte)72, (byte)160, (byte)170, (byte)255));
+        DrawSmoothEllipse(new Vector2(624f, 388f), 436f, 128f, new Color((byte)104, (byte)186, (byte)190, (byte)150));
+
+        for (var i = 0; i < 6; i++)
+        {
+            var sx = 350f + (i * 135f) + (MathF.Sin((Time * 1.4f) + i) * 14f * Motion);
+            var sy = 250f + ((i % 3) * 115f);
+            Raylib.DrawEllipseV(new Vector2(sx, sy), 34f, 4f, Color.White.WithAlpha(0.28f));
+        }
+
+        var ripple = art.Prop("mg_04_vfx_ripple");
+        foreach (var r in _ripples)
+        {
+            var t = Math.Clamp(r.Elapsed / r.Duration, 0f, 1f);
+            var width = MathF.Min(150f, 2f * Easing.Lerp(14f, r.MaxRadius, Easing.OutQuad(t)));
+            var box = new Rectangle(r.Center.X - (width / 2f), r.Center.Y - (width * 0.22f), width, width * 0.44f);
+            if (!MiniGameStageArt.DrawFit(ripple, box, (1f - t) * 0.85f))
+                Raylib.DrawEllipseLinesV(r.Center, width / 2f, width * 0.31f, Color.White.WithAlpha((1f - t) * 0.55f));
+        }
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_04_scenery_water_lilies"), new Vector2(462f, 648f), 96f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_04_scenery_cattails"), new Vector2(1194f, 640f), 156f);
+    }
+
+    private static Vector2 BankPoint(Vector2 center, int i)
+    {
+        var a = i * MathF.Tau / 64f;
+        return center + new Vector2(MathF.Cos(a) * 598f, MathF.Sin(a) * 216f);
+    }
+
+    private static float BankTuft(int i) => 11f + ((i * 7) % 3 * 4f);
+
+    // Elipse grande sem facetas (o DrawEllipse do Raylib usa só 36 lados)
+    private static void DrawSmoothEllipse(Vector2 center, float rx, float ry, Color color)
+    {
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(center.X, center.Y, 0f);
+        Rlgl.Scalef(1f, ry / rx, 1f);
+        Raylib.DrawCircleSector(Vector2.Zero, rx, 0f, 360f, 120, color);
+        Rlgl.PopMatrix();
+    }
+
+    // Respingo do pouso, brilhos da comemoração e a libélula
+    private void DrawPondEffects()
+    {
+        if (StageArt is not { } art) return;
+
+        if (_frogVictoryBounce && !_frogJumping && _frogOnPad is { } pad && _victoryTimer < 2f)
+            art.Prop("mg_04_vfx_sparkles").Draw(pad.CurrentPosition + new Vector2(76f, -92f), 1f, Time * 30f * Motion, Color.White.WithAlpha(1f - (_victoryTimer / 2f)));
+
+        var flight = Time * Motion;
+        var at = new Vector2(1186f + (MathF.Sin(flight * 0.9f) * 22f), 226f + (MathF.Sin(flight * 2.3f) * 9f));
+        art.Prop("mg_04_prop_dragonfly").Draw(at, 0.95f, MathF.Sin(flight * 1.7f) * 8f, Color.White);
+    }
+
+    // Coroa de água do pouso; fica atrás do sapo e nunca por cima das palavras
+    private void DrawSplash()
+    {
+        if (_splashTimer <= 0f || StageArt is not { } art) return;
+
+        var k = 1f - (_splashTimer / 0.55f);
+        art.Prop("mg_04_vfx_splash_crown").Draw(_splashPos + new Vector2(0f, 8f), Easing.Lerp(0.7f, 1.1f, Easing.OutCubic(k)), 0f, Color.White.WithAlpha(1f - (k * k)));
     }
 
     private void DrawPondScenery()
     {
+        if (StageArt is { HasProps: true } art && art.Prop("mg_04_scenery_water_lilies").IsAlive)
+        {
+            DrawPaintedPond(art);
+            return;
+        }
+
         // Lush grassy pond bank rim
         Raylib.DrawEllipseV(new Vector2(640f, 396f), 618f, 224f, Theme.Forest.WithAlpha(0.55f));
         // Deep calm pond water
@@ -413,9 +537,23 @@ public sealed class RimasMiniGame : MiniGameBase
         }
     }
 
+    private bool FrogIdleAtStart => !_frogJumping && _frogOnPad is null;
+
     private void DrawStartLilyPad()
     {
         var bobY = MathF.Sin(Time * 1.9f) * 3.5f;
+        var blank = StageArt?.Prop("mg_04_lilypad_blank") ?? default;
+        var host = StageArt?.Prop("mg_04_host_frog_lilypad") ?? default;
+        if (blank.IsAlive && host.IsAlive)
+        {
+            // Com o sapo pintado parado, a folha dele já vem no desenho
+            if (!FrogIdleAtStart || _sadTimer > 0f)
+                blank.Draw(StartPadPos + new Vector2(0f, 40f + bobY), 1.2f, 0f, Color.White);
+            if (FrogIdleAtStart)
+                DrawSplash();
+            return;
+        }
+
         DrawLilyPadBase(StartPadPos + new Vector2(0, bobY), 88f, notchDeg: 150f, alpha: 1f, highlight: false);
     }
 
@@ -430,37 +568,63 @@ public sealed class RimasMiniGame : MiniGameBase
         var isHinted = (HintActive || RevealedAnswer) && pad.Option.IsCorrect;
         var isSpeaking = _speakingOptionId == pad.Option.Id && _speakingGlowTimer > 0f;
 
+        var hasPic = _showOptionPics && !string.IsNullOrWhiteSpace(pad.Option.ImageKey);
+        var padArt = StageArt?.Prop(hasPic ? "mg_04_lilypad_word" : "mg_04_lilypad_blank") ?? default;
+        var painted = padArt.IsAlive;
+        // A folha pintada é oval: o brilho acompanha
+        var squash = painted ? 0.8f : 1f;
+        var haloPos = pos + new Vector2(0f, painted && !hasPic ? 6f * scale : 0f);
+
         // Shimmering golden lotus halo on hint / reveal
         if (isHinted)
         {
             var pulse = Easing.SmoothPulse(Time, 5.2f);
-            Raylib.DrawCircleV(pos, r + 18f + (pulse * 8f), Theme.Yellow.WithAlpha(0.35f * alpha));
-            Raylib.DrawCircleV(pos, r + 8f + (pulse * 5f), Theme.Yellow.WithAlpha(0.32f * alpha));
+            Raylib.DrawEllipseV(haloPos, r + 18f + (pulse * 8f), (r + 18f + (pulse * 8f)) * squash, Theme.Yellow.WithAlpha(0.35f * alpha));
+            Raylib.DrawEllipseV(haloPos, r + 8f + (pulse * 5f), (r + 8f + (pulse * 5f)) * squash, Theme.Yellow.WithAlpha(0.32f * alpha));
 
+            var sparkle = StageArt?.Vfx.Sparkle ?? default;
             for (var s = 0; s < 6; s++)
             {
                 var ang = (Time * 1.4f) + (s * MathF.PI / 3f);
-                var sp = pos + new Vector2(MathF.Cos(ang) * (r + 16f), MathF.Sin(ang) * (r + 16f));
-                Shapes.DrawSparkle(sp, 9f + (pulse * 4f), Theme.Yellow.WithAlpha(alpha), Time * 60f);
+                var sp = haloPos + new Vector2(MathF.Cos(ang) * (r + 16f), MathF.Sin(ang) * (r + 16f) * squash);
+                var size = 9f + (pulse * 4f);
+                if (!MiniGameStageArt.DrawFit(sparkle, new Rectangle(sp.X - size, sp.Y - size, size * 2f, size * 2f), alpha, Time * 60f))
+                    Shapes.DrawSparkle(sp, size, Theme.Yellow.WithAlpha(alpha), Time * 60f);
             }
         }
         else if (pad.IsHovered)
         {
-            Raylib.DrawCircleV(pos, r + 9f, Color.White.WithAlpha(0.45f * alpha));
+            Raylib.DrawEllipseV(haloPos, r + 9f, (r + 9f) * squash, Color.White.WithAlpha(0.45f * alpha));
         }
 
-        DrawLilyPadBase(pos, r, pad.NotchAngleDeg, alpha, highlight: isHinted);
+        if (painted)
+        {
+            // A folha sem medalhão é um pouco esticada na vertical para ter presença sob a palavra
+            var padScale = (pad.Radius / 73f) * scale;
+            padArt.Draw(haloPos, new Vector2(padScale, hasPic ? padScale : padScale * 1.18f), 0f, Color.White.WithAlpha(alpha));
+        }
+        else
+            DrawLilyPadBase(pos, r, pad.NotchAngleDeg, alpha, highlight: isHinted);
 
         // Option picture & dyslexia-friendly word pill
         var word = Text.FormatReading(pad.Option.Text);
-        var hasPic = !string.IsNullOrWhiteSpace(pad.Option.ImageKey);
 
         if (hasPic)
         {
             var picPos = pos + new Vector2(0, -22f * scale);
             Raylib.DrawCircleV(picPos, 33f * scale, Theme.Panel.WithAlpha(0.92f * alpha));
             IconLibrary.Draw(pad.Option.ImageKey, picPos, 60f * scale, Time);
+        }
 
+        // O sapo pintado que pousou fica sobre a figura e atrás da palavra, que continua legível
+        if (_frogOnPad == pad && !_frogJumping)
+        {
+            DrawSplash();
+            DrawLandedFrog(pos, scale);
+        }
+
+        if (hasPic)
+        {
             var fontSize = (word.Length >= 8 ? 20f : 24f) * scale;
             var pillW = MathF.Max(104f * scale, Text.Measure(word, fontSize, bold: true).X + (24f * scale));
             var pillH = 38f * scale;
@@ -542,8 +706,52 @@ public sealed class RimasMiniGame : MiniGameBase
         Raylib.DrawCircleV(c, 6f * scale, Theme.Yellow);
     }
 
+    // Sapo sentado numa vitória-régia: comemora na certa, fica um instante tristinho na errada
+    private void DrawLandedFrog(Vector2 pos, float scale)
+    {
+        if (StageArt is not { } art) return;
+        var host = art.Prop("mg_04_host_frog_lilypad");
+        if (!host.IsAlive) return; // sem o sapo pintado, vale o vetorial
+
+        var correct = _frogOnPad is { Option.IsCorrect: true };
+        var pose = art.Prop(correct ? "mg_04_pose_frog_land_splash" : "mg_04_pose_frog_sad");
+        if (!pose.IsAlive) pose = host;
+        var hop = _frogVictoryBounce ? -MathF.Abs(MathF.Sin(Time * 8.5f)) * 14f * Motion : 0f;
+        MiniGameStageArt.DrawStanding(pose, pos + new Vector2(0f, (28f * scale) + hop), (correct ? 168f : 140f) * scale);
+    }
+
+    // Sapo pintado fora das folhas das opções (pulando ou parado na folha inicial)
+    private bool DrawPaintedFrog()
+    {
+        var host = StageArt?.Prop("mg_04_host_frog_lilypad") ?? default;
+        if (!host.IsAlive) return false;
+
+        if (_frogJumping)
+        {
+            var ground = Vector2.Lerp(_frogStartPos, _frogTargetPos, Math.Clamp(_frogLeapTimer / _frogLeapDuration, 0f, 1f));
+            Raylib.DrawEllipseV(ground + new Vector2(0, 26f), 34f, 10f, Theme.Shadow.WithAlpha(0.32f));
+            var jump = StageArt!.Prop("mg_04_pose_frog_jump");
+            if (!jump.IsAlive) jump = host;
+            MiniGameStageArt.DrawStanding(jump, _frogPos + new Vector2(0f, 38f), 100f, mirror: !_frogFacingRight);
+            return true;
+        }
+
+        if (_frogOnPad is not null) return true;
+
+        var bobY = MathF.Sin(Time * 1.9f) * 3.5f;
+        var feet = StartPadPos + new Vector2(0f, 58f + bobY);
+        if (_sadTimer > 0f && MiniGameStageArt.DrawStanding(StageArt!.Prop("mg_04_pose_frog_sad"), feet, 146f))
+            return true;
+
+        var breathe = MathF.Sin(Time * 3.4f) * 2f * Motion;
+        MiniGameStageArt.DrawStanding(host, feet, 154f + breathe);
+        return true;
+    }
+
     private void DrawFrog()
     {
+        if (DrawPaintedFrog()) return;
+
         // Shadow on water / lily pad below frog
         var groundPos = _frogJumping
             ? Vector2.Lerp(_frogStartPos, _frogTargetPos, Math.Clamp(_frogLeapTimer / _frogLeapDuration, 0f, 1f))

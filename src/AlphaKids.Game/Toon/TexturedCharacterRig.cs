@@ -22,6 +22,7 @@ public enum RigDetail : byte
 /// <param name="PointTarget">Alvo do apontar em px de tela.</param>
 /// <param name="SpeechAmplitude">Amplitude de fala 0..1 para a sincronia da boca.</param>
 /// <param name="ProtectedZone">Área de leitura que os dedos nunca invadem.</param>
+/// <param name="Clip">Clipe em curso, quando ele troca anexos (<c>overrides</c>).</param>
 public readonly record struct RigArtPose(
     Vector2 Feet,
     float Scale,
@@ -29,7 +30,8 @@ public readonly record struct RigArtPose(
     LalaExpression Expression,
     Vector2? PointTarget,
     float SpeechAmplitude,
-    LalaRect2D? ProtectedZone = null);
+    LalaRect2D? ProtectedZone = null,
+    RigClip? Clip = null);
 
 /// <summary>
 /// Pose e desenho de um personagem texturizado. O <see cref="LalaRigController"/> do domínio decide expressão,
@@ -71,6 +73,7 @@ public sealed class TexturedCharacterRig
     private readonly Matrix3x2[] _skin;
     private readonly int[] _slotMesh;
     private readonly RigAttachment?[] _slotAttachment;
+    private int[]? _look;
     private readonly InertialSpring1D[] _poseSprings;
     private readonly float[] _poseTargets;
 
@@ -159,6 +162,21 @@ public sealed class TexturedCharacterRig
     /// <summary>Verdadeiro enquanto o braço (ou a asa) segue um alvo.</summary>
     public bool IsPointing => _pointing;
 
+    /// <summary>Visual alternativo em uso (vazio: o normal).</summary>
+    public string Look { get; private set; } = string.Empty;
+
+    /// <summary>Escolhe um visual declarado no rig (vazio ou <c>null</c> volta ao normal); falso se o rig não o declara.</summary>
+    public bool SetLook(string? lookId)
+    {
+        var overrides = string.IsNullOrEmpty(lookId) ? null : _document.LookOverrides(lookId);
+        if (overrides is null && !string.IsNullOrEmpty(lookId))
+            return false;
+
+        _look = overrides;
+        Look = lookId ?? string.Empty;
+        return true;
+    }
+
     /// <summary>Vértices das malhas visíveis na última pose.</summary>
     public int VisibleVertexCount
     {
@@ -235,7 +253,7 @@ public sealed class TexturedCharacterRig
         if (!wantsPoint)
             ReleasePoint();
 
-        SelectAttachments(expression, wantsPoint, controller.VisualState.EyeBlinkClosed01);
+        SelectAttachments(expression, wantsPoint, controller.VisualState.EyeBlinkClosed01, pose.Clip?.Overrides);
         SetLocalPose(controller, expression, speech, amp, step);
         ForwardKinematics();
 
@@ -268,6 +286,26 @@ public sealed class TexturedCharacterRig
             if (_slotMesh[s] >= 0)
                 _meshes.DrawMesh(_slotMesh[s], atlas, _slotAttachment[s]!.RegionId, Color.White);
         }
+    }
+
+    /// <summary>Caixa dos vértices deformados dos slots visíveis, em coordenadas de tela (depois de posar).</summary>
+    internal (Vector2 Min, Vector2 Max) MeasureVisible()
+    {
+        var min = new Vector2(float.MaxValue);
+        var max = new Vector2(float.MinValue);
+        for (var s = 0; s < _slotMesh.Length; s++)
+        {
+            if (_slotMesh[s] < 0)
+                continue;
+
+            foreach (var vertex in _meshes.GetDeformedVertices(_slotMesh[s]))
+            {
+                min = Vector2.Min(min, vertex);
+                max = Vector2.Max(max, vertex);
+            }
+        }
+
+        return min.X <= max.X ? (min, max) : (Vector2.Zero, Vector2.Zero);
     }
 
     /// <summary>Verdadeiro quando o ponto cai no corpo visível (os <c>hitSlots</c> do rig).</summary>
@@ -382,7 +420,7 @@ public sealed class TexturedCharacterRig
             _releaseTip, 0f, _poseTargets[ik.Tip], 0f, motion.PoseHalfLifeSeconds);
     }
 
-    private void SelectAttachments(LalaExpression expression, bool pointing, float blinkClosed)
+    private void SelectAttachments(LalaExpression expression, bool pointing, float blinkClosed, int[]? clipOverrides)
     {
         _blinking = _document.BlinkSlot >= 0 && _document.IsBlinkAllowed(expression) && blinkClosed >= BlinkVisibleAt;
 
@@ -395,6 +433,12 @@ public sealed class TexturedCharacterRig
                 index = _document.GetLipAttachment(expression, _mouthLevel);
             else if (!pointing && _document.PointIk is { } ik && s == ik.Slot && index == ik.Attachment)
                 index = ik.Fallback;
+
+            // O visual escolhido e o clipe em curso trocam só os slots que declaram (o clipe tem a palavra final)
+            if (_look is not null && _look[s] != TexturedRigDocument.NoOverride)
+                index = _look[s];
+            if (clipOverrides is not null && clipOverrides[s] != TexturedRigDocument.NoOverride)
+                index = clipOverrides[s];
 
             if (index < 0)
             {

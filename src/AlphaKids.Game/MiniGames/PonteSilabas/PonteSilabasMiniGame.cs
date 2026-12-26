@@ -18,8 +18,10 @@ namespace AlphaKids.Game.MiniGames.PonteSilabas;
 /// plank into place so a cheerful little tropical frog hops safely across the bridge!
 /// </summary>
 [MiniGame(ExerciseType.SyllableCloze)]
-public sealed class PonteSilabasMiniGame : MiniGameBase
+public sealed partial class PonteSilabasMiniGame : MiniGameBase
 {
+    protected override int StageArtNumber => 11;
+
     private static readonly Rectangle WordCrestRect = new(440f, 172f, 400f, 110f);
     private readonly List<Rectangle> _plankSlotRects = [];
     private readonly List<Rectangle> _optionRects = [];
@@ -36,6 +38,7 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
         _bridgeCompleted = false;
         _snapProgress = 0f;
         _frogCrossProgress = 0f;
+        _oopsTimer = 0f;
 
         _missingSyllable = Exercise.TargetSequence.Count > 0 ? Exercise.TargetSequence[0] : "";
         _missingIndex = Exercise.TargetSequence.Count > 1 && int.TryParse(Exercise.TargetSequence[1], out var idx)
@@ -86,6 +89,9 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
 
     protected override void OnUpdate(float dt)
     {
+        if (_oopsTimer > 0f)
+            _oopsTimer = MathF.Max(0f, _oopsTimer - dt);
+
         if (_bridgeCompleted)
         {
             _snapProgress = MathF.Min(1f, _snapProgress + (dt * 3.8f));
@@ -108,7 +114,7 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
 
             if (Input.ClickedIn(_optionRects[i]))
             {
-                var cardId = $"bridge_{Exercise.Id}_{opt.Id}";
+                var cardId = CardId("bridge", opt.Id);
                 var center = new Vector2(_optionRects[i].X + (_optionRects[i].Width * 0.5f), _optionRects[i].Y + (_optionRects[i].Height * 0.5f));
                 if (opt.IsCorrect)
                 {
@@ -123,6 +129,7 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
                 else
                 {
                     CardDeckRenderer.TriggerGentleWobble(cardId);
+                    _oopsTimer = OopsSeconds;
                     RecordWrong(opt.Text, opt.Id);
                 }
 
@@ -134,17 +141,23 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
     protected override void OnDraw()
     {
         DrawInstructionBar();
+        var art = StageArt;
 
         // Medalhão da palavra em moldura Toon 2D Zona A (clicável para ouvir!)
         var crestHover = !IsCompleting && Input.IsHover(WordCrestRect);
         LessonHudKit.DrawToonReadingCard(WordCrestRect, highlighted: crestHover || HintActive);
-        CardDeckRenderer.DrawIllustratedMedallion(
-            Exercise.ImageKey,
-            new Vector2(512f, 227f),
-            76f,
-            Theme.Green,
-            Vector2.Zero,
-            Time);
+        var medal = Exercise.ImageKey == "banana" ? art?.Prop("mg_11_medal_banana") ?? default : default;
+        if (!MiniGameStageArt.DrawFit(medal, new Rectangle(466f, 181f, 92f, 92f)))
+        {
+            CardDeckRenderer.DrawIllustratedMedallion(
+                Exercise.ImageKey,
+                new Vector2(512f, 227f),
+                76f,
+                Theme.Green,
+                Vector2.Zero,
+                Time);
+        }
+
         Text.DrawInRect(
             _bridgeCompleted ? Text.FormatReading(Exercise.Focus) : Text.FormatReading(Exercise.PromptText ?? Exercise.Focus),
             new Rectangle(568f, 186f, 240f, 82f),
@@ -153,30 +166,13 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
             bold: true);
 
         // Shimmering tropical stream band behind bridge (y = 330..418)
-        var streamRect = new Rectangle(84f, 336f, 1112f, 82f);
-        Raylib.DrawRectangleRounded(streamRect, 0.35f, 10, Theme.Hex(0x3DB7D6).WithAlpha(0.84f));
-        for (var w = 0; w < 9; w++)
-        {
-            var wx = 138f + (w * 116f) + (MathF.Sin((Time * 2.1f) + w) * 16f);
-            var wy = 360f + ((w % 2) * 26f);
-            VectorArt.Capsule(new Vector2(wx - 24f, wy), new Vector2(wx + 24f, wy), 2.5f, Color.White.WithAlpha(0.45f));
-        }
+        DrawStream(art);
+        DrawStreamShimmer(art);
 
-        // Left & right grassy riverbanks + wooden rope-bridge posts
-        Raylib.DrawEllipseV(new Vector2(148f, 370f), 116f, 44f, Theme.Hex(0x4FA84B));
-        Raylib.DrawEllipseV(new Vector2(1132f, 370f), 116f, 44f, Theme.Hex(0x4FA84B));
-        DrawBridgePost(new Vector2(214f, 274f));
-        DrawBridgePost(new Vector2(1066f, 274f));
-
-        // Catenary handrails framing cleanly above the wooden planks
-        for (var s = 0; s < 16; s++)
-        {
-            var t0 = s / 16f;
-            var t1 = (s + 1) / 16f;
-            var p0 = new Vector2(214f + (852f * t0), 278f + (MathF.Sin(t0 * MathF.PI) * 14f));
-            var p1 = new Vector2(214f + (852f * t1), 278f + (MathF.Sin(t1 * MathF.PI) * 14f));
-            Raylib.DrawLineEx(p0, p1, 4.5f, Theme.Hex(0xC9985A));
-        }
+        // Margens, postes e a corda do corrimão acima das tábuas
+        DrawBanks(art);
+        DrawPosts(art);
+        DrawHandrail(art);
 
         var rc = RadianceCascades2D.Active;
         rc?.BeginFrame();
@@ -192,25 +188,19 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
 
             if (isMissing && !_bridgeCompleted)
             {
-                var pulse = 0.5f + (0.5f * MathF.Sin(Time * 4.5f));
-                var glowFill = Theme.Yellow.WithAlpha(0.28f + (0.20f * pulse));
-                Raylib.DrawRectangleRounded(slot, 0.24f, 10, glowFill);
-                Raylib.DrawRectangleRoundedLinesEx(slot, 0.24f, 10, 4f, Theme.Yellow);
-                Text.DrawCentered("?", slot.X + (slot.Width * 0.5f), slot.Y + (slot.Height * 0.5f), 42f, Theme.Orange.Darken(0.15f), bold: true);
+                DrawGapSlot(art, slot);
                 rc?.AddEmitter(new Vector2(slot.X + (slot.Width * 0.5f), slot.Y + (slot.Height * 0.5f)), 135f, Theme.Yellow, 0.95f);
             }
             else
             {
                 var liftY = isMissing ? (1f - Easing.OutBack(_snapProgress)) * 46f : 0f;
                 var drawSlot = new Rectangle(slot.X, slot.Y + liftY, slot.Width, slot.Height);
-                var plankFill = isMissing ? Theme.Hex(0xFFF3C4) : Theme.Hex(0xF6DEAE);
-                Shapes.DrawCard(drawSlot, plankFill, sylCol, 0.24f, 3.5f);
-                // Wood grain accent pegs
-                Raylib.DrawCircleV(new Vector2(drawSlot.X + 12f, drawSlot.Y + 12f), 3.2f, Theme.Hex(0xA16E39));
-                Raylib.DrawCircleV(new Vector2(drawSlot.X + drawSlot.Width - 12f, drawSlot.Y + 12f), 3.2f, Theme.Hex(0xA16E39));
+                DrawPlank(art, drawSlot, isMissing, sylCol);
                 Text.DrawInRect(Text.FormatReading(Exercise.PromptSyllables[i]), drawSlot, 32f, sylCol.Darken(0.32f), bold: true);
             }
         }
+
+        DrawSnapSplash(art);
 
         // Cheerful little frog waiting on left bank (or hopping across when bridge completes!)
         var frogX = 148f + (Easing.InOutQuad(_frogCrossProgress) * 984f);
@@ -231,7 +221,7 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
             var accent = hinted ? Theme.Orange : (i % 2 == 0 ? Theme.SyllableA : Theme.SyllableB);
 
             var (vis, _, _) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-                CardId: $"bridge_{Exercise.Id}_{opt.Id}",
+                CardId: CardId("bridge", opt.Id),
                 Rect: rect,
                 Fill: hinted ? Theme.Hex(0xFFF8D6) : Theme.Hex(0xFFF6E3),
                 Border: eliminated ? Theme.TextSoft : accent,
@@ -250,9 +240,14 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
             if (hinted)
                 rc?.AddEmitter(new Vector2(vis.X + (vis.Width * 0.5f), vis.Y + (vis.Height * 0.5f)), 125f, Theme.Yellow, 0.85f);
 
-            var textCol = eliminated ? Theme.TextSoft.WithAlpha(0.45f) : accent.Darken(0.32f);
+            DrawOptionPlank(art, vis, eliminated ? 0.30f : 1f, hinted);
+
+            // O laranja da dica escurece mais que o azul/vermelho para continuar AAA sobre o creme
+            var textCol = eliminated ? Theme.TextSoft.WithAlpha(0.45f) : accent.Darken(hinted ? 0.55f : 0.32f);
             Text.DrawInRect(Text.FormatReading(opt.Text), vis, 38f, textCol, bold: true);
         }
+
+        DrawHost(art);
 
         rc?.RenderAndComposite(Services.EffectiveFeatures.RadianceCascadesEnabled, ambientBoost: 0f, compositeAlpha: 0.36f);
     }
@@ -270,6 +265,11 @@ public sealed class PonteSilabasMiniGame : MiniGameBase
         var green = Theme.Hex(0x38B04B);
         var belly = Theme.Hex(0xA4E48E);
         VectorArt.SoftShadow(pos + new Vector2(0f, 16f), 22f, 6f);
+        // Contorno escuro no traço das peças pintadas
+        var ink = ToonPalette.Ink;
+        Raylib.DrawEllipseV(pos, 24.5f, 18.5f, ink);
+        Raylib.DrawCircleV(pos + new Vector2(-8f, -12f), 9.2f, ink);
+        Raylib.DrawCircleV(pos + new Vector2(8f, -12f), 9.2f, ink);
         Raylib.DrawEllipseV(pos, 22f, 16f, green);
         Raylib.DrawEllipseV(pos + new Vector2(0f, 4f), 14f, 9f, belly);
         Raylib.DrawCircleV(pos + new Vector2(-8f, -12f), 7f, green);

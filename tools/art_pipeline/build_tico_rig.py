@@ -8,7 +8,12 @@ As peças do kit são só lidas. Todo retoque derivado é feito em memória, aqu
   * rebarbas de recorte e frestas sob o bico são limpas;
   * o bico inferior (mandíbula) ganha cinco aberturas prontas (fechado a espirro) para a sincronia labial, todas com
     o mesmo comprimento; o fechado perde a borda interna e é preenchido até o contorno do bico superior;
-  * as pálpebras (piscada, olhos de festa e de espirro) são redesenhadas sobre a cabeça;
+  * a junta do bico é alinhada (contorno contínuo no canto da boca, sem degraus nem o nó preto) e o lado de lá do
+    bico inferior segue por baixo do bico superior, sem ponta solta na boca escancarada;
+  * as pálpebras (piscada e olhos de festa), os olhos arregalados do susto e os olhos espremidos em "><" do espirro
+    são redesenhados sobre a cabeça;
+  * as penas eriçadas do espirro (cabeça, nuca e costas) são tufos desenhados sobre o contorno da própria ave e só
+    aparecem pelas trocas do clipe "sneeze";
   * braço e antebraço de cada asa viram um desenho só (a junta do cotovelo não abre).
 
 Driver "domainSkeleton": os 15 primeiros ossos espelham o esqueleto da Lalá (respiração, inclinações, cauda, batida
@@ -98,6 +103,33 @@ NECK_CUT_FROM = (640, 1090)     # o contorno de recorte da cabeça fica abaixo e
 EYE_CENTER = (698, 721)
 EYE_RADII = (72, 90)
 LINE_RGB = (13, 13, 17)
+# Cores tiradas da própria arte
+PLUMAGE_GLOSS_RGB = (74, 74, 88)    # filete de brilho das penas, como nas asas
+MANDIBLE_RIM_RGB = (179, 78, 62)    # borda interna do lado de lá do bico inferior
+IRIS_RGB = (108, 217, 228)
+IRIS_EDGE_RGB = (104, 168, 210)
+SCLERA_RGB = (249, 250, 253)
+SCLERA_SHADE_RGB = (206, 222, 238)
+PUPIL_RGB = (13, 14, 18)
+CATCHLIGHT_RGB = (250, 249, 254)
+SUPERSAMPLE = 4                     # antisserrilhado dos desenhos feitos aqui
+
+# Junta do bico: o kit cortou bico superior e inferior com alguns px de desalinho e sobras no canto da boca
+HINGE_EDGE_X = 770.0                # borda esquerda do contorno do bico superior na dobradiça
+HINGE_FADE_Y = (842.0, 884.0)       # onde o alinhamento do bico inferior se desfaz
+HINGE_KNUCKLE = [(783, 842), (796, 842), (802, 854), (783, 854)]    # nó preto solto junto do canto
+MOUTH_LINE_END = [(787, 835), (797.5, 835), (798.4, 841), (797.6, 845), (795.4, 848.2), (793.8, 845.4), (790.6, 842.6),
+                  (787.8, 839.6)]   # ponta afinada da linha da boca
+# Lado de lá do bico inferior: a ponta do kit é uma caixa solta que aparecia abaixo do bico superior no espirro
+RIM_CAP = [(930, 740), (1012, 740), (1012, 826), (987, 826), (966, 831), (930, 831)]
+MOUTH_SPUR = [(976, 730), (1070, 730), (1070, 842), (1006, 842)]    # bico de "fundo de boca" que sobrava ali
+RIM_EXTENSION = (                   # o aro segue reto por baixo do bico superior (contorno, miolo)
+    [(939, 768), (982, 768), (1011, 846), (967, 846)],
+    [(953, 768), (964, 768), (992, 846), (980, 846)],
+)
+
+# Cauda: o kit deixou a borda de cima sem contorno (ficaria sob o tronco, mas aparece com a asa aberta)
+TAIL_TOP_EDGE = [(296, 1652), (320, 1644), (350, 1636), (385, 1626), (420, 1617), (446, 1607)]
 
 # ───────────────────────────── Regiões ─────────────────────────────
 
@@ -139,6 +171,8 @@ SHOULDER_NEAR, SHOULDER_FAR = (615, 1215), (1012, 1205)
 SCARF_KNOT = (955, 1212)
 EYE_RECT = (608, 608, 176, 224)
 JAW_RECT = (752, 560, 768, 704)
+RUFFLE_HEAD_RECT = (400, 448, 400, 640)
+RUFFLE_BACK_RECT = (208, 1408, 304, 336)
 _JAW_SOURCES = ("beak_lower", "mouth_inside")
 
 REGIONS: list[Region] = [
@@ -163,6 +197,9 @@ REGIONS: list[Region] = [
     _region("eyelid_closed", EYE_RECT, EYE_CENTER, "head"),
     _region("eye_happy", EYE_RECT, EYE_CENTER, "head"),
     _region("eye_sneeze", EYE_RECT, EYE_CENTER, "head"),
+    _region("eye_startle", EYE_RECT, EYE_CENTER, "head"),
+    _region("ruffle_head", RUFFLE_HEAD_RECT, (775, 1080), "head"),
+    _region("ruffle_back", RUFFLE_BACK_RECT, (416, 1600), "torso", "tail"),
     _region("scarf_band", (480, 1008, 608, 256), SCARF_KNOT, "scarf_band"),
     _region("scarf_end_back", (864, 1168, 144, 224), SCARF_KNOT, "scarf_end_back"),
     _region("scarf_end_front", (912, 1168, 192, 208), SCARF_KNOT, "scarf_end_front"),
@@ -251,6 +288,74 @@ def over(bottom: np.ndarray, top: np.ndarray) -> np.ndarray:
     t = premultiply(top)
     out = t + b * (1.0 - t[:, :, 3:4] / 255.0)
     return to_straight_u8(out)
+
+
+class Ink:
+    """Pintura antisserrilhada (superamostrada) numa janela do canvas do kit, em alfa pré-multiplicado."""
+
+    def __init__(self, x: int, y: int, width: int, height: int) -> None:
+        self.x, self.y, self.w, self.h = x, y, width, height
+        self.premul = np.zeros((height, width, 4), np.float32)
+
+    def _pts(self, points) -> np.ndarray:
+        return np.round((np.asarray(points, np.float64) - (self.x, self.y)) * SUPERSAMPLE).astype(np.int32)
+
+    def _paint(self, draw, rgb) -> None:
+        big = np.zeros((self.h * SUPERSAMPLE, self.w * SUPERSAMPLE), np.uint8)
+        draw(big)
+        coverage = cv2.resize(big, (self.w, self.h), interpolation=cv2.INTER_AREA).astype(np.float32)[..., None] / 255.0
+        source = np.concatenate([np.array(rgb, np.float32) * coverage, coverage * 255.0], axis=2)
+        self.premul = source + self.premul * (1.0 - coverage)
+
+    def fill(self, points, rgb) -> None:
+        self._paint(lambda big: cv2.fillPoly(big, [self._pts(points)], 255, cv2.LINE_8), rgb)
+
+    def brush(self, points, widths, rgb) -> None:
+        """Traço de ponta redonda com espessura própria em cada ponto (afina nas pontas)."""
+        pts = self._pts(points)
+        radii = np.maximum(np.round(np.asarray(widths, np.float64) * SUPERSAMPLE / 2.0), 0).astype(int)
+
+        def draw(big: np.ndarray) -> None:
+            for i in range(len(pts) - 1):
+                thickness = max(1, int(radii[i] + radii[i + 1]))
+                cv2.line(big, (int(pts[i][0]), int(pts[i][1])), (int(pts[i + 1][0]), int(pts[i + 1][1])), 255,
+                         thickness, cv2.LINE_8)
+            for (x, y), radius in zip(pts, radii):
+                cv2.circle(big, (int(x), int(y)), int(radius), 255, -1)
+
+        self._paint(draw, rgb)
+
+    def layer(self) -> np.ndarray:
+        """A pintura como camada do canvas de trabalho (alfa direto)."""
+        out = np.zeros((CANVAS_HEIGHT, CANVAS_WIDTH + 2 * PAD, 4), np.uint8)
+        out[self.y:self.y + self.h, self.x + PAD:self.x + PAD + self.w] = to_straight_u8(self.premul)
+        return out
+
+    def erase_from(self, layer: np.ndarray) -> np.ndarray:
+        """Apaga da camada o que a pintura cobriu, com a mesma borda suave."""
+        out = layer.copy()
+        window = out[self.y:self.y + self.h, self.x + PAD:self.x + PAD + self.w]
+        window[..., 3] = np.round(window[..., 3] * (1.0 - self.premul[..., 3] / 255.0)).astype(np.uint8)
+        window[window[..., 3] == 0] = 0
+        return out
+
+
+def _bezier(p0, control, p1, count: int = 40) -> np.ndarray:
+    t = np.linspace(0.0, 1.0, count)[:, None]
+    p0, control, p1 = (np.asarray(p, np.float64) for p in (p0, control, p1))
+    return (1.0 - t) ** 2 * p0 + 2.0 * (1.0 - t) * t * control + t ** 2 * p1
+
+
+def _ellipse(cx: float, cy: float, rx: float, ry: float, angle_deg: float = 0.0, count: int = 96) -> np.ndarray:
+    t = np.linspace(0.0, 2.0 * math.pi, count, endpoint=False)
+    a = math.radians(angle_deg)
+    x, y = rx * np.cos(t), ry * np.sin(t)
+    return np.stack([cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)], axis=1)
+
+
+def _smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
 
 def clean_spurs(layer: np.ndarray, radius: int) -> np.ndarray:
@@ -439,6 +544,92 @@ def jaw_open(lower: np.ndarray, mouth: np.ndarray, closing_deg: float) -> np.nda
     return clean_spurs(to_straight_u8(jaw_pose(premultiply(composite), closing_deg)), 3)
 
 
+def extend_far_rim(lower: np.ndarray, mouth: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Na boca escancarada, a ponta solta do aro de lá e uma sobra do fundo da boca giravam para fora do bico superior.
+    A ponta vira continuação reta do aro (que passa por baixo do bico superior) e a sobra é apagada.
+    """
+    ink = Ink(920, 740, 128, 128)
+    outline, core = RIM_EXTENSION
+    ink.fill(outline, LINE_RGB)
+    ink.fill(core, MANDIBLE_RIM_RGB)
+    return over(ink.layer(), erase_polygon(lower, RIM_CAP)), erase_polygon(mouth, MOUTH_SPUR)
+
+
+def smooth_beak_line(upper: np.ndarray) -> np.ndarray:
+    """
+    Borda de baixo do bico superior junto à dobradiça: o recorte deixou degraus na linha da boca. A linha volta a
+    acompanhar o laranja de cima, engrossando aos poucos até a espessura do resto do contorno.
+    """
+    rgb = upper[:, :, :3].astype(np.int32)
+    orange = (upper[:, :, 3] > 200) & (rgb[:, :, 0] > 180) & (rgb[:, :, 1] > 60) & (rgb[:, :, 2] < 90)
+    xs = np.arange(826, 1041)
+    tops = []
+    for x in xs:
+        column = np.nonzero(orange[760:900, x + PAD])[0]
+        if len(column) == 0:
+            raise RigBuildError("linha da boca: laranja do bico superior não encontrado junto à dobradiça.")
+        tops.append(760 + int(column.max()) + 1)
+    tops = ndimage.gaussian_filter1d(np.array(tops, np.float64), 4.0, mode="nearest")
+    bottom = tops + 11.5 + 13.0 * _smoothstep(865.0, 1010.0, xs.astype(np.float64))
+    curve = [(797.0, 840.0), (806.0, 841.0), (816.0, 840.8)] + [(float(x), float(y)) for x, y in zip(xs, bottom)]
+
+    cut = Ink(790, 740, 260, 170)
+    cut.fill(curve + [(1040.0, 905.0), (797.0, 905.0)], (0, 0, 0))
+    line = Ink(790, 740, 260, 170)
+    line.fill([(float(x), float(t) + 1.0) for x, t in zip(xs, tops)]
+              + [(float(x), float(y)) for x, y in zip(xs[::-1], bottom[::-1])], LINE_RGB)
+    line.fill([(795, 832), (826, 832), (826, float(bottom[0])), (816, 840.8), (806, 841), (795, 840)], LINE_RGB)
+    return over(cut.erase_from(upper), line.layer())
+
+
+def align_hinge_corner(jaw: np.ndarray) -> np.ndarray:
+    """Desloca o canto de cima do bico inferior para o contorno continuar o do bico superior."""
+    columns = np.nonzero(jaw[842, 740 + PAD:840 + PAD, 3] > 127)[0]
+    if len(columns) == 0:
+        raise RigBuildError("canto da boca não encontrado no bico inferior.")
+    shift = float(np.clip(HINGE_EDGE_X - (740 + int(columns.min())), -8.0, 8.0))
+    y0, y1, x0, x1, margin = 800, 900, 740 + PAD, 850 + PAD, 16
+    ys, xs = np.mgrid[y0:y1, x0 - margin:x1].astype(np.float32)
+    weight = (1.0 - _smoothstep(*HINGE_FADE_Y, ys)) * (1.0 - _smoothstep(800.0 + PAD, 830.0 + PAD, xs))
+    moved = cv2.remap(premultiply(jaw[y0:y1, x0 - margin:x1]), (xs - shift * weight - (x0 - margin)).astype(np.float32),
+                      (ys - y0).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    np.clip(moved[:, :, 3], 0.0, 255.0, out=moved[:, :, 3])
+    np.clip(moved[:, :, :3], 0.0, moved[:, :, 3:4], out=moved[:, :, :3])
+    out = jaw.copy()
+    out[y0:y1, x0:x1] = to_straight_u8(moved)[:, margin:]
+    return out
+
+
+def finish_hinge(jaw: np.ndarray) -> np.ndarray:
+    """A junta de cada abertura: canto alinhado com o bico superior e ponta limpa da linha da boca."""
+    return finish_mouth_line(align_hinge_corner(jaw))
+
+
+def finish_mouth_line(jaw: np.ndarray) -> np.ndarray:
+    """Some com o nó preto solto no canto e termina a linha da boca numa ponta limpa."""
+    knuckle = Ink(760, 820, 64, 64)
+    knuckle.fill(HINGE_KNUCKLE, (0, 0, 0))
+    zone = knuckle.layer()[:, :, 3] > 0
+    value = jaw[:, :, :3].max(axis=2)
+    dark = ((jaw[:, :, 3] > 0) & (value < 34) & zone).astype(np.uint8)
+    dark = (cv2.dilate(dark, ellipse_kernel(2)) > 0) & zone & (jaw[:, :, 3] > 0) & (jaw[:, :, 0] < 150)
+    band = (jaw[850:866, 779 + PAD:796 + PAD, 3] > 250) & (value[850:866, 779 + PAD:796 + PAD] >= 38) \
+        & (value[850:866, 779 + PAD:796 + PAD] < 70)
+    if not band.any():
+        raise RigBuildError("faixa cinza do canto da boca não encontrada no bico inferior.")
+    out = jaw.copy()
+    out[dark, :3] = np.median(jaw[850:866, 779 + PAD:796 + PAD][band][:, :3], axis=0).astype(np.uint8)
+    end = Ink(760, 820, 64, 64)
+    end.fill(MOUTH_LINE_END, LINE_RGB)
+    return over(out, end.layer())
+
+
+def finish_tail_edge(tail: np.ndarray) -> np.ndarray:
+    """Traça o contorno que faltava na borda de cima da cauda."""
+    return _stroke(tail, np.array([(x + PAD, y) for x, y in TAIL_TOP_EDGE], np.float64), 17, LINE_RGB)
+
+
 def _stroke(layer: np.ndarray, points: np.ndarray, width: float, rgb: tuple[int, int, int]) -> np.ndarray:
     """Traço arredondado com antisserrilhado por superamostragem 4x."""
     ss = 4
@@ -505,10 +696,196 @@ def eye_patches(head: np.ndarray) -> dict[str, np.ndarray]:
 
     happy = _stroke(base, _arc(ex, ey + half * 0.28, half * 0.86, -half * 0.66), 17, LINE_RGB)
 
-    chevron = np.array([(ex - half * 0.70, ey - half * 0.52), (ex + half * 0.58, ey),
-                        (ex - half * 0.70, ey + half * 0.52)])
-    sneeze = _stroke(base, chevron, 17, LINE_RGB)
-    return {"eyelid_closed": closed, "eye_happy": happy, "eye_sneeze": sneeze}
+    # A pintura usa o canvas do kit: tira a margem lateral do centro medido na camada
+    return {"eyelid_closed": closed, "eye_happy": happy,
+            "eye_sneeze": squeezed_eye(base, ex - PAD, ey, half, shade), "eye_startle": startled_eye(base, ex - PAD, ey)}
+
+
+def squeezed_eye(base: np.ndarray, ex: float, ey: float, half: float, shade: tuple[int, int, int]) -> np.ndarray:
+    """
+    Olho espremido do espirro, lendo "><": as duas pálpebras se encontram num ">" pontudo e dois vincos abrem um "<"
+    logo à frente, com as dobras da pele em volta.
+    """
+    ink = Ink(*EYE_RECT)
+    apex = (ex + half * 0.40, ey + 1.0)
+    outer_top, outer_bottom = (ex - half * 0.86, ey - half * 0.74), (ex - half * 0.86, ey + half * 0.74)
+
+    # Dobras da pele apertada, acima e abaixo das pálpebras
+    for side in (-1.0, 1.0):
+        fold = _bezier((ex - half * 0.78, ey + side * half * 1.08), (ex - half * 0.12, ey + side * half * 0.86),
+                       (ex + half * 0.50, ey + side * half * 0.46))
+        ink.brush(fold, np.sin(np.linspace(0.12, 1.0, len(fold)) * math.pi) * 9.0 + 1.0, shade)
+
+    upper = _bezier(outer_top, (ex - half * 0.20, ey - half * 0.44), apex)
+    lower = _bezier(apex, (ex - half * 0.20, ey + half * 0.44), outer_bottom)
+    lids = np.concatenate([upper, lower[1:]])
+    t = np.linspace(0.0, 1.0, len(lids))
+    ink.brush(lids, 8.0 + 13.0 * np.sin(t * math.pi) ** 0.6, LINE_RGB)     # afina nos cantos de fora
+    tip = (apex[0] + 13.0, apex[1])
+    ink.fill([tip, (apex[0] - 8.0, apex[1] - 12.0), (apex[0] - 2.0, apex[1]), (apex[0] - 8.0, apex[1] + 12.0)],
+             LINE_RGB)
+
+    # Os vincos do "<", do canto de dentro em direção ao bico
+    for side in (-1.0, 1.0):
+        start = np.array((ex + half * 0.74, ey + 1.0 + side * half * 0.10))
+        end = np.array((ex + half * 1.16, ey + 1.0 + side * half * 0.50))
+        crease = _bezier(start, (start + end) / 2.0 + (0.0, -side * 2.0), end, 16)
+        ink.brush(crease, np.linspace(13.0, 6.0, len(crease)), LINE_RGB)
+    return over(base, ink.layer())
+
+
+def startled_eye(base: np.ndarray, ex: float, ey: float) -> np.ndarray:
+    """Olho arregalado do susto: maior que o normal, com o branco aparecendo, íris e pupila encolhidas."""
+    ink = Ink(*EYE_RECT)
+    cx, cy, tilt = ex - 4.5, ey - 7.0, -9.0
+    ink.fill(_ellipse(cx, cy, 76.0, 96.0, tilt), LINE_RGB)
+    ink.fill(_ellipse(cx + 3.0, cy + 2.0, 64.0, 84.0, tilt), SCLERA_SHADE_RGB)    # sombra da pálpebra de cima
+    ink.fill(_ellipse(cx + 3.0, cy + 8.0, 61.0, 77.0, tilt), SCLERA_RGB)
+    ink.fill(_ellipse(cx + 12.0, cy + 8.0, 34.0, 42.0, tilt), IRIS_EDGE_RGB)
+    ink.fill(_ellipse(cx + 13.0, cy + 10.0, 28.0, 35.0, tilt), IRIS_RGB)
+    ink.fill(_ellipse(cx + 16.0, cy + 9.0, 13.0, 17.0, tilt), PUPIL_RGB)
+    ink.fill(_ellipse(cx + 6.0, cy - 6.0, 10.0, 10.0), CATCHLIGHT_RGB)
+    return over(base, ink.layer())
+
+
+# ───────────────────────────── Penas eriçadas do espirro ─────────────────────────────
+
+
+@dataclass(frozen=True)
+class Tuft:
+    """Pena pontuda sobre um contorno: trecho de arco (px) onde nasce, quanto salta, para onde pende e quanto curva."""
+
+    start: float
+    end: float
+    length: float
+    sweep: float
+    curl: float
+
+
+# Cabeça e nuca: do topo da cabeça até o lenço, pelo contorno da própria cabeça
+HEAD_TUFT_ENDS = ((745.0, 519.0), (589.0, 1050.0))
+HEAD_TUFTS = (Tuft(20, 90, 58, 26, 16), Tuft(72, 160, 96, 52, 30), Tuft(150, 205, 46, 22, 12),
+              Tuft(192, 292, 104, 56, 32), Tuft(282, 340, 52, 24, 14), Tuft(330, 430, 92, 50, 30),
+              Tuft(432, 492, 48, 22, 12), Tuft(486, 588, 86, 46, 28), Tuft(590, 660, 52, 26, 14))
+HEAD_CENTRE = (690.0, 760.0)
+# Costas: do flanco sob a asa até a borda de cima da cauda
+BACK_TUFT_ENDS = ((414.0, 1440.0), (230.0, 1668.0))
+BACK_TUFTS = (Tuft(14, 84, 58, 30, 18), Tuft(76, 160, 72, 40, 22), Tuft(196, 278, 52, 46, 16),
+              Tuft(272, 336, 34, 30, 10))
+BACK_CENTRE = (700.0, 1600.0)
+TUFT_LINE_PX = 15.0
+
+
+class Contour:
+    """Trecho suavizado do contorno externo de uma camada, percorrido por comprimento de arco."""
+
+    def __init__(self, layer: np.ndarray, ends: tuple[tuple[float, float], tuple[float, float]]) -> None:
+        mask = (layer[:, :, 3] > 128).astype(np.uint8)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        if not contours:
+            raise RigBuildError("contorno vazio para as penas eriçadas.")
+        ring = max(contours, key=cv2.contourArea)[:, 0, :].astype(np.float64) - (PAD, 0)
+        first, last = (int(np.argmin(((ring - end) ** 2).sum(axis=1))) for end in ends)
+        count = len(ring)
+        forward = ring[[(first + k) % count for k in range((last - first) % count + 1)]]
+        backward = ring[[(first - k) % count for k in range((first - last) % count + 1)]]
+        points = forward if len(forward) < len(backward) else backward
+        self.points = ndimage.gaussian_filter1d(points, 6.0, axis=0, mode="nearest")
+        self.lengths = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(self.points, axis=0).T))])
+
+    def point(self, s: float) -> np.ndarray:
+        return np.array([np.interp(s, self.lengths, self.points[:, 0]), np.interp(s, self.lengths, self.points[:, 1])])
+
+    def frame(self, s: float, centre: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+        """Tangente (no sentido do arco) e normal para fora do corpo em s."""
+        tangent = self.point(s + 12.0) - self.point(s - 12.0)
+        tangent /= np.linalg.norm(tangent)
+        normal = np.array([tangent[1], -tangent[0]])
+        if np.dot(normal, self.point(s) - centre) < 0:
+            normal = -normal
+        return tangent, normal
+
+
+def _taper(count: int, start: float, peak: float, end: float, rise: float = 0.3) -> np.ndarray:
+    """Espessura de um traço que engrossa até o pico e afina no quarto final."""
+    t = np.linspace(0.0, 1.0, count)
+    up = start + (peak - start) * np.clip(t / rise, 0.0, 1.0)
+    return np.where(t < 0.75, up, peak + (end - peak) * (t - 0.75) / 0.25)
+
+
+def plumage_shade(window: np.ndarray) -> np.ndarray:
+    """
+    Tom da plumagem mais próxima de cada pixel da janela: o tufo continua o sombreado de baixo (sem emendas) e cobre o
+    contorno antigo.
+    """
+    value = window[:, :, :3].max(axis=2)
+    plumage = (window[:, :, 3] == 255) & (value >= 30) & (value < 70) & (window[:, :, 2] >= window[:, :, 0])
+    plumage = cv2.erode(plumage.astype(np.uint8), ellipse_kernel(2)) > 0
+    if not plumage.any():
+        raise RigBuildError("plumagem não encontrada sob as penas eriçadas.")
+    _, index = ndimage.distance_transform_edt(~plumage, return_indices=True)
+    return window[index[0], index[1], :3].astype(np.float32)
+
+
+def draw_tuft(ink: Ink, path: Contour, centre: tuple[float, float], tuft: Tuft, fill: np.ndarray) -> None:
+    """
+    A base fica um pouco para dentro do contorno, a ponta salta para fora pendendo no sentido do arco, com o contorno
+    preto e o filete de brilho das penas das asas. fill é a textura da janela da pintura.
+    """
+    middle = (tuft.start + tuft.end) / 2.0
+    q0 = path.point(tuft.start) - path.frame(tuft.start, centre)[1] * 17.0
+    q1 = path.point(tuft.end) - path.frame(tuft.end, centre)[1] * 17.0
+    tangent, normal = path.frame(middle, centre)
+    tip = path.point(middle) + normal * tuft.length + tangent * tuft.sweep
+    base = (q0 + q1) / 2.0
+    axis = (tip - base) / np.linalg.norm(tip - base)
+    side = np.array([-axis[1], axis[0]])
+    if np.dot(side, q0 - base) < 0:
+        side = -side
+    upper = _bezier(q0, (q0 + tip) / 2.0 + side * tuft.curl, tip)
+    lower = _bezier(tip, (tip + q1) / 2.0 + side * tuft.curl * 0.55, q1)
+    # Fecha por dentro acompanhando o contorno (num canto côncavo não sobra buraco entre a pena e o corpo)
+    back = [path.point(s) - path.frame(s, centre)[1] * 24.0 for s in np.linspace(tuft.end, tuft.start, 9)]
+    ink.fill(np.concatenate([upper, lower, back]), fill)
+
+    inward = (base + tip) / 2.0 - upper
+    inward /= np.maximum(np.linalg.norm(inward, axis=1, keepdims=True), 1e-6)
+    gloss = (upper + inward * 14.0)[14:33]
+    ink.brush(gloss, _taper(len(gloss), 2.0, 7.0, 1.0, 0.5), PLUMAGE_GLOSS_RGB)
+    width = TUFT_LINE_PX
+    ink.brush(upper, _taper(len(upper), width * 0.25, width, width * 0.5), LINE_RGB)
+    ink.brush(lower[::-1], _taper(len(lower), width * 0.25, width, width * 0.5), LINE_RGB)
+
+
+def ruffle_layers(head: np.ndarray, torso: np.ndarray, tail: np.ndarray) -> dict[str, np.ndarray]:
+    """Tufos do espirro, desenhados por cima da cabeça e das costas (slots que só o clipe "sneeze" mostra)."""
+    layers = {}
+    for name, rect, source, ends, centre, tufts in (
+            ("ruffle_head", RUFFLE_HEAD_RECT, head, HEAD_TUFT_ENDS, HEAD_CENTRE, HEAD_TUFTS),
+            ("ruffle_back", RUFFLE_BACK_RECT, over(tail, torso), BACK_TUFT_ENDS, BACK_CENTRE, BACK_TUFTS)):
+        x, y, w, h = rect
+        ink = Ink(x, y, w, h)
+        path = Contour(source, ends)
+        fill = plumage_shade(source[y:y + h, x + PAD:x + PAD + w])
+        for tuft in reversed(tufts):    # de baixo para cima: a pena de cima cobre a de baixo
+            draw_tuft(ink, path, centre, tuft, fill)
+        layers[name] = fill_pockets(ink.layer(), source, rect, fill)
+    return layers
+
+
+def fill_pockets(layer: np.ndarray, source: np.ndarray, rect, fill: np.ndarray) -> np.ndarray:
+    """Fecha com plumagem os vãos presos entre os tufos e o corpo, que pareceriam furos."""
+    x, y, w, h = rect
+    window = (slice(y, y + h), slice(x + PAD, x + PAD + w))
+    solid = (layer[window][:, :, 3] > 128) | (source[window][:, :, 3] > 128)
+    pocket = ndimage.binary_fill_holes(solid) & ~solid
+    if not pocket.any():
+        return layer
+    pocket = cv2.dilate(pocket.astype(np.uint8), ellipse_kernel(2)) > 0
+    under = np.zeros_like(layer)
+    under[window][pocket, :3] = np.round(fill[pocket]).astype(np.uint8)
+    under[window][pocket, 3] = 255
+    return over(under, layer)
 
 
 def build_layers(records: dict[str, dict]) -> dict[str, np.ndarray]:
@@ -529,12 +906,13 @@ def build_layers(records: dict[str, dict]) -> dict[str, np.ndarray]:
     head = despeckle(fill_gaps(piece("head"), 9))
     head, torso = neck_seam(head, clean_spurs(fill_gaps(piece("torso"), 9), 6))
     torso = repair_chest(torso)     # por último: o contorno novo não pode ser apagado como risco de recorte
-    upper = erase_polygon(clean_spurs(piece("beak_upper"), 4), BEAK_UPPER_NUB)
+    upper = smooth_beak_line(erase_polygon(clean_spurs(piece("beak_upper"), 4), BEAK_UPPER_NUB))
     lower = clean_spurs(piece("beak_lower"), 4)
-    mouth = piece("mouth_inside")
+    open_lower, open_mouth = extend_far_rim(lower, piece("mouth_inside"))
+    tail = finish_tail_edge(clean_spurs(fill_gaps(piece("tail"), 7), 4))
 
     layers = {
-        "tail": clean_spurs(fill_gaps(piece("tail"), 7), 4),
+        "tail": tail,
         "wing_near_closed": clean_spurs(stack("wing_near_upper__closed", "wing_near_fore__closed"), 4),
         "wing_near_open": clean_spurs(stack("wing_near_upper__open", "wing_near_fore__open"), 4),
         "wing_far_closed": clean_spurs(stack("wing_far_upper__closed", "wing_far_fore__closed"), 4),
@@ -553,10 +931,11 @@ def build_layers(records: dict[str, dict]) -> dict[str, np.ndarray]:
         "scarf_end_front": clean_spurs(piece("scarf_end_front"), 4),
         "scarf_knot": clean_spurs(piece("scarf_knot"), 4),
         "beak_upper": upper,
-        "jaw_closed": jaw_closed(lower, upper),
-        **{f"jaw_{name}": jaw_open(lower, mouth, deg) for name, deg in JAW_LEVELS.items()},
+        "jaw_closed": finish_hinge(jaw_closed(lower, upper)),
+        **{f"jaw_{name}": finish_hinge(jaw_open(open_lower, open_mouth, deg)) for name, deg in JAW_LEVELS.items()},
         "perch_branch": piece("prop_branch"),
         **eye_patches(head),
+        **ruffle_layers(head, torso, tail),
     }
     return {f"chr_tico_{name}": layer for name, layer in layers.items()}
 
@@ -727,6 +1106,41 @@ def build_meshes() -> list[dict]:
         _, y, _, h = REGION_BY_ID[f"chr_tico_{region}"].rect
         return grid_mesh(mesh_id, region, full, thirds, lambda r, c: _w(*row_weights(y + thirds[r] * h)))
 
+    # Os tufos do espirro seguem a parte do corpo onde nascem: os pesos repetem os das malhas de baixo em cada ponto
+    def torso_weights(canvas_y: float) -> list[tuple[str, float]]:
+        if canvas_y <= 1392:
+            t = min(max((canvas_y - 992) / 400.0, 0.0), 1.0)
+            return [("spine_chest", 1.0 - 0.2 * t), ("pelvis", 0.2 * t)]
+        t = min((canvas_y - 1392) / 400.0, 1.0)
+        return [("spine_chest", 0.8 * (1.0 - t)), ("pelvis", 0.2 + 0.8 * t)]
+
+    def ruffle_q_weights(canvas_y: float) -> list[tuple[str, float]]:
+        # O anexo lite dos tufos vale para o LOW (tronco em quad, peso de 992 a 1792) e para o MÉDIO (tronco em malha,
+        # peso de 1392 a 1792): a média divide a diferença e nenhum dos dois desgruda os tufos do corpo
+        quad_pelvis = min(max((canvas_y - 992) / 800.0, 0.0), 1.0)
+        mesh_spine = dict(torso_weights(canvas_y))["spine_chest"]
+        spine = (mesh_spine + 1.0 - quad_pelvis) / 2.0
+        return [("spine_chest", spine), ("pelvis", 1.0 - spine)]
+
+    def tail_weights(canvas_x: float) -> list[tuple[str, float]]:
+        t = min(max((canvas_x - 144) / 544.0, 0.0), 1.0)
+        return [("tail_tip", 1.0 - t), ("tail_base", t)]
+
+    def ruffle_head() -> dict:
+        _, y, _, h = RUFFLE_HEAD_RECT
+        neck = 0.5 * (y + h - 856) / 360.0      # o mesmo gradiente cabeça/nuca da malha da cabeça
+        return _by_row("ruffle_head", "ruffle_head", full, [0.0, (856 - y) / h, 1.0],
+                       [head, head, (("head", 1.0 - neck), ("neck", neck))])
+
+    def ruffle_back(mesh_id: str, xs: list[int], ys: list[int], weights: list) -> dict:
+        x, y, w, h = RUFFLE_BACK_RECT
+        return grid_mesh(mesh_id, "ruffle_back", [(cx - x) / w for cx in xs], [(cy - y) / h for cy in ys],
+                         lambda r, c: _w(*weights[r][c]))
+
+    # O flanco segue o tronco e os tufos de baixo seguem a cauda; a linha do meio mistura os dois
+    back_top, back_mid, back_bottom = 1408, 1590, 1744
+    mixed = [(bone, weight / 2.0) for bone, weight in torso_weights(back_mid) + tail_weights(416)]
+
     return [
         _by_column("tail", "tail", half, full,
                    [(("tail_tip", 1.0),), (("tail_base", 0.5), ("tail_tip", 0.5)), (("tail_base", 1.0),)]),
@@ -762,6 +1176,17 @@ def build_meshes() -> list[dict]:
         quad("scarf_end_back_q", "scarf_end_back", "scarf_root"),
         quad("scarf_end_front_q", "scarf_end_front", "scarf_root"),
         quad("scarf_knot", "scarf_knot", "spine_chest"),
+        ruffle_head(),
+        quad("ruffle_head_q", "ruffle_head", "head"),
+        ruffle_back("ruffle_back", [208, 416, 512], [back_top, back_mid, back_bottom], [
+            [torso_weights(back_top)] * 3,
+            [tail_weights(208), mixed, torso_weights(back_mid)],
+            [tail_weights(208), tail_weights(416), tail_weights(512)],
+        ]),
+        ruffle_back("ruffle_back_q", [208, 512], [back_top, back_bottom], [
+            [ruffle_q_weights(back_top)] * 2,
+            [tail_weights(208), tail_weights(512)],
+        ]),
     ]
 
 
@@ -792,14 +1217,17 @@ def slots_block() -> list[dict]:
         _slot("leg_far", 20, default=_attachment("leg_far", "leg_far")),
         _slot("tail", 30, default=_attachment("tail", "tail")),
         _slot("torso", 40, default=_attachment("torso", "torso", lite="torso_q")),
+        _slot("ruffle_back", 41, ruffled=_attachment("ruffle_back", "ruffle_back", lite="ruffle_back_q")),
         _slot("foot_near", 44, default=_attachment("foot_near", "foot_near")),
         _slot("leg_near", 46, default=_attachment("leg_near", "leg_near")),
         _slot("wing_near", 50,
               closed=_attachment("wing_near_closed", "wing_near_closed"),
               open=_attachment("wing_near_open", "wing_near_open")),
         _slot("head", 60, default=_attachment("head", "head", lite="head_q")),
+        _slot("ruffle_head", 61, ruffled=_attachment("ruffle_head", "ruffle_head", lite="ruffle_head_q")),
         _slot("eyelid", 62, closed=_attachment("eyes", "eyelid_closed")),
-        _slot("eye_mood", 63, happy=_attachment("eyes", "eye_happy"), sneeze=_attachment("eyes", "eye_sneeze")),
+        _slot("eye_mood", 63, happy=_attachment("eyes", "eye_happy"), sneeze=_attachment("eyes", "eye_sneeze"),
+              startle=_attachment("eyes", "eye_startle")),
         _slot("scarf_band", 70, default=_attachment("scarf_band", "scarf_band")),
         _slot("jaw", 80, **{name: _attachment("jaw", f"jaw_{name}") for name in ("closed", *JAW_LEVELS)}),
         _slot("beak_upper", 90, default=_attachment("beak_upper", "beak_upper")),
@@ -830,8 +1258,11 @@ STATES: dict[str, dict[str, str]] = {
     "Encouraging": state("point", "closed", "lip:small"),
     "Victory": state("open", "open", "lip:wide", eye_mood="happy"),
     "GentleDoubt": state(None, "closed", "lip", wing_front="doubt"),
-    "ComicStartle": state("open", "open", "sneeze", eye_mood="sneeze"),
+    "ComicStartle": state("open", "open", "sneeze", eye_mood="startle"),    # susto: olho arregalado
 }
+
+# O espirro usa o estado do susto, mas espreme o olho e eriça as penas
+SNEEZE_OVERRIDES = {"eye_mood": "sneeze", "ruffle_head": "ruffled", "ruffle_back": "ruffled"}
 
 CLIPS = [
     {"id": "idle", "expression": "Neutral", "loop": True},
@@ -841,7 +1272,8 @@ CLIPS = [
      "durationSeconds": 3.5},
     {"id": "celebrate", "expression": "Victory", "trigger": "manual", "durationSeconds": 1.6},
     {"id": "cheer", "expression": "Victory", "trigger": "cta_pressed", "durationSeconds": 0.9},
-    {"id": "sneeze", "expression": "ComicStartle", "trigger": "manual", "durationSeconds": 0.9},
+    {"id": "sneeze", "expression": "ComicStartle", "trigger": "manual", "durationSeconds": 0.9,
+     "overrides": SNEEZE_OVERRIDES},
     {"id": "startle", "expression": "ComicStartle", "trigger": "tap", "durationSeconds": 1.0},
     {"id": "doubt", "expression": "GentleDoubt", "trigger": "manual", "durationSeconds": 1.6},
 ]
@@ -911,15 +1343,17 @@ ID_RE = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")   # ToonAtlasNaming.IsValidId
 MAX_ID_LENGTH = 96
 
 
-def visible_vertices(rig: dict, state_name: str, tier: str) -> int:
-    """Vértices desenhados no pior caso do estado (inclui a pálpebra quando a cabeça pisca)."""
+def visible_vertices(rig: dict, state_name: str, tier: str, overrides: dict | None = None) -> int:
+    """Vértices desenhados no pior caso do estado (com as trocas de um clipe, se houver, e a pálpebra da piscada)."""
     counts = {m["id"]: len(m["vertices"]) // 2 for m in rig["meshes"]}
     slots = {s["id"]: s["attachments"] for s in rig["slots"]}
     chosen = dict(rig["states"][state_name])
-    if state_name not in ("Victory", "ComicStartle"):
-        chosen[rig["blink"]["slot"]] = rig["blink"]["attachment"]
+    chosen[rig["blink"]["slot"]] = rig["blink"]["attachment"]
+    chosen.update(overrides or {})
     total = 0
     for slot_id, name in chosen.items():
+        if name is None:
+            continue
         if name == "lip":
             name = rig["lipSync"]["levels"][-1]["attachment"]
         elif name.startswith("lip:"):
@@ -994,6 +1428,9 @@ def self_check(rig: dict, job: dict) -> list[str]:
     for clip in rig["clips"]:
         if clip["expression"] not in rig["states"]:
             problems.append(f"clipe {clip['id']}: expressão sem estado {clip['expression']}.")
+        for slot_id, name in clip.get("overrides", {}).items():
+            if slot_id not in attachments or (name is not None and name not in attachments[slot_id]):
+                problems.append(f"clipe {clip['id']}: troca inexistente {slot_id}={name}.")
 
     for d in job["drawings"]:
         if not (1 <= d["width"] <= MAX_DRAWING_SIDE and 1 <= d["height"] <= MAX_DRAWING_SIDE
@@ -1004,11 +1441,13 @@ def self_check(rig: dict, job: dict) -> list[str]:
             problems.append(f"região {region.id}: retângulo fora do múltiplo de {RECT_ALIGN}.")
 
     if not problems:
-        for state_name in rig["states"]:
+        cases = [(state_name, state_name, None) for state_name in rig["states"]]
+        cases += [(f"clipe {c['id']}", c["expression"], c["overrides"]) for c in rig["clips"] if "overrides" in c]
+        for label, state_name, overrides in cases:
             for tier, limit in TIER_VERTEX_BUDGET.items():
-                used = visible_vertices(rig, state_name, tier)
+                used = visible_vertices(rig, state_name, tier, overrides)
                 if used > limit:
-                    problems.append(f"estado {state_name} no tier {tier}: {used} vértices visíveis (limite {limit}).")
+                    problems.append(f"{label} no tier {tier}: {used} vértices visíveis (limite {limit}).")
     return problems
 
 
@@ -1048,8 +1487,8 @@ def build_provenance(records: dict[str, dict], out_art: Path) -> dict:
         "tool": "tools/art_pipeline/build_tico_rig.py",
         "notes": (
             "Arte própria do projeto produzida com IA generativa e recortada em peças (kit Lote 3B). Os masters abaixo "
-            "são derivados determinísticos das peças; o bico inferior em cinco aberturas e os olhos fechados são "
-            "montados pelo script, sem arte nova de terceiros."
+            "são derivados determinísticos das peças; o bico inferior em cinco aberturas, os olhos (fechados, "
+            "espremidos e arregalados) e as penas eriçadas são montados pelo script, sem arte nova de terceiros."
         ),
         "regions": regions,
     }

@@ -234,7 +234,8 @@ public sealed class LalaTutorStageView
         // 3) Balão de retorno em Zona A (creme #FBF5E6, tinta #2B2B2B, Lexend 1.0×, zero tremor!)
         if (!string.IsNullOrWhiteSpace(feedbackBanner))
         {
-            var balloon = customBalloonRect ?? new Rectangle(178f, 622f, 624f, 68f);
+            var fontSize = feedbackBanner.Length > 58 ? 18.5f : 22f;
+            var balloon = customBalloonRect ?? ToonZoneA.FitBalloon(new Rectangle(178f, 622f, 624f, 68f), feedbackBanner, fontSize);
             var tailTip = new Vector2(PerchRootPosition.X + 42f, PerchRootPosition.Y - 38f);
 
             if (highlightBanner)
@@ -243,7 +244,7 @@ public sealed class LalaTutorStageView
                 Raylib.DrawRectangleRoundedLinesEx(halo, 0.52f, 16, 3.5f, ToonPalette.Gold);
             }
 
-            ToonZoneA.SpeechBalloon(balloon, tailTip, feedbackBanner, fontSize: feedbackBanner.Length > 58 ? 18.5f : 22f);
+            ToonZoneA.SpeechBalloon(balloon, tailTip, feedbackBanner, fontSize: fontSize);
         }
     }
 

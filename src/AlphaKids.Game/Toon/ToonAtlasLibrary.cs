@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using AlphaKids.Domain.Imaging;
 using AlphaKids.Domain.Toon;
 
 namespace AlphaKids.Game.Toon;
@@ -316,15 +317,18 @@ public sealed class ToonAtlasLibrary : IDisposable
             return Fail(ToonAtlasLoadStatus.NotFound, context, 0f, "arquivo de regiões não encontrado: " + ToonAtlasNaming.AtlasFileName(context));
 
         var info = new FileInfo(path);
-        if (info.Length > ToonAtlasLimits.MaxJsonCharacters)
-            return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, "arquivo de regiões acima do limite permitido.");
+        if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > ToonAtlasLimits.MaxJsonCharacters)
+            return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, "arquivo de regiões acima do limite permitido ou link simbólico.");
 
         ToonAtlasDocument doc;
         try
         {
-            doc = ToonAtlasDocument.Parse(File.ReadAllText(path));
+            if (!TryReadBoundedBytes(path, ToonAtlasLimits.MaxJsonCharacters, out var rawJson))
+                return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, "arquivo de regiões acima do limite permitido.");
+
+            doc = ToonAtlasDocument.Parse(System.Text.Encoding.UTF8.GetString(rawJson));
         }
-        catch (FormatException ex)
+        catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
         {
             return Fail(ToonAtlasLoadStatus.Invalid, context, 0f, ex.Message);
         }
@@ -433,9 +437,11 @@ public sealed class ToonAtlasLibrary : IDisposable
         error = string.Empty;
         var handles = new List<ToonPageHandle>(layout.Pages.Count);
         var memorySource = _pages as IMemoryToonPageSource;
+        var masters = layout.Derived is null ? null : new Dictionary<int, PngImage>();
 
-        foreach (var page in layout.Pages)
+        for (var p = 0; p < layout.Pages.Count; p++)
         {
+            var page = layout.Pages[p];
             if (!ToonAtlasNaming.IsPlainPngFileName(page.File))
             {
                 error = "nome de página inválido no atlas.";
@@ -448,7 +454,11 @@ public sealed class ToonAtlasLibrary : IDisposable
             bool ok;
             try
             {
-                if (memorySource is not null
+                if (layout.Derived is { } derived)
+                {
+                    ok = TryLoadDerivedPage(derived, p, stagedPages, masters!, out handle, out pageError);
+                }
+                else if (memorySource is not null
                     && stagedPages is not null
                     && stagedPages.TryGetValue(page.File, out var rawBytes))
                 {
@@ -460,7 +470,8 @@ public sealed class ToonAtlasLibrary : IDisposable
                     ok = _pages.TryLoad(path, page.Width, page.Height, out handle, out pageError);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException
+                or ArgumentException or FormatException or InvalidDataException or AggregateException)
             {
                 ok = false;
                 handle = default;
@@ -478,6 +489,114 @@ public sealed class ToonAtlasLibrary : IDisposable
         }
 
         atlas = new ToonAtlas(layout, [.. handles], _pages);
+        return true;
+    }
+
+    /// <summary>
+    /// Página derivada: confere o cabeçalho (e o tamanho do arquivo) de cada página mestra usada e, se a fonte precisa dos pixels,
+    /// decodifica as mestras (uma vez por carga) e monta a página na CPU. A textura tem o tamanho declarado da variante.
+    /// </summary>
+    private bool TryLoadDerivedPage(
+        ToonDerivedSource derived,
+        int pageIndex,
+        IReadOnlyDictionary<string, byte[]>? stagedPages,
+        Dictionary<int, PngImage> masters,
+        out ToonPageHandle handle,
+        out string error)
+    {
+        handle = default;
+        var plan = derived.Pages[pageIndex];
+        foreach (var region in plan.Regions)
+        {
+            if (masters.ContainsKey(region.MasterPage))
+                continue;
+
+            var master = derived.MasterPages[region.MasterPage];
+            if (!ToonAtlasNaming.IsPlainPngFileName(master.File))
+            {
+                error = "nome de página mestra inválido no atlas.";
+                return false;
+            }
+
+            int width, height;
+            if (stagedPages is not null && stagedPages.TryGetValue(master.File, out var staged))
+            {
+                if (!RaylibPageSource.TryParsePngHeader(staged, out width, out height))
+                {
+                    error = $"a página mestra '{master.File}' em RAM não é um PNG válido.";
+                    return false;
+                }
+            }
+            else
+            {
+                var path = Path.Combine(_directory, master.File);
+                if (!File.Exists(path) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)
+                    || new FileInfo(path).Length > RaylibPageSource.MaxPageFileBytes
+                    || !RaylibPageSource.TryReadPngSize(path, out width, out height))
+                {
+                    error = $"página mestra '{master.File}' ausente, grande demais ou inválida.";
+                    return false;
+                }
+            }
+
+            if (width != master.Width || height != master.Height)
+            {
+                error = $"página mestra '{master.File}' tem {width}x{height}; o atlas declara {master.Width}x{master.Height}.";
+                return false;
+            }
+        }
+
+        if (!_pages.NeedsPixels)
+            return _pages.TryLoadPixels([], plan.Width, plan.Height, out handle, out error);
+
+        var image = ToonDerivedPages.Compose(plan, index =>
+        {
+            if (!masters.TryGetValue(index, out var decoded))
+            {
+                var file = derived.MasterPages[index].File;
+                byte[] bytes;
+                if (stagedPages is not null && stagedPages.TryGetValue(file, out var staged))
+                {
+                    bytes = staged;
+                }
+                else if (!TryReadBoundedBytes(Path.Combine(_directory, file), RaylibPageSource.MaxPageFileBytes, out bytes))
+                {
+                    throw new InvalidDataException($"página mestra '{file}' acima do limite ou recusada.");
+                }
+
+                masters.Add(index, decoded = PngCodec.Decode(bytes));
+            }
+
+            return decoded;
+        });
+        return _pages.TryLoadPixels(image.Pixels, image.Width, image.Height, out handle, out error);
+    }
+
+    private static bool TryReadBoundedBytes(string path, long maxBytes, out byte[] data)
+    {
+        data = [];
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            return false;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > maxBytes || stream.Length > int.MaxValue)
+            return false;
+
+        var buffer = new byte[(int)stream.Length];
+        var offset = 0;
+        while (offset < buffer.Length)
+        {
+            var read = stream.Read(buffer, offset, buffer.Length - offset);
+            if (read == 0)
+                break;
+            offset += read;
+        }
+
+        // Recusa arquivo que cresceu além do limite durante a leitura (anti-TOCTOU)
+        if (offset >= maxBytes && stream.ReadByte() != -1)
+            return false;
+
+        data = offset == buffer.Length ? buffer : buffer[..offset];
         return true;
     }
 

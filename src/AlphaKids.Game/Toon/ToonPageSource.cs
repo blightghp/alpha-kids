@@ -30,6 +30,23 @@ internal interface IToonPageSource
     /// </summary>
     bool TryLoad(string path, int width, int height, out ToonPageHandle page, out string error);
 
+    /// <summary>
+    /// Verdadeiro quando a fonte precisa dos pixels de uma página derivada (há GPU para recebê-los). Falso (padrão, e sem janela):
+    /// a biblioteca só confere a mestra e reserva a alça, sem decodificar nada.
+    /// </summary>
+    bool NeedsPixels => false;
+
+    /// <summary>
+    /// Cria a página a partir de <paramref name="rgba"/> (RGBA8, alfa direto, <paramref name="width"/> × <paramref name="height"/> × 4
+    /// bytes) montado em memória; vazio quando <see cref="NeedsPixels"/> é falso. Usada pelas variantes derivadas de um atlas.
+    /// </summary>
+    bool TryLoadPixels(ReadOnlySpan<byte> rgba, int width, int height, out ToonPageHandle page, out string error)
+    {
+        page = new ToonPageHandle(0, default, width, height);
+        error = string.Empty;
+        return true;
+    }
+
     /// <summary>Libera a página. Deve tolerar alças sem GPU e nunca lançar.</summary>
     void Unload(ToonPageHandle page);
 }
@@ -50,6 +67,9 @@ internal interface IMemoryToonPageSource : IToonPageSource
 /// </summary>
 internal sealed class RaylibPageSource : IMemoryToonPageSource
 {
+    /// <summary>Maior arquivo de página aceito (o mesmo teto do empacotador; CWE-400).</summary>
+    internal const long MaxPageFileBytes = 128L * 1024 * 1024;
+
     private const int PngHeaderBytes = 24;
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -89,6 +109,13 @@ internal sealed class RaylibPageSource : IMemoryToonPageSource
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
         {
             error = "arquivo de página não encontrado.";
+            return false;
+        }
+
+        var info = new FileInfo(path);
+        if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > MaxPageFileBytes)
+        {
+            error = "arquivo de página acima do limite permitido ou link simbólico.";
             return false;
         }
 
@@ -183,6 +210,44 @@ internal sealed class RaylibPageSource : IMemoryToonPageSource
             return false;
         }
 
+        Raylib.SetTextureFilter(texture, TextureFilter.Bilinear);
+        Raylib.SetTextureWrap(texture, TextureWrap.Clamp);
+        page = new ToonPageHandle(unchecked((int)texture.Id), texture, width, height);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool NeedsPixels => Raylib.IsWindowReady();
+
+    /// <inheritdoc />
+    public bool TryLoadPixels(ReadOnlySpan<byte> rgba, int width, int height, out ToonPageHandle page, out string error)
+    {
+        page = default;
+        error = string.Empty;
+
+        if (!Raylib.IsWindowReady())
+        {
+            page = new ToonPageHandle(0, default, width, height);
+            return true;
+        }
+
+        if (rgba.Length != (long)width * height * 4)
+        {
+            error = "os pixels montados não têm o tamanho declarado da página.";
+            return false;
+        }
+
+        // Textura RGBA8 vazia do tamanho declarado, preenchida em seguida (sem blocos unsafe).
+        var blank = Raylib.GenImageColor(width, height, Color.Blank);
+        var texture = Raylib.LoadTextureFromImage(blank);
+        Raylib.UnloadImage(blank);
+        if (!Raylib.IsTextureValid(texture))
+        {
+            error = "o Raylib não conseguiu criar a textura.";
+            return false;
+        }
+
+        Raylib.UpdateTexture(texture, rgba);
         Raylib.SetTextureFilter(texture, TextureFilter.Bilinear);
         Raylib.SetTextureWrap(texture, TextureWrap.Clamp);
         page = new ToonPageHandle(unchecked((int)texture.Id), texture, width, height);

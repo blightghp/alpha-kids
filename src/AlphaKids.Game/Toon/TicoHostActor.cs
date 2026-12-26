@@ -124,7 +124,7 @@ public sealed class TicoHostActor
         AdvanceClip(step);
 
         var amplitude = ReferenceEquals(_clip, _speak) && IsFollowedSpeechPlaying() ? speech.CurrentSpeechAmplitude : 0f;
-        _actor.Update(step, feet, heightPx, Facing, _clip.Expression, pointTarget: null, amplitude, protectedZone: null, profile);
+        _actor.Update(step, feet, heightPx, Facing, _clip.Expression, pointTarget: null, amplitude, protectedZone: null, profile, _clip);
     }
 
     /// <summary>Toque no corpo (só com ele na tela).</summary>

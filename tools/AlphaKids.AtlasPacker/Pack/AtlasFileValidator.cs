@@ -13,7 +13,9 @@ internal sealed record AtlasValidationResult(ToonAtlasDocument? Atlas, IReadOnly
 
 /// <summary>
 /// Núcleo do verbo <c>validate</c>: lê <c>&lt;contexto&gt;.atlas.json</c>, aplica <see cref="ToonAtlasDocumentValidator"/> (etapa
-/// <see cref="ToonAtlasStage.Packed"/>), confere que cada página existe ao lado do arquivo e que o IHDR do PNG tem o tamanho declarado.
+/// <see cref="ToonAtlasStage.Packed"/>), confere que cada página gravada existe ao lado do arquivo e que o IHDR do PNG tem o tamanho
+/// declarado, e que nenhuma página de variante derivada sobrou em disco. Com <c>deep</c>, as variantes derivadas são montadas como
+/// no jogo (<see cref="ToonDerivedPages"/>) e conferidas com as mesmas regras.
 /// Com <c>deep</c>, decodifica as páginas e confere, para cada retângulo, que a extrusão de 1 px repete os pixels de borda, que a
 /// margem (<c>ceil(2 × escala)</c> px) é totalmente transparente e que a região não é vazia. Nunca lança por defeito do arquivo
 /// avaliado: tudo vira problema na lista.
@@ -53,6 +55,12 @@ internal static class AtlasFileValidator
         {
             var scaleText = ToonRenderProfiles.SupportedPackScales.Contains(variant.Scale) ? ToonAtlasNaming.ScaleText(variant.Scale) : "?";
             var rectsByPage = deep && schemaIsValid ? GroupRectsByPage(atlas, variant) : null;
+            if (variant.IsDerived)
+            {
+                CheckDerivedVariant(atlas, directory, variant, scaleText, rectsByPage, problems);
+                continue;
+            }
+
             for (var p = 0; p < variant.Pages.Count && !problems.IsFull; p++)
             {
                 var page = variant.Pages[p];
@@ -66,7 +74,8 @@ internal static class AtlasFileValidator
                 if (CheckPageFile(directory, page, label, problems) is not { } path || rectsByPage is null)
                     continue;
 
-                DeepCheckPage(path, page, label, variant.Scale, rectsByPage[p], problems);
+                if (DecodePage(path, page, label, problems) is { } image)
+                    DeepCheckPage(image, label, variant.Scale, rectsByPage[p], problems);
             }
         }
 
@@ -167,13 +176,62 @@ internal static class AtlasFileValidator
 
     // ───────────────────────────── Verificação profunda ─────────────────────────────
 
-    private static void DeepCheckPage(
-        string path,
-        ToonAtlasPage declared,
-        string label,
-        float scale,
-        List<(string Id, ToonAtlasRect Rect)> rects,
+    /// <summary>Variante derivada: nenhuma página gravada; com <c>rectsByPage</c>, monta cada página a partir da mestra e a confere.</summary>
+    private static void CheckDerivedVariant(
+        ToonAtlasDocument atlas,
+        string directory,
+        ToonAtlasVariant variant,
+        string scaleText,
+        List<(string Id, ToonAtlasRect Rect)>[]? rectsByPage,
         ProblemList problems)
+    {
+        for (var p = 0; p < variant.Pages.Count && !problems.IsFull; p++)
+        {
+            var page = variant.Pages[p];
+            if (ToonAtlasNaming.IsPlainPngFileName(page.File) && File.Exists(PackFiles.ResolveChild(directory, page.File)))
+                problems.Add($"variante {scaleText}x, página {p}: '{page.File}' existe em disco, mas a variante é derivada (página antiga que iria para o instalador).");
+            var bc7 = ToonAtlasNaming.Bc7PageFileName(atlas.Context, variant.Scale, p);
+            if (File.Exists(PackFiles.ResolveChild(directory, bc7)))
+                problems.Add($"variante {scaleText}x, página {p}: '{bc7}' existe em disco, mas a variante é derivada (sidecar antigo).");
+        }
+
+        if (rectsByPage is null || problems.IsFull)
+            return;
+
+        if (!ToonDerivedPages.TryPlan(atlas, variant, out var plans, out var master, out var error))
+        {
+            problems.Add($"variante {scaleText}x: {error}");
+            return;
+        }
+
+        var masters = new Dictionary<int, PngImage>();
+        for (var p = 0; p < plans.Length && !problems.IsFull; p++)
+        {
+            var label = $"variante {scaleText}x, página {p}";
+            var missing = false;
+            foreach (var region in plans[p].Regions)
+            {
+                if (masters.ContainsKey(region.MasterPage))
+                    continue;
+
+                var masterPage = master.Pages[region.MasterPage];
+                if (!ToonAtlasNaming.IsPlainPngFileName(masterPage.File)
+                    || CheckPageFile(directory, masterPage, label, problems) is not { } path
+                    || DecodePage(path, masterPage, label, problems) is not { } image)
+                {
+                    missing = true;
+                    break;
+                }
+
+                masters.Add(region.MasterPage, image);
+            }
+
+            if (!missing)
+                DeepCheckPage(ToonDerivedPages.Compose(plans[p], index => masters[index]), label, variant.Scale, rectsByPage[p], problems);
+        }
+    }
+
+    private static PngImage? DecodePage(string path, ToonAtlasPage declared, string label, ProblemList problems)
     {
         PngImage image;
         try
@@ -183,15 +241,25 @@ internal static class AtlasFileValidator
         catch (FormatException ex)
         {
             problems.Add($"{label}: página '{declared.File}' não decodifica: {ex.Message}");
-            return;
+            return null;
         }
 
         if (image.Width != declared.Width || image.Height != declared.Height)
         {
             problems.Add($"{label}: página '{declared.File}' decodificada com {image.Width}x{image.Height} px; o atlas declara {declared.Width}x{declared.Height}.");
-            return;
+            return null;
         }
 
+        return image;
+    }
+
+    private static void DeepCheckPage(
+        PngImage image,
+        string label,
+        float scale,
+        List<(string Id, ToonAtlasRect Rect)> rects,
+        ProblemList problems)
+    {
         var margin = AtlasJobPacker.MarginFor(scale);
         foreach (var (id, rect) in rects)
         {

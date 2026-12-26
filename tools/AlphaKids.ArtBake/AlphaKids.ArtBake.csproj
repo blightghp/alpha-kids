@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="AlphaKids.Domain.Imaging" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="AlphaKids.ArtBake.Tests" />
   </ItemGroup>
 

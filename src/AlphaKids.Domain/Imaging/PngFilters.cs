@@ -1,4 +1,8 @@
-namespace AlphaKids.AtlasPacker;
+using System.Buffers.Binary;
+using System.Numerics;
+using System.Runtime.Intrinsics;
+
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>Os cinco filtros de linha do PNG (método de filtro 0): direto e inverso.</summary>
 internal static class PngFilters
@@ -21,6 +25,19 @@ internal static class PngFilters
     public static void Unfilter(int filterType, Span<byte> row, ReadOnlySpan<byte> previous, int bytesPerPixel)
     {
         var n = row.Length;
+        if (filterType == Up)
+        {
+            UnfilterUp(row, previous[..n]);
+            return;
+        }
+
+        // RGBA8 (o formato das páginas de atlas): um pixel inteiro por passo, sem testes byte a byte.
+        if (bytesPerPixel == PngImage.BytesPerPixel && n % PngImage.BytesPerPixel == 0 && filterType is Sub or Average or Paeth)
+        {
+            UnfilterRgba(filterType, row, previous[..n]);
+            return;
+        }
+
         switch (filterType)
         {
             case None:
@@ -29,11 +46,6 @@ internal static class PngFilters
             case Sub:
                 for (var i = bytesPerPixel; i < n; i++)
                     row[i] = (byte)(row[i] + row[i - bytesPerPixel]);
-                break;
-
-            case Up:
-                for (var i = 0; i < n; i++)
-                    row[i] = (byte)(row[i] + previous[i]);
                 break;
 
             case Average:
@@ -55,6 +67,70 @@ internal static class PngFilters
                 throw new FormatException($"PNG inválido: tipo de filtro de linha {filterType} desconhecido (esperado 0 a 4).");
         }
     }
+
+    private static void UnfilterUp(Span<byte> row, ReadOnlySpan<byte> previous)
+    {
+        var i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            for (; i <= row.Length - Vector<byte>.Count; i += Vector<byte>.Count)
+                (new Vector<byte>(row[i..]) + new Vector<byte>(previous[i..])).CopyTo(row[i..]);
+        }
+
+        for (; i < row.Length; i++)
+            row[i] = (byte)(row[i] + previous[i]);
+    }
+
+    /// <summary>Sub, Average e Paeth para 4 bytes por pixel: o "pixel à esquerda" começa em zero, como manda a especificação.</summary>
+    private static void UnfilterRgba(int filterType, Span<byte> row, ReadOnlySpan<byte> previous)
+    {
+        uint left = 0;
+        if (filterType == Sub)
+        {
+            for (var i = 0; i < row.Length; i += 4)
+            {
+                left = AddBytes(BinaryPrimitives.ReadUInt32LittleEndian(row[i..]), left);
+                BinaryPrimitives.WriteUInt32LittleEndian(row[i..], left);
+            }
+
+            return;
+        }
+
+        if (filterType == Average)
+        {
+            for (var i = 0; i < row.Length; i += 4)
+            {
+                var up = BinaryPrimitives.ReadUInt32LittleEndian(previous[i..]);
+                var average = (left & up) + (((left ^ up) & 0xFEFEFEFEu) >> 1); // média por byte, arredondada para baixo
+                left = AddBytes(BinaryPrimitives.ReadUInt32LittleEndian(row[i..]), average);
+                BinaryPrimitives.WriteUInt32LittleEndian(row[i..], left);
+            }
+
+            return;
+        }
+
+        var a = Vector128<short>.Zero;
+        var c = Vector128<short>.Zero;
+        for (var i = 0; i < row.Length; i += 4)
+        {
+            var b = Widen(BinaryPrimitives.ReadUInt32LittleEndian(previous[i..]));
+            var pa = Vector128.Abs(b - c);
+            var pb = Vector128.Abs(a - c);
+            var pc = Vector128.Abs(a + b - c - c);
+            var useA = Vector128.LessThanOrEqual(pa, pb) & Vector128.LessThanOrEqual(pa, pc);
+            var predictor = Vector128.ConditionalSelect(useA, a, Vector128.ConditionalSelect(Vector128.LessThanOrEqual(pb, pc), b, c));
+            var packed = Vector128.Narrow(predictor.AsUInt16(), predictor.AsUInt16()).AsUInt32().GetElement(0);
+            var value = AddBytes(BinaryPrimitives.ReadUInt32LittleEndian(row[i..]), packed);
+            BinaryPrimitives.WriteUInt32LittleEndian(row[i..], value);
+            a = Widen(value);
+            c = b;
+        }
+    }
+
+    /// <summary>Soma byte a byte (módulo 256) de dois pixels empacotados, sem vazar o vai-um entre canais.</summary>
+    private static uint AddBytes(uint x, uint y) => ((x & 0x7F7F7F7Fu) + (y & 0x7F7F7F7Fu)) ^ ((x ^ y) & 0x80808080u);
+
+    private static Vector128<short> Widen(uint pixel) => Vector128.WidenLower(Vector128.CreateScalar(pixel).AsByte()).AsInt16();
 
     /// <summary>
     /// Aplica o filtro a uma linha <b>bruta</b> (sem filtro), gravando o resultado em <paramref name="destination"/>

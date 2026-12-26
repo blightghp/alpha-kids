@@ -1,4 +1,4 @@
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>
 /// Codec PNG próprio do empacotador (sem pacote externo): <see cref="Decode"/> lê qualquer PNG válido para RGBA8 com alfa

@@ -1,4 +1,4 @@
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>Filtro de reamostragem de <see cref="ImageOps.Resize"/>.</summary>
 public enum ResizeFilter

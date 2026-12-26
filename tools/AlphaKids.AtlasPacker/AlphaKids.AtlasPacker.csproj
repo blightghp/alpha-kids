@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="AlphaKids.Domain.Imaging" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Fase 2: regras de domínio (documento de atlas, validador, política de escala, empacotador MaxRects). Só o Domain, sem pacotes. -->
     <ProjectReference Include="..\..\src\AlphaKids.Domain\AlphaKids.Domain.csproj" />
   </ItemGroup>

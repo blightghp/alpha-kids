@@ -30,17 +30,35 @@ public sealed class BaloesMiniGame : MiniGameBase
         Theme.Hex(0xFFC93C), // golden yellow
     ];
 
+    // Balões pintados na mesma ordem de cores da paleta vetorial (BalloonPalette)
+    private static readonly string[] BalloonArtIds =
+    [
+        "mg_01_balloon_red",
+        "mg_01_balloon_blue",
+        "mg_01_balloon_green",
+        "mg_01_balloon_orange",
+        "mg_01_balloon_purple",
+        "mg_01_balloon_yellow",
+    ];
+
+    // Nó do fio a partir do centro do corpo do balão pintado (no_do_fio 124,5 menos o pivô 56)
+    private const float ArtKnotOffset = 68.5f;
+
     private readonly List<BalloonItem> _balloons = [];
     private readonly XpbdSolver2D _stringSolver = new(maxParticles: 64, maxConstraints: 64);
     private const int StringNodesPerBalloon = 6;
     private PoppedLetterEffect? _poppedLetter;
     private float _hintSparkleTimer;
+    private float _surprisedTimer;
+
+    protected override int StageArtNumber => 1;
 
     protected override void OnStart()
     {
         _balloons.Clear();
         _poppedLetter = null;
         _hintSparkleTimer = 0f;
+        _surprisedTimer = 0f;
 
         var count = Exercise.Options.Count;
         if (count == 0) return;
@@ -67,6 +85,7 @@ public sealed class BaloesMiniGame : MiniGameBase
                 BasePosition = basePos,
                 CurrentPosition = basePos + new Vector2(0, 140f),
                 Color = BalloonPalette[i % BalloonPalette.Length],
+                ColorSlot = i % BalloonArtIds.Length,
                 Phase = (i * 1.17f) + 0.4f,
                 RadiusX = count >= 6 ? 56f : 62f,
                 RadiusY = count >= 6 ? 66f : 72f,
@@ -119,6 +138,9 @@ public sealed class BaloesMiniGame : MiniGameBase
     {
         if (_poppedLetter is { } popped)
             popped.Elapsed += dt;
+
+        if (_surprisedTimer > 0f)
+            _surprisedTimer = MathF.Max(0f, _surprisedTimer - dt);
 
         // Ambient sparkles on the hinted/revealed balloon
         if (HintActive && !IsCompleting)
@@ -225,7 +247,8 @@ public sealed class BaloesMiniGame : MiniGameBase
         balloon.WobbleTimer = 0.45f;
         balloon.IsFading = true;
         Particles.BurstBubbles(balloon.CurrentPosition, balloon.Color.Lighten(0.25f), 8);
-        RecordWrong(balloon.Option.Text, balloon.Option.Id);
+        if (!RecordWrong(balloon.Option.Text, balloon.Option.Id))
+            _surprisedTimer = 1.2f;
     }
 
     protected override void OnRevealAnswer()
@@ -246,6 +269,8 @@ public sealed class BaloesMiniGame : MiniGameBase
     protected override void OnDraw()
     {
         DrawSkyDecoration();
+        DrawBeachDecor();
+        DrawHost();
         DrawInstructionBar();
         DrawCueMedallion();
 
@@ -259,8 +284,48 @@ public sealed class BaloesMiniGame : MiniGameBase
             DrawPoppedLetter(popped);
     }
 
+    // Enfeites da areia: fora da área dos balões e do poleiro do tutor
+    private void DrawBeachDecor()
+    {
+        if (StageArt is not { } art) return;
+
+        // O cesto fica mais ao fundo: a faixa de baixo é da legenda sincronizada
+        MiniGameStageArt.DrawStanding(art.Prop("mg_01_prop_balloon_basket"), new Vector2(1116f, 634f), 92f);
+
+        // Caranguejo anda de lado devagar, virado para onde vai
+        var walk = Time * 0.55f * Motion;
+        var crabFeet = new Vector2(1060f + (MathF.Sin(walk) * 26f), 712f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_01_prop_crab"), crabFeet, 62f, mirror: MathF.Cos(walk) < 0f);
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_01_scenery_sandcastle"), new Vector2(1195f, 712f), 108f);
+    }
+
+    // Lalá de cena no canto superior direito: voa na espera, comemora no acerto e se espanta de leve no erro
+    private void DrawHost()
+    {
+        if (StageArt is not { } art) return;
+
+        var feet = new Vector2(1210f, 300f + (MathF.Sin(Time * 2.2f) * 4f * Motion));
+        if (IsCompleting && !RevealedAnswer
+            && MiniGameStageArt.DrawStanding(art.Prop("mg_01_pose_lala_celebrate"), feet, 122f))
+        {
+            return;
+        }
+
+        if (_surprisedTimer > 0f
+            && MiniGameStageArt.DrawStanding(art.Prop("mg_01_pose_lala_surprised"), feet, 118f))
+        {
+            return;
+        }
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_01_host_lala_fly"), feet, 116f);
+    }
+
     private void DrawSkyDecoration()
     {
+        // O fundo pintado já tem nuvens próprias
+        if (StageArt is { HasBackdrop: true }) return;
+
         // Soft drifting beach clouds high in the sky
         var drift1 = ((Time * 14f) % 1460f) - 90f;
         var drift2 = (((Time * 9f) + 640f) % 1460f) - 90f;
@@ -277,7 +342,7 @@ public sealed class BaloesMiniGame : MiniGameBase
         if (hasPicture)
         {
             // Floating picture + big speaker medallion at top-center (y ≈ 220)
-            var card = new Rectangle(505f, 174f, 270f, 94f);
+            var card = new Rectangle(500f, 174f, 280f, 94f);
             LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
             var picCenter = new Vector2(568f, 221f);
@@ -293,7 +358,7 @@ public sealed class BaloesMiniGame : MiniGameBase
                 ReplayAudio();
             }
 
-            Text.DrawCentered("Ouvir", 738f, 221f, 20f, Theme.PrimaryDark, bold: true);
+            Text.DrawCentered("Ouvir", 738f, 221f, 20f, Theme.PrimaryDark.Darken(0.2f), bold: true);
         }
         else
         {
@@ -308,41 +373,79 @@ public sealed class BaloesMiniGame : MiniGameBase
                 ReplayAudio();
             }
 
-            Text.DrawCentered("Ouvir som", 674f, 216f, 22f, Theme.PrimaryDark, bold: true);
+            Text.DrawCentered("Ouvir som", 674f, 216f, 22f, Theme.PrimaryDark.Darken(0.2f), bold: true);
         }
     }
 
     private void DrawBalloon(BalloonItem b)
     {
+        var art = StageArt?.Prop(BalloonArtIds[b.ColorSlot]) ?? default;
+        if (art.IsAlive)
+            DrawIllustratedBalloon(b, art);
+        else
+            DrawVectorBalloon(b);
+    }
+
+    private void DrawIllustratedBalloon(BalloonItem b, ToonSprite art)
+    {
         var scale = b.Scale * b.HoverScale;
-        var rx = b.RadiusX * scale;
-        var ry = b.RadiusY * scale;
+        var artScale = MathF.Min(1.18f, (2f * b.RadiusX) / 100f) * scale;
         var pos = b.CurrentPosition;
         var alpha = b.Alpha;
-        var isHinted = (HintActive || RevealedAnswer) && b.Option.IsCorrect;
 
-        // Swaying physical XPBD string below the balloon knot (4 sub-steps × 1 iter)
-        DrawBalloonString(b, pos + new Vector2(0, ry + (6f * scale)), scale, alpha);
+        DrawBalloonString(b, pos + new Vector2(0f, ArtKnotOffset * artScale), scale, alpha);
+        DrawBalloonHalo(b, pos, 50f * artScale, 57f * artScale, alpha);
+        art.Draw(pos, artScale, 0f, Color.White.WithAlpha(alpha));
 
-        // Pulsing golden halo for hint or reveal
-        if (isHinted)
+        // Letra em etiqueta creme: o texto escuro nunca fica direto sobre o balão colorido
+        var letter = Text.FormatReading(b.Option.Text);
+        var fontSize = (letter.Length > 1 ? 42f : 54f) * scale;
+        var radius = MathF.Max(36f * scale, (Text.Measure(letter, fontSize, bold: true).X * 0.5f) + (9f * scale));
+        Raylib.DrawCircleV(pos, radius + (3.5f * scale), b.Color.Darken(0.3f).WithAlpha(alpha));
+        Raylib.DrawCircleV(pos, radius, Theme.Background.WithAlpha(alpha));
+        Text.DrawCentered(letter, pos, fontSize, Theme.Text.WithAlpha(alpha), bold: true);
+    }
+
+    // Halo dourado da dica/revelação ou brilho branco sob o ponteiro
+    private void DrawBalloonHalo(BalloonItem b, Vector2 pos, float rx, float ry, float alpha)
+    {
+        if ((HintActive || RevealedAnswer) && b.Option.IsCorrect)
         {
             var pulse = Easing.SmoothPulse(Time, 5.2f);
             var haloScale = 1.15f + (pulse * 0.14f);
             Raylib.DrawEllipseV(pos, rx * haloScale, ry * haloScale, Theme.Yellow.WithAlpha(0.32f * alpha));
             Raylib.DrawEllipseV(pos, rx * (haloScale + 0.08f), ry * (haloScale + 0.08f), Theme.Yellow.WithAlpha(0.18f * alpha));
 
+            var sparkle = StageArt?.Vfx.Sparkle ?? default;
             for (var s = 0; s < 4; s++)
             {
                 var ang = (Time * 1.9f) + (s * MathF.PI * 0.5f);
                 var sp = pos + new Vector2(MathF.Cos(ang) * (rx + 18f), MathF.Sin(ang) * (ry + 14f));
-                Shapes.DrawSparkle(sp, 11f + (pulse * 4f), Theme.Yellow.WithAlpha(alpha), Time * 70f);
+                var size = 11f + (pulse * 4f);
+                var box = new Rectangle(sp.X - size, sp.Y - size, size * 2f, size * 2f);
+                if (!MiniGameStageArt.DrawFit(sparkle, box, alpha, Time * 70f))
+                    Shapes.DrawSparkle(sp, size, Theme.Yellow.WithAlpha(alpha), Time * 70f);
             }
         }
         else if (b.IsHovered)
         {
             Raylib.DrawEllipseV(pos, rx * 1.09f, ry * 1.09f, Color.White.WithAlpha(0.55f * alpha));
         }
+    }
+
+    private void DrawVectorBalloon(BalloonItem b)
+    {
+        var scale = b.Scale * b.HoverScale;
+        var rx = b.RadiusX * scale;
+        var ry = b.RadiusY * scale;
+        var pos = b.CurrentPosition;
+        var alpha = b.Alpha;
+
+        // Swaying physical XPBD string below the balloon knot (4 sub-steps × 1 iter)
+        DrawBalloonString(b, pos + new Vector2(0, ry + (6f * scale)), scale, alpha);
+
+        // Pulsing golden halo for hint or reveal
+        DrawBalloonHalo(b, pos, rx, ry, alpha);
 
         // Balloon knot at bottom
         var knotTop = pos + new Vector2(0, ry - (2f * scale));
@@ -412,12 +515,38 @@ public sealed class BaloesMiniGame : MiniGameBase
 
     private void DrawPoppedLetter(PoppedLetterEffect popped)
     {
-        var glowRadius = 58f * popped.Scale;
-        var pulse = Easing.SmoothPulse(popped.Elapsed, 9f);
-        Shapes.DrawStar(popped.Position, glowRadius * (1f + (pulse * 0.1f)), Theme.Yellow.WithAlpha(0.85f), popped.Elapsed * 40f);
+        var pop = StageArt?.Prop("mg_01_vfx_balloon_pop") ?? default;
+        var illustrated = pop.IsAlive;
+        if (illustrated)
+        {
+            DrawPopBurst(popped, pop);
+        }
+        else
+        {
+            var glowRadius = 58f * popped.Scale;
+            var pulse = Easing.SmoothPulse(popped.Elapsed, 9f);
+            Shapes.DrawStar(popped.Position, glowRadius * (1f + (pulse * 0.1f)), Theme.Yellow.WithAlpha(0.85f), popped.Elapsed * 40f);
+        }
+
         Raylib.DrawCircleV(popped.Position, 44f * popped.Scale, Theme.Panel.WithAlpha(0.95f));
         Raylib.DrawCircleLinesV(popped.Position, 44f * popped.Scale, Theme.Yellow.Darken(0.15f));
-        Text.DrawShadowed(popped.Letter, popped.Position, 58f * popped.Scale, Theme.Orange.Darken(0.1f), bold: true, offset: 3f);
+        Text.DrawShadowed(popped.Letter, popped.Position, 58f * popped.Scale, illustrated ? Theme.PrimaryDark : Theme.Orange.Darken(0.1f), bold: true, offset: 3f);
+    }
+
+    // Estouro pintado que cresce e some, com os retalhos caindo logo depois
+    private void DrawPopBurst(PoppedLetterEffect popped, ToonSprite pop)
+    {
+        var t = popped.Elapsed;
+        var k = Math.Clamp(t / 0.55f, 0f, 1f);
+        if (k < 1f)
+            pop.Draw(popped.Position, Easing.Lerp(0.85f, 1.2f, Easing.OutCubic(k)), 0f, Color.White.WithAlpha(1f - (k * k)));
+
+        var fall = Math.Clamp(t / 1.2f, 0f, 1f);
+        if (fall < 1f)
+        {
+            var scraps = StageArt?.Prop("mg_01_vfx_balloon_scraps") ?? default;
+            scraps.Draw(popped.Position + new Vector2(0f, 24f + (80f * fall * fall)), 1.1f, 0f, Color.White.WithAlpha(1f - fall));
+        }
     }
 
     private static void DrawTriangleCcw(Vector2 a, Vector2 b, Vector2 c, Color color)
@@ -435,6 +564,7 @@ public sealed class BaloesMiniGame : MiniGameBase
         public Vector2 BasePosition { get; init; }
         public Vector2 CurrentPosition { get; set; }
         public Color Color { get; init; }
+        public int ColorSlot { get; init; }
         public float Phase { get; init; }
         public float RadiusX { get; init; }
         public float RadiusY { get; init; }

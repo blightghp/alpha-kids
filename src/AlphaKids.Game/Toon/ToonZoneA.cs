@@ -249,14 +249,27 @@ public static class ToonZoneA
         }
     }
 
+    private const float BalloonPadX = 22f;
+    private const float BalloonPadY = 10f;
+
+    /// <summary>Balão que cresce para cima quando o texto quebrado não cabe; a base fica onde está.</summary>
+    internal static Rectangle FitBalloon(Rectangle rect, string text, float fontSize) =>
+        FitBalloonToLines(rect, Text.WrapLines(text, rect.Width - (2f * BalloonPadX), fontSize, bold: true).Count, fontSize);
+
+    internal static Rectangle FitBalloonToLines(Rectangle rect, int lineCount, float fontSize)
+    {
+        var needed = ((lineCount - 1) * fontSize * MinSentenceLineSpacing) + fontSize + (2f * BalloonPadY);
+        return needed <= rect.Height ? rect : rect with { Y = rect.Y + rect.Height - needed, Height = needed };
+    }
+
     /// <summary>Desenha o texto interno de um balão de fala: centralizado se couber numa linha; quebrado à esquerda se multilinha.</summary>
     internal static void DrawBalloonText(Rectangle rect, string text, float fontSize)
     {
         if (!Raylib.IsWindowReady() || string.IsNullOrWhiteSpace(text))
             return;
 
-        const float padX = 22f;
-        const float padY = 14f;
+        const float padX = BalloonPadX;
+        const float padY = BalloonPadY;
         var inner = new Rectangle(
             rect.X + padX,
             rect.Y + padY,

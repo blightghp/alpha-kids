@@ -70,7 +70,11 @@ public sealed record RigClip(
     float DurationSeconds,
     float FirstDelaySeconds,
     float RepeatSeconds,
-    string? PointTarget);
+    string? PointTarget)
+{
+    /// <summary>Anexo por slot que o clipe troca enquanto toca (<c>null</c>: nenhum); ver <see cref="TexturedRigDocument.NoOverride"/>.</summary>
+    internal int[]? Overrides { get; init; }
+}
 
 /// <summary>Nível da boca/bico: o anexo e as amplitudes para abrir nele e para voltar ao anterior.</summary>
 public readonly record struct RigLipLevel(int Attachment, float OpenAt, float CloseAt);
@@ -103,12 +107,16 @@ public sealed class TexturedRigDocument
     /// <summary>Estado <c>"base"</c>/<c>"lip"</c>: o desenho da boca (ou bico) é escolhido pela sincronia labial.</summary>
     public const int LipSyncAttachment = -2;
 
+    /// <summary>Slot que um visual ou clipe não altera.</summary>
+    public const int NoOverride = -3;
+
     private const float DegToRad = MathF.PI / 180f;
     private const float DefaultLipHoldSeconds = 0.07f;
     private const int MaxSlots = 64;
     private const int MaxAttachmentsPerSlot = 64;
     private const int MaxClips = 32;
     private const int MaxLipLevels = 8;
+    private const int MaxLooks = 8;
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -122,6 +130,7 @@ public sealed class TexturedRigDocument
     // Padrões da Lalá, cujo rig não declara lip-sync, piscada nem caixas de toque
     private static readonly string[] DefaultHitSlots = ["tail", "legs", "torso", "head", "wing_near", "wing_near_under"];
 
+    private readonly Dictionary<string, int[]> _looks = new(StringComparer.Ordinal);
     private RigBone[] _bones = [];
     private RigSlot[] _slots = [];
     private RigClip[] _clips = [];
@@ -138,6 +147,11 @@ public sealed class TexturedRigDocument
     }
 
     public RigDriver Driver { get; private set; }
+
+    /// <summary>Visuais alternativos declarados em <c>looks</c> (acessórios que o estado normal não mostra).</summary>
+    public IReadOnlyCollection<string> LookIds => _looks.Keys;
+
+    internal int[]? LookOverrides(string lookId) => _looks.GetValueOrDefault(lookId);
     public string AtlasContext { get; private set; } = string.Empty;
 
     /// <summary>Região do poleiro (só a Lalá); vazia quando o rig não declara.</summary>
@@ -246,6 +260,7 @@ public sealed class TexturedRigDocument
         document.ReadSlots(dto.Slots, meshes);
         document.ReadLipSync(dto.LipSync);
         document.ReadStates(dto.States);
+        document.ReadLooks(dto.Looks);
         document.ReadBlink(dto.Blink);
         document.ReadPointIk(dto.Ik);
         if (document.Driver == RigDriver.DomainSkeleton)
@@ -481,6 +496,48 @@ public sealed class TexturedRigDocument
 
         _states = states;
         _lipRest = lipRest;
+    }
+
+    private void ReadLooks(Dictionary<string, Dictionary<string, string?>?>? source)
+    {
+        if (source is null)
+            return;
+        if (source.Count > MaxLooks)
+            throw Invalid("looks acima do limite");
+
+        foreach (var (id, entries) in source)
+        {
+            if (!ToonAtlasNaming.IsValidId(id))
+                throw Invalid("visual sem id válido");
+            _looks[id] = ReadOverrides(entries, $"visual '{id}'") ?? throw Invalid($"visual '{id}' vazio");
+        }
+    }
+
+    // Só os slots citados mudam; "slot": null esconde
+    private int[]? ReadOverrides(Dictionary<string, string?>? source, string owner)
+    {
+        if (source is null || source.Count == 0)
+            return null;
+
+        var row = new int[_slots.Length];
+        Array.Fill(row, NoOverride);
+        foreach (var (slotId, name) in source)
+        {
+            var s = FindSlot(slotId);
+            if (s < 0)
+                throw Invalid($"{owner} cita o slot inexistente '{slotId}'");
+
+            if (name is null)
+            {
+                row[s] = HiddenAttachment;
+                continue;
+            }
+
+            var index = FindAttachment(s, name);
+            row[s] = index >= 0 ? index : throw Invalid($"{owner} cita o anexo inexistente '{slotId}/{name}'");
+        }
+
+        return row;
     }
 
     private void ReadBlink(BlinkDto? blink)
@@ -737,7 +794,10 @@ public sealed class TexturedRigDocument
                 c.DurationSeconds,
                 c.FirstDelaySeconds,
                 c.RepeatSeconds,
-                c.PointTarget);
+                c.PointTarget)
+            {
+                Overrides = ReadOverrides(c.Overrides, $"clipe '{c.Id}'"),
+            };
         }
 
         _clips = clips;
@@ -771,6 +831,7 @@ public sealed class TexturedRigDocument
         [JsonPropertyName("slots")] public SlotDto?[]? Slots { get; set; }
         [JsonPropertyName("states")] public Dictionary<string, Dictionary<string, string?>?>? States { get; set; }
         [JsonPropertyName("clips")] public ClipDto?[]? Clips { get; set; }
+        [JsonPropertyName("looks")] public Dictionary<string, Dictionary<string, string?>?>? Looks { get; set; }
     }
 
     private sealed class BoneDto
@@ -892,5 +953,6 @@ public sealed class TexturedRigDocument
         [JsonPropertyName("firstDelaySeconds")] public float FirstDelaySeconds { get; set; }
         [JsonPropertyName("repeatSeconds")] public float RepeatSeconds { get; set; }
         [JsonPropertyName("pointTarget")] public string? PointTarget { get; set; }
+        [JsonPropertyName("overrides")] public Dictionary<string, string?>? Overrides { get; set; }
     }
 }

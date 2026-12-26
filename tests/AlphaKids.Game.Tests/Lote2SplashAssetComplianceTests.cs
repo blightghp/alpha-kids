@@ -33,10 +33,15 @@ public sealed class Lote2SplashAssetComplianceTests
 
     private static readonly string[] RigDrawings =
     [
-        "chr_lala_crest_tuft",
+        "chr_lala_beak_closed",
+        "chr_lala_beak_open_max",
+        "chr_lala_beak_open_mid",
+        "chr_lala_beak_open_small",
+        "chr_lala_beak_open_wide",
+        "chr_lala_beak_round_o",
+        "chr_lala_beak_soft",
         "chr_lala_eyelid_closed",
-        "chr_lala_head_base_closed",
-        "chr_lala_head_base_open",
+        "chr_lala_head_beakless",
         "chr_lala_head_courageous",
         "chr_lala_head_gentle_doubt",
         "chr_lala_head_incentive",
@@ -53,22 +58,17 @@ public sealed class Lote2SplashAssetComplianceTests
         "chr_lala_wing_front_open",
     ];
 
-    // Três peças usam "__" no nome do master (variações de um mesmo desenho)
+    // A pálpebra usa "__" no nome do master (variação de um mesmo desenho)
     private static readonly Dictionary<string, string> RigMasterNames = new(StringComparer.Ordinal)
     {
         ["chr_lala_eyelid_closed"] = "chr_lala_eyelid__closed",
-        ["chr_lala_head_base_closed"] = "chr_lala_head_base__closed",
-        ["chr_lala_head_base_open"] = "chr_lala_head_base__open",
     };
 
-    [Fact]
+    [PrivateRepoFact("art/jobs/splash_ilha1.job.json", "art/jobs/lala_rig.job.json")]
     [Trait("Category", "IsoAssetCompliance")]
     public void MasterLibrary_MatchesBothJobsAtTwiceAndFourTimesTheLogicalSize()
     {
         var root = FindRepoRoot();
-        if (!File.Exists(Path.Combine(root, "art", "jobs", "splash_ilha1.job.json")))
-            return; // Acervo privado local-only (art/ e assets/art/) não sobe ao repositório público.
-
         var splash = LoadJob(root, "splash_ilha1");
         Assert.Equal(SplashDrawings, splash.Drawings.Select(d => d.Id).Order(StringComparer.Ordinal));
         foreach (var drawing in splash.Drawings)
@@ -89,13 +89,11 @@ public sealed class Lote2SplashAssetComplianceTests
         }
     }
 
-    [Fact]
+    [PrivateRepoFact("art/manifest/lote2_provenance.json")]
     [Trait("Category", "IsoAssetCompliance")]
     public void ProvenanceManifest_CoversEveryShippedDrawingWithRelativePathsAndHashes()
     {
         var path = Path.Combine(FindRepoRoot(), "art", "manifest", "lote2_provenance.json");
-        if (!File.Exists(path))
-            return; // art/ é local-only e não sobe ao repositório público.
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         var rootElement = doc.RootElement;
         Assert.Equal(2, rootElement.GetProperty("lote").GetInt32());
@@ -121,11 +119,21 @@ public sealed class Lote2SplashAssetComplianceTests
                 covered.Add(id.GetString()!);
         }
 
+        // As peças derivadas pelo build_lala_rig.py têm o próprio manifesto, por região
+        var rigPath = Path.Combine(FindRepoRoot(), "art", "manifest", "lala_rig_provenance.json");
+        if (File.Exists(rigPath))
+        {
+            using var rigDoc = JsonDocument.Parse(File.ReadAllText(rigPath));
+            foreach (var region in rigDoc.RootElement.GetProperty("regions").EnumerateArray())
+                covered.Add(region.GetProperty("region").GetString()!);
+        }
+
         foreach (var id in SplashDrawings.Concat(RigDrawings))
             Assert.Contains(id, covered);
     }
 
-    [Theory]
+    [PrivateRepoTheory("art/jobs/splash_ilha1.job.json", "art/jobs/lala_rig.job.json",
+        "src/AlphaKids.Game/Assets/Toon/atlas/splash_ilha1.atlas.json", "src/AlphaKids.Game/Assets/Toon/atlas/lala_rig.atlas.json")]
     [Trait("Category", "IsoAssetCompliance")]
     [InlineData("splash_ilha1")]
     [InlineData("lala_rig")]
@@ -133,9 +141,6 @@ public sealed class Lote2SplashAssetComplianceTests
     {
         var root = FindRepoRoot();
         var atlasDir = AtlasDirectory(root);
-        if (!File.Exists(Path.Combine(root, "art", "jobs", context + ".job.json"))
-            || !File.Exists(Path.Combine(atlasDir, context + ".atlas.json")))
-            return; // Jobs e atlas ilustrados privados são local-only.
         var job = LoadJob(root, context);
         var atlas = ToonAtlasDocument.Parse(File.ReadAllText(Path.Combine(atlasDir, context + ".atlas.json")));
 
@@ -157,7 +162,13 @@ public sealed class Lote2SplashAssetComplianceTests
         {
             var page = Assert.Single(variant.Pages);
             Assert.Equal(ToonAtlasNaming.PageFileName(context, variant.Scale, 0), page.File);
-            AssertPngSize(Path.Combine(atlasDir, page.File), page.Width, page.Height);
+
+            // Só a mestra 2x vai para o instalador; as demais escalas são montadas na carga.
+            Assert.Equal(variant.Scale < 2f ? 2f : null, variant.DerivedFrom);
+            if (variant.IsDerived)
+                Assert.False(File.Exists(Path.Combine(atlasDir, page.File)), $"página derivada em disco: {page.File}");
+            else
+                AssertPngSize(Path.Combine(atlasDir, page.File), page.Width, page.Height);
         }
 
         // Estes contextos são sempre empacotados sem BC7 (bordas pintadas e pasta abaixo do teto)
@@ -172,14 +183,12 @@ public sealed class Lote2SplashAssetComplianceTests
         Assert.True(total < AtlasFolderCeilingBytes, $"pasta de atlas com {total:N0} B");
     }
 
-    [Fact]
+    [PrivateRepoFact("assets/art/characters/lala/rig/lala.rig.json", "src/AlphaKids.Game/Assets/Toon/atlas/lala_rig.atlas.json")]
     [Trait("Category", "IsoAssetCompliance")]
     public void LalaRigFile_IsCopiedToTheOutputAndUsesExactlyTheRegionsOfTheAtlas()
     {
         var root = FindRepoRoot();
         var master = Path.Combine(root, "assets", "art", "characters", "lala", "rig", "lala.rig.json");
-        if (!File.Exists(master))
-            return; // assets/art/ é local-only e não sobe ao repositório público.
         Assert.Equal(File.ReadAllBytes(master), File.ReadAllBytes(LalaSplashActor.DefaultRigPath));
 
         var json = File.ReadAllText(master);
@@ -197,7 +206,8 @@ public sealed class Lote2SplashAssetComplianceTests
         Assert.Equal(atlas.Drawings.Select(d => d.Id).Order(StringComparer.Ordinal), regions);
     }
 
-    [Theory]
+    [PrivateRepoTheory("src/AlphaKids.Game/Assets/Toon/atlas/splash_ilha1.atlas.json", "src/AlphaKids.Game/Assets/Toon/atlas/lala_rig.atlas.json",
+        "src/AlphaKids.Game/Assets/Toon/atlas/world_map.atlas.json")]
     [Trait("Category", "Iso25010Perf")]
     [InlineData(GraphicsQualityLevel.Low, 1.0f, 64)]
     [InlineData(GraphicsQualityLevel.Medium, 1.0f, 128)]
@@ -209,10 +219,6 @@ public sealed class Lote2SplashAssetComplianceTests
         int budgetMb)
     {
         var atlasDir = AtlasDirectory(FindRepoRoot());
-        if (!File.Exists(Path.Combine(atlasDir, "splash_ilha1.atlas.json"))
-            || !File.Exists(Path.Combine(atlasDir, "lala_rig.atlas.json"))
-            || !File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")))
-            return; // Atlas ilustrados privados são local-only.
 
         var profile = GraphicsQualityProfiles.ForLevel(level);
         using var coordinator = new ToonAtlasPreloadCoordinator(

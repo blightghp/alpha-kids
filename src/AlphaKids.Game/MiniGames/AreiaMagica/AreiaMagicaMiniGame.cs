@@ -17,6 +17,8 @@ namespace AlphaKids.Game.MiniGames.AreiaMagica;
 /// Minigame 9 — Areia Mágica (<see cref="ExerciseType.LetterTrace"/>).
 /// Multisensory Orton-Gillingham letter tracing in warm golden Bahia beach sand:
 /// see the letter, hear its keyword sound, and trace numbered strokes with drag or tap checkpoints.
+/// With the illustrated art (<c>mg_09</c>) Lalá, the shells, the number tokens, the stick and the sand splashes
+/// replace or join the vector drawings; every piece that is missing falls back to the vector drawing.
 /// </summary>
 [MiniGame(ExerciseType.LetterTrace)]
 public sealed class AreiaMagicaMiniGame : MiniGameBase
@@ -33,6 +35,31 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
     private const float StationaryCaptureRadius = 32f;
     private const float ClickCaptureRadius = 54f;
 
+    // Arte nunca ampliada além de ~1,2x o tamanho lógico
+    private const float ArtMaxScale = 1.2f;
+    private const float OopsSeconds = 1.4f;
+    private const float StrokeCheerSeconds = 0.9f;
+    private const float SplashSeconds = 0.7f;
+    private const float CelebrationSplashSeconds = 1.1f;
+
+    private static readonly Color DeepBlue = new(16, 65, 129, 255);
+
+    // Fichas pintadas para a ordem dos traços (só quando a letra tem até 3 traços)
+    private static readonly string[] NumberTokenIds =
+    [
+        "mg_09_token_number_1",
+        "mg_09_token_number_2",
+        "mg_09_token_number_3",
+    ];
+
+    private static readonly string[] StrokeNumbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+    private static string StrokeLabel(int zeroBasedIndex) =>
+        (uint)zeroBasedIndex < (uint)StrokeNumbers.Length ? StrokeNumbers[zeroBasedIndex] : "?";
+
+    // Lalá na areia, abaixo dos controles e acima da faixa das legendas
+    private static readonly Vector2 HostFeet = new(1212f, 628f);
+
     private readonly List<StrokeData> _strokes = [];
     private readonly List<Vector2> _activePointerTrail = [];
     private readonly List<SandGrain> _sandGrains = [];
@@ -40,6 +67,9 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
     private char _letter = 'A';
     private string _letterDisplay = "A";
+    private string _keywordPhrase = "";
+    // Trecho já percorrido, reaproveitado a cada quadro do traçado
+    private readonly List<Vector2> _reached = [];
     private int _currentStrokeIndex;
     private int _nextCheckpoint;
     private float _guideT;
@@ -47,6 +77,13 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
     private float _hintPulseBoost;
     private float _celebrationShimmer;
     private bool _isDraggingStroke;
+    private float _oopsTimer;
+    private float _strokeCheerTimer;
+    private float _splashTimer;
+    private float _celebrationSplashTimer;
+    private Vector2 _splashPos;
+
+    protected override int StageArtNumber => 9;
 
     protected override void OnStart()
     {
@@ -57,6 +94,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         _letter = LetterStrokes.NormalizeLetter(
             !string.IsNullOrWhiteSpace(Exercise.PromptText) ? Exercise.PromptText : Exercise.Focus);
         _letterDisplay = _letter.ToString();
+        _keywordPhrase = BuildKeywordPhrase();
         _currentStrokeIndex = 0;
         _nextCheckpoint = 0;
         _guideT = 0f;
@@ -64,6 +102,10 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         _hintPulseBoost = 0f;
         _celebrationShimmer = 0f;
         _isDraggingStroke = false;
+        _oopsTimer = 0f;
+        _strokeCheerTimer = 0f;
+        _splashTimer = 0f;
+        _celebrationSplashTimer = 0f;
 
         var rawStrokes = LetterStrokes.GetStrokes(_letter);
         for (var i = 0; i < rawStrokes.Count; i++)
@@ -95,6 +137,11 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
         if (_hintPulseBoost > 0f)
             _hintPulseBoost = MathF.Max(0f, _hintPulseBoost - (dt * 0.45f));
+
+        _oopsTimer = MathF.Max(0f, _oopsTimer - dt);
+        _strokeCheerTimer = MathF.Max(0f, _strokeCheerTimer - dt);
+        _splashTimer = MathF.Max(0f, _splashTimer - dt);
+        _celebrationSplashTimer = MathF.Max(0f, _celebrationSplashTimer - dt);
 
         // Advance the animated golden guide star smoothly along the active stroke
         var guideSpeed = (HintActive || _hintPulseBoost > 0f) ? 0.62f : 0.42f;
@@ -182,9 +229,13 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
     protected override void OnDraw()
     {
         DrawInstructionBar();
+        DrawBeachProps();
         DrawKeywordCard();
         DrawBeachSandTray();
+        DrawSandSplashes();
         DrawRightControls();
+        DrawHost();
+        DrawTracingStick();
     }
 
     protected override Vector2? GetHintTargetPosition()
@@ -248,6 +299,10 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         for (var i = 0; i < completed.Checkpoints.Count; i += 2)
             Particles.BurstSparkles(completed.Checkpoints[i], Theme.Yellow, 5, 65f);
 
+        _splashPos = completed.Checkpoints[^1];
+        _splashTimer = SplashSeconds;
+        _strokeCheerTimer = StrokeCheerSeconds;
+
         _currentStrokeIndex++;
         _nextCheckpoint = 0;
         _activePointerTrail.Clear();
@@ -272,11 +327,12 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         }
 
         // All strokes complete — golden beach celebration!
+        _celebrationSplashTimer = CelebrationSplashSeconds;
         var sandCenter = new Vector2(SandTrayRect.X + (SandTrayRect.Width / 2f), SandTrayRect.Y + (SandTrayRect.Height / 2f));
         Particles.BurstSparkles(sandCenter, Theme.Yellow, 28, 195f);
         Particles.BurstBubbles(new Vector2(SandTrayRect.X + SandTrayRect.Width - 60f, SandTrayRect.Y + 40f), Theme.Sky.Lighten(0.35f), 16);
 
-        var keyword = BuildKeywordPhrase();
+        var keyword = _keywordPhrase;
         var praise = $"{keyword}! Que letra linda!";
         RecordCorrect(sandCenter, praise);
     }
@@ -290,6 +346,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         _activePointerTrail.Clear();
         _isDraggingStroke = false;
         _guideT = 0f;
+        _oopsTimer = OopsSeconds;
         Services.Sfx.Play(SfxId.Whoosh);
     }
 
@@ -301,9 +358,13 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
         // Big clear reading letter medallion at top of card
         var badgePos = new Vector2(cx, KeywordCardRect.Y + 42f);
-        Raylib.DrawCircleV(badgePos, 30f, Theme.Primary.WithAlpha(0.14f));
-        Raylib.DrawCircleLinesV(badgePos, 30f, Theme.Primary.WithAlpha(0.45f));
-        Text.DrawCentered(Text.FormatReading(_letterDisplay), badgePos, 40f, Theme.PrimaryDark, bold: true);
+        if (!DrawPiece(StageArt?.Prop("mg_09_tile_blank") ?? default, badgePos, 0.56f))
+        {
+            Raylib.DrawCircleV(badgePos, 30f, Theme.Primary.WithAlpha(0.14f));
+            Raylib.DrawCircleLinesV(badgePos, 30f, Theme.Primary.WithAlpha(0.45f));
+        }
+
+        Text.DrawCentered(Text.FormatReading(_letterDisplay), badgePos, 40f, DeepBlue, bold: true);
 
         // Keyword illustration (e.g., abacaxi for A)
         var iconCenter = new Vector2(cx, KeywordCardRect.Y + 134f);
@@ -318,7 +379,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         }
 
         // Keyword text (e.g., "A de abacaxi")
-        var phrase = BuildKeywordPhrase();
+        var phrase = _keywordPhrase;
         var labelY = KeywordCardRect.Y + 196f;
         Text.DrawWrapped(phrase, new Vector2(KeywordCardRect.X + 12f, labelY), KeywordCardRect.Width - 24f, 20f, Theme.Text, bold: true, lineSpacing: 1.2f, centerLines: true);
 
@@ -361,9 +422,16 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         DrawOceanFoamCorner();
 
         // Decorative beach shells & starfish tucked cleanly in the outer tray corners
-        DrawStarfish(new Vector2(SandTrayRect.X + 46f, SandTrayRect.Y + 46f), 22f, Theme.Orange.Lighten(0.05f));
-        DrawMiniShell(new Vector2(SandTrayRect.X + 48f, SandTrayRect.Y + SandTrayRect.Height - 44f), 19f, Theme.Pink.Lighten(0.25f));
-        DrawMiniShell(new Vector2(SandTrayRect.X + SandTrayRect.Width - 46f, SandTrayRect.Y + SandTrayRect.Height - 44f), 21f, Theme.Hex(0xFFF3DC));
+        var starfishPos = new Vector2(SandTrayRect.X + 46f, SandTrayRect.Y + 46f);
+        var pinkShellPos = new Vector2(SandTrayRect.X + 48f, SandTrayRect.Y + SandTrayRect.Height - 44f);
+        var creamShellPos = new Vector2(SandTrayRect.X + SandTrayRect.Width - 46f, SandTrayRect.Y + SandTrayRect.Height - 44f);
+        var art = StageArt;
+        if (!DrawPiece(art?.Prop("mg_09_prop_starfish") ?? default, starfishPos, 0.9f))
+            DrawStarfish(starfishPos, 22f, Theme.Orange.Lighten(0.05f));
+        if (!DrawPiece(art?.Prop("mg_09_prop_shell_pink") ?? default, pinkShellPos, 0.85f))
+            DrawMiniShell(pinkShellPos, 19f, Theme.Pink.Lighten(0.25f));
+        if (!DrawPiece(art?.Prop("mg_09_prop_shell_orange") ?? default, creamShellPos, 1.1f))
+            DrawMiniShell(creamShellPos, 21f, Theme.Hex(0xFFF3DC));
 
         // Inner tray bevel
         Raylib.DrawRectangleRoundedLinesEx(SandTrayRect, 0.10f, 14, 3f, Theme.Sand.Darken(0.26f));
@@ -418,11 +486,43 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         // Show muted numbered starting dots on upcoming strokes so child understands full stroke order
         for (var i = _currentStrokeIndex + 1; i < _strokes.Count; i++)
         {
-            var start = _strokes[i].Checkpoints[0];
+            var start = GetUpcomingStrokeMarkerPos(i);
+            if (DrawPiece(NumberToken(i), start, 0.44f, 0.92f))
+                continue;
+
             Raylib.DrawCircleV(start, 15f, Theme.Panel.WithAlpha(0.72f));
             Raylib.DrawCircleLinesV(start, 15f, Theme.Wood.WithAlpha(0.55f));
-            Text.DrawCentered((i + 1).ToString(), start, 17f, Theme.Wood.Darken(0.15f), bold: true);
+            Text.DrawCentered(StrokeLabel(i), start, 17f, Theme.Wood.Darken(0.15f), bold: true);
         }
+    }
+
+    // Desloca levemente a medalha de um traço futuro quando ele parte exatamente do mesmo vértice do traço ativo (ex.: 'A')
+    private Vector2 GetUpcomingStrokeMarkerPos(int strokeIndex)
+    {
+        var start = _strokes[strokeIndex].Checkpoints[0];
+        if (_currentStrokeIndex >= 0 && _currentStrokeIndex < _strokes.Count)
+        {
+            var activeStart = _strokes[_currentStrokeIndex].Checkpoints[0];
+            if (Vector2.DistanceSquared(start, activeStart) < 28f * 28f && _strokes[strokeIndex].Checkpoints.Count > 1)
+            {
+                var dir = Vector2.Normalize(_strokes[strokeIndex].Checkpoints[1] - start);
+                if (float.IsFinite(dir.X) && float.IsFinite(dir.Y))
+                    return start + (dir * 34f);
+            }
+        }
+
+        return start;
+    }
+
+    private bool OverlapsUpcomingStrokeMarker(Vector2 pt)
+    {
+        for (var j = _currentStrokeIndex + 1; j < _strokes.Count; j++)
+        {
+            if (Vector2.DistanceSquared(pt, GetUpcomingStrokeMarkerPos(j)) < 24f * 24f)
+                return true;
+        }
+
+        return false;
     }
 
     private void DrawCarvedStroke(IReadOnlyList<Vector2> polyline, bool isCompletedLetter)
@@ -454,10 +554,10 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
         // Carved golden trail up to the last reached checkpoint
         if (_nextCheckpoint > 1)
         {
-            var reached = new List<Vector2>(_nextCheckpoint);
+            _reached.Clear();
             for (var i = 0; i < _nextCheckpoint; i++)
-                reached.Add(cps[i]);
-            DrawCarvedStroke(reached, isCompletedLetter: false);
+                _reached.Add(cps[i]);
+            DrawCarvedStroke(_reached, isCompletedLetter: false);
         }
         else if (_nextCheckpoint == 1)
         {
@@ -490,16 +590,16 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
 
                 if (i == 0)
                 {
-                    Text.DrawCentered((_currentStrokeIndex + 1).ToString(), pt, 24f, Color.White, bold: true);
+                    Text.DrawCentered(StrokeLabel(_currentStrokeIndex), pt, 24f, Color.White, bold: true);
                 }
                 else
                 {
                     Shapes.DrawStar(pt, 10f + (pulse * 2.5f), Theme.Yellow, Time * 45f);
                 }
             }
-            else
+            else if (!OverlapsUpcomingStrokeMarker(pt))
             {
-                // Upcoming pearl along path
+                // Upcoming pearl along path (omitida quando coincide com a medalha numérica de um traço futuro)
                 Raylib.DrawCircleV(pt, 9f, Theme.Panel.WithAlpha(0.88f));
                 Raylib.DrawCircleLinesV(pt, 9f, Theme.Orange.WithAlpha(0.70f));
             }
@@ -546,20 +646,32 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
             else if (active)
             {
                 var p = Easing.SmoothPulse(Time, 5f);
+                var token = NumberToken(i);
+                if (token.LogicalSize.X > 0f)
+                {
+                    Raylib.DrawCircleV(pos, 27f + (p * 3f), Theme.Orange.WithAlpha(0.55f));
+                    DrawPiece(token, pos, 0.6f);
+                    continue;
+                }
+
                 Raylib.DrawCircleV(pos, 24f + (p * 3f), Theme.Orange.WithAlpha(0.35f));
                 Raylib.DrawCircleV(pos, 22f, Theme.Orange);
-                Text.DrawCentered((i + 1).ToString(), pos, 24f, Color.White, bold: true);
+                Text.DrawCentered(StrokeLabel(i), pos, 24f, Color.White, bold: true);
+            }
+            else if (DrawPiece(NumberToken(i), pos, 0.52f, 0.6f))
+            {
+                continue;
             }
             else
             {
                 Raylib.DrawCircleV(pos, 20f, Theme.Gray.Lighten(0.35f));
                 Raylib.DrawCircleLinesV(pos, 20f, Theme.Gray);
-                Text.DrawCentered((i + 1).ToString(), pos, 22f, Theme.TextSoft, bold: true);
+                Text.DrawCentered(StrokeLabel(i), pos, 22f, Theme.TextSoft, bold: true);
             }
         }
 
-        // "Limpar" button to restart only the current stroke cleanly
-        if (Widgets.Button(ClearButtonRect, "Limpar", Theme.Sea, fontSize: 24f, enabled: !IsCompleting))
+        // "Limpar" button to restart only the current stroke cleanly (PrimaryDark garante contraste >7:1 WCAG AAA)
+        if (Widgets.Button(ClearButtonRect, "Limpar", Theme.PrimaryDark, fontSize: 24f, enabled: !IsCompleting))
             RestartCurrentStroke();
 
         // Friendly accessible tip for both dragging & tapping (on a calm cream pill for readability)
@@ -574,6 +686,94 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
             bold: true,
             lineSpacing: 1.25f,
             centerLines: true);
+    }
+
+    // Ferramentas de praia na margem esquerda, acima do poleiro da Lalá guia
+    private void DrawBeachProps()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_09_prop_rake"), new Vector2(94f, 516f), 96f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_09_prop_bucket_tools"), new Vector2(40f, 512f), 94f);
+    }
+
+    // Lalá desenha na areia; aponta na dica, pensa junto ao limpar o traço e festeja cada traço pronto
+    private void DrawHost()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        if (IsCompleting && !RevealedAnswer)
+        {
+            var hop = MathF.Abs(MathF.Sin(Time * 5f)) * 6f * Motion;
+            if (MiniGameStageArt.DrawStanding(art.Prop("mg_09_pose_lala_cheer"), HostFeet - new Vector2(0f, hop), 112f))
+                return;
+        }
+        else if (_oopsTimer > 0f)
+        {
+            if (MiniGameStageArt.DrawStanding(art.Prop("mg_09_pose_lala_thinking"), HostFeet, 114f))
+                return;
+        }
+        else if (_strokeCheerTimer > 0f)
+        {
+            if (MiniGameStageArt.DrawStanding(art.Prop("mg_09_pose_lala_cheer"), HostFeet, 114f))
+                return;
+        }
+        else if (HintActive && MiniGameStageArt.DrawStanding(art.Prop("mg_09_pose_lala_point"), HostFeet, 114f, mirror: true))
+        {
+            return;
+        }
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_09_host_lala_drawing"), HostFeet, 118f, mirror: true);
+    }
+
+    // Graveto de desenhar: a ponta acompanha o dedo enquanto a criança arrasta
+    private void DrawTracingStick()
+    {
+        if (!_isDraggingStroke || !Input.Down || IsCompleting || StageArt is not { } art)
+            return;
+
+        var stick = art.Prop("mg_09_prop_stick");
+        var size = stick.LogicalSize * 0.6f;
+        if (size.X > 0f)
+            MiniGameStageArt.DrawFit(stick, new Rectangle(Input.Mouse.X - 2f, Input.Mouse.Y - size.Y + 2f, size.X, size.Y), 0.92f);
+    }
+
+    // Areia que espirra ao fechar um traço e brilhos quando a letra fica pronta (sem piscar)
+    private void DrawSandSplashes()
+    {
+        var art = StageArt;
+        if (art is null)
+            return;
+
+        if (_splashTimer > 0f)
+        {
+            var t = 1f - (_splashTimer / SplashSeconds);
+            DrawPiece(art.Prop("mg_09_vfx_sand_splash_small"), _splashPos - new Vector2(0f, 14f), 0.6f + (0.4f * t), 1f - (t * t));
+        }
+
+        if (_celebrationSplashTimer > 0f)
+        {
+            var t = 1f - (_celebrationSplashTimer / CelebrationSplashSeconds);
+            var alpha = MathF.Min(1f, _celebrationSplashTimer * 2f);
+            DrawPiece(art.Prop("mg_09_vfx_sand_splash_big"), _splashPos - new Vector2(0f, 22f), 0.8f + (0.4f * t), 1f - t);
+            DrawPiece(art.Prop("mg_09_vfx_sparkle_stars"), new Vector2(SandTrayRect.X + 110f, SandTrayRect.Y + 120f), 0.8f + (0.3f * t), alpha);
+            DrawPiece(art.Prop("mg_09_vfx_sparkle_stars"), new Vector2(SandTrayRect.X + SandTrayRect.Width - 110f, SandTrayRect.Y + 230f), 0.7f + (0.3f * t), alpha);
+        }
+    }
+
+    private ToonSprite NumberToken(int strokeIndex) =>
+        _strokes.Count <= NumberTokenIds.Length ? StageArt?.Prop(NumberTokenIds[strokeIndex]) ?? default : default;
+
+    // Peça centrada em "center" na escala dada (sem passar de 1,2x); falso quando a peça não existe
+    private static bool DrawPiece(ToonSprite sprite, Vector2 center, float scale, float alpha = 1f)
+    {
+        var size = sprite.LogicalSize * MathF.Min(scale, ArtMaxScale);
+        return MiniGameStageArt.DrawFit(
+            sprite,
+            new Rectangle(center.X - (size.X * 0.5f), center.Y - (size.Y * 0.5f), size.X, size.Y),
+            alpha);
     }
 
     private string BuildKeywordPhrase()

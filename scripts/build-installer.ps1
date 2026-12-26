@@ -34,6 +34,10 @@ if ($Version -notmatch '^\d{1,3}\.\d{1,3}\.\d{1,4}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)
 $core = $Version -replace '-.*$', ''
 
 if (-not $SkipPublish) {
+    # dotnet publish never deletes files: pages left from an older atlas layout must not reach the installer
+    $staleAssets = Join-Path $RepoRoot "publish\win-x64\Assets"
+    if (Test-Path $staleAssets) { Remove-Item -Recurse -Force $staleAssets }
+
     Write-Host "[1/3] Publishing single-file AlphaKids.exe (win-x64, v$Version)..." -ForegroundColor Cyan
     dotnet publish src\AlphaKids.Game\AlphaKids.Game.csproj `
         -c Release -r win-x64 --self-contained true `

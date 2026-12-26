@@ -10,10 +10,14 @@ namespace AlphaKids.Game.Tests;
 /// <summary>
 /// Lote 3B: o Tico texturizado (tucano anfitrião) — densidade por perfil, bico inferior pela amplitude da fala, asas e
 /// olhos por expressão, piscada, IK apontando, lenço com mola, pés plantados, toque e 0 B por quadro.
-/// Os testes que precisam do <c>tico.rig.json</c> e do atlas <c>tico_rig</c> (ambos locais) terminam cedo sem eles.
+/// Os testes que precisam do <c>tico.rig.json</c> e do atlas <c>tico_rig</c> (ambos locais) terminam cedo sem eles ou,
+/// com <c>PrivateArtFact</c>, aparecem como ignorados.
 /// </summary>
 public sealed class Lote3bTicoTexturedRigTests
 {
+    private const string RigFile = "Toon/rig/tico.rig.json";
+    private const string RigAtlasFile = "Toon/atlas/tico_rig.atlas.json";
+
     private const float Step = 1f / 60f;
     private const float HeightPx = 260f;
 
@@ -24,12 +28,9 @@ public sealed class Lote3bTicoTexturedRigTests
     private static string AtlasPath =>
         Path.Combine(AppContext.BaseDirectory, "Assets", "Toon", "atlas", "tico_rig.atlas.json");
 
-    private static bool HasLocalRigAssets() => File.Exists(RigPath) && File.Exists(AtlasPath);
-
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void Rig_DeclaresTheHostClipsAndOnlyRegionsPresentInTheAtlas()
     {
-        if (!HasLocalRigAssets()) return;
         var rig = LoadRig(out _);
         var document = rig.Document;
 
@@ -46,7 +47,7 @@ public sealed class Lote3bTicoTexturedRigTests
             Assert.Contains($"\"{region}\"", atlasText, StringComparison.Ordinal);
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData(GraphicsQualityLevel.Low, RigDetail.Lite, 96)]
     [InlineData(GraphicsQualityLevel.Medium, RigDetail.Torso, 112)]
     [InlineData(GraphicsQualityLevel.High, RigDetail.Full, 112)]
@@ -56,7 +57,6 @@ public sealed class Lote3bTicoTexturedRigTests
         RigDetail detail,
         int budget)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         foreach (var expression in Enum.GetValues<LalaExpression>())
         {
@@ -74,10 +74,9 @@ public sealed class Lote3bTicoTexturedRigTests
         }
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void Jaw_FollowsTheSpeechAmplitudeAndClosesInSilence()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var jaw = SlotIndex(rig, "jaw");
@@ -98,10 +97,9 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.False(rig.IsMouthOpen);
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void Expressions_SwapWingsEyesAndBeak()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var far = SlotIndex(rig, "wing_far");
@@ -140,15 +138,80 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.Equal(string.Empty, rig.VisibleRegion(far));
         Assert.Equal("chr_tico_wing_front_doubt", rig.VisibleRegion(front));
 
+        // O susto arregala o olho; o "><" e as penas eriçadas ficam para o clipe do espirro
         Settle(LalaExpression.ComicStartle);
-        Assert.Equal("chr_tico_eye_sneeze", rig.VisibleRegion(mood));
+        Assert.Equal("chr_tico_eye_startle", rig.VisibleRegion(mood));
         Assert.Equal("chr_tico_jaw_sneeze", rig.VisibleRegion(jaw));
     }
 
-    [Fact]
+    [PrivateArtFact("Toon/atlas/tico_rig.atlas.json", "Toon/rig/tico.rig.json")]
+    public void Sneeze_SqueezesTheEyeAndRufflesTheFeathersOnlyWhileTheClipPlays()
+    {
+        var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
+        var rig = LoadRig(out var controller);
+        var mood = SlotIndex(rig, "eye_mood");
+        var jaw = SlotIndex(rig, "jaw");
+        var headTufts = SlotIndex(rig, "ruffle_head");
+        var backTufts = SlotIndex(rig, "ruffle_back");
+        Assert.True(rig.Document.TryGetClip("sneeze", out var sneeze));
+        Assert.True(rig.Document.TryGetClip("startle", out var startle));
+
+        // Penas lisas em todas as expressões: os tufos só existem dentro do clipe do espirro
+        foreach (var expression in Enum.GetValues<LalaExpression>())
+        {
+            Pose(rig, controller, profile, expression, 0f, null);
+            Assert.Equal(-1, rig.VisibleMesh(headTufts));
+            Assert.Equal(-1, rig.VisibleMesh(backTufts));
+        }
+
+        Pose(rig, controller, profile, LalaExpression.ComicStartle, 0f, null, startle);
+        Assert.Equal("chr_tico_eye_startle", rig.VisibleRegion(mood));
+        Assert.Equal(-1, rig.VisibleMesh(headTufts));
+
+        Pose(rig, controller, profile, LalaExpression.ComicStartle, 0f, null, sneeze);
+        Assert.Equal("chr_tico_eye_sneeze", rig.VisibleRegion(mood));
+        Assert.Equal("chr_tico_jaw_sneeze", rig.VisibleRegion(jaw));
+        Assert.Equal("chr_tico_ruffle_head", rig.VisibleRegion(headTufts));
+        Assert.Equal("chr_tico_ruffle_back", rig.VisibleRegion(backTufts));
+
+        Pose(rig, controller, profile, LalaExpression.Neutral, 0f, null);
+        Assert.Equal(string.Empty, rig.VisibleRegion(mood));
+        Assert.Equal(-1, rig.VisibleMesh(headTufts));
+        Assert.Equal(-1, rig.VisibleMesh(backTufts));
+    }
+
+    [PrivateArtTheory("Toon/atlas/tico_rig.atlas.json", "Toon/rig/tico.rig.json")]
+    [InlineData(GraphicsQualityLevel.Low, 96, true)]
+    [InlineData(GraphicsQualityLevel.Medium, 112, true)]
+    [InlineData(GraphicsQualityLevel.High, 112, false)]
+    [InlineData(GraphicsQualityLevel.VeryHigh, 220, false)]
+    public void Sneeze_StaysWithinTheProfileBudgetWithTheTufts(GraphicsQualityLevel level, int budget, bool lightTufts)
+    {
+        var profile = GraphicsQualityProfiles.ForLevel(level);
+        var rig = LoadRig(out var controller);
+        Assert.True(rig.Document.TryGetClip("sneeze", out var sneeze));
+
+        var most = 0;
+        for (var i = 0; i < 600; i++)
+        {
+            Pose(rig, controller, profile, LalaExpression.ComicStartle, 0f, null, sneeze);
+            most = Math.Max(most, rig.VisibleVertexCount);
+        }
+
+        Assert.InRange(most, 4, budget);
+
+        // Fora do perfil completo os tufos usam o quad leve
+        foreach (var slot in new[] { "ruffle_head", "ruffle_back" })
+        {
+            var mesh = rig.VisibleMesh(SlotIndex(rig, slot));
+            Assert.InRange(mesh, 0, rig.Meshes.Meshes.Count - 1);
+            Assert.Equal(lightTufts, rig.Meshes.Meshes[mesh].Id.EndsWith("_q", StringComparison.Ordinal));
+        }
+    }
+
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void Eyelid_BlinksButNeverOverTheSqueezedEyes()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var lid = SlotIndex(rig, "eyelid");
@@ -172,10 +235,9 @@ public sealed class Lote3bTicoTexturedRigTests
         }
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void Wings_FlapOnlyWhenOpen()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var shoulder = BoneIndex(rig, "wing_r_shoulder");
@@ -200,13 +262,12 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.True(Swing(LalaExpression.Neutral) < 0.05f, "a asa recolhida não bate");
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData(GraphicsQualityLevel.Low, "scarf_root", 8f)]
     [InlineData(GraphicsQualityLevel.High, "scarf_mid", 11f)]
     [InlineData(GraphicsQualityLevel.High, "scarf_tip", 15f)]
     public void ScarfEnds_SwingOnTheSpringWithinTheirLimit(GraphicsQualityLevel level, string bone, float limitDeg)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var rig = LoadRig(out var controller);
         var index = BoneIndex(rig, bone);
@@ -227,12 +288,11 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.True(high - low > 1f, $"a ponta do lenço quase não se mexeu ({high - low:0.00} graus)");
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Point_AimsTheWingAtTheTargetWithoutSnappingAndLetsGo(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var rig = LoadRig(out var controller);
         var far = SlotIndex(rig, "wing_far");
@@ -271,12 +331,11 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.Equal("chr_tico_wing_far_closed", rig.VisibleRegion(far));
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Breathing_LiftsTheChestWhileTheFeetStayPlanted(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var rig = LoadRig(out var controller);
         var foot = SlotIndex(rig, "foot_near");
@@ -303,10 +362,9 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.True(lowest - highest > 0.5f, $"a cabeça deveria subir e descer com a respiração ({lowest - highest:0.00} px)");
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void HitTest_AnswersToATapOnTheBodyOnly()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         Pose(rig, controller, profile, LalaExpression.Neutral, 0f, null);
@@ -317,13 +375,12 @@ public sealed class Lote3bTicoTexturedRigTests
         Assert.False(rig.HitTest(Feet + new Vector2(0f, 60f)));
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.Medium)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Host_AllocatesNothingOver12000Frames(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 47);
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var actor = Assert.IsType<CharacterRigActor>(CharacterRigActor.TryCreate(services, "tico"));
@@ -350,7 +407,7 @@ public sealed class Lote3bTicoTexturedRigTests
         }
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData("\"driver\": \"domainSkeleton\"", "\"driver\": \"bones\"")]
     [InlineData("\"region\": \"chr_tico_perch_branch\"", "\"region\": \"\"")]
     [InlineData("\"root\": 16, \"mid\": 17", "\"root\": 16, \"mid\": 6")]
@@ -358,7 +415,6 @@ public sealed class Lote3bTicoTexturedRigTests
     [InlineData("\"meshes\": [", "\"meshes\": [null, ")]
     public void RigMetadata_OutsideTheContractIsRejected(string original, string replacement)
     {
-        if (!HasLocalRigAssets()) return;
         var json = File.ReadAllText(RigPath);
         var broken = json.Replace(original, replacement, StringComparison.Ordinal);
         Assert.NotEqual(json, broken);
@@ -384,9 +440,10 @@ public sealed class Lote3bTicoTexturedRigTests
         GraphicsQualityProfile profile,
         LalaExpression expression,
         float speech,
-        Vector2? target)
+        Vector2? target,
+        RigClip? clip = null)
     {
-        var pose = new RigArtPose(Feet, rig.ScaleForHeight(HeightPx), 1, expression, target, speech);
+        var pose = new RigArtPose(Feet, rig.ScaleForHeight(HeightPx), 1, expression, target, speech, Clip: clip);
         rig.Pose(controller, in pose, profile, Step);
     }
 }
