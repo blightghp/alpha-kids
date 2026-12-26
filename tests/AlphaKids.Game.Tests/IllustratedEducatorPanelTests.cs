@@ -22,6 +22,9 @@ namespace AlphaKids.Game.Tests;
 [Collection("HeadlessInput")]
 public sealed class IllustratedEducatorPanelTests : IDisposable
 {
+    private const string UiAtlasFile = "Toon/atlas/ui_universal.atlas.json";
+    private const string UiSlicesFile = "Toon/atlas/ui_universal.9slice.json";
+
     private const float Dt = 1f / 60f;
     private const int Resumo = 0;
     private const int Habilidades = 1;
@@ -63,13 +66,12 @@ public sealed class IllustratedEducatorPanelTests : IDisposable
         Assert.Equal(tab, scene.ActiveTabIndex);
     }
 
-    [Theory]
+    [PrivateArtTheory(UiAtlasFile, UiSlicesFile)]
     [InlineData(Resumo)]
     [InlineData(Habilidades)]
     [InlineData(Sistema)]
     public void WithLocalAtlas_UsesTheIllustratedShell(int tab)
     {
-        if (!HasLocalUiAtlas()) return;
         var (services, scene) = Open(illustrated: true, tab);
         Run(services, 5);
         Assert.True(scene.IsIllustrated);
@@ -83,13 +85,12 @@ public sealed class IllustratedEducatorPanelTests : IDisposable
     [InlineData(Sistema)]
     public void WithoutAtlas_AllocatesNothingPerFrame(int tab) => AssertSteady(illustrated: false, tab);
 
-    [Theory]
+    [PrivateArtTheory(UiAtlasFile, UiSlicesFile)]
     [InlineData(Resumo)]
     [InlineData(Habilidades)]
     [InlineData(Sistema)]
     public void WithAtlas_AllocatesNothingPerFrame(int tab)
     {
-        if (!HasLocalUiAtlas()) return;
         AssertSteady(illustrated: true, tab);
     }
 

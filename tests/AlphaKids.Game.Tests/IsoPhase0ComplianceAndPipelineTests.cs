@@ -253,7 +253,7 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
         }
     }
 
-    [Theory]
+    [PrivateRepoTheory("src/AlphaKids.Game/Assets/Toon/atlas/world_map.atlas.json")]
     [Trait("Category", "Iso25010Perf")]
     [InlineData(Domain.Graphics.GraphicsQualityLevel.Low, 1.0f, 64L * 1024L * 1024L)]
     [InlineData(Domain.Graphics.GraphicsQualityLevel.Medium, 1.0f, 128L * 1024L * 1024L)]
@@ -266,8 +266,6 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
     {
         var repoRoot = FindRepoRoot();
         var atlasDir = Path.Combine(repoRoot, "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
-        if (!File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")))
-            return; // Atlas ilustrado privado é local-only e não sobe ao repositório público.
         Assert.True(File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")), "Atlas world_map.atlas.json ausente.");
 
         using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
@@ -297,14 +295,12 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
         }
     }
 
-    [Fact]
+    [PrivateRepoFact("src/AlphaKids.Game/Assets/Toon/atlas/world_map.atlas.json")]
     [Trait("Category", "Iso25010Perf")]
     public void WorldMapScene_HeadlessSteadyState_AllocatesZeroBytesPerFrameAndNavigatesCleanly()
     {
         var repoRoot = FindRepoRoot();
         var atlasDir = Path.Combine(repoRoot, "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
-        if (!File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")))
-            return; // Atlas ilustrado privado é local-only e não sobe ao repositório público.
         var rng = new Random(42);
 
         using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
@@ -340,15 +336,13 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
         Input.ResetHeadlessForTest();
     }
 
-    [Theory]
+    [PrivateRepoTheory("src/AlphaKids.Game/Assets/Toon/atlas/world_map.atlas.json")]
     [Trait("Category", "Iso25010Perf")]
     [InlineData(Domain.Graphics.GraphicsQualityLevel.Low)]
     [InlineData(Domain.Graphics.GraphicsQualityLevel.High)]
     public void WorldMapScene_AfterAQualityChange_GoesBackToZeroBytesPerFrame(Domain.Graphics.GraphicsQualityLevel other)
     {
         var atlasDir = Path.Combine(FindRepoRoot(), "src", "AlphaKids.Game", "Assets", "Toon", "atlas");
-        if (!File.Exists(Path.Combine(atlasDir, "world_map.atlas.json")))
-            return; // Atlas ilustrado privado é local-only e não sobe ao repositório público.
 
         using var coordinator = new ToonAtlasPreloadCoordinator(new ToonAtlasLibrary(atlasDir), ownsLibrary: true, suggestGcOnLowEvict: false);
         var (services, scene) = OpenMapMockup(coordinator, new Random(42));

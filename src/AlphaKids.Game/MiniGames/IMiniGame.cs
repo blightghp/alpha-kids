@@ -99,6 +99,7 @@ public abstract class MiniGameBase : IMiniGame
     protected Color FeedbackColor { get; set; } = Theme.Primary;
 
     private readonly LalaTutorStageView _tutorView = new();
+    private MiniGameStageArt? _stageArt;
     private float _elapsedPlaySeconds;
     private float _nextTutorEvalSeconds = 7.5f;
     private bool _aiForcedSyllableColors;
@@ -117,10 +118,26 @@ public abstract class MiniGameBase : IMiniGame
     protected virtual bool AutoSpeakPrompt =>
         Exercise.Type is not (ExerciseType.WordRead or ExerciseType.SentenceRead or ExerciseType.RiddleRead or ExerciseType.MemoryMatch);
 
+    /// <summary>Número do minijogo (1 a 15) com peças em <c>mg_NN</c>; zero quando não usa peças próprias.</summary>
+    protected virtual int StageArtNumber => 0;
+
+    /// <summary>Fundo pintado do palco: o parallax da ilha, salvo quando o jogo pede outro.</summary>
+    protected virtual string StageBackdrop => MiniGameStageArt.BackdropFor(Context.WorldTheme);
+
+    /// <summary>Arte ilustrada carregada no início da fase; nula quando não há arte local.</summary>
+    protected MiniGameStageArt? StageArt => _stageArt;
+
     public void Start(Exercise exercise, MiniGameContext context)
     {
         Exercise = exercise;
         Context = context;
+        // A arte do palco entra antes do guia: a ativação do contexto pode despejar os demais atlas
+        _stageArt = MiniGameStageArt.TryLoad(
+            context.Services,
+            StageArtNumber > 0 ? MiniGameStageArt.ContextFor(StageArtNumber) : null,
+            StageBackdrop,
+            context.Services.QualityManager.ActiveProfile);
+        ApplyStageArt();
         _tutorView.UseTexturedGuides(context.Services);
         Time = 0f;
         _elapsedPlaySeconds = 0f;
@@ -134,6 +151,7 @@ public abstract class MiniGameBase : IMiniGame
         IsFinished = false;
         Result = null;
         EliminatedOptionIds.Clear();
+        _cardIds.Clear();
         WrongResponses.Clear();
         Timeline.Clear();
         Particles.Clear();
@@ -156,6 +174,12 @@ public abstract class MiniGameBase : IMiniGame
     public void Update(float dt)
     {
         Time += dt;
+        if (_stageArt is not null)
+        {
+            _stageArt.EnsureResident(Services, Services.QualityManager.ActiveProfile);
+            ApplyStageArt();
+        }
+
         if (!IsCompleting)
         {
             _elapsedPlaySeconds += dt;
@@ -211,6 +235,20 @@ public abstract class MiniGameBase : IMiniGame
         Particles.Draw();
     }
 
+    // Ids de cartão montados uma vez por exercício: interpolar a cada quadro alocaria no laço de desenho
+    private readonly Dictionary<string, string> _cardIds = new(StringComparer.Ordinal);
+
+    /// <summary>Id estável do cartão de uma opção no <see cref="CardDeckRenderer"/>.</summary>
+    protected string CardId(string prefix, string optionId)
+    {
+        if (!_cardIds.TryGetValue(optionId, out var id))
+            _cardIds.Add(optionId, id = $"{prefix}_{Exercise.Id}_{optionId}");
+        return id;
+    }
+
+    /// <summary>Fator do movimento decorativo: zero no modo de conforto visual.</summary>
+    protected float Motion => Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : 1f;
+
     /// <summary>Optional screen-space position of the active hint target so Lalá points toward it via 2-Bone IK.</summary>
     protected virtual Vector2? GetHintTargetPosition() => null;
 
@@ -227,8 +265,22 @@ public abstract class MiniGameBase : IMiniGame
 
     protected virtual void DrawBackground()
     {
+        if (_stageArt is { HasBackdrop: true } art)
+        {
+            art.DrawBackdrop();
+            art.DrawAmbient(Context.WorldTheme, Time, Motion);
+            return;
+        }
+
         WorldBackgrounds.Draw(Context.WorldTheme, Time);
         LessonHudKit.DrawMinigameStageProps(Context.WorldTheme);
+    }
+
+    // Partículas e superfícies de leitura usam a arte quando ela existe
+    private void ApplyStageArt()
+    {
+        Particles.Sprites = _stageArt?.Vfx ?? default;
+        LessonHudKit.ReadingCardSkin = _stageArt?.ReadingCard;
     }
 
     /// <summary>Speaks the exercise instruction and cue at the start of the exercise.</summary>

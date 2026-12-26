@@ -1,6 +1,7 @@
 using System.Numerics;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Animation;
@@ -43,6 +44,9 @@ public sealed class ParticleSystem
     }
 
     public int Count => _world.Count;
+
+    /// <summary>Arte das partículas (atlas <c>vfx_universal</c>); sem ela, ou com o atlas descarregado, valem as formas.</summary>
+    public VfxSpriteSet Sprites { get; set; }
 
     public void Clear() => _world.Clear();
 
@@ -191,6 +195,8 @@ public sealed class ParticleSystem
         var maxLives = _world.MaxLife;
         var colors = _world.ColorRgba;
         var kinds = _world.Kind;
+        var art = Sprites;
+        var painted = art.IsAlive;
 
         for (var i = 0; i < count; i++)
         {
@@ -200,6 +206,9 @@ public sealed class ParticleSystem
             var col = new Color(r, g, b, (byte)MathF.Round(a * alpha));
             var sz = sizes[i];
             var rot = rots[i];
+
+            if (painted && DrawSprite(art, (ParticleShape)kinds[i], pos, sz, rot, alpha, col))
+                continue;
 
             switch ((ParticleShape)kinds[i])
             {
@@ -229,6 +238,27 @@ public sealed class ParticleSystem
                     break;
             }
         }
+    }
+
+    // As peças são claras e tingidas pela cor da partícula; o tamanho segue o das formas vetoriais. O tipo de
+    // confete sai do tamanho (sorteado por partícula): a posição no vetor muda quando outra partícula expira
+    private static bool DrawSprite(in VfxSpriteSet art, ParticleShape shape, Vector2 pos, float size, float rotation, float alpha, Color color)
+    {
+        var (sprite, width) = shape switch
+        {
+            ParticleShape.Star => (art.Star, size * 2.4f),
+            ParticleShape.Sparkle => (art.Sparkle, size * 2.4f * (0.4f + (0.6f * alpha))),
+            ParticleShape.Bubble => (art.Bubble, size * 2.2f),
+            ParticleShape.Confetti => (((int)(size * 13f) % 3) switch { 0 => art.Confetti1, 1 => art.Confetti2, _ => art.Confetti3 }, size * 1.7f),
+            _ => (default(ToonSprite), 0f),
+        };
+
+        var logical = sprite.LogicalSize.X;
+        if (width <= 0f || logical <= 0f)
+            return false;
+
+        sprite.Draw(pos, width / logical, rotation, color);
+        return true;
     }
 
     private static int ScaleCount(int requested) =>

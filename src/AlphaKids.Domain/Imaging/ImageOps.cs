@@ -1,4 +1,4 @@
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>
 /// Operações de imagem do empacotador sobre <see cref="PngImage"/> (RGBA8, alfa direto). Todas, exceto <see cref="Blit(PngImage, PngImage, int, int)"/>,
@@ -79,50 +79,102 @@ public static partial class ImageOps
         var source = image.Pixels;
         var target = result.Pixels;
 
+        // Só quem tem algum pixel visível na janela precisa de busca; os vizinhos são visitados do mais próximo para o mais
+        // distante (empate → linha, depois coluna), então o primeiro visível é o mesmo que a varredura completa escolheria.
+        var near = NearVisibleMask(source, width, height, radius);
+        var offsets = NearestFirstOffsets(radius);
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
             {
-                var index = ((y * width) + x) * PngImage.BytesPerPixel;
-                if (source[index + 3] != 0)
+                var pixel = (y * width) + x;
+                var index = pixel * PngImage.BytesPerPixel;
+                if (source[index + 3] != 0 || !near[pixel])
                     continue;
 
-                var bestDistance = int.MaxValue;
-                var bestIndex = -1;
-                var yMin = Math.Max(0, y - radius);
-                var yMax = Math.Min(height - 1, y + radius);
-                var xMin = Math.Max(0, x - radius);
-                var xMax = Math.Min(width - 1, x + radius);
-
-                for (var sy = yMin; sy <= yMax; sy++)
+                foreach (var (dx, dy) in offsets)
                 {
-                    var dy = sy - y;
-                    for (var sx = xMin; sx <= xMax; sx++)
-                    {
-                        var candidate = ((sy * width) + sx) * PngImage.BytesPerPixel;
-                        if (source[candidate + 3] == 0)
-                            continue;
+                    var sx = x + dx;
+                    var sy = y + dy;
+                    if ((uint)sx >= (uint)width || (uint)sy >= (uint)height)
+                        continue;
 
-                        var dx = sx - x;
-                        var distance = (dx * dx) + (dy * dy);
-                        if (distance < bestDistance)
-                        {
-                            bestDistance = distance;
-                            bestIndex = candidate;
-                        }
-                    }
-                }
+                    var candidate = ((sy * width) + sx) * PngImage.BytesPerPixel;
+                    if (source[candidate + 3] == 0)
+                        continue;
 
-                if (bestIndex >= 0)
-                {
-                    target[index] = source[bestIndex];
-                    target[index + 1] = source[bestIndex + 1];
-                    target[index + 2] = source[bestIndex + 2];
+                    target[index] = source[candidate];
+                    target[index + 1] = source[candidate + 1];
+                    target[index + 2] = source[candidate + 2];
+                    break;
                 }
             }
         }
 
         return result;
+    }
+
+    /// <summary>Marca os pixels com algum pixel visível (alfa &gt; 0) na janela <c>[−raio, +raio]²</c>, em tempo linear.</summary>
+    private static bool[] NearVisibleMask(byte[] source, int width, int height, int radius)
+    {
+        var rows = new bool[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            var count = 0;
+            for (var x = 0; x < Math.Min(radius, width); x++)
+                count += source[(((y * width) + x) * PngImage.BytesPerPixel) + 3] != 0 ? 1 : 0;
+
+            for (var x = 0; x < width; x++)
+            {
+                if (x + radius < width)
+                    count += source[(((y * width) + x + radius) * PngImage.BytesPerPixel) + 3] != 0 ? 1 : 0;
+                if (x - radius - 1 >= 0)
+                    count -= source[(((y * width) + x - radius - 1) * PngImage.BytesPerPixel) + 3] != 0 ? 1 : 0;
+                rows[(y * width) + x] = count > 0;
+            }
+        }
+
+        var near = new bool[width * height];
+        for (var x = 0; x < width; x++)
+        {
+            var count = 0;
+            for (var y = 0; y < Math.Min(radius, height); y++)
+                count += rows[(y * width) + x] ? 1 : 0;
+
+            for (var y = 0; y < height; y++)
+            {
+                if (y + radius < height)
+                    count += rows[((y + radius) * width) + x] ? 1 : 0;
+                if (y - radius - 1 >= 0)
+                    count -= rows[((y - radius - 1) * width) + x] ? 1 : 0;
+                near[(y * width) + x] = count > 0;
+            }
+        }
+
+        return near;
+    }
+
+    private static (int Dx, int Dy)[] NearestFirstOffsets(int radius)
+    {
+        var offsets = new List<(int Dx, int Dy)>(((2 * radius) + 1) * ((2 * radius) + 1));
+        for (var dy = -radius; dy <= radius; dy++)
+        {
+            for (var dx = -radius; dx <= radius; dx++)
+            {
+                if (dx != 0 || dy != 0)
+                    offsets.Add((dx, dy));
+            }
+        }
+
+        offsets.Sort(static (a, b) =>
+        {
+            var c = ((a.Dx * a.Dx) + (a.Dy * a.Dy)).CompareTo((b.Dx * b.Dx) + (b.Dy * b.Dy));
+            if (c != 0)
+                return c;
+            c = a.Dy.CompareTo(b.Dy);
+            return c != 0 ? c : a.Dx.CompareTo(b.Dx);
+        });
+        return offsets.ToArray();
     }
 
     /// <summary>

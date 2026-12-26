@@ -1,4 +1,4 @@
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>
 /// CRC-32 (polinômio refletido <c>0xEDB88320</c>) dos chunks PNG, implementado aqui — o programa não usa nenhum pacote externo

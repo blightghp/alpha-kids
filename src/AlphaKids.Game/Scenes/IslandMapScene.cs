@@ -120,27 +120,13 @@ public sealed partial class IslandMapScene(
         _hostReactionTimer = 0f;
         _isDraggingCamera = false;
 
-        // Stage P-04 & P-05: Initialize full 3D Toon terrain for ALL 5 Brazilian Islands (Single-Biome Residency!)
+        // Mapa pintado quando a arte local existe; senão o terreno 3D (um bioma residente por vez)
         _praiaTerrain3D?.Dispose();
         _biomeTerrain3D?.Dispose();
-        if (_worldId == 1)
-        {
-            _praiaTerrain3D = new PraiaIslandTerrain3D();
-            _biomeTerrain3D = null;
-            var start3D = PraiaIslandTerrain3D.GetStationWorldPos(startNode.Id);
-            _lalaFlight.SnapPerched(start3D, facingDir: 1f);
-            _lastFlightPose = _lalaFlight.Update(0f, PraiaIslandTerrain3D.SampleTerrainHeight);
-            _praiaTerrain3D.Update(1f, start3D);
-        }
-        else
-        {
-            _praiaTerrain3D = null;
-            _biomeTerrain3D = new BiomeIslandTerrain3D(_worldId);
-            var start3D = BiomeIslandTerrain3D.GetStationWorldPos(startNode.Id);
-            _lalaFlight.SnapPerched(start3D, facingDir: 1f);
-            _lastFlightPose = _lalaFlight.Update(0f, BiomeIslandTerrain3D.SampleTerrainHeight);
-            _biomeTerrain3D.Update(1f, start3D);
-        }
+        _praiaTerrain3D = null;
+        _biomeTerrain3D = null;
+        if (!TryEnterPainted(startNode))
+            CreateTerrain(startNode);
 
         _avatarPos = GetNodeScreenPos(startNode);
 
@@ -196,6 +182,26 @@ public sealed partial class IslandMapScene(
         }
     }
 
+    private void CreateTerrain(StageNode startNode)
+    {
+        if (_worldId == 1)
+        {
+            _praiaTerrain3D = new PraiaIslandTerrain3D();
+            var start3D = PraiaIslandTerrain3D.GetStationWorldPos(startNode.Id);
+            _lalaFlight.SnapPerched(start3D, facingDir: 1f);
+            _lastFlightPose = _lalaFlight.Update(0f, PraiaIslandTerrain3D.SampleTerrainHeight);
+            _praiaTerrain3D.Update(1f, start3D);
+        }
+        else
+        {
+            _biomeTerrain3D = new BiomeIslandTerrain3D(_worldId);
+            var start3D = BiomeIslandTerrain3D.GetStationWorldPos(startNode.Id);
+            _lalaFlight.SnapPerched(start3D, facingDir: 1f);
+            _lastFlightPose = _lalaFlight.Update(0f, BiomeIslandTerrain3D.SampleTerrainHeight);
+            _biomeTerrain3D.Update(1f, start3D);
+        }
+    }
+
     public override void Exit()
     {
         Services.Speech.Stop();
@@ -204,6 +210,8 @@ public sealed partial class IslandMapScene(
 
     public void Dispose()
     {
+        _painted?.Release(Services.ToonAtlases);
+        _painted = null;
         _praiaTerrain3D?.Dispose();
         _praiaTerrain3D = null;
         _biomeTerrain3D?.Dispose();
@@ -241,6 +249,16 @@ public sealed partial class IslandMapScene(
             _biomeTerrain3D?.ApplyDragPan(Input.MouseDelta);
         }
 
+        // Troca de perfil ou despejo recarrega a arte; se ela deixar de existir, o terreno assume
+        if (_painted is { } art && !art.EnsureResident(Services, Services.QualityManager.ActiveProfile))
+        {
+            art.Release(Services.ToonAtlases);
+            _painted = null;
+            CreateTerrain(_map.TryGetNode(_currentStageId) ?? _map.StartNode);
+            if (_worldId == 1)
+                _ticoHost ??= TicoHostActor.TryCreate(Services);
+        }
+
         // Keyboard navigation across unlocked stages (Left / Right / Enter)
         HandleKeyboardSelection();
 
@@ -256,7 +274,7 @@ public sealed partial class IslandMapScene(
 
         // Step XPBD physical festive ropes scaled by active GraphicsFeatureSet
         var feat = Services.EffectiveFeatures;
-        if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0 && _ropes.Count > 0)
+        if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0 && _ropes.Count > 0 && DrawsVectorBunting)
         {
             var windX = 52f + (MathF.Sin(Time * 1.8f) * 34f) + (MathF.Cos(Time * 3.1f) * 14f);
             var windY = MathF.Sin(Time * 2.3f) * 10f;
@@ -274,8 +292,15 @@ public sealed partial class IslandMapScene(
     {
         if (_profile is null) return;
 
-        // 1. Full edge-to-edge 3D Toon terrain across ALL 5 Brazilian Islands (ZERO floating translucent panels!)
-        if (_praiaTerrain3D is not null)
+        // 1. Mapa pintado, ou o terreno 3D de ponta a ponta (sem painéis translúcidos flutuantes)
+        if (_painted is not null)
+        {
+            DrawPaintedBackdrop();
+            // Atrás das etapas: no mapa pintado a fauna não passa por cima dos nomes
+            if (DrawsAmbientFauna)
+                _fauna.Draw(Time);
+        }
+        else if (_praiaTerrain3D is not null)
         {
             var litLenses = CountLitPraiaVowelLenses(_profile);
             _praiaTerrain3D.Draw(_map, _unlockedIds, litLenses, Services.EffectiveFeatures);
@@ -286,20 +311,24 @@ public sealed partial class IslandMapScene(
         }
 
         // 2. Festive XPBD bunting ropes framing Arraial Junino above the 3D plaza
-        if (_map.Theme == WorldTheme.Arraial)
+        if (DrawsVectorBunting)
             DrawXpbdFestiveRopes();
 
         // 3. Interactive Brazilian Biome Host greeting the child (Tico, Caju, Dona Capivara, Pipoca, Saci & Boi Estrela!)
         DrawBiomeHost();
 
         // 4. Interactive crisp diegetic stage medallions & Lexend 1.0x native plaques
-        DrawStageNodes(_profile);
+        if (_painted is not null)
+            DrawPaintedStageNodes(_profile);
+        else
+            DrawStageNodes(_profile);
 
         // 5. Expressive flying Lalá with 10-pose wingbeats, Lie-group banking & dynamic ground shadow!
         DrawFlyingLalaOnMap();
 
         // 6. Dyslexia-safe ambient biome fauna avoiding HUD & reading card
-        _fauna.Draw(Time);
+        if (_painted is null)
+            _fauna.Draw(Time);
 
         // 7. Top HUD bar & bottom tactile SDF Selected-Stage info card (rendered ABOVE 3D for razor-sharp Lexend!)
         DrawTopHud(_profile);
@@ -391,7 +420,11 @@ public sealed partial class IslandMapScene(
         _currentStageId = dest.Id;
         Services.Sfx.Play(SfxId.Whoosh);
 
-        if (_praiaTerrain3D is not null)
+        if (_painted is not null)
+        {
+            _lalaFlight.StartFlightTo(FlightPoint(PaintedNodePosition(dest)), cruiseSpeedUnitsPerSec: 5.2f, minAltitude: 1.35f, maxAltitude: 2.35f);
+        }
+        else if (_praiaTerrain3D is not null)
         {
             var dest3D = PraiaIslandTerrain3D.GetStationWorldPos(dest.Id);
             _lalaFlight.StartFlightTo(dest3D, cruiseSpeedUnitsPerSec: 5.2f, minAltitude: 1.35f, maxAltitude: 2.35f);
@@ -405,7 +438,12 @@ public sealed partial class IslandMapScene(
 
     private void UpdateLalaFlight(float dt)
     {
-        if (_praiaTerrain3D is not null)
+        if (_painted is not null)
+        {
+            _lastFlightPose = _lalaFlight.Update(dt, FlatGround);
+            _avatarPos = ScreenPoint(_lastFlightPose.WorldPosition) - new Vector2(0f, _lastFlightPose.Altitude * FlightLift);
+        }
+        else if (_praiaTerrain3D is not null)
         {
             _lastFlightPose = _lalaFlight.Update(dt, PraiaIslandTerrain3D.SampleTerrainHeight);
             _avatarPos = _praiaTerrain3D.WorldToScreen(_lastFlightPose.WorldPosition);
@@ -491,7 +529,9 @@ public sealed partial class IslandMapScene(
     }
 
     private Vector2 GetNodeScreenPos(StageNode node) =>
-        _praiaTerrain3D is not null
+        _painted is not null
+            ? PaintedNodePosition(node)
+            : _praiaTerrain3D is not null
             ? _praiaTerrain3D.GetStationScreenPos(node.Id)
             : _biomeTerrain3D is not null
                 ? _biomeTerrain3D.GetStationScreenPos(node.Id)

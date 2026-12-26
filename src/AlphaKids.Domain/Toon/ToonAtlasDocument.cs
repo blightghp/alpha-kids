@@ -56,6 +56,19 @@ public sealed record ToonAtlasVariant
     /// <summary>Páginas da variante (a ordem define o índice <see cref="ToonAtlasRect.Page"/>).</summary>
     public IReadOnlyList<ToonAtlasPage> Pages { get; init; } = [];
 
+    /// <summary>
+    /// Escala da variante <b>mestra</b> de que esta é derivada (<c>derived_from</c>). Quando preenchida, as páginas desta variante
+    /// <b>não existem em disco</b>: os nomes, tamanhos e retângulos declarados valem só para a textura montada na CPU a partir da
+    /// mestra no momento da carga (<see cref="ToonDerivedPages"/>). A memória de textura residente é a mesma de uma variante gravada.
+    /// <c>null</c> (omitido no JSON) = páginas gravadas em disco.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? DerivedFrom { get; init; }
+
+    /// <summary>Verdadeiro quando as páginas são montadas na carga a partir de <see cref="DerivedFrom"/>.</summary>
+    [JsonIgnore]
+    public bool IsDerived => DerivedFrom is not null;
+
     /// <summary>Memória de textura residente da variante inteira (RGBA8, sem mipmaps), com soma saturada em <see cref="long.MaxValue"/>.</summary>
     public long TotalBytes() => TotalBytes(preferBc7: false);
 

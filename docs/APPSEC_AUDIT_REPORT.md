@@ -112,3 +112,13 @@ Comum às duas: só HTTPS para `api.github.com`; sem redirecionamento, cookies o
 - Os construtores de arte novos (`build_bia_rig.py`, `build_tico_rig.py`, `promote_lote4_ui_to_art_library.py`, `extract_lote5_wallpapers_and_island_maps.py`) confinam os caminhos às pastas do projeto e limitam o que leem; o do Lote 5 também recusa gravar através de link ou junção.
 - Nenhuma dependência, permissão ou endereço de rede novo.
 - Pendência anterior a esta versão: a varredura geral de `*.9slice.json` e `*.rig.json` em `validate_art_library.py` (ferramenta de desenvolvimento) lê os arquivos sem limite de tamanho.
+
+## 7. Revisão 0.4.0-alpha.3 (25/12/2026): cenários, atlas e rigs novos
+
+- **Disposição de cena** (`Assets/Toon/atlas/<contexto>.layout.json`, arte local): `ToonSceneLayout` aceita só ids válidos, recusa link simbólico ou junção no arquivo, limita o tamanho a 64 KiB, o JSON a `MaxDepth = 8` e as camadas, nós, coordenadas, escala e parallax a faixas fixas. Arquivo fora disso leva ao desenho vetorial, sem exceção (`CWE-400`, `CWE-22`).
+- **Blocos creme** (`typo_zona_a.9slice.json`): lidos pelo mesmo leitor com teto de 64 KiB do `IllustratedUiKit`.
+- **PNG no jogo:** o codec gerenciado que antes só existia no empacotador passou ao `AlphaKids.Domain` e monta as escalas 0,5x, 1x e 1,5x a partir da mestra 2x. Antes de decodificar, confere-se o tamanho do arquivo (até 128 MiB) e as dimensões contra o atlas; o decodificador exige o tamanho descomprimido exato, limita as dimensões e confere o Adler-32. Sem `unsafe`.
+- **Rig** (`looks` e `overrides`): até 8 visuais; slot ou anexo inexistente faz o rig ser recusado na carga.
+- **Ferramentas de arte novas** (`extract_and_promote_lote6_minigames_vfx.py` e `promote_lote5_and_lote6_environments.py`): caminhos confinados ao repositório, recusa de link ou junção em qualquer componente, teto de bytes por arquivo e de pixels por imagem, gravação por substituição atômica (`CWE-22`, `CWE-59`, `CWE-400`).
+- **Validador:** a varredura geral de `*.9slice.json` e `*.rig.json` passou a ler com limite de tamanho, o que encerra a pendência da seção 6.
+- Nenhuma dependência, permissão ou endereço de rede novo.

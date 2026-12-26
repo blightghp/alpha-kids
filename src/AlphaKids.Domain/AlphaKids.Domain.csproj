@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="AlphaKids.AtlasPacker" />
+    <InternalsVisibleTo Include="AlphaKids.Tools.Tests" />
+  </ItemGroup>
+
 </Project>

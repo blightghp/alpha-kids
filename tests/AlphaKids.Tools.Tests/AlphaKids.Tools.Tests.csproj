@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\src\AlphaKids.Domain\AlphaKids.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="AlphaKids.Domain.Imaging" />
+  </ItemGroup>
+
 </Project>

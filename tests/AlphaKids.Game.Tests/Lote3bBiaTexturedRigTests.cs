@@ -10,38 +10,38 @@ namespace AlphaKids.Game.Tests;
 
 /// <summary>
 /// Lote 3b: a Bia texturizada como guia das lições — densidade por perfil, troca de desenhos por expressão, caderno em
-/// uma das mãos, óculos escondidos (DEC-11), puff com inércia, boca, piscada, IK apontando fora da zona de leitura, pés
-/// plantados e 0 B por quadro. Os testes que precisam do <c>bia.rig.json</c> e do atlas <c>bia_rig</c> (ambos locais)
-/// terminam cedo sem eles.
+/// uma das mãos, marias-chiquinhas e óculos lilás (DEC-11) com o look "sem_oculos", puff com inércia, visemas, piscada,
+/// IK apontando fora da zona de leitura, pés plantados e 0 B por quadro. Os testes que precisam do <c>bia.rig.json</c> e
+/// do atlas <c>bia_rig</c> (ambos locais) aparecem como ignorados sem eles.
 /// </summary>
 public sealed class Lote3bBiaTexturedRigTests
 {
     private const float Step = 1f / 60f;
     private const float HeightPx = 232f;
+    private const string AtlasFile = "Toon/atlas/bia_rig.atlas.json";
+    private const string RigFile = "Toon/rig/bia.rig.json";
+    private const string WithoutGlasses = "sem_oculos";
 
     private static readonly Vector2 Feet = new(640f, 600f);
 
     private static string RigPath => new CharacterRigCatalog().PathFor("bia");
 
-    private static bool HasLocalRigAssets() =>
-        File.Exists(RigPath)
-        && File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Toon", "atlas", "bia_rig.atlas.json"));
-
-    [Theory]
+    [PrivateArtTheory(AtlasFile, RigFile)]
     [InlineData(GraphicsQualityLevel.Low, RigDetail.Lite, 96)]
     [InlineData(GraphicsQualityLevel.Medium, RigDetail.Torso, 112)]
     [InlineData(GraphicsQualityLevel.High, RigDetail.Full, 112)]
     [InlineData(GraphicsQualityLevel.VeryHigh, RigDetail.Full, 220)]
-    public void VisibleVertices_StayWithinTheProfileBudgetInEveryExpression(
+    public void VisibleVertices_StayWithinTheProfileBudgetInEveryExpressionAndLook(
         GraphicsQualityLevel level,
         RigDetail detail,
         int budget)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
+        foreach (var look in new[] { string.Empty, WithoutGlasses })
         foreach (var expression in Enum.GetValues<LalaExpression>())
         {
             var rig = LoadRig(out var controller);
+            Assert.True(rig.SetLook(look));
             var most = 0;
             for (var i = 0; i < 600; i++)
             {
@@ -55,10 +55,9 @@ public sealed class Lote3bBiaTexturedRigTests
         }
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void Mouth_OpensWithSpeechAndClosesInSilence()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var mouth = SlotIndex(rig, "mouth");
@@ -79,10 +78,41 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.Equal("chr_bia_mouth_closed_smile", rig.VisibleRegion(mouth));
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
+    public void LipSync_ClimbsThroughEveryVisemeAndRestsClosed()
+    {
+        var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
+        var rig = LoadRig(out var controller);
+        var mouth = SlotIndex(rig, "mouth");
+        (float Amplitude, string Region)[] levels =
+        [
+            (0f, "chr_bia_mouth_closed_smile"),
+            (0.2f, "chr_bia_mouth_open_small"),
+            (0.45f, "chr_bia_mouth_teeth_grin"),
+            (0.65f, "chr_bia_mouth_open_wide"),
+            (0.95f, "chr_bia_mouth_laugh"),
+            (0f, "chr_bia_mouth_closed_smile"),
+        ];
+
+        foreach (var (amplitude, region) in levels)
+        {
+            for (var i = 0; i < 30; i++)
+                Pose(rig, controller, profile, LalaExpression.Speaking, amplitude, null);
+            Assert.Equal(region, rig.VisibleRegion(mouth));
+        }
+
+        // Na dúvida o silêncio é o bico; os sete desenhos de boca estão no atlas do rig
+        for (var i = 0; i < 30; i++)
+            Pose(rig, controller, profile, LalaExpression.GentleDoubt, 0f, null);
+        Assert.Equal("chr_bia_mouth_pursed", rig.VisibleRegion(mouth));
+        Assert.Equal(
+            new[] { "closed", "laugh", "open_small", "open_wide", "pursed", "round_o", "teeth_grin" },
+            rig.Document.Slots[mouth].Attachments.Select(a => a.Name).Order(StringComparer.Ordinal));
+    }
+
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void Expressions_SwapHeadHandsAndNotebook()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var head = rig.Document.HeadSlot;
@@ -112,32 +142,65 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.Equal("chr_bia_hand_spread_r", rig.VisibleRegion(handR));
     }
 
-    [Fact]
-    public void EveryExpression_KeepsOneNotebookOnePuffAndNoGlasses()
+    [PrivateArtFact(AtlasFile, RigFile)]
+    public void EveryExpression_WearsThePuffsAndGlassesAndTheLookBringsBackTheBun()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var propL = SlotIndex(rig, "prop");
         var propR = SlotIndex(rig, "prop_r");
-        var puff = SlotIndex(rig, "hat");       // o slot "hat" entra no enquadramento do retrato
+        var hair = SlotIndex(rig, "hat");       // o slot "hat" entra no enquadramento do retrato
         var glasses = SlotIndex(rig, "glasses");
 
-        foreach (var expression in Enum.GetValues<LalaExpression>())
+        void CheckEveryExpression(string expectedHair, string expectedGlasses)
         {
-            Pose(rig, controller, profile, expression, 0f, null);
-            Assert.True(
-                (rig.VisibleRegion(propL).Length == 0) != (rig.VisibleRegion(propR).Length == 0),
-                $"{expression}: o caderno deve estar em exatamente uma das mãos");
-            Assert.Equal("chr_bia_hair_puff", rig.VisibleRegion(puff));
-            Assert.Equal(string.Empty, rig.VisibleRegion(glasses));
+            foreach (var expression in Enum.GetValues<LalaExpression>())
+            {
+                Pose(rig, controller, profile, expression, 0f, null);
+                Assert.True(
+                    (rig.VisibleRegion(propL).Length == 0) != (rig.VisibleRegion(propR).Length == 0),
+                    $"{expression}: o caderno deve estar em exatamente uma das mãos");
+                Assert.Equal(expectedHair, rig.VisibleRegion(hair));
+                Assert.Equal(expectedGlasses, rig.VisibleRegion(glasses));
+            }
         }
+
+        CheckEveryExpression("chr_bia_hair_puffs", "chr_bia_glasses");
+        Assert.True(rig.SetLook(WithoutGlasses));
+        CheckEveryExpression("chr_bia_hair_puff", string.Empty);
+        Assert.True(rig.SetLook(null));
+        CheckEveryExpression("chr_bia_hair_puffs", "chr_bia_glasses");
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
+    public void Glasses_StayOverTheClosedEyelid()
+    {
+        var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
+        var rig = LoadRig(out var controller);
+        var eyelid = SlotIndex(rig, "eyelid");
+        var glasses = SlotIndex(rig, "glasses");
+
+        Assert.True(rig.Document.Slots[glasses].Order > rig.Document.Slots[eyelid].Order);
+        Assert.True(rig.Document.Slots[glasses].Order > rig.Document.Slots[SlotIndex(rig, "eyes")].Order);
+
+        var seen = false;
+        for (var i = 0; i < 600 && !seen; i++)
+        {
+            Pose(rig, controller, profile, LalaExpression.Neutral, 0f, null);
+            if (!rig.IsBlinking)
+                continue;
+
+            seen = true;
+            Assert.Equal("chr_bia_eyelid_closed", rig.VisibleRegion(eyelid));
+            Assert.Equal("chr_bia_glasses", rig.VisibleRegion(glasses));
+        }
+
+        Assert.True(seen, "a Bia não piscou");
+    }
+
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void HairPuff_FollowsTheExpressionWithInertia()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var puff = BoneIndex(rig, "hair_puff");
@@ -166,10 +229,9 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.True(first < 3f && largest < 4f, $"o puff saltou (primeiro quadro {first:0.0}, maior {largest:0.0} graus)");
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void Eyelid_BlinksOnlyOverTheNeutralHead()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
 
@@ -192,10 +254,9 @@ public sealed class Lote3bBiaTexturedRigTests
         }
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void Point_AimsTheForearmAtTheHintAndLetsGoWithoutIt()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var hand = SlotIndex(rig, "hand_l");
@@ -221,10 +282,9 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.Equal("chr_bia_hand_l", rig.VisibleRegion(hand));
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void Point_DoesNotReachIntoTheProtectedReadingZone()
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var rig = LoadRig(out var controller);
         var hand = SlotIndex(rig, "hand_l");
@@ -242,12 +302,11 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.Equal("chr_bia_hand_open_l", rig.VisibleRegion(hand));
     }
 
-    [Theory]
+    [PrivateArtTheory(AtlasFile, RigFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Point_RaisesTheArmFromRestWithoutSnapping(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var rig = LoadRig(out var controller);
         var ik = rig.Document.PointIk!.Value;
@@ -274,12 +333,11 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.True(first < 6f && largest < 12f, $"o punho saltou (primeiro quadro {first:0.0} px, maior {largest:0.0} px)");
     }
 
-    [Theory]
+    [PrivateArtTheory(AtlasFile, RigFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Point_TurnsTheHandSmoothlyWhenTheHintMovesOrEnds(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var rig = LoadRig(out var controller);
         var ik = rig.Document.PointIk!.Value;
@@ -309,12 +367,11 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.True(largest < 15f, $"a mão saltou {largest:0.0} graus num quadro");
     }
 
-    [Theory]
+    [PrivateArtTheory(AtlasFile, RigFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Breathing_LiftsTheChestWhileTheSneakersStayPlanted(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var rig = LoadRig(out var controller);
         var sneaker = SlotIndex(rig, "sneaker_l");
@@ -341,13 +398,12 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.True(lowest - highest > 0.5f, $"a cabeça deveria subir e descer com a respiração ({lowest - highest:0.00} px)");
     }
 
-    [Theory]
+    [PrivateArtTheory(AtlasFile, RigFile)]
     [InlineData(GraphicsQualityLevel.Low)]
     [InlineData(GraphicsQualityLevel.Medium)]
     [InlineData(GraphicsQualityLevel.High)]
     public void Guide_AllocatesNothingOver12000Frames(GraphicsQualityLevel level)
     {
-        if (!HasLocalRigAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 45);
         var profile = GraphicsQualityProfiles.ForLevel(level);
         var actor = Assert.IsType<CharacterRigActor>(CharacterRigActor.TryCreate(services, "bia"));
@@ -373,10 +429,9 @@ public sealed class Lote3bBiaTexturedRigTests
         }
     }
 
-    [Fact]
+    [PrivateArtFact(AtlasFile, RigFile)]
     public void TutorView_UsesTheTexturedBiaForHerVoice()
     {
-        if (!HasLocalRigAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 46);
         var profile = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var view = new LalaTutorStageView();
@@ -391,17 +446,17 @@ public sealed class Lote3bBiaTexturedRigTests
         Assert.Equal("bia", view.TexturedGuide?.CharacterId);
     }
 
-    [Theory]
+    [PrivateArtTheory(AtlasFile, RigFile)]
     [InlineData("\"driver\": \"poses\"", "\"driver\": \"bones\"")]
     [InlineData("\"head\": \"head\" }", "\"head\": \"cabeca\" }")]
     [InlineData("\"id\": \"torso\", \"parent\": 1", "\"id\": \"torso\", \"parent\": 5")]
     [InlineData("\"tip\": 9", "\"tip\": 10")]
     [InlineData("\"attachment\": \"point\"", "\"attachment\": \"pointing\"")]
     [InlineData("\"attachment\": \"open_small\"", "\"attachment\": \"open_tiny\"")]
+    [InlineData("\"hat\": \"coque\"", "\"hat\": \"coques\"")]
     [InlineData("\"meshes\": [", "\"meshes\": [null, ")]
     public void RigMetadata_OutsideTheContractIsRejected(string original, string replacement)
     {
-        if (!HasLocalRigAssets()) return;
         var json = File.ReadAllText(RigPath);
         var broken = json.Replace(original, replacement, StringComparison.Ordinal);
         Assert.NotEqual(json, broken);

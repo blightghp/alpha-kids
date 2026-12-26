@@ -42,16 +42,17 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     private const float RewardsAfterOpenSeconds = 1.0f;
 
     // Baú 2D: o pivô do atlas (base do baú) fica neste ponto e as três artes compartilham a tela
-    private const float ChestScale = 1.45f;
+    private const float ChestScale = 1.4f;
     private const float FountainSeconds = 0.9f;
-    private static readonly Vector2 ChestPivot = new(366f, 562f);
-    private static readonly Vector2 ChestCenter = new(366f, 448f);
+    private static readonly Vector2 ChestPivot = new(436f, 562f);
+    private static readonly Vector2 ChestCenter = new(436f, 448f);
     private const float ConfettiSeconds = 2.4f;
     private const float ChestTouchRadius = 150f;
 
-    // A pose de vitória abre as asas cerca de 0,71 da altura para cada lado: assim ela cabe inteira na tela
-    private static readonly Vector2 GuideFeet = new(135f, 598f);
-    private const float GuideHeight = 170f;
+    // A pose de vitória abre as asas cerca de 0,85 da altura para cada lado durante o salto: com 148 px de altura ela
+    // cabe inteira na tela (x >= 0) sem encostar no baú à direita
+    private static readonly Vector2 GuideFeet = new(132f, 598f);
+    private const float GuideHeight = 148f;
 
     private static readonly Color HeadingTeal = new(31, 88, 102, 255);
     private static readonly Color BannerInk = new(96, 48, 14, 255);
@@ -96,6 +97,11 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
 
     internal bool IsChestOpen => _openedOnce;
+
+    internal CharacterRigActor? Guide => _lala;
+
+    /// <summary>Borda esquerda da arte do baú em repouso (com o atlas carregado).</summary>
+    internal float ChestLeftEdge => ChestPivot.X - (_kit.Pivot("ui_treasure_chest_closed").X * ChestScale);
 
     internal RewardStep Step => !_openedOnce
         ? Time < CrackAtSeconds ? RewardStep.Closed : RewardStep.Cracking

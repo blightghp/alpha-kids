@@ -97,6 +97,12 @@ public sealed class IllustratedUiKit
             ? atlas.GetLogicalSize(region)
             : Vector2.Zero;
 
+    /// <summary>Pivô lógico (1×) da região; zero quando ela não existe.</summary>
+    public Vector2 Pivot(string id) =>
+        _atlas is { IsDisposed: false } atlas && atlas.TryGetRegion(id, out var region)
+            ? atlas.GetPivot(region)
+            : Vector2.Zero;
+
     /// <summary>Margens 9-slice declaradas para a região.</summary>
     public bool TryGetMargins(string id, out NineSliceMargins margins)
     {
@@ -224,11 +230,18 @@ public sealed class IllustratedUiKit
 
     // Arquivo local e opcional: nome fixo sob a pasta do atlas, tamanho conferido antes de ler e qualquer desvio
     // do formato devolve nulo (a tela usa o desenho vetorial).
-    internal static Dictionary<string, NineSliceMargins>? TryReadSlices(string directory)
+    internal static Dictionary<string, NineSliceMargins>? TryReadSlices(string directory) =>
+        TryReadSlices(directory, AtlasContext);
+
+    /// <summary>Margens de <c>&lt;context&gt;.9slice.json</c> (o contexto precisa ser um id de atlas válido).</summary>
+    internal static Dictionary<string, NineSliceMargins>? TryReadSlices(string directory, string context)
     {
+        if (!Domain.Toon.ToonAtlasNaming.IsValidId(context))
+            return null;
+
         try
         {
-            var path = Path.Combine(Path.GetFullPath(directory), SlicesFileName);
+            var path = Path.Combine(Path.GetFullPath(directory), context + ".9slice.json");
             var info = new FileInfo(path);
             if (!info.Exists || info.Length <= 0 || info.Length > MaxSlicesBytes
                 || (info.Attributes & FileAttributes.ReparsePoint) != 0)
@@ -251,7 +264,7 @@ public sealed class IllustratedUiKit
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 8 });
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("context", out var context) || !context.ValueEquals(AtlasContext)
+                || !root.TryGetProperty("context", out var declared) || !declared.ValueEquals(context)
                 || !root.TryGetProperty("slices", out var slices) || slices.ValueKind != JsonValueKind.Object)
             {
                 return null;

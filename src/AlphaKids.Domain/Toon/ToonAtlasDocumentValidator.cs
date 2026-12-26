@@ -254,6 +254,7 @@ public static class ToonAtlasDocumentValidator
         if (!hasBaseScale)
             sink.Add("atlas empacotado: a variante 1x (720p) é obrigatória.");
 
+        ValidateDerivedVariants(variants, usable, sink);
         ValidateRects(variants, usable, drawings, sink);
     }
 
@@ -290,6 +291,36 @@ public static class ToonAtlasDocumentValidator
                 sink.Add(Inv($"{pageLabel}: largura {page.Width} fora do intervalo 1..{ToonAtlasLimits.MaxPageSize}."));
             if (page.Height is < 1 or > ToonAtlasLimits.MaxPageSize)
                 sink.Add(Inv($"{pageLabel}: altura {page.Height} fora do intervalo 1..{ToonAtlasLimits.MaxPageSize}."));
+        }
+    }
+
+    /// <summary>
+    /// Variante derivada (<c>derived_from</c>): a mestra precisa existir, ser gravada em disco (não derivada) e ter escala
+    /// estritamente maior (só se reduz, nunca se amplia); páginas derivadas não têm sidecar BC7.
+    /// </summary>
+    private static void ValidateDerivedVariants(IReadOnlyList<ToonAtlasVariant> variants, List<int> usable, ViolationSink sink)
+    {
+        foreach (var v in usable)
+        {
+            var variant = variants[v];
+            if (variant.DerivedFrom is not { } masterScale)
+                continue;
+
+            var label = Inv($"variante {variant.Scale}x");
+            var master = IndexOfScale(variants, usable, masterScale);
+            if (master < 0)
+                sink.Add(Inv($"{label}: derived_from {masterScale} não corresponde a nenhuma variante do atlas."));
+            else if (variants[master].IsDerived)
+                sink.Add(Inv($"{label}: derived_from {masterScale} aponta para uma variante que também é derivada."));
+            else if (!(masterScale > variant.Scale))
+                sink.Add(Inv($"{label}: derived_from {masterScale} deve ser uma escala maior que a da própria variante."));
+
+            var pages = variant.Pages ?? [];
+            for (var p = 0; p < pages.Count; p++)
+            {
+                if (pages[p]?.Bc7File is not null)
+                    sink.Add(Inv($"{label}, página {p}: variante derivada não pode ter sidecar BC7."));
+            }
         }
     }
 

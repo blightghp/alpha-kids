@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text;
+using AlphaKids.Domain.Imaging;
 using AlphaKids.Domain.Toon;
 
 namespace AlphaKids.AtlasPacker;
@@ -11,6 +13,10 @@ namespace AlphaKids.AtlasPacker;
 /// <param name="MaxPageSize">Maior lado de página (1…4096).</param>
 /// <param name="DeriveHalfScale">Quando verdadeiro, gera automaticamente a variante 0,5× (LOW) via downsample Lanczos-3 PMA a partir de 1× se <c>0.5x/</c> não existir.</param>
 /// <param name="EmitBc7">Quando verdadeiro, grava também sidecars comprimidos <c>.bc7.dds</c> (BC7 Modo 6, 4:1 VRAM) ao lado dos PNGs sem perdas.</param>
+/// <param name="SingleMasterScale">
+/// Quando preenchida, grava em disco só as páginas desta escala (a mestra, a maior do atlas); as demais variantes são declaradas com
+/// <c>derived_from</c> e os mesmos retângulos de um empacotamento completo, e o jogo as monta na carga (mesma memória de textura).
+/// </param>
 internal sealed record PackRequest(
     string JobPath,
     string ExportsDirectory,
@@ -18,18 +24,22 @@ internal sealed record PackRequest(
     IReadOnlyList<float>? Scales,
     int MaxPageSize = ToonAtlasLimits.MaxPageSize,
     bool DeriveHalfScale = false,
-    bool EmitBc7 = false);
+    bool EmitBc7 = false,
+    float? SingleMasterScale = null,
+    bool Palette = false);
 
 /// <summary>Resultado de um <c>pack</c> bem-sucedido.</summary>
 /// <param name="Atlas">Atlas empacotado (o mesmo que foi gravado em <c>.atlas.json</c>).</param>
 /// <param name="Scales">Escalas empacotadas, em ordem crescente.</param>
 /// <param name="SkippedScales">Escalas ignoradas na detecção automática (exportação incompleta).</param>
 /// <param name="Files">Nomes dos arquivos gravados em <c>--out</c> (páginas e, por último, o <c>.atlas.json</c>).</param>
+/// <param name="RemovedFiles">Páginas antigas deste contexto apagadas de <c>--out</c> (só no modo de escala mestra única).</param>
 internal sealed record PackOutcome(
     ToonAtlasDocument Atlas,
     IReadOnlyList<float> Scales,
     IReadOnlyList<float> SkippedScales,
-    IReadOnlyList<string> Files);
+    IReadOnlyList<string> Files,
+    IReadOnlyList<string> RemovedFiles);
 
 /// <summary>
 /// Núcleo do verbo <c>pack</c> (ADR-0028): lê o <i>job</i>, confere os PNGs exportados de cada escala (existência e tamanho =
@@ -42,10 +52,10 @@ internal sealed record PackOutcome(
 internal static class AtlasJobPacker
 {
     /// <summary>Raio do <i>alpha bleed</i> Voronoi aplicado a cada desenho antes da extrusão (4 px — Micro-Fase A.2 / T-GDD §2.2).</summary>
-    public const int BleedRadius = 4;
+    public const int BleedRadius = ToonDerivedPages.BleedRadius;
 
     /// <summary>Largura, em px, da extrusão de bordas de cada desenho.</summary>
-    public const int ExtrusionPixels = 1;
+    public const int ExtrusionPixels = ToonDerivedPages.ExtrusionPixels;
 
     private const int MaxListedMissing = 8;
 
@@ -70,7 +80,9 @@ internal static class AtlasJobPacker
         if (!Directory.Exists(exportsRoot))
             throw new DirectoryNotFoundException($"Diretório de exportações não encontrado: '{exportsRoot}'.");
 
-        var (scales, skipped, exportPaths, derivedFlags) = SelectScales(job, exportsRoot, request.Scales, request.DeriveHalfScale, warnings);
+        var (scales, skipped, exportPaths, derivedFlags) = request.SingleMasterScale is { } masterScale
+            ? SelectSingleMaster(job, exportsRoot, request.Scales, masterScale)
+            : SelectScales(job, exportsRoot, request.Scales, request.DeriveHalfScale, warnings);
         CheckExportHeaders(drawings, scales, exportPaths, derivedFlags);
 
         var outRoot = Path.GetFullPath(request.OutDirectory);
@@ -83,8 +95,11 @@ internal static class AtlasJobPacker
         for (var s = 0; s < scales.Count; s++)
         {
             var scale = scales[s];
-            var pages = PackVariant(job, scale, exportPaths[s], derivedFlags[s], request.MaxPageSize, request.EmitBc7, staged, rects);
-            variants.Add(new ToonAtlasVariant { Scale = scale, Pages = pages });
+            var derivedFrom = request.SingleMasterScale is { } master && scale != master ? master : (float?)null;
+            var pages = derivedFrom is null
+                ? PackVariant(job, scale, exportPaths[s], derivedFlags[s], request.MaxPageSize, request.EmitBc7, request.Palette, staged, rects, warnings)
+                : DeclareDerivedVariant(job, scale, request.MaxPageSize, rects);
+            variants.Add(new ToonAtlasVariant { Scale = scale, DerivedFrom = derivedFrom, Pages = pages });
         }
 
         var packedDrawings = new List<ToonAtlasDrawing>(drawings.Count);
@@ -109,7 +124,43 @@ internal static class AtlasJobPacker
         staged.Stage(ToonAtlasNaming.AtlasFileName(atlas.Context), new UTF8Encoding(false).GetBytes(json + "\n"));
         var files = staged.FileNames;
         staged.Commit();
-        return new PackOutcome(atlas, scales, skipped, files);
+        var removed = request.SingleMasterScale is null ? [] : RemoveStalePages(outRoot, atlas, files);
+        return new PackOutcome(atlas, scales, skipped, files, removed);
+    }
+
+    /// <summary>
+    /// Escala mestra única: exige a exportação completa só da mestra; as demais escalas pedidas (padrão 0,5/1/1,5/2 até a mestra)
+    /// entram sem exportação. A mestra tem de ser a maior e a 1× continua obrigatória.
+    /// </summary>
+    private static (List<float> Scales, List<float> Skipped, List<string[]> Paths, List<bool> DerivedFrom1x) SelectSingleMaster(
+        ToonAtlasDocument job,
+        string exportsRoot,
+        IReadOnlyList<float>? requested,
+        float master)
+    {
+        var scales = requested?.ToList()
+            ?? ToonRenderProfiles.SupportedPackScales.Where(s => s <= master).ToList();
+        ValidateRequestedScales(scales);
+        if (!ToonRenderProfiles.SupportedPackScales.Contains(master) || scales[^1] != master)
+            throw new ArgumentException("A escala mestra deve ser a maior das escalas empacotadas.", nameof(master));
+
+        var directory = PackFiles.ResolveChild(exportsRoot, ToonAtlasNaming.ScaleText(master) + "x");
+        var filePaths = new string[job.Drawings.Count];
+        var missing = new List<string>();
+        for (var i = 0; i < filePaths.Length; i++)
+        {
+            var name = ToonAtlasNaming.ExportFileName(job.Drawings[i].Id, master);
+            filePaths[i] = PackFiles.ResolveChild(directory, name);
+            if (!File.Exists(filePaths[i]))
+                missing.Add(name);
+        }
+
+        if (missing.Count > 0)
+            throw new PackProblemsException("Exportações ausentes:", [$"escala mestra {ToonAtlasNaming.ScaleText(master)}x: {DescribeMissing(missing, filePaths.Length, directory)}"]);
+
+        // Só a mestra precisa de PNG: as derivadas apontam para a lista vazia e são apenas declaradas.
+        var paths = scales.ConvertAll(s => s == master ? filePaths : []);
+        return (scales, [], paths, scales.ConvertAll(static _ => false));
     }
 
     // ───────────────────────────── Job e escalas ─────────────────────────────
@@ -247,6 +298,9 @@ internal static class AtlasJobPacker
         var problems = new List<string>();
         for (var s = 0; s < scales.Count; s++)
         {
+            if (exportPaths[s].Length == 0)
+                continue; // variante derivada da mestra: não há exportação própria
+
             var sourceScale = derivedFlags[s] ? 1f : scales[s];
             for (var i = 0; i < drawings.Count; i++)
             {
@@ -283,8 +337,117 @@ internal static class AtlasJobPacker
         bool derivedFrom1x,
         int maxPageSize,
         bool emitBc7,
+        bool palette,
         PackFiles.StagedWrites staged,
-        List<ToonAtlasRect>?[] rects)
+        List<ToonAtlasRect>?[] rects,
+        TextWriter warnings)
+    {
+        var drawings = job.Drawings;
+        var (sizes, layout) = LayOutVariant(job, scale, maxPageSize);
+
+        var perPage = new List<int>[layout.Pages.Count];
+        for (var p = 0; p < perPage.Length; p++)
+            perPage[p] = [];
+
+        for (var i = 0; i < drawings.Count; i++)
+            perPage[layout.Placements[i].Page].Add(i);
+
+        var pages = new List<ToonAtlasPage>(perPage.Length);
+        for (var p = 0; p < perPage.Length; p++)
+        {
+            var size = layout.Pages[p];
+            var image = PngImage.CreateTransparent(size.Width, size.Height);
+            var regions = new List<(int X, int Y, int Width, int Height)>(perPage[p].Count);
+            foreach (var i in perPage[p])
+            {
+                var placement = layout.Placements[i];
+                var prepared = PrepareDrawing(
+                    exportPaths[i],
+                    derivedFrom1x ? drawings[i].Width : sizes[i].Width,
+                    derivedFrom1x ? drawings[i].Height : sizes[i].Height,
+                    sizes[i].Width,
+                    sizes[i].Height,
+                    derivedFrom1x);
+                ImageOps.Blit(image, prepared, placement.X, placement.Y);
+                var rect = RectFor(scale, placement, sizes[i]);
+                regions.Add((rect.X, rect.Y, rect.Width, rect.Height));
+                (rects[i] ??= []).Add(rect);
+            }
+
+            var fileName = ToonAtlasNaming.PageFileName(job.Context, scale, p);
+            var bytes = PngCodec.Encode(image);
+            if (palette)
+                (image, bytes) = TryPalette(image, regions, bytes, fileName, warnings);
+            staged.Stage(fileName, bytes);
+
+            string? bc7File = null;
+            if (emitBc7)
+            {
+                bc7File = ToonAtlasNaming.Bc7PageFileName(job.Context, scale, p);
+                staged.Stage(bc7File, Bc7Codec.EncodeDds(image, srgb: true));
+            }
+
+            pages.Add(new ToonAtlasPage { File = fileName, Width = size.Width, Height = size.Height, Bc7File = bc7File });
+        }
+
+        return pages;
+    }
+
+    /// <summary>
+    /// Página indexada quando a diferença fica dentro do limite e o arquivo encolhe; senão a página continua em cor
+    /// verdadeira. Devolve a imagem que o jogo vai ver, para o BC7 sair coerente com o PNG.
+    /// </summary>
+    private static (PngImage Image, byte[] Bytes) TryPalette(
+        PngImage image,
+        List<(int X, int Y, int Width, int Height)> regions,
+        byte[] truecolor,
+        string fileName,
+        TextWriter warnings)
+    {
+        var reduced = PaletteQuantizer.Quantize(image, regions);
+        var quality = string.Create(CultureInfo.InvariantCulture, $"erro médio {reduced.MeanError:0.00}, p99 {reduced.HighError}");
+        if (!PaletteQuantizer.IsAcceptable(reduced))
+        {
+            warnings.WriteLine($"Paleta recusada em '{fileName}' ({quality}): página mantida em cor verdadeira.");
+            return (image, truecolor);
+        }
+
+        var indexed = PngEncoder.EncodeIndexed(image.Width, image.Height, reduced.Indices, reduced.Palette);
+        if (indexed.Length >= truecolor.Length)
+            return (image, truecolor);
+
+        warnings.WriteLine($"Paleta aplicada em '{fileName}' ({quality}): {truecolor.Length:N0} -> {indexed.Length:N0} bytes.");
+        return (reduced.Image, indexed);
+    }
+
+    /// <summary>Declara as páginas e os retângulos de uma variante derivada: o mesmo leiaute de uma variante gravada, sem pixels.</summary>
+    private static List<ToonAtlasPage> DeclareDerivedVariant(ToonAtlasDocument job, float scale, int maxPageSize, List<ToonAtlasRect>?[] rects)
+    {
+        var (sizes, layout) = LayOutVariant(job, scale, maxPageSize);
+        for (var i = 0; i < job.Drawings.Count; i++)
+            (rects[i] ??= []).Add(RectFor(scale, layout.Placements[i], sizes[i]));
+
+        var pages = new List<ToonAtlasPage>(layout.Pages.Count);
+        for (var p = 0; p < layout.Pages.Count; p++)
+        {
+            var size = layout.Pages[p];
+            pages.Add(new ToonAtlasPage { File = ToonAtlasNaming.PageFileName(job.Context, scale, p), Width = size.Width, Height = size.Height });
+        }
+
+        return pages;
+    }
+
+    private static ToonAtlasRect RectFor(float scale, ToonPackPlacement placement, (int Width, int Height) size) => new()
+    {
+        Scale = scale,
+        Page = placement.Page,
+        X = placement.X + ExtrusionPixels,
+        Y = placement.Y + ExtrusionPixels,
+        Width = size.Width,
+        Height = size.Height,
+    };
+
+    private static ((int Width, int Height)[] Sizes, ToonPackResult Layout) LayOutVariant(ToonAtlasDocument job, float scale, int maxPageSize)
     {
         var drawings = job.Drawings;
         var margin = MarginFor(scale);
@@ -321,54 +484,37 @@ internal static class AtlasJobPacker
                 $"A escala {scaleText}x precisaria de {layout.Pages.Count} páginas (limite {ToonAtlasLimits.MaxPagesPerVariant}); aumente --max-page ou divida o contexto '{job.Context}'.");
         }
 
-        var perPage = new List<int>[layout.Pages.Count];
-        for (var p = 0; p < perPage.Length; p++)
-            perPage[p] = [];
+        return (sizes, layout);
+    }
 
-        for (var i = 0; i < items.Length; i++)
-            perPage[layout.Placements[i].Page].Add(i);
-
-        var pages = new List<ToonAtlasPage>(perPage.Length);
-        for (var p = 0; p < perPage.Length; p++)
+    /// <summary>
+    /// Apaga de <paramref name="outRoot"/> as páginas antigas deste contexto que o atlas novo não grava (inclusive as das variantes
+    /// que passaram a ser derivadas), para que não sobrem no instalador. Só nomes no padrão <c>&lt;contexto&gt;@&lt;escala&gt;x_&lt;n&gt;</c>.
+    /// </summary>
+    private static List<string> RemoveStalePages(string outRoot, ToonAtlasDocument atlas, IReadOnlyList<string> written)
+    {
+        var keep = new HashSet<string>(written, StringComparer.OrdinalIgnoreCase);
+        var removed = new List<string>();
+        foreach (var scale in ToonRenderProfiles.SupportedPackScales)
         {
-            var size = layout.Pages[p];
-            var image = PngImage.CreateTransparent(size.Width, size.Height);
-            foreach (var i in perPage[p])
+            for (var p = 0; p < ToonAtlasLimits.MaxPagesPerVariant; p++)
             {
-                var placement = layout.Placements[i];
-                var prepared = PrepareDrawing(
-                    exportPaths[i],
-                    derivedFrom1x ? drawings[i].Width : sizes[i].Width,
-                    derivedFrom1x ? drawings[i].Height : sizes[i].Height,
-                    sizes[i].Width,
-                    sizes[i].Height,
-                    derivedFrom1x);
-                ImageOps.Blit(image, prepared, placement.X, placement.Y);
-                (rects[i] ??= []).Add(new ToonAtlasRect
+                foreach (var name in new[] { ToonAtlasNaming.PageFileName(atlas.Context, scale, p), ToonAtlasNaming.Bc7PageFileName(atlas.Context, scale, p) })
                 {
-                    Scale = scale,
-                    Page = p,
-                    X = placement.X + ExtrusionPixels,
-                    Y = placement.Y + ExtrusionPixels,
-                    Width = sizes[i].Width,
-                    Height = sizes[i].Height,
-                });
+                    if (keep.Contains(name))
+                        continue;
+
+                    var path = PackFiles.ResolveChild(outRoot, name);
+                    if (!File.Exists(path) && new FileInfo(path).LinkTarget is null)
+                        continue;
+
+                    File.Delete(path); // apaga o próprio nome (inclusive um link quebrado), nunca o alvo do link
+                    removed.Add(name);
+                }
             }
-
-            var fileName = ToonAtlasNaming.PageFileName(job.Context, scale, p);
-            staged.Stage(fileName, PngCodec.Encode(image));
-
-            string? bc7File = null;
-            if (emitBc7)
-            {
-                bc7File = ToonAtlasNaming.Bc7PageFileName(job.Context, scale, p);
-                staged.Stage(bc7File, Bc7Codec.EncodeDds(image, srgb: true));
-            }
-
-            pages.Add(new ToonAtlasPage { File = fileName, Width = size.Width, Height = size.Height, Bc7File = bc7File });
         }
 
-        return pages;
+        return removed;
     }
 
     private static bool IsFullyTransparent(PngImage image)

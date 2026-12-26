@@ -23,6 +23,21 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
     private const float DrumRadius = 95f;
     private static readonly Vector2 BoiBasePos = new(316f, 466f);
 
+    // Palco com a arte: onde o boi pintado pisa e onde ficam o couro e o centro do tambor grande
+    private const float BoiFeetY = 566f;
+    private const float BoiArtScale = 0.98f;
+    private const float DrumArtScale = 1.2f;
+    private static readonly Vector2 DrumHeadOffset = new(-3f, -55.8f);
+
+    // Textos prontos: nada de formatar número a cada quadro (as batidas vão no máximo a 6)
+    private static readonly string[] CountLabels = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+
+    private static readonly string[] ConfirmLabels =
+    [
+        "Confirmar", "Confirmar (1)", "Confirmar (2)", "Confirmar (3)", "Confirmar (4)", "Confirmar (5)",
+        "Confirmar (6)", "Confirmar (7)", "Confirmar (8)", "Confirmar (9)", "Confirmar (10)",
+    ];
+
     private readonly List<string> _syllables = [];
     private readonly List<NumberOptionItem> _numberOptions = [];
     private readonly List<SoundRing> _soundRings = [];
@@ -40,8 +55,20 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
     private bool _showSyllables;
     private bool _victoryDance;
 
+    // Só para o desenho: reverência depois de um erro, estalo do tambor e notas musicais
+    private readonly MusicNote[] _notes = new MusicNote[12];
+    private int _nextNote;
+    private float _bowTimer;
+    private float _hitTimer;
+
+    protected override int StageArtNumber => 5;
+
     protected override void OnStart()
     {
+        Array.Clear(_notes);
+        _nextNote = 0;
+        _bowTimer = 0f;
+        _hitTimer = 0f;
         _syllables.Clear();
         _numberOptions.Clear();
         _soundRings.Clear();
@@ -137,6 +164,14 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         if (_boiBounce > 0f)
             _boiBounce = MathF.Max(0f, _boiBounce - (dt * 3.1f));
 
+        _bowTimer = MathF.Max(0f, _bowTimer - dt);
+        _hitTimer = MathF.Max(0f, _hitTimer - dt);
+        for (var i = 0; i < _notes.Length; i++)
+        {
+            if (_notes[i].Life > 0f)
+                _notes[i].Life = MathF.Max(0f, _notes[i].Life - dt);
+        }
+
         for (var i = 0; i < _beatPopTimers.Count; i++)
         {
             if (_beatPopTimers[i] > 0f)
@@ -200,6 +235,9 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         _drumSquash = 1f;
         _boiBounce = 1f;
         _boiDanceSide = -_boiDanceSide;
+        _hitTimer = 0.3f;
+        SpawnNote(new Vector2(-92f, -34f), gold: _boiDanceSide > 0);
+        SpawnNote(new Vector2(84f, -58f), gold: _boiDanceSide < 0);
 
         Services.Sfx.Play(SfxId.Drum);
         _soundRings.Add(new SoundRing
@@ -242,7 +280,14 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         // Wrong count: reset taps gently and fade matching wrong number circle
         _taps = 0;
         var wrongId = explicitOptionId ?? _numberOptions.Find(n => n.Value == chosenCount && !n.Option.IsCorrect)?.Option.Id;
-        RecordWrong(chosenCount.ToString(), optionIdToFade: wrongId);
+        if (!RecordWrong(chosenCount.ToString(), optionIdToFade: wrongId))
+            _bowTimer = 1.3f;
+    }
+
+    private void SpawnNote(Vector2 offset, bool gold)
+    {
+        _notes[_nextNote] = new MusicNote { Origin = DrumCenter + offset, Life = 0.9f, Gold = gold };
+        _nextNote = (_nextNote + 1) % _notes.Length;
     }
 
     private void RevealSyllablesRhythmically()
@@ -288,14 +333,102 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         DrawParintinsStage();
         DrawInstructionBar();
         DrawTopMedallionAndBeats();
+        DrawHost();
         DrawBoiBumba();
         DrawSoundRings();
         DrawDrum();
+        DrawDrumEffects();
         DrawRightControls();
+    }
+
+    // Palco de Parintins com a arte: tablado de madeira, mastros e o arco enfeitado atrás do boi
+    private void DrawPaintedStage(MiniGameStageArt art)
+    {
+        var ink = ToonPalette.Ink;
+        Raylib.DrawCircleV(new Vector2(485f, 445f), 240f, Theme.Yellow.WithAlpha(0.08f));
+        DrawSmoothEllipse(new Vector2(488f, 578f), 288f, 43f, ink);
+        DrawSmoothEllipse(new Vector2(488f, 578f), 282f, 38f, Theme.Wood.Darken(0.34f));
+        DrawSmoothEllipse(new Vector2(488f, 566f), 282f, 44f, ink);
+        DrawSmoothEllipse(new Vector2(488f, 566f), 277f, 40f, Theme.Wood);
+        DrawSmoothEllipse(new Vector2(474f, 558f), 214f, 23f, Theme.Wood.Lighten(0.14f).WithAlpha(0.55f));
+        for (var i = -2; i <= 2; i++)
+        {
+            var dy = i * 14f;
+            var half = 277f * MathF.Sqrt(1f - (dy * dy / (40f * 40f)));
+            Raylib.DrawLineEx(new Vector2(488f - half + 4f, 566f + dy), new Vector2(488f + half - 4f, 566f + dy), 2.5f, Theme.Wood.Darken(0.24f));
+        }
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_05_scenery_banner_poles"), new Vector2(92f, 520f), 182f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_05_scenery_arch_festive"), new Vector2(316f, 540f), 206f);
+    }
+
+    // Elipse grande sem facetas (o DrawEllipse do Raylib usa só 36 lados)
+    private static void DrawSmoothEllipse(Vector2 center, float rx, float ry, Color color)
+    {
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(center.X, center.Y, 0f);
+        Rlgl.Scalef(1f, ry / rx, 1f);
+        Raylib.DrawCircleSector(Vector2.Zero, rx, 0f, 360f, 96, color);
+        Rlgl.PopMatrix();
+    }
+
+    // Lalá de cena com maracás: balança a cada batida e comemora no acerto
+    private void DrawHost()
+    {
+        if (StageArt is not { } art) return;
+
+        var feet = new Vector2(1180f, 326f);
+        if (_victoryDance
+            && MiniGameStageArt.DrawStanding(art.Prop("mg_05_pose_lala_celebrate"), feet - new Vector2(0f, MathF.Abs(MathF.Sin(Time * 6f)) * 8f * Motion), 148f))
+        {
+            return;
+        }
+
+        var shake = ((MathF.Sin(_boiBounce * MathF.PI * 3f) * 8f) + (MathF.Sin(Time * 2.2f) * 2f)) * Motion;
+        art.Prop("mg_05_pose_lala_maracas").Draw(feet, 0.88f, shake, Color.White);
+    }
+
+    private void DrawDrumEffects()
+    {
+        if (StageArt is not { } art) return;
+
+        var head = DrumCenter + DrumHeadOffset;
+        if (_hitTimer > 0f)
+        {
+            var alpha = _hitTimer / 0.3f;
+            art.Prop("mg_05_vfx_drum_hit").Draw(head + new Vector2(-62f, -16f), new Vector2(-0.95f, 0.95f), 0f, Color.White.WithAlpha(alpha));
+        }
+
+        var gold = art.Prop("mg_05_vfx_note_gold");
+        var purple = art.Prop("mg_05_vfx_note_purple");
+        for (var i = 0; i < _notes.Length; i++)
+        {
+            var note = _notes[i];
+            if (note.Life <= 0f) continue;
+
+            var age = 0.9f - note.Life;
+            var side = note.Gold ? 1f : -1f;
+            var at = note.Origin + new Vector2(MathF.Sin(age * 7f) * 9f * side * Motion, -80f * age);
+            (note.Gold ? gold : purple).Draw(at, 1f, 8f * side, Color.White.WithAlpha(MathF.Min(1f, note.Life * 2.5f)));
+        }
+    }
+
+    // Anéis de som em volta do alto-falante enquanto a palavra é falada
+    private void DrawSpeakingRing(Vector2 speakerPos)
+    {
+        if (StageArt is not { } art || !Services.Speech.IsSpeaking) return;
+
+        art.Prop("mg_05_vfx_sound_ring").Draw(speakerPos, 1.05f + (MathF.Sin(Time * 8f) * 0.07f * Motion), 0f, Color.White);
     }
 
     private void DrawParintinsStage()
     {
+        if (StageArt is { HasProps: true } art && art.Prop("mg_05_scenery_arch_festive").IsAlive)
+        {
+            DrawPaintedStage(art);
+            return;
+        }
+
         // Subtle warm festival spotlight glow behind Boi-Bumbá and drum
         Raylib.DrawCircleV(new Vector2(485f, 445f), 260f, Theme.Yellow.WithAlpha(0.11f));
 
@@ -342,24 +475,26 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
             IconLibrary.Draw(Exercise.ImageKey, picPos, 68f, Time);
 
             var muted = !Services.Speech.Enabled;
+            DrawSpeakingRing(new Vector2(598f, 216f));
             if (Widgets.SpeakerButton(new Vector2(598f, 216f), 30f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
             {
                 if (muted) Services.ToggleNarration();
                 ReplayAudio();
             }
 
-            Text.DrawCentered("Ouvir palavra", 726f, 216f, 23f, Theme.PrimaryDark, bold: true);
+            Text.DrawCentered("Ouvir palavra", 726f, 216f, 23f, Theme.PrimaryDark.Darken(0.2f), bold: true);
         }
         else
         {
             var muted = !Services.Speech.Enabled;
+            DrawSpeakingRing(new Vector2(548f, 216f));
             if (Widgets.SpeakerButton(new Vector2(548f, 216f), 30f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
             {
                 if (muted) Services.ToggleNarration();
                 ReplayAudio();
             }
 
-            Text.DrawCentered("Ouvir palavra", 686f, 216f, 24f, Theme.PrimaryDark, bold: true);
+            Text.DrawCentered("Ouvir palavra", 686f, 216f, 24f, Theme.PrimaryDark.Darken(0.2f), bold: true);
         }
 
         // Below medallion (y ≈ 298):
@@ -392,11 +527,18 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         Raylib.DrawRectangleRounded(pill, 0.8f, 10, Theme.Panel.WithAlpha(0.82f));
         Raylib.DrawRectangleRoundedLinesEx(pill, 0.8f, 10, 2f, Theme.Wood.WithAlpha(0.25f));
 
+        var smallDrum = StageArt?.Prop("mg_05_drum_syllable") ?? default;
         for (var i = 0; i < _maxBeats; i++)
         {
             var center = new Vector2(startX + (i * gap), y);
             var lit = i < _taps;
             var pop = i < _beatPopTimers.Count ? MathF.Sin(_beatPopTimers[i] * MathF.PI) * 6f : 0f;
+
+            if (smallDrum.IsAlive)
+            {
+                DrawBeatDrum(smallDrum, center, i, lit, pop);
+                continue;
+            }
 
             if (lit)
             {
@@ -412,6 +554,22 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
                 Raylib.DrawCircleLinesV(center, 11f, Theme.Gray);
             }
         }
+    }
+
+    // Batida como tamborzinho pintado: aceso com o número, apagado esperando
+    private void DrawBeatDrum(ToonSprite drum, Vector2 center, int index, bool lit, float pop)
+    {
+        if (!lit)
+        {
+            drum.Draw(center, 34f / 79f, 0f, new Color((byte)185, (byte)185, (byte)185, (byte)190));
+            return;
+        }
+
+        var col = index % 2 == 0 ? Theme.Orange : Theme.Primary;
+        var size = 38f + pop;
+        Raylib.DrawCircleV(center, (size * 0.62f) + pop, col.WithAlpha(0.4f));
+        drum.Draw(center, size / 79f, 0f, Color.White);
+        Text.DrawCentered(CountLabels[Math.Min(index + 1, CountLabels.Length - 1)], center + new Vector2(-0.5f, -2f), 16f, Theme.Text, bold: true);
     }
 
     private void DrawIlluminatedSyllables(bool isHintRhythmMode)
@@ -452,7 +610,8 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
                 var badgePos = new Vector2(rect.X + rect.Width - 6f, rect.Y + 4f);
                 Raylib.DrawCircleV(badgePos, 13f * scale, Theme.Yellow);
                 Raylib.DrawCircleLinesV(badgePos, 13f * scale, Theme.Orange.Darken(0.15f));
-                Text.DrawCentered((i + 1).ToString(), badgePos, 15f * scale, Theme.Text, bold: true);
+                var numText = i + 1 < CountLabels.Length ? CountLabels[i + 1] : "?";
+                Text.DrawCentered(numText, badgePos, 15f * scale, Theme.Text, bold: true);
             }
 
             // Separator dot between syllables in rhythm hint mode
@@ -482,6 +641,13 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         var danceSway = _victoryDance
             ? MathF.Sin(Time * 7.5f) * 14f
             : MathF.Sin(_boiBounce * MathF.PI) * 14f * _boiDanceSide;
+
+        var stand = StageArt?.Prop("mg_05_host_boi_stand") ?? default;
+        if (stand.IsAlive)
+        {
+            DrawPaintedBoi(stand, danceSway, danceHop);
+            return;
+        }
 
         var c = BoiBasePos + new Vector2(danceSway, -danceHop);
 
@@ -567,6 +733,26 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         Raylib.DrawRing(snout + new Vector2(0, 2f), 8f, 11f, 25f, 155f, 10, Theme.Red.Darken(0.1f));
     }
 
+    // Boi pintado: mesmo pulo e gingado do vetorial; salta no acerto e faz uma reverência depois do erro
+    private void DrawPaintedBoi(ToonSprite stand, float sway, float hop)
+    {
+        var shadowScale = Math.Clamp(1f - (hop / 120f), 0.7f, 1f);
+        Raylib.DrawEllipseV(new Vector2(BoiBasePos.X + (sway * 0.5f), BoiFeetY - 4f), 94f * shadowScale, 14f * shadowScale, Theme.Shadow);
+
+        var feet = new Vector2(BoiBasePos.X + sway, BoiFeetY - hop);
+        if (_victoryDance && DrawBoiPose(StageArt!.Prop("mg_05_pose_boi_jump"), feet))
+            return;
+
+        if (_bowTimer > 0f && DrawBoiPose(StageArt!.Prop("mg_05_pose_boi_bow"), feet))
+            return;
+
+        DrawBoiPose(stand, feet);
+    }
+
+    // As três poses na mesma escala, para o boi não mudar de tamanho ao trocar de pose
+    private static bool DrawBoiPose(ToonSprite pose, Vector2 feet) =>
+        MiniGameStageArt.DrawStanding(pose, feet, pose.LogicalSize.Y * BoiArtScale);
+
     private void DrawSoundRings()
     {
         foreach (var ring in _soundRings)
@@ -594,6 +780,14 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         else if (_drumHovered)
         {
             Raylib.DrawCircleV(c, (DrumRadius + 10f) * _drumHoverScale, Color.White.WithAlpha(0.42f));
+        }
+
+        var drum = StageArt?.Prop("mg_05_drum_big") ?? default;
+        if (drum.IsAlive)
+        {
+            DrawPaintedDrum(drum, c, sx, sy);
+            DrawResetButton();
+            return;
         }
 
         // Ground shadow
@@ -652,6 +846,37 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         Raylib.DrawCircleV(stickTip, 11f, Theme.Yellow);
         Raylib.DrawCircleLinesV(stickTip, 11f, Theme.Orange.Darken(0.2f));
 
+        DrawResetButton();
+    }
+
+    // Tambor pintado com o texto sobre o couro claro; as baquetas batem a cada toque
+    private void DrawPaintedDrum(ToonSprite drum, Vector2 c, float sx, float sy)
+    {
+        Raylib.DrawEllipseV(new Vector2(c.X, c.Y + 86f), 96f * sx, 15f, Theme.Shadow);
+
+        var scale = new Vector2(DrumArtScale * sx, DrumArtScale * sy);
+        drum.Draw(c, scale, 0f, Color.White);
+
+        var kick = MathF.Sin(_drumSquash * MathF.PI);
+        var sticks = StageArt!.Prop("mg_05_prop_drumsticks");
+        sticks.Draw(new Vector2(c.X + 58f - (4f * kick), c.Y - 117f + (10f * kick)), 0.6f, 180f, Color.White);
+
+        if (_taps > 0)
+        {
+            var head = c + new Vector2(DrumHeadOffset.X * sx, DrumHeadOffset.Y * sy);
+            Text.DrawCentered(CountLabels[Math.Min(_taps, CountLabels.Length - 1)], head, 48f * sx, Theme.Hex(0x6E0F12), bold: true);
+            return;
+        }
+
+        // A etiqueta fica na frente do tambor, para não esconder o couro
+        var label = new Rectangle(c.X - (82f * sx), c.Y - (10f * sy), 164f * sx, 38f * sy);
+        Raylib.DrawRectangleRounded(label, 0.9f, 10, Theme.Panel);
+        Raylib.DrawRectangleRoundedLinesEx(label, 0.9f, 10, 2.5f, Theme.Wood.Darken(0.2f));
+        Text.DrawCentered("BATA AQUI!", new Vector2(c.X, c.Y + (9f * sy)), 24f * sx, Theme.PrimaryDark, bold: true);
+    }
+
+    private void DrawResetButton()
+    {
         // Small "Zerar" button below drum when taps > 0
         if (!IsCompleting && _taps > 0)
         {
@@ -677,12 +902,17 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
             Raylib.DrawRectangleRounded(halo, 0.3f, 12, Theme.Green.WithAlpha(0.25f));
         }
 
-        var confirmLabel = _taps > 0 ? $"Confirmar ({_taps})" : "Confirmar";
+        var confirmLabel = _taps > 0 && _taps < ConfirmLabels.Length ? ConfirmLabels[_taps] : ConfirmLabels[0];
         if (Widgets.Button(confirmRect, confirmLabel, Theme.Green, fontSize: 30f, enabled: canConfirm))
             SubmitCount(_taps);
 
         // Direct number circles underneath ("1".."4"/"5")
-        Text.DrawCentered("Ou toque no número:", 1034f, 444f, 20f, Theme.TextSoft, bold: true);
+        // Placa creme: o texto não fica direto sobre o cenário pintado
+        // Com duas fileiras de números a placa sobe, para não ficar por baixo dos tamborzinhos
+        var hint = _numberOptions.Count >= 5 ? new Rectangle(912f, 421f, 244f, 26f) : new Rectangle(912f, 427f, 244f, 34f);
+        Raylib.DrawRectangleRounded(hint, 0.8f, 10, Theme.Background);
+        Raylib.DrawRectangleRoundedLinesEx(hint, 0.8f, 10, 2f, Theme.Wood);
+        Text.DrawCentered("Ou toque no número:", 1034f, hint.Y + (hint.Height / 2f), 20f, Theme.Text, bold: true);
 
         foreach (var item in _numberOptions)
             DrawNumberCircle(item);
@@ -695,6 +925,13 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         var isSelected = _taps == item.Value && !eliminated;
         var r = item.Radius * item.HoverScale;
         var alpha = item.Alpha;
+
+        var face = StageArt?.Prop("mg_05_drum_syllable") ?? default;
+        if (face.IsAlive)
+        {
+            DrawPaintedNumber(face, item, r, alpha, eliminated, isHinted, isSelected);
+            return;
+        }
 
         if (isHinted && !eliminated)
         {
@@ -729,6 +966,33 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
 
         var textCol = isSelected && !isHinted ? Color.White : Theme.Text;
         Text.DrawCentered(Text.FormatReading(item.Option.Text), item.Center, 36f * item.HoverScale, textCol.WithAlpha(alpha), bold: true);
+    }
+
+    // Número num tamborzinho pintado: escolhido ganha aro azul, dica ganha miolo dourado
+    private void DrawPaintedNumber(ToonSprite face, NumberOptionItem item, float r, float alpha, bool eliminated, bool isHinted, bool isSelected)
+    {
+        var center = item.Center;
+        if (isHinted && !eliminated)
+        {
+            var pulse = Easing.SmoothPulse(Time, 5.2f);
+            Raylib.DrawCircleV(center, r + 10f + (pulse * 6f), Theme.Yellow.WithAlpha(0.55f));
+        }
+        else if (item.IsHovered)
+        {
+            Raylib.DrawCircleV(center, r + 6f, Color.White.WithAlpha(0.7f));
+        }
+
+        var shade = eliminated ? (byte)170 : (byte)255;
+        face.Draw(center, (2f * r) / 79f, 0f, new Color(shade, shade, shade, (byte)(255f * alpha)));
+
+        // O miolo de couro fica um pouco acima do centro da peça
+        var head = center + new Vector2(-1f, -r * 0.09f);
+        if (isHinted && !eliminated)
+            Raylib.DrawCircleV(head, r * 0.56f, Theme.Yellow.WithAlpha(0.9f));
+        if (isSelected && !isHinted)
+            Raylib.DrawRing(center, r - 1f, r + 6f, 0f, 360f, 40, Theme.PrimaryDark);
+
+        Text.DrawCentered(Text.FormatReading(item.Option.Text), head, 36f * item.HoverScale, Theme.Text.WithAlpha(alpha), bold: true);
     }
 
     private static Vector2[] ComputeNumberPositions(int count)
@@ -782,6 +1046,13 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
         public float HoverScale { get; set; }
         public float Alpha { get; set; }
         public bool IsHovered { get; set; }
+    }
+
+    private struct MusicNote
+    {
+        public Vector2 Origin;
+        public float Life;
+        public bool Gold;
     }
 
     private struct SoundRing

@@ -17,20 +17,20 @@ namespace AlphaKids.Game.Tests;
 /// <summary>
 /// Tico anfitrião: o toque na Ilha 1 espirra e acompanha a fala, a chegada acena, a volta de uma etapa comemora, o
 /// splash vetorial usa o rig na placa (o pintado não desenha um segundo Tico) e o caminho por quadro aloca 0 B.
-/// Os testes que precisam do <c>tico.rig.json</c> e do atlas <c>tico_rig</c> (ambos locais) terminam cedo sem eles.
+/// Os testes que precisam do <c>tico.rig.json</c> e do atlas <c>tico_rig</c> (ambos locais) terminam cedo sem eles ou,
+/// com <c>PrivateArtFact</c>, aparecem como ignorados.
 /// </summary>
 [Collection("HeadlessInput")]
 public sealed class Lote3bTicoHostTests : IDisposable
 {
+    private const string RigFile = "Toon/rig/tico.rig.json";
+    private const string RigAtlasFile = "Toon/atlas/tico_rig.atlas.json";
+
     private const float Step = 1f / 60f;
 
     public void Dispose() => Input.ResetHeadlessForTest();
 
     private static string AtlasDirectory => Path.Combine(AppContext.BaseDirectory, "Assets", "Toon", "atlas");
-
-    private static bool HasLocalRigAssets() =>
-        File.Exists(new CharacterRigCatalog().PathFor("tico"))
-        && File.Exists(Path.Combine(AtlasDirectory, "tico_rig.atlas.json"));
 
     [Fact]
     public void WithoutTheLocalRig_TheVectorHostStillAnswersTheTap()
@@ -47,10 +47,9 @@ public sealed class Lote3bTicoHostTests : IDisposable
         scene.Exit();
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void Arrival_WavesWithAClosedBeakAndGoesBackToRest()
     {
-        if (!HasLocalRigAssets()) return;
         var services = CreateServices(out var speech);
         var scene = EnterIsland(services);
         var tico = Assert.IsType<TicoHostActor>(scene.TicoHost);
@@ -69,10 +68,9 @@ public sealed class Lote3bTicoHostTests : IDisposable
         scene.Exit();
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void ReturningFromACompletedStage_Celebrates()
     {
-        if (!HasLocalRigAssets()) return;
         var services = CreateServices(out _);
         var scene = EnterIsland(services, completedStage: "p1_rimas");
         var tico = Assert.IsType<TicoHostActor>(scene.TicoHost);
@@ -85,10 +83,9 @@ public sealed class Lote3bTicoHostTests : IDisposable
         scene.Exit();
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void TapOnTheBody_SneezesThenFollowsTheLineItStarted()
     {
-        if (!HasLocalRigAssets()) return;
         var services = CreateServices(out var speech);
         var scene = EnterIsland(services);
         var tico = Assert.IsType<TicoHostActor>(scene.TicoHost);
@@ -121,10 +118,33 @@ public sealed class Lote3bTicoHostTests : IDisposable
         scene.Exit();
     }
 
-    [Fact]
+    [PrivateArtFact("Toon/atlas/tico_rig.atlas.json", "Toon/rig/tico.rig.json")]
+    public void Sneeze_RufflesTheFeathersAndThenSmoothsThemDown()
+    {
+        var services = CreateServices(out _);
+        var scene = EnterIsland(services);
+        var tico = Assert.IsType<TicoHostActor>(scene.TicoHost);
+        Run(scene, 160);
+        Assert.Equal(string.Empty, Region(tico, "ruffle_head"));
+        Assert.Equal(string.Empty, Region(tico, "ruffle_back"));
+
+        Tap(scene, tico.Rig.BonePosition(Bone(tico, "spine_chest")));
+        Run(scene, 6);
+        Assert.Equal("chr_tico_eye_sneeze", Region(tico, "eye_mood"));
+        Assert.Equal("chr_tico_ruffle_head", Region(tico, "ruffle_head"));
+        Assert.Equal("chr_tico_ruffle_back", Region(tico, "ruffle_back"));
+
+        Run(scene, 66);
+        Assert.Equal("idle", tico.CurrentClipId);
+        Assert.Equal(string.Empty, Region(tico, "eye_mood"));
+        Assert.Equal(string.Empty, Region(tico, "ruffle_head"));
+        Assert.Equal(string.Empty, Region(tico, "ruffle_back"));
+        scene.Exit();
+    }
+
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void TapBesideTheBody_InsideTheOldCircle_StillSneezes()
     {
-        if (!HasLocalRigAssets()) return;
         var services = CreateServices(out _);
         var scene = EnterIsland(services);
         var tico = Assert.IsType<TicoHostActor>(scene.TicoHost);
@@ -164,10 +184,9 @@ public sealed class Lote3bTicoHostTests : IDisposable
         }
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void TapWithNarrationOff_SneezesAndRests()
     {
-        if (!HasLocalRigAssets()) return;
         var services = CreateServices(out _);
         var scene = EnterIsland(services);
         var tico = Assert.IsType<TicoHostActor>(scene.TicoHost);
@@ -179,11 +198,9 @@ public sealed class Lote3bTicoHostTests : IDisposable
         scene.Exit();
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile)]
     public void ProceduralSplash_PutsTheRigOnTheSignAndTalksOnTheTap()
     {
-        if (!HasLocalRigAssets()) return;
-
         // Pasta só com o atlas do Tico: sem a arte pintada o palco desenha o cenário vetorial
         var directory = Directory.CreateTempSubdirectory("alphakids-atlas-tico").FullName;
         try
@@ -219,10 +236,9 @@ public sealed class Lote3bTicoHostTests : IDisposable
         }
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, RigAtlasFile, "Toon/atlas/splash_ilha1.atlas.json")]
     public void PaintedSplash_DoesNotAddASecondTico()
     {
-        if (!HasLocalRigAssets() || !File.Exists(Path.Combine(AtlasDirectory, "splash_ilha1.atlas.json"))) return;
         var services = CreateServices(out _);
         using var stage = new SplashParallaxStage();
         stage.EnsureSplashAtlasLoaded(services, GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High));
@@ -233,13 +249,12 @@ public sealed class Lote3bTicoHostTests : IDisposable
         services.AtlasPreload.Dispose();
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, RigAtlasFile)]
     [InlineData(GraphicsQualityLevel.Low, false)]
     [InlineData(GraphicsQualityLevel.High, false)]
     [InlineData(GraphicsQualityLevel.High, true)]
     public void Host_AllocatesNothingThroughEveryReaction(GraphicsQualityLevel level, bool comfort)
     {
-        if (!HasLocalRigAssets()) return;
         var services = CreateServices(out var speech);
         services.QualityManager.SetManualLevel(level);
         services.QualityManager.SetVisualComfortMode(comfort);

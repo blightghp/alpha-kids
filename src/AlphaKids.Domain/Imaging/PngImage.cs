@@ -1,4 +1,4 @@
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>Pixel RGBA de 8 bits por canal com alfa direto (não pré-multiplicado).</summary>
 public readonly record struct Rgba8(byte R, byte G, byte B, byte A)

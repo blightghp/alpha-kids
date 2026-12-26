@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>
 /// Decodificador PNG próprio (sem pacote externo — G7): todos os tipos de cor (0, 2, 3, 4, 6), profundidades 1/2/4/8/16

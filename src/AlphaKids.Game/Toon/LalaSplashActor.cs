@@ -222,7 +222,8 @@ public sealed class LalaSplashActor
             Facing,
             expression,
             ResolvePointTarget(_clip.PointTarget),
-            amplitude);
+            amplitude,
+            Clip: _clip.WhileSpeaking && !isSpeaking ? null : _clip);
         _rig.Pose(_controller, in pose, profile, dt);
     }
 }

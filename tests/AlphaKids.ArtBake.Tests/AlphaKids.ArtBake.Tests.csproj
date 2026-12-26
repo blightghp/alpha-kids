@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\tools\AlphaKids.ArtBake\AlphaKids.ArtBake.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="AlphaKids.Domain.Imaging" />
+  </ItemGroup>
+
 </Project>

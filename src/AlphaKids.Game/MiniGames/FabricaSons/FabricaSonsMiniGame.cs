@@ -16,10 +16,20 @@ namespace AlphaKids.Game.MiniGames.FabricaSons;
 /// A friendly Brazilian capybara engineer blends glowing sound bubbles through a brass phonics funnel
 /// into an illustrated target word. Children can tap any individual sound bubble or the golden blend bell
 /// to hear slow chunked phonics before choosing the matching collectible 3D SDF word card.
+/// With the illustrated art (<c>mg_10</c>) the capybara, the bubbles, the button and the machine parts are painted;
+/// every piece that is missing falls back to the vector drawing.
 /// </summary>
 [MiniGame(ExerciseType.PhonemeBlend)]
 public sealed class FabricaSonsMiniGame : MiniGameBase
 {
+    // Arte nunca ampliada além de ~1,2x o tamanho lógico
+    private const float ArtMaxScale = 1.2f;
+    private const float BubbleDiameter = 92f;
+    private const float CapybaraHeight = 150f;
+    private const float OopsSeconds = 1.6f;
+    private const float SteamSeconds = 1.0f;
+    private static readonly Vector2 CapybaraFeet = new(198f, 328f);
+
     private readonly List<Rectangle> _bubbleRects = [];
     private readonly List<float> _bubblePops = [];
     private readonly List<Rectangle> _cardRects = [];
@@ -30,6 +40,10 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
     private bool _blendSequencing;
     private int _sequenceIndex;
     private float _sequenceTimer;
+    private float _oopsTimer;
+    private float _steamTimer;
+
+    protected override int StageArtNumber => 10;
 
     protected override void OnStart()
     {
@@ -42,6 +56,8 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         _blendSequencing = false;
         _sequenceIndex = 0;
         _sequenceTimer = 0f;
+        _oopsTimer = 0f;
+        _steamTimer = 0f;
 
         var chunks = GetChunks();
         var bubbleCount = Math.Max(1, chunks.Count);
@@ -107,6 +123,8 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
 
         if (_capyBounce > 0f)
             _capyBounce = MathF.Max(0f, _capyBounce - (dt * 3f));
+        _oopsTimer = MathF.Max(0f, _oopsTimer - dt);
+        _steamTimer = MathF.Max(0f, _steamTimer - dt);
 
         if (_blendSequencing)
         {
@@ -166,7 +184,7 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
 
             if (Input.ClickedIn(_cardRects[i]))
             {
-                var cardId = $"blend_{Exercise.Id}_{opt.Id}";
+                var cardId = CardId("blend", opt.Id);
                 var center = new Vector2(_cardRects[i].X + (_cardRects[i].Width * 0.5f), _cardRects[i].Y + (_cardRects[i].Height * 0.5f));
                 if (opt.IsCorrect)
                 {
@@ -178,6 +196,7 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
                 else
                 {
                     CardDeckRenderer.TriggerGentleWobble(cardId);
+                    _oopsTimer = OopsSeconds;
                     RecordWrong(opt.Text, opt.Id);
                 }
 
@@ -210,8 +229,9 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
                 Theme.Hex(0xF5CE87));
         }
 
-        // Smiling procedural Capybara sound engineer on the left side of the workshop
-        DrawCapybaraEngineer(new Vector2(198f, 250f - (MathF.Sin(_capyBounce * MathF.PI) * 10f)), 0.96f, Time);
+        // Peças da fábrica nas margens e a capivara engenheira à esquerda da bancada
+        DrawFactoryScenery();
+        DrawCapybara();
 
         // Glowing sound bubbles + plus badges
         var chunks = GetChunks();
@@ -230,8 +250,11 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
             var fill = active ? Theme.Yellow.Lighten(0.35f) : hovered ? col.Lighten(0.75f) : Color.White;
             var border = active ? Theme.Orange : col;
 
-            Shapes.DrawCard(drawRect, fill, border, 0.36f, active ? 4.5f : 3f);
-            Text.DrawInRect(Text.FormatReading(chunks[i]), drawRect, 34f, border.Darken(0.28f), bold: true);
+            if (!DrawArtBubble(drawRect, i, col, active, hovered, pop, chunks[i]))
+            {
+                Shapes.DrawCard(drawRect, fill, border, 0.36f, active ? 4.5f : 3f);
+                Text.DrawInRect(Text.FormatReading(chunks[i]), drawRect, 34f, border.Darken(0.28f), bold: true);
+            }
 
             if (active || hovered)
                 rc?.AddEmitter(new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + (drawRect.Height * 0.5f)), 95f, active ? Theme.Yellow : col, 0.9f);
@@ -245,11 +268,19 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
             }
         }
 
+        // Vapor por trás do botão enquanto os sons se misturam
+        DrawSteam();
+
         // Golden Blend Bell ("Juntar!")
         var bellHover = Input.IsHover(_bellRect);
-        var bellFill = bellHover ? Theme.Yellow : Theme.Hex(0xFFD55A);
-        Shapes.DrawCard(_bellRect, bellFill, Theme.Orange, 0.35f, 3.5f);
-        Text.DrawCentered("JUNTAR!", _bellRect.X + (_bellRect.Width * 0.5f), _bellRect.Y + (_bellRect.Height * 0.5f), 22f, Theme.Hex(0x5E3408), bold: true);
+        var bellCenter = new Vector2(_bellRect.X + (_bellRect.Width * 0.5f), _bellRect.Y + (_bellRect.Height * 0.5f));
+        if (!DrawArtButton(bellCenter, bellHover))
+        {
+            var bellFill = bellHover ? Theme.Yellow : Theme.Hex(0xFFD55A);
+            Shapes.DrawCard(_bellRect, bellFill, Theme.Orange, 0.35f, 3.5f);
+        }
+
+        Text.DrawCentered("JUNTAR!", bellCenter.X, bellCenter.Y, 22f, Theme.Hex(0x5E3408), bold: true);
         rc?.AddEmitter(new Vector2(_bellRect.X + (_bellRect.Width * 0.5f), _bellRect.Y + (_bellRect.Height * 0.5f)), 110f, Theme.Yellow, 0.72f);
 
         // Subtle workshop label cleanly inside the bottom cream margin of the bench
@@ -258,7 +289,7 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
             640f,
             300f,
             17f,
-            Theme.TextSoft,
+            Theme.Hex(0x4A4A4A),
             bold: false);
 
         // Tactile 3D SDF Collectible Illustrated Answer Cards
@@ -273,7 +304,7 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
             var accent = hinted ? Theme.Orange : Theme.Playful[i % Theme.Playful.Length];
 
             var (vis, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-                CardId: $"blend_{Exercise.Id}_{opt.Id}",
+                CardId: CardId("blend", opt.Id),
                 Rect: rect,
                 Fill: hinted ? Theme.Hex(0xFFFDF0) : Theme.Panel,
                 Border: eliminated ? Theme.TextSoft : accent,
@@ -310,6 +341,115 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         rc?.RenderAndComposite(Services.EffectiveFeatures.RadianceCascadesEnabled, ambientBoost: 0.0f, compositeAlpha: 0.36f);
     }
 
+    // Bolha pintada com uma placa creme opaca para o som (o texto continua com a cor da sílaba)
+    private bool DrawArtBubble(Rectangle drawRect, int index, Color syllable, bool active, bool hovered, float pop, string chunk)
+    {
+        var art = StageArt;
+        var bubble = art?.Prop(active ? "mg_10_bubble_yellow" : index % 2 == 0 ? "mg_10_bubble_blue" : "mg_10_bubble_pink") ?? default;
+        var center = new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + (drawRect.Height * 0.5f));
+        var diameter = BubbleDiameter * (hovered ? 1.05f : 1f) * (1f + (pop * 0.08f));
+        if (!MiniGameStageArt.DrawFit(bubble, new Rectangle(center.X - (diameter / 2f), center.Y - (diameter / 2f), diameter, diameter)))
+            return false;
+
+        var text = Text.FormatReading(chunk);
+        var width = MathF.Max(66f, Text.Measure(text, 34f, bold: true).X + 18f);
+        var plate = new Rectangle(center.X - (width / 2f), center.Y - 24f, width, 48f);
+        Raylib.DrawRectangleRounded(plate, 0.5f, 12, Theme.Panel);
+        Raylib.DrawRectangleRoundedLinesEx(plate, 0.5f, 12, active ? 4f : 2.5f, active ? Theme.Orange : syllable);
+        Text.DrawCentered(text, center, 34f, syllable.Darken(0.28f), bold: true);
+
+        if (pop > 0f)
+        {
+            var ring = art!.Prop("mg_10_vfx_pop_ring");
+            DrawPiece(ring, center, 1f + ((1f - pop) * 0.2f * Motion), pop);
+        }
+
+        return true;
+    }
+
+    // Botão de madeira com uma plaquinha creme por baixo da palavra (a madeira sozinha não dá contraste)
+    private bool DrawArtButton(Vector2 center, bool hovered)
+    {
+        var button = StageArt?.Prop("mg_10_button_juntar") ?? default;
+        var grow = hovered ? 1.05f : 1f;
+        // A arte cabe na largura da área de toque: nenhuma ponta desenhada fica sem resposta
+        var size = new Vector2(_bellRect.Width * grow, 62f * grow);
+        if (!MiniGameStageArt.DrawFit(button, new Rectangle(center.X - (size.X / 2f), center.Y - (size.Y / 2f), size.X, size.Y)))
+            return false;
+
+        var plate = new Rectangle(center.X - 56f, center.Y - 18f, 112f, 36f);
+        Raylib.DrawRectangleRounded(plate, 0.45f, 10, Theme.Panel);
+        Raylib.DrawRectangleRoundedLinesEx(plate, 0.45f, 10, hovered ? 3.5f : 2f, Theme.Orange);
+        return true;
+    }
+
+    // Canos, engrenagens, manômetro e o funil de onde saem as ondas de som, nas margens da tela
+    private void DrawFactoryScenery()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        DrawPiece(art.Prop("mg_10_prop_gauge"), new Vector2(56f, 250f), 0.86f);
+        DrawPiece(art.Prop("mg_10_prop_valve"), new Vector2(56f, 340f), 0.8f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_10_prop_horn_funnel"), new Vector2(58f, 514f), 128f);
+        DrawPiece(art.Prop("mg_10_prop_gears"), new Vector2(1222f, 252f), 0.76f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_10_scenery_pipes"), new Vector2(1214f, 636f), 78f);
+
+        if (_highlightTimer > 0f)
+            DrawPiece(art.Prop("mg_10_vfx_sound_waves"), new Vector2(118f, 398f), 0.46f, MathF.Min(1f, _highlightTimer * 3f));
+    }
+
+    // Capivara na bancada: alavanca ao juntar, orelha atenta num som, festa no acerto e dúvida gentil num engano
+    private void DrawCapybara()
+    {
+        var bounce = MathF.Sin(_capyBounce * MathF.PI) * 10f;
+        var art = StageArt;
+        if (art is not null)
+        {
+            var pose = IsCompleting && !RevealedAnswer
+                ? art.Prop("mg_10_pose_capivara_cheer")
+                : _oopsTimer > 0f && !IsCompleting
+                    ? art.Prop("mg_10_pose_capivara_thinking")
+                    : _blendSequencing
+                        ? art.Prop("mg_10_pose_capivara_lever")
+                        : _highlightTimer > 0f
+                            ? art.Prop("mg_10_pose_capivara_listen")
+                            : default;
+            var feet = CapybaraFeet - new Vector2(0f, bounce);
+            if (MiniGameStageArt.DrawStanding(pose, feet, CapybaraHeight)
+                || MiniGameStageArt.DrawStanding(art.Prop("mg_10_host_capivara_console"), feet, CapybaraHeight))
+            {
+                return;
+            }
+        }
+
+        DrawCapybaraEngineer(new Vector2(198f, 250f - bounce), 0.96f, Time);
+    }
+
+    // Vaporzinho saindo de trás do botão JUNTAR (o cano fica escondido pelo botão)
+    private void DrawSteam()
+    {
+        if (_steamTimer <= 0f)
+            return;
+
+        var t = 1f - (_steamTimer / SteamSeconds);
+        DrawPiece(
+            StageArt?.Prop("mg_10_vfx_steam_puff") ?? default,
+            new Vector2(_bellRect.X + _bellRect.Width - 26f, _bellRect.Y + 10f - (t * 8f)),
+            0.6f + (0.16f * t),
+            MathF.Min(1f, _steamTimer * 1.6f));
+    }
+
+    // Peça centrada em "center" na escala dada (sem passar de 1,2x); falso quando a peça não existe
+    private static bool DrawPiece(ToonSprite sprite, Vector2 center, float scale, float alpha = 1f)
+    {
+        var size = sprite.LogicalSize * MathF.Min(scale, ArtMaxScale);
+        return MiniGameStageArt.DrawFit(
+            sprite,
+            new Rectangle(center.X - (size.X * 0.5f), center.Y - (size.Y * 0.5f), size.X, size.Y),
+            alpha);
+    }
+
     private IReadOnlyList<string> GetChunks()
     {
         if (Exercise.TargetSequence.Count > 0)
@@ -324,6 +464,8 @@ public sealed class FabricaSonsMiniGame : MiniGameBase
         _blendSequencing = true;
         _sequenceIndex = 0;
         _sequenceTimer = 0.06f;
+        if (speak)
+            _steamTimer = SteamSeconds;
         if (speak && !string.IsNullOrWhiteSpace(Exercise.PromptSpeech))
         {
             var text = HintActive

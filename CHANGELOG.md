@@ -4,6 +4,39 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Rigs definitivos (0.4.0-alpha.3)
+
+- Lucas: tronco com a gola fechada e o pescoço inteiro (some a fresta sob o queixo) e oito níveis de boca na fala.
+- Bia: braços e mãos da prancha nova, óculos lilás e dois puffs como visual padrão (`sem_oculos` em `looks` mantém o anterior) e sete bocas, cinco delas na fala.
+- Lalá: sete bicos da prancha conduzidos pela fala sobre a cabeça sem bico, íris âmbar em todas as cabeças, e a asa aberta não encosta mais no baú da tela de prêmio.
+- Tico: o espirro aperta o olho em `><` e eriça as penas, o susto arregala o olho, e a dobradiça do bico fechado ficou limpa.
+- O rig aceita visuais alternativos (`looks`) e trocas de peças por clipe (`overrides`); `--scene toon_rigs_sem_oculos` e `toon_rigs_espirro` conferem os dois.
+
+### Added — Cenários ilustrados (0.4.0-alpha.3)
+
+- Tela Inicial com parallax pintado nas Ilhas 2 a 5 (Dona Capivara e Saci entram nas cenas deles) e logotipo ALPHA KIDS de madeira e corda; salão da biblioteca no Livro Mágico.
+- Mapas internos ilustrados das Ilhas 1 a 5, com nós de fase, estrelas, trilha, anfitrião e a insígnia da ilha no cabeçalho (medalhão com cadeado até o chefe cair; depois, a letra de recompensa A, E, I, O ou U); o mapa da Ilha 6 fica empacotado para uso futuro. Uma ilha residente por vez, liberada ao sair da tela. Sem a arte local, fica o desenho vetorial.
+- `promote_lote5_and_lote6_environments.py` recorta e promove as camadas com leitura confinada, teto de bytes e recusa de link ou junção.
+
+### Added — Minijogos ilustrados (0.4.0-alpha.3)
+
+- Os 15 minijogos usam cenário, peças de toque, personagens e efeitos pintados, com o desenho vetorial como reserva peça a peça; áreas de toque, lógica e sorteio não mudaram.
+- A lição usa o bloco creme da Zona A (mantendo Lexend e contraste AAA) e efeitos `vfx_universal` (estrelas, brilhos, bolhas, confete, folhas, vaga-lumes e ondulações).
+- No modo de conforto visual o movimento decorativo novo para, e nenhum minijogo aloca memória por quadro com a tela parada.
+- `extract_and_promote_lote6_minigames_vfx.py` recorta as pranchas, gera os exports 2x e os jobs do empacotador (`mg_01`–`mg_15`, `vfx_universal`, `typo_zona_a`, com o 9-slice, e `typo_medals`) e registra SHA-256 das fontes; o `AtlasPacker` monta os atlas.
+
+### Changed — Atlas e instalador (0.4.0-alpha.3)
+
+- Nos atlas ilustrados só a mestra 2x vai para o instalador; 0,5x, 1x e 1,5x são montadas na carga, com a mesma memória de vídeo residente (`splash_fx` e `toon_lab`, que são públicos, continuam com todas as escalas).
+- `AtlasPacker pack` ganha `--single-master-scale` e `--palette` (PNG indexado, só em cenários grandes); o codec PNG passa a morar no Domain.
+- `build-installer.ps1` apaga `publish/win-x64/Assets` antes de publicar, para páginas antigas não irem para o Setup.
+- `validate_art_library.py` lê `*.9slice.json` e `*.rig.json` com limite de tamanho e ganha `--require-lote5` e `--require-lote6`.
+- Assemblies, telas e instalador passam a informar `0.4.0-alpha.3`.
+
+### Fixed — Minijogos e mapas (0.4.0-alpha.3)
+
+- O balão de fala cresce para cima quando a mensagem quebra em duas ou mais linhas, em vez de o texto vazar da borda.
+
 ### Added — Bia e Tico texturizados (0.4.0-alpha.2)
 
 - `build_bia_rig.py` e `build_tico_rig.py` montam os rigs a partir dos kits de retoque: Bia com braço que aponta, Caderno-Semente e sincronia labial; Tico com bico inferior guiado pela fala, lenço em mola e asa que aponta.

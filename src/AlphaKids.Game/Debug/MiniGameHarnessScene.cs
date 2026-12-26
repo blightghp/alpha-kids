@@ -29,6 +29,7 @@ public sealed class MiniGameHarnessScene(GameServices services, ExerciseType ini
     public override void Exit()
     {
         Services.Speech.Stop();
+        Toon.MiniGameStageArt.Release(Services.ToonAtlases);
     }
 
     protected override void OnUpdate(float dt)

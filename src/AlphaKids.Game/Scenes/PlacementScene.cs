@@ -72,6 +72,7 @@ public sealed class PlacementScene(GameServices services) : Scene(services)
     public override void Exit()
     {
         Services.Speech.Stop();
+        Toon.MiniGameStageArt.Release(Services.ToonAtlases);
     }
 
     protected override void OnUpdate(float dt)

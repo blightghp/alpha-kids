@@ -23,6 +23,9 @@ namespace AlphaKids.Game.Tests;
 [Collection("HeadlessInput")]
 public sealed class IllustratedShellScreensTests
 {
+    private const string UiAtlasFile = "Toon/atlas/ui_universal.atlas.json";
+    private const string UiSlicesFile = "Toon/atlas/ui_universal.9slice.json";
+
     private const float Dt = 1f / 60f;
     private static readonly Vector2 Rest = new(4f, 4f);
 
@@ -85,10 +88,9 @@ public sealed class IllustratedShellScreensTests
         Assert.False(result.IsIllustrated);
     }
 
-    [Fact]
+    [PrivateArtFact(UiAtlasFile, UiSlicesFile)]
     public void WithLocalAtlas_BothScreensUseTheIllustratedShell()
     {
-        if (!HasLocalUiAtlas()) return;
         var settings = Open(CreateServices(), s => new SettingsScene(s), out var services);
         Run(services, 5);
         Assert.True(settings.IsIllustrated);
@@ -96,6 +98,26 @@ public sealed class IllustratedShellScreensTests
         var result = Open(CreateServices(), s => new ResultScene(s, Summary()), out var resultServices);
         Run(resultServices, 5);
         Assert.True(result.IsIllustrated);
+    }
+
+    [PrivateArtFact(UiAtlasFile, UiSlicesFile, "Toon/atlas/lala_rig.atlas.json", "Toon/rig/lala.rig.json")]
+    public void Result_GuideStaysClearOfTheChestAndInsideTheScreen()
+    {
+        var scene = Open(CreateServices(), s => new ResultScene(s, Summary()), out var services);
+        var left = float.MaxValue;
+        var right = float.MinValue;
+        for (var frame = 0; frame < 300; frame++)
+        {
+            Run(services, 1);
+            var guide = scene.Guide;
+            Assert.NotNull(guide);
+            var (min, max) = guide.Rig.MeasureVisible();
+            left = Math.Min(left, min.X);
+            right = Math.Max(right, max.X);
+        }
+
+        Assert.True(right < scene.ChestLeftEdge, $"asa chega a x={right:0.0}; o baú começa em x={scene.ChestLeftEdge:0.0}");
+        Assert.True(left >= 0f, $"asa sai da tela (x={left:0.0})");
     }
 
     // ---------------------------------------------------------------- alocação
@@ -109,12 +131,11 @@ public sealed class IllustratedShellScreensTests
         AssertSteadySettings(CreateServices(empty.Coordinator), tab, illustrated: false);
     }
 
-    [Theory]
+    [PrivateArtTheory(UiAtlasFile, UiSlicesFile)]
     [InlineData(0)]
     [InlineData(1)]
     public void Settings_WithAtlas_AllocatesNothingPerFrame(int tab)
     {
-        if (!HasLocalUiAtlas()) return;
         AssertSteadySettings(CreateServices(), tab, illustrated: true);
     }
 
@@ -127,12 +148,11 @@ public sealed class IllustratedShellScreensTests
         AssertSteadyResult(CreateServices(empty.Coordinator), comfort, illustrated: false);
     }
 
-    [Theory]
+    [PrivateArtTheory(UiAtlasFile, UiSlicesFile)]
     [InlineData(false)]
     [InlineData(true)]
     public void Result_WithAtlas_AllocatesNothingPerFrame(bool comfort)
     {
-        if (!HasLocalUiAtlas()) return;
         AssertSteadyResult(CreateServices(), comfort, illustrated: true);
     }
 
@@ -179,10 +199,9 @@ public sealed class IllustratedShellScreensTests
         Assert.Equal(["primeira", "segunda..."], renderer.CompactCaption(wrapped, 2));
     }
 
-    [Fact]
+    [PrivateArtFact(UiAtlasFile, UiSlicesFile)]
     public void Result_TimelineRunsThroughTheFourSteps()
     {
-        if (!HasLocalUiAtlas()) return;
         var services = CreateServices();
         var scene = Open(services, new ResultScene(services, Summary()));
 
@@ -196,10 +215,9 @@ public sealed class IllustratedShellScreensTests
         Assert.Equal(RewardStep.Rewards, scene.Step);
     }
 
-    [Fact]
+    [PrivateArtFact(UiAtlasFile, UiSlicesFile)]
     public void Result_TouchingTheChestSkipsTheWait()
     {
-        if (!HasLocalUiAtlas()) return;
         var services = CreateServices();
         var scene = Open(services, new ResultScene(services, Summary()));
         Run(services, 3);

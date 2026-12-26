@@ -11,10 +11,20 @@ namespace AlphaKids.Game.Scenes;
 /// <summary>
 /// Conferência visual dos rigs texturizados (<c>--scene toon_rigs</c>): cada personagem com arte local nas 6
 /// expressões canônicas, com fala simulada em "Falando" e um alvo em "Incentivo". Ferramenta de QA e auditoria;
-/// sem a arte local mostra o aviso no lugar do desenho.
+/// sem a arte local mostra o aviso no lugar do desenho. A tecla L alterna o visual "sem_oculos" da Bia (o padrão tem
+/// óculos e marias-chiquinhas, DEC-11) nos rigs que o declaram.
 /// </summary>
-public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
+/// <param name="services">Serviços do jogo.</param>
+/// <param name="look">Visual alternativo aplicado aos rigs que o declaram (<c>--scene toon_rigs_sem_oculos</c>).</param>
+/// <param name="previewClip">
+/// Clipe mostrado na coluna "Susto" pelos rigs que o têm, com as trocas de peças dele (<c>--scene toon_rigs_espirro</c>).
+/// </param>
+public sealed class ToonRigGalleryScene(GameServices services, string look = "", string previewClip = "") : Scene(services)
 {
+    private const string AlternateLook = "sem_oculos";
+
+    private readonly string _previewClip = previewClip;
+    private string _look = look;
     private const float FirstColumnX = 160f;
     private const float ColumnWidth = 196f;
 
@@ -50,6 +60,17 @@ public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
             for (var col = 0; col < Columns.Length; col++)
                 _actors[(row * Columns.Length) + col] = CharacterRigActor.TryCreate(Services, Rows[row].Id);
         }
+
+        ApplyLook();
+    }
+
+    private void ApplyLook()
+    {
+        foreach (var actor in _actors)
+        {
+            if (actor is not null && !actor.Rig.SetLook(_look))
+                actor.Rig.SetLook(string.Empty);
+        }
     }
 
     protected override void OnUpdate(float dt)
@@ -62,17 +83,33 @@ public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
             {
                 var expression = Columns[col].Expression;
                 var feet = FeetOf(row, col);
-                _actors[(row * Columns.Length) + col]?.Update(
+                var actor = _actors[(row * Columns.Length) + col];
+                RigClip? clip = null;
+                if (actor is not null && expression == LalaExpression.ComicStartle && _previewClip.Length > 0
+                    && actor.Rig.Document.TryGetClip(_previewClip, out var preview))
+                {
+                    clip = preview;
+                }
+
+                actor?.Update(
                     dt,
                     feet,
                     Rows[row].Height,
                     facing: 1,
-                    expression,
+                    clip?.Expression ?? expression,
                     expression == LalaExpression.Encouraging ? TargetOf(row, col) : null,
                     expression == LalaExpression.Speaking ? speech : 0f,
                     protectedZone: null,
-                    profile);
+                    profile,
+                    clip);
             }
+        }
+
+        if (Input.KeyPressed(KeyboardKey.L))
+        {
+            _look = _look.Length == 0 ? AlternateLook : string.Empty;
+            _titleLevel = null;
+            ApplyLook();
         }
 
         if (Input.KeyPressed(KeyboardKey.Escape))
@@ -89,7 +126,9 @@ public sealed class ToonRigGalleryScene(GameServices services) : Scene(services)
         if (_titleLevel != profile.Level)
         {
             _titleLevel = profile.Level;
-            _title = $"Rigs texturizados · {profile.DisplayNamePtBr}";
+            _title = $"Rigs texturizados · {profile.DisplayNamePtBr}"
+                + (_look.Length > 0 ? $" · visual {_look}" : string.Empty)
+                + (_previewClip.Length > 0 ? $" · clipe {_previewClip}" : string.Empty);
         }
 
         Text.Draw(_title, 24f, 14f, 22f, Theme.Text, bold: true);

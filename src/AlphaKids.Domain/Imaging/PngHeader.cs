@@ -1,4 +1,4 @@
-namespace AlphaKids.AtlasPacker;
+namespace AlphaKids.Domain.Imaging;
 
 /// <summary>Tipo de cor do PNG (campo <c>color type</c> do chunk IHDR).</summary>
 public enum PngColorType : byte

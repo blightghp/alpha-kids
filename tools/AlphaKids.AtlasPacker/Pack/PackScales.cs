@@ -36,6 +36,21 @@ internal static class PackScales
         return scales;
     }
 
+    /// <summary>Interpreta o valor de <c>--single-master-scale</c> (<c>2</c> ou <c>2x</c>).</summary>
+    /// <exception cref="CliUsageException">Valor desconhecido.</exception>
+    public static float ParseSingle(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var trimmed = text.Trim();
+        if (trimmed.EndsWith('x') || trimmed.EndsWith('X'))
+            trimmed = trimmed[..^1];
+
+        if (!ToonAtlasNaming.TryParseScale(trimmed, out var scale))
+            throw new CliUsageException($"Escala inválida em --single-master-scale: '{PackFiles.Printable(text)}'. Use um de {AllowedText()} (ex.: 2x).");
+
+        return scale;
+    }
+
     /// <summary>Texto das escalas aceitas (<c>0.5, 1, 1.5, 2, 3</c>).</summary>
     public static string AllowedText() =>
         string.Join(", ", ToonRenderProfiles.SupportedPackScales.Select(static s => ToonAtlasNaming.ScaleText(s)));

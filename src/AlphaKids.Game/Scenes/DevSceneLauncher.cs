@@ -100,6 +100,8 @@ public static class DevSceneLauncher
             "toon_lab_atlas" => CreateWithProfile(services, () => new ToonStyleLabScene(services, initialTab: 3)),
             "toon_lab_lala" => CreateWithProfile(services, () => new ToonStyleLabScene(services, initialTab: 4)),
             "toon_rigs" => CreateWithProfile(services, () => new ToonRigGalleryScene(services)),
+            "toon_rigs_sem_oculos" => CreateWithProfile(services, () => new ToonRigGalleryScene(services, look: "sem_oculos")),
+            "toon_rigs_espirro" => CreateWithProfile(services, () => new ToonRigGalleryScene(services, previewClip: "sneeze")),
             _ => null,
         };
 

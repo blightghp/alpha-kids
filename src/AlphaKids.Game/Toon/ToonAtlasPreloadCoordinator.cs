@@ -318,7 +318,9 @@ public sealed class ToonAtlasPreloadCoordinator : IDisposable
                 return false;
 
             var jsonInfo = new FileInfo(atlasPath);
-            if (jsonInfo.Length <= 0 || jsonInfo.Length > ToonAtlasLimits.MaxJsonCharacters)
+            if (jsonInfo.Attributes.HasFlag(FileAttributes.ReparsePoint)
+                || jsonInfo.Length <= 0
+                || jsonInfo.Length > ToonAtlasLimits.MaxJsonCharacters)
                 return false;
 
             var json = File.ReadAllText(atlasPath);
@@ -334,6 +336,9 @@ public sealed class ToonAtlasPreloadCoordinator : IDisposable
             foreach (var variant in doc.Variants)
             {
                 ct.ThrowIfCancellationRequested();
+                if (variant.IsDerived)
+                    continue; // páginas derivadas não existem em disco: são montadas da mestra na ativação
+
                 foreach (var page in variant.Pages)
                 {
                     if (!ToonAtlasNaming.IsPlainPngFileName(page.File) || pages.ContainsKey(page.File))
@@ -343,7 +348,33 @@ public sealed class ToonAtlasPreloadCoordinator : IDisposable
                     if (!File.Exists(pagePath))
                         return false;
 
-                    var raw = File.ReadAllBytes(pagePath);
+                    var pageInfo = new FileInfo(pagePath);
+                    var remaining = Math.Min(RaylibPageSource.MaxPageFileBytes, MaxStagingRamBytes - totalBytes);
+                    if (pageInfo.Attributes.HasFlag(FileAttributes.ReparsePoint)
+                        || pageInfo.Length <= 0
+                        || pageInfo.Length > remaining)
+                        return false;
+
+                    using var stream = new FileStream(pagePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    if (stream.Length > remaining)
+                        return false;
+
+                    var raw = new byte[(int)stream.Length];
+                    var offset = 0;
+                    while (offset < raw.Length)
+                    {
+                        var read = stream.Read(raw, offset, raw.Length - offset);
+                        if (read == 0)
+                            break;
+                        offset += read;
+                    }
+
+                    if (offset >= remaining && stream.ReadByte() != -1)
+                        return false;
+
+                    if (offset != raw.Length)
+                        raw = raw[..offset];
+
                     totalBytes += raw.Length;
                     if (totalBytes > MaxStagingRamBytes)
                         return false;

@@ -33,6 +33,9 @@ internal readonly record struct ToonSocketData(int Slot, float X, float Y, float
 /// <summary>Clipe resolvido, ainda sem o atlas dono: regiões na ordem dos quadros.</summary>
 internal sealed record ToonClipSpec(string Id, int Fps, ToonLoopMode Loop, ToonClipCadence Cadence, int[] Regions);
 
+/// <summary>Como montar as páginas de uma variante derivada: um plano por página e as páginas mestras em disco.</summary>
+internal sealed record ToonDerivedSource(ToonDerivedPagePlan[] Pages, IReadOnlyList<ToonAtlasPage> MasterPages);
+
 /// <summary>
 /// Leitura pura (sem GPU, sem arquivos) de uma variante de escala de um <see cref="ToonAtlasDocument"/> em tabelas planas:
 /// regiões, sockets, índice de nomes e clipes. Reverifica o essencial (página válida, retângulo dentro da página, quadros
@@ -49,7 +52,8 @@ internal sealed class ToonAtlasLayout
         ToonSocketData[] sockets,
         Dictionary<string, int> regionByName,
         Dictionary<string, int> socketSlots,
-        ToonClipSpec[] clips)
+        ToonClipSpec[] clips,
+        ToonDerivedSource? derived)
     {
         Context = context;
         Scale = scale;
@@ -60,6 +64,7 @@ internal sealed class ToonAtlasLayout
         RegionByName = regionByName;
         SocketSlots = socketSlots;
         Clips = clips;
+        Derived = derived;
     }
 
     public string Context { get; }
@@ -79,6 +84,9 @@ internal sealed class ToonAtlasLayout
     public Dictionary<string, int> SocketSlots { get; }
 
     public ToonClipSpec[] Clips { get; }
+
+    /// <summary>Montagem das páginas quando a variante é derivada (<c>null</c>: as páginas estão em disco).</summary>
+    public ToonDerivedSource? Derived { get; }
 
     /// <summary>Soma dos bytes (RGBA8, sem mipmaps) das páginas da variante.</summary>
     public long PageBytes()
@@ -178,6 +186,15 @@ internal sealed class ToonAtlasLayout
                 socketStart, sockets.Count - socketStart);
         }
 
+        ToonDerivedSource? derived = null;
+        if (variant.IsDerived)
+        {
+            if (!ToonDerivedPages.TryPlan(doc, variant, out var plans, out var master, out error))
+                return false;
+
+            derived = new ToonDerivedSource(plans, master.Pages);
+        }
+
         var sourceClips = doc.Clips ?? [];
         var clips = new ToonClipSpec[sourceClips.Count];
         var clipIds = new HashSet<string>(StringComparer.Ordinal);
@@ -210,7 +227,7 @@ internal sealed class ToonAtlasLayout
             clips[c] = new ToonClipSpec(clip.Id, clip.Fps, clip.Loop, clip.Cadence, indices);
         }
 
-        layout = new ToonAtlasLayout(doc.Context, scale, pages, regionIds, regions, sockets.ToArray(), regionByName, socketSlots, clips);
+        layout = new ToonAtlasLayout(doc.Context, scale, pages, regionIds, regions, sockets.ToArray(), regionByName, socketSlots, clips, derived);
         return true;
     }
 }

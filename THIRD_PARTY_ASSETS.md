@@ -57,7 +57,11 @@ As ilustracoes 2D em `assets/art/` e os atlas gerados a partir delas foram criad
 |---|---|---|---|
 | 1 | Mapa das ilhas, UI 9-slice e poses da Lala | ainda nao ha | 38 das 114 imagens de trabalho |
 | 2 | Splash da Ilha 1 e rig texturizado da Lala | `art/manifest/lote2_provenance.json` | 45 de 46 |
-| 3 | Poses do Lucas | `art/manifest/lote3_provenance.json` | 12 de 12 |
+| 3 | Poses e rig texturizado do Lucas | `art/manifest/lote3_provenance.json`, `lucas_rig_provenance.json` | 12 de 12 |
+| 3B | Poses e rigs texturizados da Bia e do Tico | `art/manifest/lote3b_provenance.json`, `bia_rig_provenance.json`, `tico_rig_provenance.json` | 22 de 22 |
+| 4 | Casca ilustrada 9-slice (`ui_universal`) e Bau 2D | `art/manifest/lote4_ui_provenance.json` | pranchas de UI |
+| 5 | Parallax Ilhas 2-5, Biblioteca, mapas internos e logotipo de madeira | `art/manifest/lote5_provenance.json` | 30 fontes locais |
+| 6 | VFX globais, Zona A, insignias e 15 kits de minijogos | `art/manifest/lote6_provenance.json` | 22 pranchas locais |
 | - | Pranchas de referencia `docs/toons/` (fora do Git) | - | 89 de 89 (contagem de 2026-12-23) |
 
 Regras:

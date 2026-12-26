@@ -165,11 +165,18 @@ public static class LessonHudKit
         var bar = new Rectangle(110f, 84f, 1060f, 74f);
         var ink = ToonShapes.InkWidth(bar.Height);
         ToonShapes.DropShadow(new Vector2(640f, bar.Y + bar.Height + 3f), bar.Width * 0.46f, 6f, 0.25f);
-        ToonShapes.InkRoundedRect(bar, 0.36f, ToonPalette.WoodRim, ink);
+        if (ReadingCardSkin is { IsValid: true } skin)
+        {
+            skin.Draw(bar, Color.White);
+        }
+        else
+        {
+            ToonShapes.InkRoundedRect(bar, 0.36f, ToonPalette.WoodRim, ink);
 
-        // Superfície interna estritamente Zona A (#FBF5E6) — zero tremor, zero pós-processo!
-        var inner = new Rectangle(bar.X + 6f, bar.Y + 6f, bar.Width - 12f, bar.Height - 12f);
-        ToonShapes.InkRoundedRect(inner, 0.30f, ToonPalette.ReadBackground, ink * 0.55f);
+            // Superfície interna estritamente Zona A (#FBF5E6) — zero tremor, zero pós-processo!
+            var inner = new Rectangle(bar.X + 6f, bar.Y + 6f, bar.Width - 12f, bar.Height - 12f);
+            ToonShapes.InkRoundedRect(inner, 0.30f, ToonPalette.ReadBackground, ink * 0.55f);
+        }
 
         // Botão de áudio infantil à esquerda
         var speakerClicked = Widgets.SpeakerButton(
@@ -215,8 +222,14 @@ public static class LessonHudKit
             Raylib.DrawRectangleRoundedLinesEx(halo, 0.16f, 16, 4.5f, ToonPalette.Gold);
         }
 
-        ToonUiKit.WoodPanel(rect, readingSurface: true);
+        if (ReadingCardSkin is { IsValid: true } skin)
+            skin.Draw(rect, Color.White);
+        else
+            ToonUiKit.WoodPanel(rect, readingSurface: true);
     }
+
+    /// <summary>Bloco creme ilustrado da Zona A enquanto há uma lição aberta; nulo usa a placa vetorial.</summary>
+    public static NineSliceSprite? ReadingCardSkin { get; set; }
 
     /// <summary>
     /// Moldura cênica sutil do palco dos 15 minijogos coerente com a ilha (<c>PR-G1 / PR-B1..B5</c>):

@@ -15,6 +15,8 @@ namespace AlphaKids.Game.MiniGames.LagoaEspelhada;
 /// Minigame 6 — Lagoa Espelhada (<see cref="ExerciseType.MirrorLetters"/>).
 /// Sunlit coastal lagoon with pearly seashells &amp; river stones specifically targeting dyslexia mirror-letter
 /// discrimination (B/D/P/Q, N/U, M/W). Multi-select: finishes when every correct shell has been found.
+/// With the illustrated art (<c>mg_06</c>) the letters sit on blank blocks over lily pads; every piece that is
+/// missing falls back to the vector drawing.
 /// </summary>
 [MiniGame(ExerciseType.MirrorLetters)]
 public sealed class LagoaEspelhadaMiniGame : MiniGameBase
@@ -23,6 +25,19 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
     private static readonly Rectangle TargetCardRect = new(174, 200, 212, 294);
     private static readonly Rectangle GridArea = new(414, 190, 788, 400);
 
+    // Arte ilustrada: nunca ampliada além de 1,2x o tamanho lógico (o realce de toque pode passar um pouco)
+    private const float ArtMaxScale = 1.2f;
+    private const float OopsSeconds = 1.6f;
+    private const float RippleSeconds = 0.6f;
+    private const float SparkleSeconds = 0.9f;
+    private const float SplashSeconds = 0.7f;
+
+    // Texto sobre o creme das artes (contraste de pelo menos 7:1)
+    private static readonly Color DeepBlue = new(16, 65, 129, 255);
+    private static readonly Color DeepGreen = new(20, 83, 45, 255);
+
+    private static readonly Vector2 HostFeet = new(77f, 346f);
+
     private readonly List<ShellCell> _cells = [];
     private readonly HashSet<string> _foundIds = [];
     private readonly HashSet<string> _revealedIds = [];
@@ -30,13 +45,51 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
     private string _targetLetter = "B";
     private int _totalCorrect;
     private float _targetPulse;
+    private float _oopsTimer;
+
+    private const string IllustratedInstruction = "Encontre todas as plaquinhas com a letra:";
+
+    protected override int StageArtNumber => 6;
+
+    private bool UsesPaintedPlaques => StageArt?.Prop("mg_06_tile_lilypad").IsAlive == true;
+
+    protected override void SpeakInitial()
+    {
+        if (UsesPaintedPlaques)
+        {
+            var cue = !string.IsNullOrWhiteSpace(Exercise.PromptSpeech)
+                ? $"{IllustratedInstruction} {Exercise.PromptSpeech}"
+                : IllustratedInstruction;
+            Services.Speech.Speak(cue, interrupt: true);
+            return;
+        }
+
+        base.SpeakInitial();
+    }
+
+    // Placar remontado só quando muda (o desenho passa por aqui a cada quadro)
+    private string _counter = "";
+    private int _counterFound = -1;
+
+    private string CounterText()
+    {
+        if (_counterFound != _foundIds.Count)
+        {
+            _counterFound = _foundIds.Count;
+            _counter = $"Encontradas: {_foundIds.Count} / {_totalCorrect}";
+        }
+
+        return _counter;
+    }
 
     protected override void OnStart()
     {
         _cells.Clear();
         _foundIds.Clear();
+        _counterFound = -1;
         _revealedIds.Clear();
         _targetPulse = 0f;
+        _oopsTimer = 0f;
 
         _targetLetter = !string.IsNullOrWhiteSpace(Exercise.PromptText)
             ? Exercise.PromptText.Trim()
@@ -99,6 +152,8 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
     {
         if (_targetPulse > 0f)
             _targetPulse = MathF.Max(0f, _targetPulse - (dt * 2.5f));
+        if (_oopsTimer > 0f)
+            _oopsTimer = MathF.Max(0f, _oopsTimer - dt);
 
         for (var i = 0; i < _cells.Count; i++)
         {
@@ -108,6 +163,9 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
 
             if (cell.ShakeTimer > 0f)
                 cell.ShakeTimer = MathF.Max(0f, cell.ShakeTimer - dt);
+            cell.RippleTimer = MathF.Max(0f, cell.RippleTimer - dt);
+            cell.SparkleTimer = MathF.Max(0f, cell.SparkleTimer - dt);
+            cell.SplashTimer = MathF.Max(0f, cell.SplashTimer - dt);
 
             var targetAlpha = eliminated ? 0.24f : 1f;
             cell.FadeAlpha = Easing.Lerp(cell.FadeAlpha, targetAlpha, Math.Clamp(dt * 7f, 0f, 1f));
@@ -142,6 +200,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
                 continue;
 
             var center = GetCellCenter(cell);
+            cell.RippleTimer = RippleSeconds;
             if (opt.IsCorrect)
             {
                 HandleFoundShell(cell, center);
@@ -149,6 +208,8 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             else
             {
                 cell.ShakeTimer = 0.45f;
+                cell.SplashTimer = SplashSeconds;
+                _oopsTimer = OopsSeconds;
                 RecordWrong(opt.Text, opt.Id);
             }
 
@@ -158,10 +219,12 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
 
     protected override void OnDraw()
     {
-        DrawInstructionBar();
+        DrawInstructionBar(UsesPaintedPlaques ? IllustratedInstruction : null);
         DrawLagoonBasin();
+        DrawLagoonScenery();
         DrawTargetReferenceCard();
         DrawShellGrid();
+        DrawHost();
     }
 
     protected override Vector2? GetHintTargetPosition()
@@ -185,6 +248,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             _revealedIds.Add(cell.Option.Id);
             var captured = cell;
             Timeline.Tween(0.45f, v => captured.FoundProgress = v, Easing.OutBack);
+            cell.SparkleTimer = SparkleSeconds;
             Particles.BurstSparkles(GetCellCenter(cell), Theme.Yellow, 14, 100f);
         }
     }
@@ -193,6 +257,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
     {
         _foundIds.Add(cell.Option.Id);
         cell.FoundProgress = 0f;
+        cell.SparkleTimer = SparkleSeconds;
         var captured = cell;
         Timeline.Tween(0.42f, v => captured.FoundProgress = v, Easing.OutBack);
 
@@ -209,9 +274,11 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         Services.Sfx.Play(SfxId.Sparkle);
         MascotMood = MascotMood.Happy;
         var remaining = _totalCorrect - _foundIds.Count;
+        var singular = UsesPaintedPlaques ? "plaquinha" : "concha";
+        var plural = UsesPaintedPlaques ? "plaquinhas" : "conchas";
         FeedbackBanner = remaining == 1
-            ? "Boa! Falta só mais 1 concha!"
-            : $"Muito bem! Faltam {remaining} conchas!";
+            ? $"Boa! Falta só mais 1 {singular}!"
+            : $"Muito bem! Faltam {remaining} {plural}!";
         FeedbackColor = Theme.Green;
         Services.Speech.Speak(FeedbackBanner, interrupt: true);
 
@@ -269,6 +336,56 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         Raylib.DrawRectangleRoundedLinesEx(LagoonBounds, 0.12f, 16, 3f, Color.White.WithAlpha(0.45f));
     }
 
+    // Enfeites nas margens e na água abaixo do cartão: nunca sobre as células, o poleiro ou o balão
+    private void DrawLagoonScenery()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        MiniGameStageArt.DrawStanding(art.Prop("mg_06_mirror_lilypad"), new Vector2(70f, 512f), 112f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_06_mirror_standing"), new Vector2(1232f, 562f), 88f);
+        MiniGameStageArt.DrawStanding(art.Prop("mg_06_scenery_reeds_lotus"), new Vector2(258f, 605f), 104f);
+
+        var swim = MathF.Sin(Time * 0.7f) * 16f * Motion;
+        DrawPiece(art.Prop("mg_06_prop_fish"), new Vector2(370f + swim, 562f), 0.82f,
+            mirror: Motion == 0f || MathF.Cos(Time * 0.7f) > 0f);
+
+        var flight = new Vector2(MathF.Sin(Time * 1.3f) * 5f, MathF.Sin(Time * 2.1f) * 4f) * Motion;
+        DrawPiece(art.Prop("mg_06_prop_dragonfly"), new Vector2(1242f, 214f) + flight, 0.62f);
+    }
+
+    // Lalá temática na margem esquerda: lupa enquanto procura, festa no acerto e dúvida gentil após um engano
+    private void DrawHost()
+    {
+        if (StageArt is not { } art)
+            return;
+
+        if (IsCompleting && !RevealedAnswer)
+        {
+            var hop = MathF.Abs(MathF.Sin(Time * 5f)) * 6f * Motion;
+            MiniGameStageArt.DrawStanding(art.Prop("mg_06_pose_lala_cheer"), HostFeet - new Vector2(0f, hop), 122f);
+        }
+        else if (_oopsTimer > 0f && !IsCompleting)
+        {
+            MiniGameStageArt.DrawStanding(art.Prop("mg_06_pose_lala_confused"), HostFeet, 118f);
+        }
+        else
+        {
+            MiniGameStageArt.DrawStanding(art.Prop("mg_06_host_lala_magnifier"), HostFeet, 110f);
+        }
+    }
+
+    // Peça centrada em "center" na escala dada (sem passar de 1,2x); falso quando a peça não existe
+    private static bool DrawPiece(ToonSprite sprite, Vector2 center, float scale, float alpha = 1f, bool mirror = false)
+    {
+        var size = sprite.LogicalSize * MathF.Min(scale, ArtMaxScale);
+        return MiniGameStageArt.DrawFit(
+            sprite,
+            new Rectangle(center.X - (size.X * 0.5f), center.Y - (size.Y * 0.5f), size.X, size.Y),
+            alpha,
+            mirror: mirror);
+    }
+
     private void DrawTargetReferenceCard()
     {
         var hover = !IsCompleting && Input.IsHover(TargetCardRect);
@@ -286,15 +403,19 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         LessonHudKit.DrawToonReadingCard(drawRect, highlighted: HintActive || hover);
 
         // Header caption
-        Text.DrawCentered("Encontre:", drawRect.X + (drawRect.Width / 2f), drawRect.Y + 26f, 22f, Theme.PrimaryDark, bold: true);
+        Text.DrawCentered("Encontre:", drawRect.X + (drawRect.Width / 2f), drawRect.Y + 26f, 22f, DeepBlue, bold: true);
 
-        // Giant pearly reference seashell behind the target letter
+        // Giant pearly reference seashell (or illustrated leaf card) behind the target letter
         var shellCenter = new Vector2(drawRect.X + (drawRect.Width / 2f), drawRect.Y + 132f);
-        DrawReferenceShell(shellCenter, 82f);
+        var frame = StageArt?.Prop("mg_06_card_blank") ?? default;
+        if (DrawPiece(frame, shellCenter, ArtMaxScale))
+            DrawHintFrame(shellCenter, frame.LogicalSize * ArtMaxScale);
+        else
+            DrawReferenceShell(shellCenter, 82f);
 
         // Target letter — crisp 96 px bold!
         var formatted = Text.FormatReading(_targetLetter);
-        Text.DrawShadowed(formatted, shellCenter + new Vector2(0, 2f), 96f, Theme.PrimaryDark, bold: true, offset: 3f);
+        Text.DrawShadowed(formatted, shellCenter + new Vector2(0, 2f), 96f, DeepBlue, bold: true, offset: 3f);
 
         // Dyslexia spatial orientation cue on the letter's distinguishing side
         DrawOrientationCue(shellCenter, formatted);
@@ -303,10 +424,10 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         var counterRect = new Rectangle(drawRect.X + 14f, drawRect.Y + drawRect.Height - 72f, drawRect.Width - 28f, 34f);
         Raylib.DrawRectangleRounded(counterRect, 0.5f, 10, Theme.Sea.WithAlpha(0.16f));
         Text.DrawInRect(
-            $"Encontradas: {_foundIds.Count} / {_totalCorrect}",
+            CounterText(),
             counterRect,
             17f,
-            Theme.PrimaryDark,
+            DeepBlue,
             bold: true);
 
         // Mini pearl counter row
@@ -356,11 +477,27 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         Raylib.DrawCircleLinesV(center, radius * 0.78f, Theme.Sea.WithAlpha(0.35f));
 
         // Gentle hint halo on the reference shell
-        if (HintActive)
-        {
-            var pulse = Easing.SmoothPulse(Time, 5f);
-            Raylib.DrawRing(center, radius * 0.80f, radius * 0.88f, 0, 360, 28, Theme.Yellow.WithAlpha(0.45f + (0.4f * pulse)));
-        }
+        DrawHintRing(center, radius * 0.80f);
+    }
+
+    private void DrawHintRing(Vector2 center, float innerRadius)
+    {
+        if (!HintActive)
+            return;
+
+        var pulse = Easing.SmoothPulse(Time, 5f);
+        Raylib.DrawRing(center, innerRadius, innerRadius * 1.1f, 0, 360, 28, Theme.Yellow.WithAlpha(0.45f + (0.4f * pulse)));
+    }
+
+    // Moldura dourada em volta do cartão ilustrado da letra quando a dica está ligada
+    private void DrawHintFrame(Vector2 center, Vector2 size)
+    {
+        if (!HintActive)
+            return;
+
+        var pulse = Easing.SmoothPulse(Time, 5f);
+        var rect = new Rectangle(center.X - (size.X * 0.5f) - 4f, center.Y - (size.Y * 0.5f) - 4f, size.X + 8f, size.Y + 8f);
+        Raylib.DrawRectangleRoundedLinesEx(rect, 0.16f, 10, 5f, Theme.Orange.WithAlpha(0.6f + (0.4f * pulse)));
     }
 
     private void DrawOrientationCue(Vector2 center, string formattedLetter)
@@ -411,6 +548,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
     private void DrawShellGrid()
     {
         var fontSize = _cells.Count > 12 ? 44f : 48f;
+        var tile = StageArt?.Prop("mg_06_tile_lilypad") ?? default;
 
         for (var i = 0; i < _cells.Count; i++)
         {
@@ -436,6 +574,12 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             var w = cell.Rect.Width * scale;
             var h = cell.Rect.Height * scale;
             var alpha = cell.FadeAlpha;
+
+            if (tile.LogicalSize.X > 0f)
+            {
+                DrawArtTile(cell, tile, center, scale, fontSize, isMarked, isHinted, isEliminated);
+                continue;
+            }
 
             // Subtle water ripple ring underneath each shell
             if (!isEliminated)
@@ -469,7 +613,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
 
             // Crisp dyslexia-friendly letter
             var letterColor = isMarked
-                ? Theme.GreenDark
+                ? DeepGreen
                 : isEliminated
                     ? Theme.TextSoft.WithAlpha(alpha)
                     : Theme.Text.WithAlpha(alpha);
@@ -479,19 +623,110 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             if (isMarked)
             {
                 var badgeScale = MathF.Max(0.2f, cell.FoundProgress);
-                var pearlPos = new Vector2(center.X + (w * 0.35f), center.Y - (h * 0.32f));
-                var pr = 17f * badgeScale;
-                Raylib.DrawCircleV(pearlPos, pr + 4f, Theme.Yellow.WithAlpha(0.45f));
-                Raylib.DrawCircleV(pearlPos, pr, Theme.Yellow);
-                Raylib.DrawCircleV(pearlPos + new Vector2(-4f, -4f), pr * 0.32f, Color.White.WithAlpha(0.85f));
-                Raylib.DrawCircleLinesV(pearlPos, pr, Theme.Orange);
-
-                // Checkmark in bottom-right corner
-                var checkPos = new Vector2(center.X + (w * 0.34f), center.Y + (h * 0.28f));
-                Raylib.DrawCircleV(checkPos, 14f * badgeScale, Theme.Green);
-                Shapes.DrawCheck(checkPos, 15f * badgeScale, Color.White);
+                DrawPearl(new Vector2(center.X + (w * 0.35f), center.Y - (h * 0.32f)), 17f * badgeScale);
+                DrawFoundCheck(new Vector2(center.X + (w * 0.34f), center.Y + (h * 0.28f)), 14f * badgeScale);
             }
         }
+    }
+
+    // Bloco em branco sobre a vitória-régia: a letra vai no miolo creme do bloco (mesmo retângulo de toque)
+    private void DrawArtTile(
+        ShellCell cell,
+        ToonSprite tile,
+        Vector2 center,
+        float scale,
+        float fontSize,
+        bool isMarked,
+        bool isHinted,
+        bool isEliminated)
+    {
+        var size = tile.LogicalSize;
+        var fit = MathF.Min(MathF.Min(cell.Rect.Width / size.X, cell.Rect.Height / size.Y), ArtMaxScale);
+        var tileScale = fit * scale;
+        var alpha = cell.FadeAlpha;
+        // O miolo do bloco fica acima do centro da peça (a folha ocupa a base)
+        var face = center + (new Vector2(0.75f, -20f) * tileScale);
+
+        DrawRippleVfx(cell, center + new Vector2(0f, 36f * tileScale), tileScale);
+
+        if (isHinted || isMarked)
+        {
+            var pulse = isHinted ? Easing.SmoothPulse(Time, 5.2f) : 0.5f;
+            var glow = new Rectangle(face.X - (38f * tileScale), face.Y - (42f * tileScale), 76f * tileScale, 84f * tileScale);
+            var tint = isHinted ? Theme.Yellow : Theme.Green;
+            Raylib.DrawRectangleRounded(glow, 0.3f, 10, tint.WithAlpha(0.35f + (0.35f * pulse)));
+            Raylib.DrawRectangleRoundedLinesEx(glow, 0.3f, 10, 4f, (isHinted ? Theme.Orange : Theme.Green).WithAlpha(0.8f));
+        }
+
+        DrawPiece(tile, center, tileScale, alpha);
+
+        var letterColor = isMarked
+            ? DeepGreen
+            : isEliminated
+                ? Theme.TextSoft.WithAlpha(alpha)
+                : Theme.Text.WithAlpha(alpha);
+        Text.DrawCentered(Text.FormatReading(cell.Option.Text), face, fontSize * MathF.Min(1f, scale), letterColor, bold: true);
+
+        if (isMarked)
+        {
+            var badgeScale = MathF.Max(0.2f, cell.FoundProgress) * MathF.Min(1f, fit);
+            DrawPearl(face + (new Vector2(32f, -34f) * tileScale), 15f * badgeScale);
+            DrawFoundCheck(face + (new Vector2(32f, 30f) * tileScale), 13f * badgeScale);
+        }
+
+        DrawSparkleVfx(cell, face + (new Vector2(-30f, -36f) * tileScale), tileScale);
+        DrawSplashVfx(cell, center + new Vector2(0f, 42f * tileScale), tileScale);
+    }
+
+    private static void DrawPearl(Vector2 position, float radius)
+    {
+        Raylib.DrawCircleV(position, radius + 4f, Theme.Yellow.WithAlpha(0.45f));
+        Raylib.DrawCircleV(position, radius, Theme.Yellow);
+        Raylib.DrawCircleV(position + new Vector2(-4f, -4f), radius * 0.32f, Color.White.WithAlpha(0.85f));
+        Raylib.DrawCircleLinesV(position, radius, Theme.Orange);
+    }
+
+    private static void DrawFoundCheck(Vector2 position, float radius)
+    {
+        Raylib.DrawCircleV(position, radius, Theme.Green);
+        Shapes.DrawCheck(position, radius * 1.07f, Color.White);
+    }
+
+    // Efeitos curtos e suaves (sem piscar): ondinhas no toque, brilho no acerto e respingo no engano
+    private void DrawRippleVfx(ShellCell cell, Vector2 center, float tileScale)
+    {
+        if (cell.RippleTimer <= 0f)
+            return;
+
+        var t = 1f - (cell.RippleTimer / RippleSeconds);
+        DrawPiece(StageArt?.Prop("mg_06_vfx_ripple") ?? default, center, tileScale * (0.6f + (0.55f * t)), 1f - (t * t));
+    }
+
+    private void DrawSparkleVfx(ShellCell cell, Vector2 center, float tileScale)
+    {
+        if (cell.SparkleTimer <= 0f)
+            return;
+
+        var t = 1f - (cell.SparkleTimer / SparkleSeconds);
+        var pop = MathF.Min(1f, t * 3f);
+        DrawPiece(
+            StageArt?.Prop("mg_06_vfx_sparkle_star") ?? default,
+            center - new Vector2(0f, t * 14f),
+            tileScale * (0.5f + (0.4f * pop)),
+            MathF.Min(1f, cell.SparkleTimer * 2.5f));
+    }
+
+    private void DrawSplashVfx(ShellCell cell, Vector2 center, float tileScale)
+    {
+        if (cell.SplashTimer <= 0f)
+            return;
+
+        var t = 1f - (cell.SplashTimer / SplashSeconds);
+        DrawPiece(
+            StageArt?.Prop("mg_06_vfx_splash_crown") ?? default,
+            center,
+            tileScale * (0.55f + (0.3f * MathF.Min(1f, t * 3f))),
+            MathF.Min(1f, cell.SplashTimer * 2.5f));
     }
 
     private static void DrawShellBody(
@@ -577,5 +812,8 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
         public float FoundProgress { get; set; }
         public float ShakeTimer { get; set; }
         public float HoverT { get; set; }
+        public float RippleTimer { get; set; }
+        public float SparkleTimer { get; set; }
+        public float SplashTimer { get; set; }
     }
 }

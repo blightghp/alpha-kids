@@ -22,7 +22,9 @@ public sealed partial class IslandMapScene
     /// <summary>Tico texturizado da Ilha 1; <c>null</c> nas outras ilhas ou sem o rig local.</summary>
     internal TicoHostActor? TicoHost => _ticoHost;
 
-    internal Vector2 HostAnchor() => _praiaTerrain3D is not null
+    internal Vector2 HostAnchor() => _painted is not null
+        ? _paintedHostAnchor
+        : _praiaTerrain3D is not null
         ? _praiaTerrain3D.GetTicoWelcomeScreenPos() + new Vector2(0f, -26f)
         : _biomeTerrain3D is not null
             ? _biomeTerrain3D.GetHostScreenPos() + new Vector2(0f, -24f)
@@ -55,7 +57,8 @@ public sealed partial class IslandMapScene
 
     private void EnterTicoHost()
     {
-        _ticoHost = _worldId == 1 ? TicoHostActor.TryCreate(Services) : null;
+        // No mapa pintado com o anfitrião em sprite o Tico do rig nem é carregado
+        _ticoHost = _worldId == 1 && _painted is not { Host.IsEmpty: false } ? TicoHostActor.TryCreate(Services) : null;
 
         // Voltando de uma etapa concluída ele comemora; chegando na ilha, só acena
         if (string.IsNullOrWhiteSpace(_newlyCompletedStageId))
@@ -75,9 +78,14 @@ public sealed partial class IslandMapScene
         if (!Input.Pressed || Input.Mouse.Y is <= 82f or >= 568f)
             return;
 
+        // As etapas do mapa pintado têm prioridade sobre o anfitrião
+        if (_painted is not null && IsOnPaintedStage(Input.Mouse))
+            return;
+
         var anchor = HostAnchor();
         // A malha soma área ao círculo de 48 px, nunca tira: ao lado do corpo o toque continua valendo
-        var onBody = (_ticoHost is { } tico && tico.HitTest(Input.Mouse)) || Input.IsHoverCircle(anchor, 48f);
+        var onBody = (_ticoHost is { } tico && tico.HitTest(Input.Mouse)) || Input.IsHoverCircle(anchor, 48f)
+            || (_painted is { Host.IsEmpty: false } art && Input.IsHover(PaintedHostBounds(art.Host, anchor)));
         if (!(onBody || Input.IsHover(HostTagRect(anchor))) || !Input.ConsumeClick())
             return;
 
@@ -97,8 +105,10 @@ public sealed partial class IslandMapScene
         var reacting = _hostReactionTimer > 0f;
         var (hostLabel, accent, _, _, _) = HostLines();
 
-        switch (_worldId)
+        switch (DrawPaintedHost(anchor, reacting) ? 0 : _worldId)
         {
+            case 0:
+                break;
             case 1 when _ticoHost is { IsDrawable: true }:
                 _ticoHost.Draw();
                 break;
@@ -142,7 +152,13 @@ public sealed partial class IslandMapScene
         var groundWorld = new Vector3(_lastFlightPose.WorldPosition.X, _lastFlightPose.GroundY + 0.04f, _lastFlightPose.WorldPosition.Z);
         var airWorld = _lastFlightPose.WorldPosition + new Vector3(0f, 0.55f, 0f);
 
-        if (_praiaTerrain3D is not null)
+        if (_painted is not null)
+        {
+            // Pousada, ela fica de lado para não cobrir o número do nó
+            shadowPos = ScreenPoint(groundWorld) + new Vector2(-_avatarFacingDir * _painted.NodeSize * 0.45f, 4f);
+            birdPos = shadowPos - new Vector2(0f, 28f + (_lastFlightPose.Altitude * FlightLift));
+        }
+        else if (_praiaTerrain3D is not null)
         {
             shadowPos = _praiaTerrain3D.WorldToScreen(groundWorld);
             birdPos = _praiaTerrain3D.WorldToScreen(airWorld);
@@ -291,29 +307,37 @@ public sealed partial class IslandMapScene
             Raylib.DrawRectangleRoundedLinesEx(labelRect, 0.5f, 6, isSelected ? 2f : 1.2f, isSelected ? Theme.Orange : border.WithAlpha(0.55f));
             Text.DrawInRect(node.Title, labelRect, 13.5f, unlocked ? Theme.Text : Theme.TextSoft, bold: isSelected || unlocked);
 
-            // Click interaction
-            if (Input.ClickedInCircle(pos, radius + 12f) || Input.ClickedIn(labelRect))
-            {
-                if (!unlocked)
-                {
-                    Services.Sfx.Play(SfxId.TryAgain);
-                    _statusWhisper = node.Kind == StageNodeKind.Bonus
-                        ? $"Conquiste {node.RequiredStarsToUnlock} estrelas nesta ilha para abrir o bônus!"
-                        : "Complete a etapa anterior para abrir este caminho!";
-                    _whisperTimer = 3.0f;
-                    Services.Speech.Speak(_statusWhisper, interrupt: true);
-                }
-                else if (isSelected && !_lalaFlight.IsInFlight && string.Equals(_currentStageId, node.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    LaunchSelectedStage();
-                    return;
-                }
-                else
-                {
-                    SelectAndWalkTo(node);
-                }
-            }
+            if (HandleNodeClick(node, unlocked, isSelected, pos, radius + 12f, labelRect))
+                return;
         }
+    }
+
+    // Mesmo toque nos dois mapas; verdadeiro quando a etapa foi lançada e a cena está de saída
+    private bool HandleNodeClick(StageNode node, bool unlocked, bool isSelected, Vector2 pos, float hitRadius, Rectangle labelRect)
+    {
+        if (!(Input.ClickedInCircle(pos, hitRadius) || Input.ClickedIn(labelRect)))
+            return false;
+
+        if (!unlocked)
+        {
+            Services.Sfx.Play(SfxId.TryAgain);
+            _statusWhisper = node.Kind == StageNodeKind.Bonus
+                ? $"Conquiste {node.RequiredStarsToUnlock} estrelas nesta ilha para abrir o bônus!"
+                : "Complete a etapa anterior para abrir este caminho!";
+            _whisperTimer = 3.0f;
+            Services.Speech.Speak(_statusWhisper, interrupt: true);
+        }
+        else if (isSelected && !_lalaFlight.IsInFlight && string.Equals(_currentStageId, node.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            LaunchSelectedStage();
+            return true;
+        }
+        else
+        {
+            SelectAndWalkTo(node);
+        }
+
+        return false;
     }
 
     private void DrawStageFlag(Vector2 poleBase, Color accent, float scale)
@@ -340,7 +364,10 @@ public sealed partial class IslandMapScene
         var accent = CardDeckRenderer.GetBiomeAccent(_map.Theme);
         var titlePill = new Rectangle(216f, 16f, 478f, 56f);
         Shapes.DrawCard(titlePill, Theme.Panel.WithAlpha(0.96f), accent, 0.45f, 2.8f, shadow: true);
-        Text.DrawInRect(_titleText.For(_world.Name), titlePill, 21f, accent.Darken(0.24f), bold: true);
+        var titleRect = DrawIslandMedal(profile, new Vector2(titlePill.X + 30f, titlePill.Y + 28f))
+            ? titlePill with { X = titlePill.X + 56f, Width = titlePill.Width - 62f }
+            : titlePill;
+        Text.DrawInRect(_titleText.For(_world.Name), titleRect, 21f, accent.Darken(0.24f), bold: true);
 
         // Island star mastery counter
         var earned = 0;

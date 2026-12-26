@@ -130,6 +130,7 @@ public sealed partial class SplashScene : Scene, IDisposable
     public override void Exit()
     {
         Services.Speech.Stop();
+        _parallaxStage.ReleaseScreenAtlases(Services.ToonAtlases);
     }
 
     public void Dispose()
@@ -209,6 +210,7 @@ public sealed partial class SplashScene : Scene, IDisposable
         _stage.Clear();
 
         // Pass 1..3.5 (Z 10..760): Palco de Mundo em 4 camadas Parallax + Feixe do Farol + FlowField2D
+        _parallaxStage.TexturedGuideAvailable = _lala is { IsDrawable: true };
         _parallaxStage.EnqueueWorldLayers(_stage, Services, _frameProfile, Time);
         RefreshIllustratedChrome();
 
@@ -233,8 +235,9 @@ public sealed partial class SplashScene : Scene, IDisposable
 
         var amp = Math.Clamp(_frameProfile.MotionAmplitude, 0f, 1f);
 
-        // 1. Hero Logo ALPHA KIDS (centralizado no céu aberto entre o Farol e os coqueiros direitos)
-        if (_logoAppear > 0.01f)
+        // 1. Hero Logo ALPHA KIDS (centralizado no céu aberto entre o Farol e os coqueiros direitos): o de madeira e
+        // corda quando a arte local existe, senão o vetorial
+        if (_logoAppear > 0.01f && !DrawPaintedLogo(amp))
             BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 178f), 0.94f, Time * Math.Max(0.25f, amp), _logoAppear);
 
         // 2. Cartão de Subtítulo Zona A — creme de leitura #FBF5E6, texto #2B2B2B em Lexend 1.0×, aro de madeira PR-G3
@@ -321,7 +324,9 @@ public sealed partial class SplashScene : Scene, IDisposable
         var darkBottom = _activeWallpaperId is SplashWallpaperId.Ilha3Arraial
             or SplashWallpaperId.Ilha4Rio
             or SplashWallpaperId.Ilha6Torre;
-        BrandFooter.Draw(lightText: darkBottom, rightAligned: false, y: 702f, showVersion: true);
+        // Nos fundos pintados o rodapé cai sobre areia clara, mata escura ou detalhes: a faixa mantém o crédito legível
+        BrandFooter.Draw(lightText: darkBottom, rightAligned: false, y: 702f, showVersion: true,
+            plate: _parallaxStage.IsIllustratedActive);
     }
 
     private void DrawTopControls(float motionAmp)
@@ -421,6 +426,8 @@ public sealed partial class SplashScene : Scene, IDisposable
             return;
 
         _parallaxStage.TriggerHostCheer();
+        if (_parallaxStage.GuideIsHost)
+            _lala?.Trigger("cheer");
         Services.Sfx.Play(SfxId.Sparkle);
         if (!_frameProfile.VisualComfortModeActive)
             Particles.BurstSparkles(anchor + new Vector2(0f, -24f), Theme.Yellow, 16, 110f);

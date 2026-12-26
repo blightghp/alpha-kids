@@ -72,6 +72,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     public override void Exit()
     {
         Services.Speech.Stop();
+        Toon.MiniGameStageArt.Release(Services.ToonAtlases);
     }
 
     protected override void OnUpdate(float dt)

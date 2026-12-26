@@ -22,6 +22,12 @@ namespace AlphaKids.Game.Tests;
 [Collection("HeadlessInput")]
 public sealed class StageB2SplashIllustratedTests : IDisposable
 {
+    private const string RigFile = "Toon/rig/lala.rig.json";
+    private const string Praia = "Toon/atlas/splash_ilha1.atlas.json";
+    private const string Fx = "Toon/atlas/splash_fx.atlas.json";
+    private const string RigAtlasFile = "Toon/atlas/lala_rig.atlas.json";
+    private const string WorldMap = "Toon/atlas/world_map.atlas.json";
+
     private static readonly string[] SplashContexts = ["splash_ilha1", "splash_fx", "lala_rig", "world_map"];
 
     // Pés em (150, 600): meio do tronco da Lalá
@@ -29,17 +35,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
 
     public void Dispose() => Input.ResetHeadlessForTest();
 
-    private static bool HasLocalIllustratedSplashAssets()
-    {
-        var atlasDir = Path.Combine(AppContext.BaseDirectory, "Assets", "Toon", "atlas");
-        return File.Exists(LalaSplashActor.DefaultRigPath)
-            && SplashContexts.All(c => File.Exists(Path.Combine(atlasDir, c + ".atlas.json")));
-    }
-
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void IllustratedSplash_KeepsStageCommandCountsAndTextureBudgetInEveryProfile()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         using var scene = new SplashScene(services);
         scene.Enter();
@@ -72,7 +70,7 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         scene.Exit();
     }
 
-    [Theory]
+    [PrivateArtTheory(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     [InlineData(GraphicsQualityLevel.Low, false)]
     [InlineData(GraphicsQualityLevel.Medium, false)]
     [InlineData(GraphicsQualityLevel.High, false)]
@@ -80,7 +78,6 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
     [InlineData(GraphicsQualityLevel.VeryHigh, true)]
     public void IllustratedStage_SteadyState_AllocatesNothingAndNeverReloads(GraphicsQualityLevel level, bool comfort)
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         var profile = GraphicsQualityProfiles.ForLevel(level);
         if (comfort)
@@ -116,10 +113,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         }
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void IllustratedScene_SteadyState_AllocatesNothingWithLalaRunningHerClips()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         using var scene = new SplashScene(services);
         services.QualityManager.SetManualLevel(GraphicsQualityLevel.High);
@@ -151,10 +147,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         Assert.True(pointed, "a Lalá deveria ter apontado o JOGAR nesse intervalo");
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void ExclusionZones_FollowThePaintedArtOnlyWhileItIsDrawn()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var high = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         using var stage = new SplashParallaxStage();
@@ -205,10 +200,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         scene.Exit();
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void SpeakerButton_TurningNarrationBackOn_MakesLalaGreetWithTheWelcomeLine()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         using var scene = new SplashScene(services);
         scene.Enter();
@@ -230,10 +224,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         Assert.Contains("Jogar", services.Speech.CurrentSubtitle, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void TapOnLala_StartlesHerAndStartingTheGameMakesHerCheer()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         using var scene = new SplashScene(services);
         scene.Enter();
@@ -256,10 +249,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         AssertCheering(lala);
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void Jogar_LetsLalaCheerOnScreenBeforeTheSplashLeaves()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         services.QualityManager.SetManualLevel(GraphicsQualityLevel.High);
         var splash = new SplashScene(services);
@@ -283,10 +275,9 @@ public sealed class StageB2SplashIllustratedTests : IDisposable
         services.Scenes.Shutdown();
     }
 
-    [Fact]
+    [PrivateArtFact(RigFile, Praia, Fx, RigAtlasFile, WorldMap)]
     public void Jogar_InComfortModeLeavesAtOnceWithTheCheerAlreadyPosed()
     {
-        if (!HasLocalIllustratedSplashAssets()) return;
         var services = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 42);
         services.QualityManager.SetManualLevel(GraphicsQualityLevel.High);
         services.QualityManager.SetVisualComfortMode(true);
