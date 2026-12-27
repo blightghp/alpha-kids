@@ -333,7 +333,7 @@ public sealed class PomarMiniGame : MiniGameBase
     // Lalá de cena sobre as caixas: segura a cesta na espera, comemora no acerto e se espanta de leve no erro
     private void DrawHost()
     {
-        if (StageArt is not { } art) return;
+        if (SuppressStaticLalaHost || StageArt is not { } art) return;
 
         var feet = new Vector2(1192f, 604f - (MathF.Abs(MathF.Sin(Time * 2.4f)) * 4f * Motion));
         if (IsCompleting && !RevealedAnswer

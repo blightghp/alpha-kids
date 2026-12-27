@@ -137,6 +137,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     private NineSliceSprite _progressFillGreen;
 
     private readonly FlipbookPlayer _bonfirePlayer = new();
+    private readonly AvatarAtlasKit _avatarKit = new(services.ToonAtlases);
     private bool _hasBonfireClip;
 
     private ChildProfile? _profile;
@@ -152,7 +153,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     private int _cachedStars = -1;
     private string _cachedStarsText = "0";
     private int _cachedStickers = -1;
-    private string _cachedStickersText = "0/24 fig.";
+    private string _cachedStickersText = $"0/{StickerCatalog.All.Count} fig.";
     private int _cachedMasteryPct = -1;
     private string _cachedMasteryText = "0% domínio";
     private string _cachedChildTitle = string.Empty;
@@ -230,6 +231,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     public override void Exit()
     {
         Services.Speech.Stop();
+        _avatarKit.Release();
         Dispose();
     }
 
@@ -306,6 +308,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
     private void EnsureWorldMapAtlasBound()
     {
         var profile = GraphicsQualityRuntime.ActiveProfile;
+        _avatarKit.Prepare(profile);
         if (_boundAtlas is { IsDisposed: false }
             && _boundAtlasGeneration == _boundAtlas.Generation
             && MathF.Abs(_boundAtlasScale - profile.ToonAtlasScale) < 0.01f)
@@ -571,10 +574,13 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         // Moldura pergaminho superior 9-slice
         _topBarFrame.Draw(TopBarFrameRect, Color.White);
 
-        // Medalhão circular do perfil sobreposto à borda esquerda do pergaminho
-        var avatarSprite = ResolveAvatarPortrait(profile.AvatarKey);
-        if (avatarSprite.IsAlive)
-            avatarSprite.Draw(TopAvatarCenter, 0.96f, 0f, Color.White);
+        // Medalhão circular do perfil sobreposto à borda esquerda do pergaminho (8 avatares PR-UI-04 ou reserva)
+        if (!_avatarKit.DrawAvatar(profile.AvatarKey, TopAvatarCenter, 84f))
+        {
+            var avatarSprite = ResolveAvatarPortrait(profile.AvatarKey);
+            if (avatarSprite.IsAlive)
+                avatarSprite.Draw(TopAvatarCenter, 0.96f, 0f, Color.White);
+        }
 
         // Nome da criança + título do nível pedagógico
         DrawDisplayLeft(profile.Name, new Vector2(110f, 19f), 24f, InkDarkBrown, extraBold: true);
@@ -991,7 +997,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         if (_cachedStickers != profile.Stickers.Count)
         {
             _cachedStickers = profile.Stickers.Count;
-            _cachedStickersText = $"{profile.Stickers.Count}/24 fig.";
+            _cachedStickersText = $"{profile.Stickers.Count}/{StickerCatalog.All.Count} fig.";
         }
 
         if (_cachedReadingLevel != profile.Level)

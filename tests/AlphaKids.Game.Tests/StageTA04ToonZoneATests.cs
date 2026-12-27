@@ -46,7 +46,7 @@ public sealed class StageTA04ToonZoneATests : IDisposable
         var sylBRatio = AccessibilityContrastAudit.ContrastRatio(ToonPaletteTokens.ReadSyllableB.Rgb, ToonPaletteTokens.ReadBackground.Rgb);
 
         Assert.True(textRatio >= AccessibilityContrastAudit.WcagAaaNormalTextMin);
-        Assert.True(sylARatio >= AccessibilityContrastAudit.WcagAaLargeTextMin && sylARatio >= 4.3);
+        Assert.True(sylARatio >= AccessibilityContrastAudit.WcagAaNormalTextMin, $"Expected SyllableA >= 4.50:1 on #FBF5E6, got {sylARatio:0.00}:1");
         Assert.True(sylBRatio >= AccessibilityContrastAudit.WcagAaNormalTextMin);
         Assert.True(ToonZoneA.CaptionPulseHz < 3.0f, "WCAG 2.3.1 proíbe pulsação > 3 Hz");
     }

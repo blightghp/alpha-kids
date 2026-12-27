@@ -96,17 +96,19 @@ public sealed class StageP02VoiceAndSettingsTests : IDisposable
         Assert.True(store.TryGetClip("O SAPO PULA!", VoicePersona.LalaJovem, out _));
     }
 
+    [PrivateArtFact("assets/audio/audio_manifest.json")]
+    public void AudioManifestCatalog_DefaultManifest_ResolvesLucasGreetingUtterance()
+    {
+        var catalog = AudioManifestCatalog.LoadDefault();
+        Assert.True(catalog.TotalClips > 0);
+        Assert.True(catalog.TryResolveUtterance("Oi! Eu sou o Lucas! Cada letra que aprendemos abre um novo caminho de aventura!", VoicePersona.LucasJovem, out var lucasPreview));
+        Assert.Equal("VOX-UI-009", lucasPreview.Id);
+        Assert.Equal("LUCAS", lucasPreview.CharacterCode);
+    }
+
     [Fact]
     public void AudioManifestCatalog_ResolvesUtterancesByPersonaAndTranscript_AndInterpolatesLipSync60Hz()
     {
-        var catalog = AudioManifestCatalog.LoadDefault();
-        if (catalog.TotalClips > 0)
-        {
-            Assert.True(catalog.TryResolveUtterance("Oi! Eu sou o Lucas! Cada letra que aprendemos abre um novo caminho de aventura!", VoicePersona.LucasJovem, out var lucasPreview));
-            Assert.Equal("VOX-UI-009", lucasPreview.Id);
-            Assert.Equal("LUCAS", lucasPreview.CharacterCode);
-        }
-
         // Interpolate 60 Hz Base64 lip-sync envelope deterministically (REQ-AUD-003)
         var envBase64 = Convert.ToBase64String([0, 128, 255, 64, 0]);
         var customJson = $$"""

@@ -357,7 +357,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
     // Lalá temática na margem esquerda: lupa enquanto procura, festa no acerto e dúvida gentil após um engano
     private void DrawHost()
     {
-        if (StageArt is not { } art)
+        if (SuppressStaticLalaHost || StageArt is not { } art)
             return;
 
         if (IsCompleting && !RevealedAnswer)

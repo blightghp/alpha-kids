@@ -91,12 +91,10 @@ public sealed class SpeechServiceTests
         }
     }
 
-    [Fact]
+    [PrivateArtFact("assets/audio/audio_manifest.json")]
     public void AudioManifestCatalog_LoadsBaselineManifest_SeparatesLettersFromIsolatedPhonemes_AndAvoidsConsecutiveRepeats()
     {
         var catalog = AudioManifestCatalog.LoadDefault(seed: 42);
-        if (catalog.TotalClips == 0)
-            return; // assets/audio/ é local-only e não é distribuído no repositório público.
         Assert.True(catalog.TotalClips >= 1100, $"Expected >= 1100 clips in baseline manifest, got {catalog.TotalClips}");
         Assert.Equal(26, catalog.LetterNameCount);
         Assert.True(catalog.IsolatedPhonemeCount >= 31);

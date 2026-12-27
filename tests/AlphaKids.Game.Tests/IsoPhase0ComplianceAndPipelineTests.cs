@@ -63,13 +63,12 @@ public sealed class IsoPhase0ComplianceAndPipelineTests
         Assert.DoesNotContain("System.Speech", infraCsproj, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
+    [PrivateRepoFact("assets/audio/audio_manifest.json")]
     [Trait("Category", "IsoAssetCompliance")]
     public void ManifestSpeechAndSoundEffects_DriveLipSyncFallbackQueueAndMinus9DbVoiceDucking()
     {
         var catalog = AudioManifestCatalog.LoadDefault(seed: 42);
-        if (catalog.TotalClips == 0)
-            return; // assets/audio/ é local-only e não é distribuído no repositório público.
+        Assert.True(catalog.TotalClips > 0, "assets/audio/audio_manifest.json presente mas vazio.");
         using var speech = new ManifestSpeechService(catalog);
         using var sfx = new ManifestSoundEffects(catalog);
 

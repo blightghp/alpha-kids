@@ -303,7 +303,7 @@ public sealed class BaloesMiniGame : MiniGameBase
     // Lalá de cena no canto superior direito: voa na espera, comemora no acerto e se espanta de leve no erro
     private void DrawHost()
     {
-        if (StageArt is not { } art) return;
+        if (SuppressStaticLalaHost || StageArt is not { } art) return;
 
         var feet = new Vector2(1210f, 300f + (MathF.Sin(Time * 2.2f) * 4f * Motion));
         if (IsCompleting && !RevealedAnswer

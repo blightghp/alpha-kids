@@ -169,16 +169,11 @@ public sealed partial class StageTA01ToonFoundationTests
         Assert.All(guideIds, id => Assert.Contains(id, linked));
     }
 
-    [Fact]
+    [PrivateArtFact("docs/toons")]
     public void Repository_BoardRegistryMatchesFilesOnDiskAndTheirRealFormats()
     {
         var toonsDir = Path.Combine(FindRepositoryRoot(), "docs", "toons");
-        if (!Directory.Exists(toonsDir))
-        {
-            // docs/toons/ é local-only (.gitignore) e não sobe ao repositório remoto nem ao CI;
-            // em checkouts limpos sem a pasta local, a integridade do registro é validada pelos testes acima.
-            return;
-        }
+        Assert.True(Directory.Exists(toonsDir), "Pasta docs/toons esperada.");
 
         var files = Directory.GetFiles(toonsDir);
         foreach (var file in files)
@@ -229,7 +224,7 @@ public sealed partial class StageTA01ToonFoundationTests
         Assert.Equal(ToonPaletteTokens.All.Count, ToonPaletteTokens.All.Select(t => t.Key).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(PindoramaPalette.ZoneACream, SrgbColor.FromHex(ToonPaletteTokens.ReadBackground.Rgb));
         Assert.Equal(0x2B2B2Bu, ToonPaletteTokens.ReadText.Rgb);
-        Assert.Equal(0x1E6FD9u, ToonPaletteTokens.ReadSyllableA.Rgb);
+        Assert.Equal(0x1A66CCu, ToonPaletteTokens.ReadSyllableA.Rgb);
         Assert.Equal(0xC62828u, ToonPaletteTokens.ReadSyllableB.Rgb);
 
         Assert.All(ToonPaletteTokens.All, t =>
@@ -553,12 +548,11 @@ public sealed partial class StageTA01ToonFoundationTests
         Assert.Throws<FormatException>(() => ToonAssetManifest.Parse(json));
     }
 
-    [Fact]
+    [PrivateArtFact("art/manifest/toon_assets.json")]
     public void Repository_ArtManifestIsValid()
     {
         var path = Path.Combine(FindRepositoryRoot(), "art", "manifest", "toon_assets.json");
-        if (!File.Exists(path))
-            return; // art/ é local-only e não é distribuído no repositório público nem em forks.
+        Assert.True(File.Exists(path), "Manifesto art/manifest/toon_assets.json esperado.");
 
         var manifest = ToonAssetManifest.Parse(File.ReadAllText(path));
         Assert.NotEmpty(manifest.Assets);

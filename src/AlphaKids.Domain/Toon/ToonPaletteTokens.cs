@@ -20,7 +20,7 @@ public static class ToonPaletteTokens
     // ── Leitura (Zona A) — invariantes, idênticas a Theme/PindoramaPalette ──
     public static readonly ToonColorToken ReadBackground = new("read.background", 0xFBF5E6, Invariant, "Fundo creme de toda superfície de leitura.");
     public static readonly ToonColorToken ReadText = new("read.text", 0x2B2B2B, Invariant, "Texto de leitura (nunca preto puro).");
-    public static readonly ToonColorToken ReadSyllableA = new("read.syllable_a", 0x1E6FD9, Invariant, "Sílaba ímpar (alternância de cores).");
+    public static readonly ToonColorToken ReadSyllableA = new("read.syllable_a", 0x1A66CC, Invariant, "Sílaba ímpar (alternância de cores, WCAG AA >= 4,50:1 sobre #FBF5E6).");
     public static readonly ToonColorToken ReadSyllableB = new("read.syllable_b", 0xC62828, Invariant, "Sílaba par (alternância de cores).");
 
     // ── Tinta e madeira (PR-G3) ──

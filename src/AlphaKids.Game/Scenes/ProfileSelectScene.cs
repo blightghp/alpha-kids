@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using AlphaKids.Domain.Literacy;
 using AlphaKids.Domain.Progress;
@@ -6,6 +7,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -13,23 +15,49 @@ namespace AlphaKids.Game.Scenes;
 
 /// <summary>
 /// Profile selection hub ("Quem vai brincar hoje?").
-/// Displays saved child profiles with avatar, reading level badge, stars and stickers,
-/// plus buttons to create a new child, toggle music, or enter the Educator Panel via parental gate.
+/// Displays saved child profiles with the 8 illustrated child avatars (PR-UI-04) and <c>ui_universal</c>
+/// 9-slice shell, preserving full vector fallback in clean clones without private art and 0 B/frame GC.
 /// </summary>
-public sealed class ProfileSelectScene(GameServices services) : Scene(services)
+public sealed class ProfileSelectScene(GameServices services, bool illustratedArt = true) : Scene(services)
 {
     private const int ProfilesPerPage = 4;
+    private static readonly Color HeadingNavy = new(33, 56, 82, 255);
+    private static readonly string[] CardFrames =
+    [
+        "ui_frame_card_rope_orange",
+        "ui_frame_card_rope_green",
+        "ui_frame_card_rope_blue",
+        "ui_frame_card_rope_orange",
+    ];
+
+    private readonly IllustratedUiKit _kit = new(
+        services.ToonAtlases,
+        "ui_frame_topbar_parchment", "ui_btn_round_rope_back_idle", "ui_frame_panel_parchment_rope",
+        "ui_frame_card_rope_blue", "ui_frame_card_rope_green", "ui_frame_card_rope_orange",
+        "ui_frame_card_inset_cream", "ui_btn_wood_blue_idle", "ui_btn_flat_purple_idle",
+        "ui_btn_rope_green_wide_idle", "ui_btn_option_wood_idle", "ui_btn_option_teal_active");
+    private readonly AvatarAtlasKit _avatars = new(services.ToonAtlases);
+    private readonly bool _illustratedArt = illustratedArt;
 
     private IReadOnlyList<ChildProfile> _profiles = [];
 
-    // Textos de cada cartão, montados uma vez por visita à tela (0 B por quadro)
-    private readonly Dictionary<ChildProfile, (string CardId, string Stars, string Stickers)> _cardTexts =
+    // Textos de cada cartão e paginação, montados só quando mudam (0 B por quadro)
+    private readonly Dictionary<ChildProfile, (string CardId, string Stars, string Stickers, string ChildTitle)> _cardTexts =
         new(ReferenceEqualityComparer.Instance);
+    private readonly CachedText<(int Page, int Total)> _pageText =
+        new(static k => string.Create(CultureInfo.InvariantCulture, $"Página {k.Page} de {k.Total}"));
+
     private int _page;
     private string? _notice;
     private float _noticeTimer;
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+
+    /// <summary>Verdadeiro quando a tela está usando a casca ilustrada <c>ui_universal</c>.</summary>
+    internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
+
+    /// <summary>Verdadeiro quando os 8 medalhões infantis ilustrados (<c>avatars_ui</c>) estão ativos.</summary>
+    internal bool HasIllustratedAvatars => _illustratedArt && _avatars.IsAvailable;
 
     public override void Enter()
     {
@@ -39,6 +67,7 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         _notice = null;
         _noticeTimer = 0f;
         Services.Sfx.SetMusicTheme(Services.ActivePreferredTheme);
+        PrepareArt();
 
         if (_profiles.Count == 0)
             Services.Speech.Speak("Olá! Eu sou a Lalá! Vamos criar o primeiro perfil para começar a brincar?", interrupt: true);
@@ -49,10 +78,22 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     public override void Exit()
     {
         Services.Speech.Stop();
+        _avatars.Release();
+    }
+
+    private void PrepareArt()
+    {
+        if (!_illustratedArt)
+            return;
+
+        var profile = Services.QualityManager.ActiveProfile;
+        _kit.Prepare(profile);
+        _avatars.Prepare(profile);
     }
 
     protected override void OnUpdate(float dt)
     {
+        PrepareArt();
         if (_noticeTimer > 0f)
         {
             _noticeTimer -= dt;
@@ -62,10 +103,22 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
 
     protected override void OnDraw()
     {
-        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
+        if (!Raylib.IsWindowReady())
+            return;
 
-        // Soft cream veil so cards stay super readable (dyslexia-friendly contrast)
-        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.76f));
+        if (Raylib.IsWindowReady())
+        {
+            var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+            WorldBackgrounds.Draw(Services.ActivePreferredTheme, comfort ? 0f : Time);
+
+            // Soft cream veil so cards stay super readable (dyslexia-friendly contrast)
+            Raylib.DrawRectangle(
+                0,
+                0,
+                VirtualScreen.Width,
+                VirtualScreen.Height,
+                Theme.Background.WithAlpha(IsIllustrated ? 0.36f : 0.76f));
+        }
 
         DrawHeaderBar();
 
@@ -77,15 +130,38 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         if (!string.IsNullOrEmpty(_notice))
         {
             var toast = new Rectangle(370, 646, 540, 52);
-            Shapes.DrawCard(toast, Theme.Panel, Theme.Orange, 0.4f, 3f, shadow: true);
-            Text.DrawInRect(_notice, toast, 20f, Theme.Text, bold: true);
+            if (IsIllustrated)
+            {
+                _kit.Panel("ui_frame_card_inset_cream", toast, Color.White);
+                IllustratedUiKit.Centered(_notice, toast, 20f, ToonPalette.ReadText, bold: true);
+            }
+            else if (Raylib.IsWindowReady())
+            {
+                Shapes.DrawCard(toast, Theme.Panel, Theme.Orange, 0.4f, 3f, shadow: true);
+                Text.DrawInRect(_notice, toast, 20f, Theme.Text, bold: true);
+            }
         }
     }
 
     private void DrawHeaderBar()
     {
+        if (IsIllustrated)
+            _kit.Panel("ui_frame_topbar_parchment", new Rectangle(0f, 0f, VirtualScreen.Width, 92f), Color.White);
+
         // Back to Title Menu button
-        if (Widgets.BackButton(new Vector2(48, 56)))
+        var backCenter = new Vector2(48, 48);
+        bool back;
+        if (IsIllustrated)
+        {
+            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), Color.White);
+            back = Input.ClickedInCircle(backCenter, 31f);
+        }
+        else
+        {
+            back = Raylib.IsWindowReady() ? Widgets.BackButton(backCenter) : Input.ClickedInCircle(backCenter, 28f);
+        }
+
+        if (back)
         {
             Services.Sfx.Play(SfxId.Click);
             Services.Scenes.Go(new SplashScene(Services));
@@ -94,7 +170,7 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
 
         // Speaker button
         var muted = !Services.Speech.Enabled;
-        if (Widgets.SpeakerButton(new Vector2(126, 56), 28, Services.Speech.IsSpeaking, Time, muted: muted))
+        if (Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(126, 48), 28, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
             if (muted) Services.ToggleNarration();
@@ -104,22 +180,34 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
             Services.Speech.Speak(msg, interrupt: true);
         }
 
-        Text.DrawDisplayCentered("Quem vai brincar hoje?", new Vector2(404, 56), 42f, Theme.PrimaryDark);
-
-        // Compact brand pill in upper-right-center
-        BrandLogoRenderer.DrawCompactLogo(new Vector2(746, 54), 0.90f, Time);
+        if (Raylib.IsWindowReady())
+        {
+            Text.DrawDisplayCentered("Quem vai brincar hoje?", new Vector2(404, 48), 40f, IsIllustrated ? HeadingNavy : Theme.PrimaryDark);
+            BrandLogoRenderer.DrawCompactLogo(new Vector2(746, 48), 0.88f, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
+        }
 
         // Audio / Music toggle button
         var musicLabel = Services.Sfx.MusicEnabled ? "Música: ON" : "Música: OFF";
-        var musicCol = Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray;
-        if (Widgets.Button(new Rectangle(872, 26, 178, 56), musicLabel, musicCol, Color.White, fontSize: 20f))
+        var musicRect = new Rectangle(872, 20, 178, 54);
+        var musicClicked = IsIllustrated
+            ? _kit.Button(musicRect, Services.Sfx.MusicEnabled ? "ui_btn_wood_blue_idle" : "ui_btn_option_wood_idle", musicLabel, 19f, Services.Sfx.MusicEnabled ? Color.White : ToonPalette.ReadText, shadow: Services.Sfx.MusicEnabled)
+            : Raylib.IsWindowReady()
+                ? Widgets.Button(musicRect, musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 20f)
+                : Input.ClickedIn(musicRect);
+        if (musicClicked)
         {
             Services.ToggleMusic();
             Services.Sfx.Play(SfxId.Click);
         }
 
         // Educator button (protected by Parental Gate)
-        if (Widgets.Button(new Rectangle(1066, 26, 184, 56), "Educador", Theme.Purple, Color.White, fontSize: 22f))
+        var edRect = new Rectangle(1066, 20, 184, 54);
+        var edClicked = IsIllustrated
+            ? _kit.Button(edRect, "ui_btn_flat_purple_idle", "Educador", 21f, Color.White, shadow: true)
+            : Raylib.IsWindowReady()
+                ? Widgets.Button(edRect, "Educador", Theme.Purple, Color.White, fontSize: 22f)
+                : Input.ClickedIn(edRect);
+        if (edClicked)
         {
             Services.Sfx.Play(SfxId.Click);
             if (_profiles.Count == 0)
@@ -134,7 +222,6 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         }
     }
 
-    // Fora do desenho: a lambda capturando um local criava um objeto a cada quadro do cabeçalho
     private void OpenEducatorGate()
     {
         var target = Services.CurrentProfile
@@ -149,29 +236,46 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
     private void DrawEmptyWelcome()
     {
         var card = new Rectangle(190, 145, 900, 460);
-        Shapes.DrawCard(card, Theme.Panel, Theme.Primary.WithAlpha(0.35f), 0.12f, 3.5f, shadow: true);
+        if (IsIllustrated)
+        {
+            _kit.Panel("ui_frame_panel_parchment_rope", card, Color.White);
+            IllustratedUiKit.ReadingSurface(card, 26f, 22f, 28f);
+        }
+        else if (Raylib.IsWindowReady())
+        {
+            Shapes.DrawCard(card, Theme.Panel, Theme.Primary.WithAlpha(0.35f), 0.12f, 3.5f, shadow: true);
+        }
 
-        var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
-        MascotRenderer.Draw(new Vector2(360, 365), 1.45f, mood, Time);
+        if (Raylib.IsWindowReady())
+        {
+            var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
+            MascotRenderer.Draw(new Vector2(360, 365), 1.45f, mood, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
 
-        var bubble = new Rectangle(495, 195, 535, 178);
-        Shapes.DrawSpeechBubble(bubble, new Vector2(455, 315), Theme.Background, Theme.Primary);
-        Text.DrawWrapped(
-            "Olá! Eu sou a Lalá, a arara-azul!\nVamos criar o primeiro perfil para começar nossa aventura pelo Brasil!",
-            new Vector2(bubble.X + 26, bubble.Y + 26),
-            bubble.Width - 52,
-            25f,
-            Theme.Text,
-            bold: true,
-            lineSpacing: 1.38f);
+            var bubble = new Rectangle(495, 195, 535, 178);
+            Shapes.DrawSpeechBubble(bubble, new Vector2(455, 315), ToonPalette.ReadBackground, Theme.Primary);
+            Text.DrawWrapped(
+                "Olá! Eu sou a Lalá, a arara-azul!\nVamos criar o primeiro perfil para começar nossa aventura pelo Brasil!",
+                new Vector2(bubble.X + 26, bubble.Y + 26),
+                bubble.Width - 52,
+                25f,
+                ToonPalette.ReadText,
+                bold: true,
+                lineSpacing: 1.38f);
+        }
 
-        if (Widgets.Button(new Rectangle(520, 430, 440, 96), "+ Nova Criança", Theme.Green, Color.White, fontSize: 34f))
+        var ctaRect = new Rectangle(520, 430, 440, 90);
+        var clicked = IsIllustrated
+            ? _kit.Button(ctaRect, "ui_btn_rope_green_wide_idle", "+ Nova Criança", 32f, ToonPalette.ReadText)
+            : Raylib.IsWindowReady()
+                ? Widgets.Button(ctaRect, "+ Nova Criança", Theme.Green, Color.White, fontSize: 34f)
+                : Input.ClickedIn(ctaRect);
+        if (clicked)
         {
             Services.Sfx.Play(SfxId.Click);
             Services.Scenes.Go(new WelcomeOnboardingScene(Services));
         }
 
-        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
+        DrawFooter();
     }
 
     private void DrawProfileGrid()
@@ -183,11 +287,11 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         var count = Math.Min(ProfilesPerPage, _profiles.Count - start);
 
         const float cardW = 266f;
-        const float cardH = 376f;
+        const float cardH = 382f;
         const float gap = 26f;
         var totalW = (count * cardW) + ((count - 1) * gap);
         var startX = (VirtualScreen.Width - totalW) * 0.5f;
-        const float startY = 148f;
+        const float startY = 142f;
 
         for (var i = 0; i < count; i++)
         {
@@ -203,95 +307,157 @@ public sealed class ProfileSelectScene(GameServices services) : Scene(services)
         // Page buttons when there are more than 4 profiles
         if (totalPages > 1)
         {
-            if (Widgets.Button(new Rectangle(46, 312, 56, 68), "<", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page > 0))
+            var prevRect = new Rectangle(46, 312, 56, 68);
+            var prevClicked = IsIllustrated
+                ? _page > 0 && _kit.Button(prevRect, "ui_btn_option_wood_idle", "<", 28f, ToonPalette.ReadText)
+                : Raylib.IsWindowReady()
+                    ? Widgets.Button(prevRect, "<", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page > 0)
+                    : _page > 0 && Input.ClickedIn(prevRect);
+            if (prevClicked)
             {
                 Services.Sfx.Play(SfxId.Click);
                 _page--;
             }
 
-            if (Widgets.Button(new Rectangle(1178, 312, 56, 68), ">", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page < totalPages - 1))
+            var nextRect = new Rectangle(1178, 312, 56, 68);
+            var nextClicked = IsIllustrated
+                ? _page < totalPages - 1 && _kit.Button(nextRect, "ui_btn_option_wood_idle", ">", 28f, ToonPalette.ReadText)
+                : Raylib.IsWindowReady()
+                    ? Widgets.Button(nextRect, ">", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page < totalPages - 1)
+                    : _page < totalPages - 1 && Input.ClickedIn(nextRect);
+            if (nextClicked)
             {
                 Services.Sfx.Play(SfxId.Click);
                 _page++;
             }
 
-            Text.DrawCentered($"Página {_page + 1} de {totalPages}", 640f, 546f, 20f, Theme.TextSoft, bold: true);
+            if (Raylib.IsWindowReady())
+                Text.DrawCentered(_pageText.For((_page + 1, totalPages)), 640f, 544f, 20f, IsIllustrated ? HeadingNavy : Theme.TextSoft, bold: true);
         }
 
-        // Friendly Lalá in bottom-left + Big "+ Nova Criança" CTA centered at bottom
-        var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Idle;
-        MascotRenderer.Draw(new Vector2(106, 636), 0.78f, mood, Time);
+        if (Raylib.IsWindowReady())
+        {
+            var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Idle;
+            MascotRenderer.Draw(new Vector2(106, 632), 0.78f, mood, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
+        }
 
-        if (Widgets.Button(new Rectangle(450, 566, 380, 82), "+ Nova Criança", Theme.Green, Color.White, fontSize: 30f))
+        var newBtn = new Rectangle(450, 564, 380, 78);
+        var newClicked = IsIllustrated
+            ? _kit.Button(newBtn, "ui_btn_rope_green_wide_idle", "+ Nova Criança", 29f, ToonPalette.ReadText)
+            : Raylib.IsWindowReady()
+                ? Widgets.Button(newBtn, "+ Nova Criança", Theme.Green, Color.White, fontSize: 30f)
+                : Input.ClickedIn(newBtn);
+        if (newClicked)
         {
             Services.Sfx.Play(SfxId.Click);
             Services.Scenes.Go(new WelcomeOnboardingScene(Services));
         }
 
-        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
+        DrawFooter();
     }
 
     private bool DrawProfileCard(Rectangle rect, ChildProfile profile, int index)
     {
         var hover = Input.IsHover(rect);
+        var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         var accent = Theme.Playful[index % Theme.Playful.Length];
         if (!_cardTexts.TryGetValue(profile, out var texts))
-            _cardTexts[profile] = texts = ($"profile_{profile.Id}", $"{profile.Stars}", $"{profile.Stickers.Count}/24 fig.");
+        {
+            _cardTexts[profile] = texts = (
+                $"profile_{profile.Id}",
+                profile.Stars.ToString(CultureInfo.InvariantCulture),
+                string.Create(CultureInfo.InvariantCulture, $"{profile.Stickers.Count}/{StickerCatalog.All.Count} fig."),
+                profile.Level.ChildTitle());
+        }
 
-        var (drawRect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
-            CardId: texts.CardId,
-            Rect: rect,
-            Fill: Theme.Panel,
-            Border: hover ? accent : accent.WithAlpha(0.55f),
-            Biome: null,
-            IsHovered: hover,
-            IsPressed: hover && Input.Down,
-            IsSelected: false,
-            IsHinted: false,
-            IsEliminated: false,
-            IsCollectibleFoil: hover,
-            Alpha: 1f,
-            CornerRadiusPx: 20f,
-            BorderWidth: hover ? 4.2f : 3f,
-            Time: Time));
+        var drawRect = rect;
+        var parallax = Vector2.Zero;
+        if (IsIllustrated)
+        {
+            var lift = hover && !comfort ? 4f : 0f;
+            drawRect = new Rectangle(rect.X, rect.Y - lift, rect.Width, rect.Height);
+            _kit.Panel(CardFrames[index % CardFrames.Length], drawRect, Color.White);
+            IllustratedUiKit.ReadingSurface(drawRect, 18f, 18f, 22f);
+        }
+        else if (Raylib.IsWindowReady())
+        {
+            (drawRect, _, parallax) = CardDeckRenderer.DrawCardSurface(new TactileCardSpec(
+                CardId: texts.CardId,
+                Rect: rect,
+                Fill: Theme.Panel,
+                Border: hover ? accent : accent.WithAlpha(0.55f),
+                Biome: null,
+                IsHovered: hover,
+                IsPressed: hover && Input.Down,
+                IsSelected: false,
+                IsHinted: false,
+                IsEliminated: false,
+                IsCollectibleFoil: hover && !comfort,
+                Alpha: 1f,
+                CornerRadiusPx: 20f,
+                BorderWidth: hover ? 4.2f : 3f,
+                Time: comfort ? 0f : Time));
 
-        // Decorative colored header band
-        Raylib.DrawRectangleRounded(
-            new Rectangle(drawRect.X + 8, drawRect.Y + 8, drawRect.Width - 16, 128),
-            0.18f,
-            10,
-            accent.WithAlpha(0.15f));
+            Raylib.DrawRectangleRounded(
+                new Rectangle(drawRect.X + 8, drawRect.Y + 8, drawRect.Width - 16, 128),
+                0.18f,
+                10,
+                accent.WithAlpha(0.15f));
+        }
 
-        // Avatar medallion with 3D parallax & Retained GPU Illustration Cache
         var cx = drawRect.X + (drawRect.Width * 0.5f);
-        var avatarCenter = new Vector2(cx, drawRect.Y + 86f);
-        CardDeckRenderer.DrawIllustratedMedallion(profile.AvatarKey, avatarCenter, 114f, accent, parallax, hover ? Time : 0f);
+        var avatarCenter = new Vector2(cx, drawRect.Y + 88f);
+        if (!_avatars.DrawAvatar(profile.AvatarKey, avatarCenter, 112f, selected: hover))
+        {
+            if (Raylib.IsWindowReady())
+                CardDeckRenderer.DrawIllustratedMedallion(profile.AvatarKey, avatarCenter, 114f, accent, parallax, hover && !comfort ? Time : 0f);
+        }
 
-        // Child Name
-        Text.DrawCentered(profile.Name, cx, drawRect.Y + 174f, 30f, Theme.Text, bold: true);
+        if (Raylib.IsWindowReady())
+        {
+            Text.DrawCentered(profile.Name, cx, drawRect.Y + 174f, 29f, ToonPalette.ReadText, bold: true);
 
-        // Reading level badge
-        var badge = new Rectangle(drawRect.X + 18, drawRect.Y + 204, drawRect.Width - 36, 40);
-        Shapes.DrawCard(badge, accent.WithAlpha(0.20f), accent.WithAlpha(0.5f), 0.45f, 1.5f, shadow: false);
-        Text.DrawInRect(profile.Level.ChildTitle(), badge, 17f, Theme.Text, bold: true);
+            var badge = new Rectangle(drawRect.X + 22, drawRect.Y + 204, drawRect.Width - 44, 38);
+            if (IsIllustrated)
+                _kit.Panel("ui_frame_card_inset_cream", badge, Color.White);
+            else
+                Shapes.DrawCard(badge, accent.WithAlpha(0.20f), accent.WithAlpha(0.5f), 0.45f, 1.5f, shadow: false);
+            Text.DrawInRect(texts.ChildTitle, badge, 16.5f, ToonPalette.ReadText, bold: true);
 
-        // Stats row: Stars + Stickers
-        var statsY = drawRect.Y + 276f;
-        Shapes.DrawStar(new Vector2(drawRect.X + 54, statsY), 16f, Theme.Yellow);
-        Text.Draw(texts.Stars, drawRect.X + 78, statsY - 12, 22f, Theme.Text, bold: true);
+            var statsY = drawRect.Y + 276f;
+            Shapes.DrawStar(new Vector2(drawRect.X + 52, statsY), 15f, Theme.Yellow);
+            Text.Draw(texts.Stars, drawRect.X + 74, statsY - 12, 22f, ToonPalette.ReadText, bold: true);
 
-        var stickerPill = new Rectangle(drawRect.X + 132, statsY - 16, 116, 32);
-        Shapes.DrawCard(stickerPill, Theme.Background, Theme.Orange.WithAlpha(0.6f), 0.5f, 1.5f, shadow: false);
-        Text.DrawInRect(texts.Stickers, stickerPill, 16f, Theme.Text, bold: true);
+            var stickerPill = new Rectangle(drawRect.X + 126, statsY - 16, 118, 32);
+            Shapes.DrawCard(stickerPill, ToonPalette.ReadBackground, Theme.Orange.WithAlpha(0.6f), 0.5f, 1.5f, shadow: false);
+            Text.DrawInRect(texts.Stickers, stickerPill, 15.5f, ToonPalette.ReadText, bold: true);
 
-        // Action prompt pill at card bottom
-        var ctaRect = new Rectangle(drawRect.X + 26, drawRect.Y + drawRect.Height - 58, drawRect.Width - 52, 42);
-        var ctaText = profile.PlacementCompleted ? "Brincar!" : "Boas-vindas!";
-        var ctaCol = hover ? Theme.Green : Theme.Primary;
-        Shapes.DrawCard(ctaRect, ctaCol, ctaCol.Darken(0.18f), 0.4f, 2f, shadow: false);
-        Text.DrawInRect(ctaText, ctaRect, 20f, Color.White, bold: true);
+            var ctaRect = new Rectangle(drawRect.X + 26, drawRect.Y + drawRect.Height - 62, drawRect.Width - 52, 44);
+            var ctaText = profile.PlacementCompleted ? "Brincar!" : "Boas-vindas!";
+            if (IsIllustrated)
+            {
+                _kit.Panel(hover ? "ui_btn_option_teal_active" : "ui_btn_wood_blue_idle", ctaRect, Color.White, ctaRect.Height / 42f);
+                IllustratedUiKit.Centered(ctaText, ctaRect, 19.5f, Color.White, bold: true);
+            }
+            else
+            {
+                var ctaCol = hover ? Theme.Green : Theme.Primary;
+                Shapes.DrawCard(ctaRect, ctaCol, ctaCol.Darken(0.18f), 0.4f, 2f, shadow: false);
+                Text.DrawInRect(ctaText, ctaRect, 20f, Color.White, bold: true);
+            }
+        }
 
         return Input.ClickedIn(rect);
+    }
+
+    private void DrawFooter()
+    {
+        if (!Raylib.IsWindowReady())
+            return;
+
+        if (IsIllustrated)
+            Raylib.DrawRectangleRounded(new Rectangle(498f, 693f, 284f, 23f), 0.9f, 8, ToonPalette.ReadBackground.WithAlpha(0.9f));
+        BrandFooter.Draw(lightText: false, rightAligned: false, y: 704f);
     }
 
     private void OpenProfile(ChildProfile profile)

@@ -127,6 +127,13 @@ public abstract class MiniGameBase : IMiniGame
     /// <summary>Arte ilustrada carregada no início da fase; nula quando não há arte local.</summary>
     protected MiniGameStageArt? StageArt => _stageArt;
 
+    /// <summary>
+    /// Verdadeiro quando o guia texturizado (<see cref="LalaTutorStageView.TexturedGuide"/>) já está presente
+    /// no poleiro da lição, evitando duplicidade dissonante com os recortes estáticos de Lalá das pranchas
+    /// <c>mg_NN</c> (Decisão 7).
+    /// </summary>
+    protected internal bool SuppressStaticLalaHost => _tutorView.TexturedGuide is not null;
+
     public void Start(Exercise exercise, MiniGameContext context)
     {
         Exercise = exercise;
@@ -139,6 +146,19 @@ public abstract class MiniGameBase : IMiniGame
             context.Services.QualityManager.ActiveProfile);
         ApplyStageArt();
         _tutorView.UseTexturedGuides(context.Services);
+        // Aquece o guia texturizado já no quadro 0 (Start), evitando flash de 1 quadro do recorte estático (Decisão 7)
+        _tutorView.Update(
+            0f,
+            perchAnchor: new Vector2(82f, 660f),
+            scale: 1.48f,
+            theme: context.WorldTheme,
+            expression: LalaExpression.Speaking,
+            speechAmplitude: 0f,
+            profile: context.Services.QualityManager.ActiveProfile,
+            pointTargetWorld: null,
+            protectedZoneA: GetProtectedZoneARect(),
+            plaqueLabel: LalaTutorStageView.ResolvePlaqueLabel(exercise.Type),
+            persona: context.Services.Speech.Persona);
         Time = 0f;
         _elapsedPlaySeconds = 0f;
         _nextTutorEvalSeconds = 7.5f;

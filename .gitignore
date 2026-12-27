@@ -37,3 +37,6 @@ __pycache__/
 /src/AlphaKids.Game/Assets/Toon/atlas/boss*
 /src/AlphaKids.Game/Assets/Toon/atlas/tileset*
 /src/AlphaKids.Game/Assets/Toon/atlas/typo_*
+/src/AlphaKids.Game/Assets/Toon/atlas/album_*
+/src/AlphaKids.Game/Assets/Toon/atlas/avatars_*
+/src/AlphaKids.Game/Assets/Toon/atlas/host_*
