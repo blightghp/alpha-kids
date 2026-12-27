@@ -51,7 +51,11 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
     private string? _notice;
     private float _noticeTimer;
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomCenter;
+
+    public override SubtitleSafeBand? SubtitleSafeArea => _profiles.Count == 0
+        ? new(210f, 612f, 860f, 78f, GrowUpward: false, MaxLines: 2)
+        : new(848f, 566f, 414f, 80f, GrowUpward: false, MaxLines: 2);
 
     /// <summary>Verdadeiro quando a tela está usando a casca ilustrada <c>ui_universal</c>.</summary>
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;

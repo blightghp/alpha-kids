@@ -155,7 +155,7 @@ public sealed partial class PonteSilabasMiniGame : MiniGameBase
                 76f,
                 Theme.Green,
                 Vector2.Zero,
-                Time);
+                Time * Motion);
         }
 
         Text.DrawInRect(
@@ -169,10 +169,11 @@ public sealed partial class PonteSilabasMiniGame : MiniGameBase
         DrawStream(art);
         DrawStreamShimmer(art);
 
-        // Margens, postes e a corda do corrimão acima das tábuas
+        // Margens, postes, corrimão e tirantes verticais de corda pintada (XPBD)
         DrawBanks(art);
         DrawPosts(art);
         DrawHandrail(art);
+        DrawRopeHangers(art);
 
         var rc = RadianceCascades2D.Active;
         rc?.BeginFrame();
@@ -202,12 +203,13 @@ public sealed partial class PonteSilabasMiniGame : MiniGameBase
 
         DrawSnapSplash(art);
 
-        // Cheerful little frog waiting on left bank (or hopping across when bridge completes!)
+        // Sapinho pintado (mg_polish) esperando na margem esquerda ou saltando sobre a ponte completa!
         var frogX = 148f + (Easing.InOutQuad(_frogCrossProgress) * 984f);
         var frogHop = _bridgeCompleted
-            ? MathF.Abs(MathF.Sin(_frogCrossProgress * MathF.PI * 5f)) * 42f
-            : MathF.Abs(MathF.Sin(Time * 2.5f)) * 6f;
-        DrawTinyBridgeFrog(new Vector2(frogX, 340f - frogHop), Time);
+            ? MathF.Abs(MathF.Sin(_frogCrossProgress * MathF.PI * 5f)) * 42f * Motion
+            : MathF.Abs(MathF.Sin(Time * 2.5f)) * 6f * Motion;
+        if (!DrawPaintedBridgeFrog(art, new Vector2(frogX, 344f - frogHop)))
+            DrawTinyBridgeFrog(new Vector2(frogX, 340f - frogHop), Time * Motion);
 
         // Tactile 3D SDF Syllable Plank Options below the river (y = 452..564)
         for (var i = 0; i < Exercise.Options.Count && i < _optionRects.Count; i++)

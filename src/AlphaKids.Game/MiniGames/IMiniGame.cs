@@ -145,6 +145,8 @@ public abstract class MiniGameBase : IMiniGame
             StageBackdrop,
             context.Services.QualityManager.ActiveProfile);
         ApplyStageArt();
+        context.Services.LexiconIcons.Prepare(context.Services.QualityManager.ActiveProfile);
+        Art.IconLibrary.ActiveLexicon = context.Services.LexiconIcons;
         _tutorView.UseTexturedGuides(context.Services);
         // Aquece o guia texturizado já no quadro 0 (Start), evitando flash de 1 quadro do recorte estático (Decisão 7)
         _tutorView.Update(
@@ -194,11 +196,16 @@ public abstract class MiniGameBase : IMiniGame
     public void Update(float dt)
     {
         Time += dt;
+        var activeProfile = Services.QualityManager.ActiveProfile;
         if (_stageArt is not null)
         {
-            _stageArt.EnsureResident(Services, Services.QualityManager.ActiveProfile);
+            _stageArt.EnsureResident(Services, activeProfile);
             ApplyStageArt();
         }
+
+        if (!Services.LexiconIcons.IsAvailable)
+            Services.LexiconIcons.Prepare(activeProfile);
+        Art.IconLibrary.ActiveLexicon = Services.LexiconIcons;
 
         if (!IsCompleting)
         {
@@ -219,7 +226,6 @@ public abstract class MiniGameBase : IMiniGame
         OnUpdate(dt);
 
         // Atualiza a Lalá Rig 2D pousada na placa/galho lateral sincronizada com os 3 níveis de dica e lip-sync TTS
-        var activeProfile = Services.QualityManager.ActiveProfile;
         var expr = LalaTutorStageView.MapPedagogicalExpression(
             MascotMood,
             Errors,
@@ -288,11 +294,11 @@ public abstract class MiniGameBase : IMiniGame
         if (_stageArt is { HasBackdrop: true } art)
         {
             art.DrawBackdrop();
-            art.DrawAmbient(Context.WorldTheme, Time, Motion);
+            art.DrawAmbient(Context.WorldTheme, Time, Motion, Services.QualityManager.ActiveProfile);
             return;
         }
 
-        WorldBackgrounds.Draw(Context.WorldTheme, Time);
+        WorldBackgrounds.Draw(Context.WorldTheme, Time * Motion);
         LessonHudKit.DrawMinigameStageProps(Context.WorldTheme);
     }
 

@@ -72,7 +72,10 @@ public sealed partial class IslandMapScene(
     private readonly CachedText<(int Earned, int Max)> _starCountText = new(static k => $"{k.Earned} / {k.Max}");
     private readonly CachedText<int> _stageBadgeText = new(static order => $"ETAPA {order}");
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomCenter;
+
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        new(504f, 582f, 386f, 102f, GrowUpward: false, MaxLines: 3);
 
     public override void Enter()
     {

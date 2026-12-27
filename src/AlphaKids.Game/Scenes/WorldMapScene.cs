@@ -161,6 +161,9 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
 
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        new(220f, 80f, 840f, 54f, GrowUpward: false, MaxLines: 2);
+
     /// <summary>Atlas ativo do contexto <c>world_map</c> (exposto internamente para auditoria de testes).</summary>
     internal ToonAtlas? ActiveWorldMapAtlas => _boundAtlas;
 

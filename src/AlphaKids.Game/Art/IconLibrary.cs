@@ -1,23 +1,33 @@
 using System.Numerics;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Art;
 
 /// <summary>
-/// Procedural vector icon library for all <see cref="Domain.Art.ArtKeys"/> words, avatars and stickers.
-/// Stage 2 (ADR-0005 / Wave 1): backed automatically by <see cref="RetainedIllustrationCache"/> so every
-/// illustration is baked once into a crisp GPU tile and blitted as 1 textured quad with subtle organic
-/// GPU micro-motion (-75 % CPU tessellation per frame).
+/// Illustrated + procedural icon library for all <see cref="Domain.Art.ArtKeys"/> words, avatars and stickers.
+/// Prefers the painted <see cref="LexiconIconAtlas"/> (<c>lexicon_icons</c>) whenever available and falls back
+/// seamlessly piece-by-piece to <see cref="RetainedIllustrationCache"/> / procedural <c>WordIconsPart1/2</c>.
 /// </summary>
 public static class IconLibrary
 {
+    /// <summary>Active painted lexicon atlas bound by <see cref="GameApp"/> / lessons (null in clean public clones).</summary>
+    internal static LexiconIconAtlas? ActiveLexicon { get; set; }
+
     public static void Draw(string? key, Vector2 center, float size, float time = 0f) =>
         Draw(key, center, size, time, alpha: 1f, tiltDeg: 0f);
 
     public static void Draw(string? key, Vector2 center, float size, float time, float alpha, float tiltDeg)
     {
         if (string.IsNullOrWhiteSpace(key) || size <= 1f || alpha <= 0.01f) return;
+
+        // Prefere o pictograma pintado de lexicon_icons (0 B/quadro); sem arte local recua para o vetorial
+        if (ActiveLexicon is { IsAvailable: true } lexicon
+            && lexicon.TryDrawWord(key, center, size, alpha, tiltDeg))
+        {
+            return;
+        }
 
         var k = key.Trim().ToLowerInvariant();
         if (RetainedIllustrationCache.Active is { } cache

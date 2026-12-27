@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "",
     [switch]$SkipPublish
 )
@@ -52,6 +52,20 @@ if (-not $SkipPublish) {
         -o publish\win-x64 `
         --nologo
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+}
+
+# Reserva pós-v1.0: sempre remove da pasta de publicação o mapa reservado da Ilha 6 (inclusive sob -SkipPublish)
+# e falha fechado caso algum arquivo residual permaneça antes de acionar o ISCC.exe (mantido e validado localmente no repo)
+$publishAtlasDir = Join-Path $RepoRoot "publish\win-x64\Assets\Toon\atlas"
+if (Test-Path $publishAtlasDir) {
+    $isl06Items = @(Get-ChildItem -Path $publishAtlasDir -Filter "island_map_isl06*")
+    foreach ($item in $isl06Items) {
+        Remove-Item -LiteralPath $item.FullName -Force
+    }
+    $remainingIsl06 = @(Get-ChildItem -Path $publishAtlasDir -Filter "island_map_isl06*")
+    if ($remainingIsl06.Count -gt 0) {
+        throw "Failed to strip reserved post-v1.0 Island 6 atlas files from publish folder: $($remainingIsl06.Name -join ', ')"
+    }
 }
 
 $publishedExe = Join-Path $RepoRoot "publish\win-x64\AlphaKids.exe"

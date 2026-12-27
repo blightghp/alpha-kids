@@ -41,10 +41,18 @@ public sealed class LoadingTransitionScene : Scene
     private bool _transitioned;
     private float _sparkleTimer;
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomLeft;
+
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        new(20f, 616f, 374f, 76f, GrowUpward: true, MaxLines: 2);
 
     /// <summary>Verdadeiro quando a tela está usando a moldura ilustrada <c>ui_universal</c>.</summary>
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
+
+    /// <summary>Verdadeiro quando o cartão educativo ativo usa pictograma/medalhão ilustrado de <c>lexicon_icons</c>.</summary>
+    internal bool HasIllustratedInsightIcon =>
+        _illustratedArt && Services.LexiconIcons.IsAvailable
+        && (Services.LexiconIcons.HasWord(_insight.IconKey) || Services.LexiconIcons.HasCategory(_insight.Category));
 
     public LoadingTransitionScene(
         GameServices services,
@@ -111,12 +119,19 @@ public sealed class LoadingTransitionScene : Scene
     public override void Exit()
     {
         Services.Speech.Stop();
+        if (ReferenceEquals(IconLibrary.ActiveLexicon, Services.LexiconIcons))
+            IconLibrary.ActiveLexicon = null;
+        Services.LexiconIcons.Release();
     }
 
     private void PrepareArt()
     {
         if (_illustratedArt)
+        {
             _kit.Prepare(Services.QualityManager.ActiveProfile);
+            Services.LexiconIcons.Prepare(Services.QualityManager.ActiveProfile);
+            IconLibrary.ActiveLexicon = Services.LexiconIcons;
+        }
     }
 
     protected override void OnUpdate(float dt)
@@ -269,14 +284,20 @@ public sealed class LoadingTransitionScene : Scene
 
         // Top-right audio + next-card controls inside card
         bool speakClicked;
+        var muted = !Services.Speech.Enabled;
         if (illustrated)
         {
-            speakClicked = _kit.Button(new Rectangle(card.X + card.Width - 78f, card.Y + 24f, 46f, 46f), "ui_btn_round_speaker_blue_idle", string.Empty, 16f, Color.White);
+            var speakRect = new Rectangle(card.X + card.Width - 78f, card.Y + 24f, 46f, 46f);
+            var speakCenter = new Vector2(speakRect.X + 23f, speakRect.Y + 23f);
+            _kit.Image("ui_btn_round_speaker_blue_idle", speakRect, muted ? Color.LightGray : Color.White);
+            if (muted && Raylib.IsWindowReady())
+                Raylib.DrawLineEx(speakCenter + new Vector2(-13f, 13f), speakCenter + new Vector2(13f, -13f), 4f, Theme.Red);
+            speakClicked = Input.ClickedInCircle(speakCenter, 24f);
         }
         else
         {
             var speakCenter = new Vector2(card.X + card.Width - 46f, card.Y + 45f);
-            speakClicked = Widgets.SpeakerButton(speakCenter, 24f, Services.Speech.IsSpeaking, Time * motion, accent, muted: !Services.Speech.Enabled);
+            speakClicked = Widgets.SpeakerButton(speakCenter, 24f, Services.Speech.IsSpeaking, Time * motion, accent, muted: muted);
         }
 
         if (speakClicked)
@@ -302,13 +323,28 @@ public sealed class LoadingTransitionScene : Scene
                 Particles.BurstSparkles(new Vector2(card.X + 120f, card.Y + 180f), accent, 14, 110f);
         }
 
-        // Left illustrated medallion (visual emotional anchor)
+        // Left illustrated medallion (visual emotional anchor — 100% pintado via lexicon_icons com fallback vetorial)
         var iconCenter = new Vector2(card.X + 122f, card.Y + 188f);
         if (Raylib.IsWindowReady())
         {
             Raylib.DrawCircleV(iconCenter, 70f, accent.Lighten(0.86f));
             Raylib.DrawCircleLinesV(iconCenter, 70f, accent.WithAlpha(0.55f));
-            IconLibrary.Draw(_insight.IconKey, iconCenter, 102f, Time * motion);
+            if (!_illustratedArt
+                || (!Services.LexiconIcons.TryDrawWord(_insight.IconKey, iconCenter, 122f)
+                    && !Services.LexiconIcons.TryDrawCategory(_insight.Category, iconCenter, 122f)))
+            {
+                var prevLex = IconLibrary.ActiveLexicon;
+                if (!_illustratedArt)
+                    IconLibrary.ActiveLexicon = null;
+                try
+                {
+                    IconLibrary.Draw(_insight.IconKey, iconCenter, 102f, Time * motion);
+                }
+                finally
+                {
+                    IconLibrary.ActiveLexicon = prevLex;
+                }
+            }
         }
 
         // Right editorial content column (Curiosity Hook -> Evidence Body -> Citation — Lexend AAA on #FBF5E6)

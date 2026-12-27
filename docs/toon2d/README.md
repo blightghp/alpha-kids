@@ -23,9 +23,7 @@ Decisões arquiteturais: [ADR-0023 a ADR-0029](../adr/README.md).
 
 ## Estado
 
-**TA-00, TA-01, TA-02 e TA-04 — entregues.** Higiene das 89 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito,
-fundação Toon testada, kit de UI procedural, Zona A cartum (`ToonZoneA` + legendas do kit), transição de íris,
-pipeline de atlas/flipbook/sockets, empacotador CLI, atlas de exemplo `toon_lab` e laboratório com 4 abas.
+**Fase A entregue até a virada padrão (`TA-00`–`TA-20` e `TA-23` concluídos em `v0.4.0-alpha.5`, estágio Alpha; `TA-21` parcial aguardando gravação final de áudio; `TA-22` reservado pós-`v1.0`; `TA-24` e Fase B `TB-01`–`TB-11` planejados).** Higiene das 89 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito, visual Toon 2D ativo por padrão (`--classic` disponível como opt-out por uma versão), `54` atlas empacotados (`52` em mestra única `2x` + `2` públicos multiescala `splash_fx`/`toon_lab`), `9` rigs animados truecolor (4 protagonistas + 5 anfitriões das Ilhas 2–5), 15/15 minijogos 100 % pintados, álbum ilustrado com 48 figurinhas, 8 avatares infantis, pictogramas do léxico (`lexicon_icons`), legendas com ancoragem segura sem sobreposição e benchmark automatizado nos 4 perfis (`--bench-json`).
 
 | Kit de UI (PR-G3) | Movimento |
 |---|---|
@@ -33,20 +31,20 @@ pipeline de atlas/flipbook/sockets, empacotador CLI, atlas de exemplo `toon_lab`
 | **Paleta e tiers** | **Íris** |
 | ![Paleta e tiers](../screenshots/toon2d/ta01_paleta_tiers.png) | ![Íris](../screenshots/toon2d/ta01_iris.png) |
 
-Próximos pacotes: TA-05 (palco em camadas, papel e pós-processo); TA-03 aguarda cortes finais de PR-G3.
+Próximos passos: `TA-24` (validação empírica com crianças/educadores e certificação para `v1.0`) e, após a `v1.0`, início da Fase B (`TB-01`–`TB-11`, jogos eletrônicos de plataforma com acervos já catalogados e reservados).
 
 ## Como ver
 
-Laboratório (teclas `1`–`4` trocam de aba, `C` liga o conforto, `I` testa a íris, `Espaço`/`M`/`R` na aba 4, `Esc` volta):
+Laboratório (teclas `1`–`5` trocam de aba, `C` liga o conforto, `I` testa a íris, `Espaço`/`M`/`R` na aba 4, `Esc` volta):
 
 ```powershell
 & "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --scene toon_lab --dev-services --quality ultra
 ```
 
-Jogo com o visual novo onde ele já existe:
+O jogo já abre no visual Toon 2D por padrão (`TA-23`); para comparar com o modo clássico legado por uma versão:
 
 ```powershell
-& "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --toon
+& "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --classic
 ```
 
 ## Onde está no código
@@ -71,5 +69,5 @@ Jogo com o visual novo onde ele já existe:
 | **Íris** | Transição em que um círculo fecha e abre a cena |
 | **Socket** | Ponto nomeado de um desenho onde se prende boca, acessório ou efeito |
 | **Pacote (`TA-nn`, `TB-nn`)** | Unidade de trabalho auditável de até duas semanas |
-| **Flag `--toon`** | Liga o visual novo enquanto a migração cena a cena não termina |
+| **Flag `--toon` / `--classic`** | Visual Toon 2D é o padrão desde `v0.4.0-alpha.5` (`TA-23`); `--classic` desativa temporariamente por uma versão |
 | **Modo conforto** | Sem tremor, sem linha fervendo, sem grão, movimento reduzido a 35% |

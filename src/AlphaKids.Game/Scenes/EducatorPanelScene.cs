@@ -173,6 +173,9 @@ public sealed partial class EducatorPanelScene(
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomLeft;
 
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        new(24f, 678f, 476f, 38f, GrowUpward: false, MaxLines: 1);
+
     public override void Enter()
     {
         _profile = _explicitProfile ?? Services.CurrentProfile;
@@ -451,8 +454,8 @@ public sealed partial class EducatorPanelScene(
 
         // Split bottom area: Left = Error Patterns, Right = Recommendations + Recent Sessions
         var bodyY = topY + kpiH + 18f;
-        // Ilustrados, os painéis param antes para a moldura não passar por baixo do botão Termos Legais
-        var bodyH = IsIllustrated ? 676f - bodyY : VirtualScreen.Height - bodyY - 32f;
+        // Os painéis param em y = 674 em ambas as cascas, mantendo o rodapé e a faixa segura de legenda livres
+        var bodyH = 674f - bodyY;
 
         DrawErrorPatternsColumn(report, new Rectangle(marginX, bodyY, 616f, bodyH));
         DrawRecommendationsColumn(report, new Rectangle(marginX + 636f, bodyY, VirtualScreen.Width - (marginX * 2f) - 636f, bodyH));
@@ -688,7 +691,7 @@ public sealed partial class EducatorPanelScene(
             Say(view.MasteredLine, 1026f, topY + 10f, 18f, Theme.GreenDark, bold: true);
         }
 
-        // Main scrollable skill container
+        // Main scrollable skill container (preserva o retângulo de toque da barra de rolagem em ambas as cascas)
         var listH = art ? 676f - (topY + 54f) : VirtualScreen.Height - (topY + 76f);
         var listBox = new Rectangle(24, topY + 54f, VirtualScreen.Width - 48f, listH);
         MainPanel(listBox, Theme.Primary.WithAlpha(0.35f), 0.05f, 2f);

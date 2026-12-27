@@ -238,7 +238,7 @@ public sealed partial class SplashScene : Scene, IDisposable
         // 1. Hero Logo ALPHA KIDS (centralizado no céu aberto entre o Farol e os coqueiros direitos): o de madeira e
         // corda quando a arte local existe, senão o vetorial
         if (_logoAppear > 0.01f && !DrawPaintedLogo(amp))
-            BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 178f), 0.94f, Time * Math.Max(0.25f, amp), _logoAppear);
+            BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 178f), 0.94f, amp <= 0f ? 0f : Time * Math.Max(0.25f, amp), _logoAppear);
 
         // 2. Cartão de Subtítulo Zona A — creme de leitura #FBF5E6, texto #2B2B2B em Lexend 1.0×, aro de madeira PR-G3
         if (_logoAppear > 0.35f)
@@ -508,9 +508,11 @@ public sealed partial class SplashScene : Scene, IDisposable
         Input.ConsumeClick();
     }
 
+    internal bool IsIsland6Unlocked => ComputeIsland6Unlocked();
+
     private bool ComputeIsland6Unlocked()
     {
-        if (Services.Options.DevServices || Services.Options.ToonPreview)
+        if (Services.Options.DevServices)
             return true;
 
         if (Services.CurrentProfile is { UnlockedWorlds.Count: >= 5 })

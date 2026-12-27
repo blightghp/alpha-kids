@@ -98,6 +98,7 @@ public sealed class GameApp(LaunchOptions options)
             Fsr1Upscaler3DPass.Active = services.Fsr13D;
             RenderPassGraph.Active = services.PassGraph;
             MeshPackLoader.Active = services.MeshPack;
+            Art.IconLibrary.ActiveLexicon = services.LexiconIcons;
 
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
             services.SelectProfile(null);
@@ -204,6 +205,7 @@ public sealed class GameApp(LaunchOptions options)
         {
             // Deterministic native resource teardown under all exit paths (SEC-17 / CWE-404)
             VirtualScreen.ActiveHostTarget = null;
+            Art.IconLibrary.ActiveLexicon = null;
             CardDeckRenderer.Clear();
             services.Scenes.Shutdown();
             services.Sfx.Dispose();
@@ -317,8 +319,9 @@ public sealed class GameApp(LaunchOptions options)
             usingDev = true;
         }
 
-        // ADR-0027: com --toon, as transições usam a íris cartum no lugar do fade escuro.
-        var scenes = new SceneManager(options.ToonPreview ? Toon.IrisTransition.DrawOverlay : null);
+        // TA-08 / TA-23: visual Toon 2D ativo por padrão (íris cartum com corte calmo no Modo de Conforto Visual);
+        // --classic restaura o fade escuro legado por uma versão.
+        var scenes = new SceneManager(options.ToonPreview ? Toon.IrisTransition.DrawOverlayComfortAware : null);
         scenes.OnSceneTransition = static (action, sceneName) =>
             CrashFlightRecorder.Instance.RecordEvent($"Scene.{action}", sceneName);
 

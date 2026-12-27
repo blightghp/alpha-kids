@@ -63,6 +63,7 @@ As ilustracoes 2D em `assets/art/` e os atlas gerados a partir delas foram criad
 | 5 | Parallax Ilhas 2-5, Biblioteca, mapas internos e logotipo de madeira | `art/manifest/lote5_provenance.json` | 30 fontes locais |
 | 6 | VFX globais, Zona A, insignias e 15 kits de minijogos | `art/manifest/lote6_provenance.json` | 22 pranchas locais |
 | 7/8 (Pre-v1.0) | Album de Figurinhas (48 figurinhas + livro animado + VFX), 8 avatares infantis + selos e 5 rigs animados dos anfitrioes das Ilhas 2-5 (Caju, Dona Capivara, Pipoca, Saci e Boi-Bumba) | `art/manifest/lote7_album_profiles_provenance.json`, `art/manifest/lote7_island_hosts_provenance.json` | 78 fontes locais |
+| 8 (Pre-v1.0) | Pictogramas ilustrados do lexico e 6 medalhoes de categoria (`lexicon_icons`), pecas pintadas finais de `mg_02`/`mg_04`/`mg_11` e mascaras de papel/vinheta (`mg_polish`) | `art/manifest/lote8_lexicon_polish_provenance.json` | 48 fontes locais |
 | - | Pranchas de referencia `docs/toons/` (fora do Git) | - | 89 de 89 (contagem de 2026-12-23) |
 
 Regras:

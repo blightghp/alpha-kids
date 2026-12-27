@@ -27,6 +27,18 @@ public enum SubtitleDockMode
 }
 
 /// <summary>
+/// Faixa retangular livre declarada por uma cena para ancoragem determinística da legenda WCAG AAA sem
+/// sobreposição de títulos, Zona A ou botões (0 B alocados por quadro).
+/// </summary>
+public readonly record struct SubtitleSafeBand(
+    float X,
+    float Y,
+    float Width,
+    float Height,
+    bool GrowUpward = false,
+    int MaxLines = 2);
+
+/// <summary>
 /// Global WCAG AAA synchronized closed-caption / subtitle overlay (Alpha Kids v2.1).
 /// Renders every spoken cue from <see cref="Application.Abstractions.ISpeechService"/> in crisp,
 /// dyslexia-friendly Lexend typography on a calm dark-slate translucent pill (&gt; 13:1 contrast),
@@ -48,6 +60,9 @@ public sealed class SubtitleOverlayRenderer
 
     /// <summary>Opacidade atual calculada da pílula de legenda.</summary>
     internal float LastAlpha => _alpha;
+
+    /// <summary>Retângulo final da pílula de legenda calculado no último quadro visível (para auditoria de colisão).</summary>
+    internal Rectangle LastPillRect { get; private set; }
 
     public void UpdateAndDraw(GameServices services, float dt)
     {
@@ -133,15 +148,16 @@ public sealed class SubtitleOverlayRenderer
     // Legenda compacta (sem invadir a cena); refeita só quando o texto ou o limite de linhas muda
     internal string[] CompactCaption(IReadOnlyList<string> lines, int maxLines)
     {
-        if (!ReferenceEquals(lines, _compactSource) || _compact.Length != maxLines)
+        var count = Math.Max(1, Math.Min(maxLines, lines.Count));
+        if (!ReferenceEquals(lines, _compactSource) || _compact.Length != count)
         {
             _compactSource = lines;
-            _compact = new string[maxLines];
-            for (var i = 0; i < maxLines - 1; i++)
+            _compact = new string[count];
+            for (var i = 0; i < count - 1; i++)
                 _compact[i] = lines[i];
 
-            var last = lines[maxLines - 1];
-            _compact[maxLines - 1] = last.Length > 3 ? last[..Math.Min(last.Length, 74)] + "..." : last;
+            var last = lines[count - 1];
+            _compact[count - 1] = last.Length > 3 ? last[..Math.Min(last.Length, 74)] + "..." : last;
         }
 
         return _compact;
@@ -153,26 +169,30 @@ public sealed class SubtitleOverlayRenderer
 
     private VoicePersonaDescriptor? _persona;
 
-    private void DrawCaptionPill(GameServices services, string caption, float alpha, bool speaking)
+    /// <summary>
+    /// Calcula o retângulo final da pílula de legenda respeitando <paramref name="safeArea"/> quando declarada pela cena,
+    /// garantindo matematicamente que a legenda permaneça confinada dentro da faixa livre (0 B alocados).
+    /// </summary>
+    internal static Rectangle ComputeSafePillRect(
+        SubtitleDockMode dock,
+        SubtitleSafeBand? safeArea,
+        bool hasMinigameBanner,
+        float pillW,
+        float pillH)
     {
-        var dock = (services.Scenes.Current as Scene)?.SubtitleDock ?? SubtitleDockMode.BottomCenter;
-        var hasMinigameBanner = !string.IsNullOrWhiteSpace(services.ActiveMinigameBannerText);
-
-        // A consulta ao catálogo aloca (LINQ no domínio): só quando a voz muda
-        var selected = services.Speech.Persona;
-        var persona = _persona?.Persona == selected ? _persona : _persona = VoicePersonaCatalog.Get(selected);
-        var fullText = _captionText.For((persona.ShortName, services.Speech.Enabled, caption));
-        var useToonKit = services.Options.ToonPreview;
-
-        LastRenderedToonKitStyle = useToonKit;
-        LastCaptionText = fullText;
-
-        if (!Raylib.IsWindowReady())
+        if (safeArea is { Width: > 40f, Height: > 24f } band)
         {
-            return;
+            var clampedW = Math.Clamp(pillW, MathF.Min(180f, band.Width), band.Width);
+            var clampedH = MathF.Min(pillH, band.Height);
+            var rx = band.X + ((band.Width - clampedW) * 0.5f);
+            var ry = band.GrowUpward
+                ? (band.Y + band.Height) - clampedH
+                : band.Y + ((band.Height - clampedH) * 0.5f);
+            rx = Math.Clamp(rx, band.X, (band.X + band.Width) - clampedW);
+            ry = Math.Clamp(ry, band.Y, (band.Y + band.Height) - clampedH);
+            return new Rectangle(rx, ry, clampedW, clampedH);
         }
 
-        // Determine non-overlapping horizontal bounds and vertical dock anchor
         float maxPillW;
         float centerX;
         float anchorY;
@@ -182,7 +202,6 @@ public sealed class SubtitleOverlayRenderer
         {
             if (hasMinigameBanner)
             {
-                // Lalá's speech bubble occupies x: 162..782, y: 622..690 -> dock cleanly on bottom-right!
                 maxPillW = 468f;
                 centerX = 1024f;
                 anchorY = 692f;
@@ -190,7 +209,6 @@ public sealed class SubtitleOverlayRenderer
             }
             else
             {
-                // Right of Lalá (x: 168..1190, y: 626..692)
                 maxPillW = 860f;
                 centerX = 678f;
                 anchorY = 692f;
@@ -220,45 +238,88 @@ public sealed class SubtitleOverlayRenderer
         }
         else
         {
-            // BottomCenter (e.g., SplashScene wooden deck cleanly between Lalá & Caju, above footer at y=704)
             maxPillW = 680f;
             centerX = VirtualScreen.Width * 0.5f;
             anchorY = 692f;
             growUpward = true;
         }
 
-        var fontSize = dock == SubtitleDockMode.BottomLeft
+        var w = Math.Clamp(pillW, 220f, maxPillW);
+        var px = Math.Clamp(centerX - (w * 0.5f), 18f, VirtualScreen.Width - w - 18f);
+        var py = growUpward ? anchorY - pillH : anchorY;
+        return new Rectangle(px, py, w, pillH);
+    }
+
+    private void DrawCaptionPill(GameServices services, string caption, float alpha, bool speaking)
+    {
+        var currentScene = services.Scenes.Current;
+        var dock = (currentScene as Scene)?.SubtitleDock ?? SubtitleDockMode.BottomCenter;
+        var safeArea = currentScene?.SubtitleSafeArea;
+        var hasMinigameBanner = !string.IsNullOrWhiteSpace(services.ActiveMinigameBannerText);
+
+        // A consulta ao catálogo aloca (LINQ no domínio): só quando a voz muda
+        var selected = services.Speech.Persona;
+        var persona = _persona?.Persona == selected ? _persona : _persona = VoicePersonaCatalog.Get(selected);
+        var fullText = _captionText.For((persona.ShortName, services.Speech.Enabled, caption));
+        var useToonKit = services.Options.ToonPreview;
+
+        LastRenderedToonKitStyle = useToonKit;
+        LastCaptionText = fullText;
+
+        var maxPillW = safeArea is { Width: > 40f } sa
+            ? sa.Width
+            : dock switch
+            {
+                SubtitleDockMode.MinigameSafe => hasMinigameBanner ? 468f : 860f,
+                SubtitleDockMode.TopCenter => 860f,
+                SubtitleDockMode.TopRight => 620f,
+                SubtitleDockMode.BottomLeft => 432f,
+                _ => 680f,
+            };
+
+        var fontSize = (dock == SubtitleDockMode.BottomLeft || maxPillW < 450f)
             ? (useToonKit ? ToonZoneA.MinCaptionFontSize : 16.5f)
             : 18.5f;
-        var padX = useToonKit ? 26f : 20f;
-        var padY = useToonKit ? 11f : 9f;
-        var innerMaxW = maxPillW - (padX * 2f) - 24f; // 24 px reserved for speaker pulse dot on left
+        var padX = useToonKit ? 20f : 18f;
+        var dotReserve = useToonKit ? 44f : 34f; // espaço à esquerda para aro + ponto indicador de fala
+        var padY = safeArea is { Height: <= 68f } ? 7f : (useToonKit ? 10f : 9f);
+        var maxLines = Math.Max(1, safeArea?.MaxLines ?? MaxCaptionLines(dock));
+        var lineH = fontSize * 1.20f;
+        var effectiveMaxLines = safeArea is { Height: > 24f } vBand
+            ? Math.Max(1, Math.Min(maxLines, (int)MathF.Floor((vBand.Height - (padY * 2f)) / lineH)))
+            : maxLines;
 
-        var lines = Text.WrapLines(fullText, innerMaxW, fontSize, bold: false);
-        var maxLines = MaxCaptionLines(dock);
-        if (lines.Count > maxLines)
-            lines = CompactCaption(lines, maxLines);
+        if (!Raylib.IsWindowReady())
+        {
+            var estLines = Math.Clamp((int)MathF.Ceiling((fullText.Length * fontSize * 0.54f) / MathF.Max(120f, maxPillW - dotReserve - padX)), 1, effectiveMaxLines);
+            var estW = MathF.Min(maxPillW, MathF.Max(220f, (fullText.Length * fontSize * 0.54f) + dotReserve + padX + 6f));
+            var estH = (estLines * lineH) + (padY * 2f);
+            LastPillRect = ComputeSafePillRect(dock, safeArea, hasMinigameBanner, estW, estH);
+            return;
+        }
+
+        var innerMaxW = MathF.Max(120f, maxPillW - dotReserve - padX);
+
+        var lines = Text.WrapLines(fullText, innerMaxW, fontSize, bold: useToonKit);
+        if (lines.Count > effectiveMaxLines)
+            lines = CompactCaption(lines, effectiveMaxLines);
 
         var longestLineW = 0f;
         for (var i = 0; i < lines.Count; i++)
         {
-            var w = Text.Measure(lines[i], fontSize, bold: false).X;
+            var w = Text.Measure(lines[i], fontSize, bold: useToonKit).X;
             if (w > longestLineW)
-            {
                 longestLineW = w;
-            }
         }
 
-        var pillW = Math.Clamp(longestLineW + (padX * 2f) + 26f, 220f, maxPillW);
-        var lineH = fontSize * 1.24f;
+        var pillW = Math.Clamp(longestLineW + dotReserve + padX + 6f, MathF.Min(220f, maxPillW), maxPillW);
         var pillH = (lines.Count * lineH) + (padY * 2f);
-        var pillX = Math.Clamp(centerX - (pillW * 0.5f), 18f, VirtualScreen.Width - pillW - 18f);
-        var pillY = growUpward ? anchorY - pillH : anchorY;
+        var rect = ComputeSafePillRect(dock, safeArea, hasMinigameBanner, pillW, pillH);
+        LastPillRect = rect;
 
-        var rect = new Rectangle(pillX, pillY, pillW, pillH);
+        var comfort = services.QualityManager.ActiveProfile.VisualComfortModeActive;
         if (useToonKit)
         {
-            var comfort = ToonRenderProfiles.FromFeatures(services.EffectiveFeatures).MotionAmplitude < 1f;
             ToonZoneA.DrawKitCaptionPill(rect, lines, fontSize, lineH, padY, alpha, speaking, comfort, _elapsedSinceStart);
             return;
         }
@@ -278,10 +339,10 @@ public sealed class SubtitleOverlayRenderer
         Raylib.DrawRectangleRounded(rect, 0.42f, 10, bg);
         Raylib.DrawRectangleRoundedLinesEx(rect, 0.42f, 10, 2.2f, border);
 
-        // Animated speaking pulse indicator dot on left edge
+        // Animated speaking pulse indicator dot on left edge (estático no Modo de Conforto Visual)
         var dotCenter = new Vector2(rect.X + 18f, rect.Y + (rect.Height * 0.5f));
-        var pulse = speaking ? 0.5f + (0.5f * MathF.Sin(_elapsedSinceStart * 11f)) : 0f;
-        if (speaking)
+        var pulse = speaking && !comfort ? 0.5f + (0.5f * MathF.Sin(_elapsedSinceStart * 11f)) : 0f;
+        if (speaking && !comfort)
         {
             Raylib.DrawCircleV(dotCenter, 7.5f + (pulse * 2.5f), Theme.Yellow.WithAlpha(0.32f * alpha));
         }

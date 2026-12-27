@@ -56,8 +56,11 @@ public sealed class WelcomeOnboardingScene(
     private string? _errorMessage;
     private bool _hasExistingProfiles;
 
-    public override SubtitleDockMode SubtitleDock =>
-        _selectedRole is null ? SubtitleDockMode.BottomCenter : SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomCenter;
+
+    public override SubtitleSafeBand? SubtitleSafeArea => _selectedRole is null
+        ? new(240f, 622f, 800f, 74f, GrowUpward: false, MaxLines: 2)
+        : new(46f, 616f, 784f, 76f, GrowUpward: false, MaxLines: 2);
 
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
     internal bool HasIllustratedAvatars => _illustratedArt && _avatars.IsAvailable;
@@ -194,9 +197,9 @@ public sealed class WelcomeOnboardingScene(
                 IsIllustrated ? ToonPalette.ReadText : Theme.TextSoft);
         }
 
-        // 3 large intuitive role cards
+        // 3 large intuitive role cards (y = 304..606, deixando y = 622..696 livre para legenda e rodapé)
         DrawRoleCard(
-            new Rectangle(90, 314, 344, 314),
+            new Rectangle(90, 304, 344, 302),
             AccessRole.Crianca,
             "Sou Criança",
             "Quero brincar com a Lalá e aprender a ler! (Um adulto vai confirmar sua entrada.)",
@@ -204,7 +207,7 @@ public sealed class WelcomeOnboardingScene(
             Theme.Orange);
 
         DrawRoleCard(
-            new Rectangle(468, 314, 344, 314),
+            new Rectangle(468, 304, 344, 302),
             AccessRole.Responsavel,
             "Sou Responsável",
             "Mãe, pai ou familiar preparando a trilha personalizada para a criança em casa.",
@@ -212,7 +215,7 @@ public sealed class WelcomeOnboardingScene(
             Theme.Green);
 
         DrawRoleCard(
-            new Rectangle(846, 314, 344, 314),
+            new Rectangle(846, 304, 344, 302),
             AccessRole.Professor,
             "Sou Professor(a)",
             "Escola, sala de aula, AEE ou psicopedagogia acompanhando um(a) estudante.",

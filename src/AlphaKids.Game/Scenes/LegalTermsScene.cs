@@ -41,7 +41,11 @@ public sealed class LegalTermsScene(
     private string? _notice;
     private string _cachedReadOnlyStatus = "";
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomCenter;
+
+    public override SubtitleSafeBand? SubtitleSafeArea => readOnlyMode
+        ? new(596f, 610f, 364f, 68f, GrowUpward: false, MaxLines: 2)
+        : new(350f, 610f, 474f, 68f, GrowUpward: false, MaxLines: 2);
 
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
 

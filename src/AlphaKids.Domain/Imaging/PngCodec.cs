@@ -19,6 +19,6 @@ public static class PngCodec
     /// <exception cref="FormatException">PNG malformado, truncado, corrompido, com sobras, acima de 8192×8192 ou "bomba".</exception>
     public static PngImage Decode(ReadOnlySpan<byte> png) => PngDecoder.Decode(png);
 
-    /// <summary>Codifica a imagem como PNG RGBA8 (filtro adaptativo, <c>ZLibStream</c> em nível <c>Optimal</c>).</summary>
+    /// <summary>Codifica a imagem como PNG RGBA8 (filtro adaptativo, <c>ZLibStream</c> em nível <c>SmallestSize</c>).</summary>
     public static byte[] Encode(PngImage image) => PngEncoder.Encode(image);
 }

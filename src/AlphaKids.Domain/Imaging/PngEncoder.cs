@@ -6,7 +6,7 @@ namespace AlphaKids.Domain.Imaging;
 /// <summary>
 /// Codificador PNG próprio: sempre RGBA de 8 bits, sem entrelaçamento, apenas os chunks IHDR, IDAT e IEND. O filtro de cada
 /// linha é escolhido pela heurística da especificação (menor soma dos valores absolutos, com sinal, dos bytes filtrados;
-/// empate → o menor tipo), e o fluxo vai para um <see cref="ZLibStream"/> em <see cref="CompressionLevel.Optimal"/>.
+/// empate → o menor tipo), e o fluxo vai para um <see cref="ZLibStream"/> em <see cref="CompressionLevel.SmallestSize"/>.
 /// A saída é determinística para uma mesma versão do tempo de execução.
 /// </summary>
 internal static class PngEncoder
@@ -127,7 +127,7 @@ internal static class PngEncoder
         ReadOnlySpan<byte> previous = new byte[rowBytes];
 
         using var buffer = new MemoryStream();
-        using (var zlib = new ZLibStream(buffer, CompressionLevel.Optimal, leaveOpen: true))
+        using (var zlib = new ZLibStream(buffer, CompressionLevel.SmallestSize, leaveOpen: true))
         {
             for (var y = 0; y < image.Height; y++)
             {

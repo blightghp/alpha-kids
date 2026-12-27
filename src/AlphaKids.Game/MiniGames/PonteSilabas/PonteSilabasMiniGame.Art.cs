@@ -91,6 +91,41 @@ public sealed partial class PonteSilabasMiniGame
         return true;
     }
 
+    // Tirantes verticais de corda trançada pintada (xpbd_05 / mg_polish) ligando o corrimão às tábuas da ponte
+    private void DrawRopeHangers(MiniGameStageArt? art)
+    {
+        var hanger = art?.Prop("mg_11_rope_hanger") ?? default;
+        if (!hanger.IsAlive || _plankSlotRects.Count == 0)
+            return;
+
+        for (var i = 0; i < _plankSlotRects.Count; i++)
+        {
+            var slot = _plankSlotRects[i];
+            var x = slot.X + (slot.Width * 0.5f);
+            var t = Math.Clamp((x - 268f) / (1009f - 268f), 0f, 1f);
+            var topY = 285f + (MathF.Sin(t * MathF.PI) * 14f);
+            var bottomY = slot.Y + 8f;
+            var h = MathF.Max(14f, bottomY - topY);
+            MiniGameStageArt.DrawFit(hanger, new Rectangle(x - 10f, topY, 20f, h), alpha: 0.92f);
+        }
+    }
+
+    // Sapinho pintado (mg_11_frog_idle / mg_11_frog_jump de mg_polish) no lugar do desenho vetorial
+    private bool DrawPaintedBridgeFrog(MiniGameStageArt? art, Vector2 feetCenter)
+    {
+        if (art is null)
+            return false;
+
+        var isMidJump = _bridgeCompleted && _frogCrossProgress > 0.02f && _frogCrossProgress < 0.96f;
+        var sprite = art.Prop(isMidJump ? "mg_11_frog_jump" : "mg_11_frog_idle");
+        if (!sprite.IsAlive)
+            return false;
+
+        VectorArt.SoftShadow(new Vector2(feetCenter.X, 362f), isMidJump ? 20f : 28f, 7f, 0.24f);
+        var height = isMidJump ? 80f : 72f;
+        return MiniGameStageArt.DrawStanding(sprite, new Vector2(feetCenter.X, feetCenter.Y + 18f), height);
+    }
+
     // Sobre o fundo pintado a água fica em camadas suaves (sem a faixa lisa do desenho vetorial)
     private static void DrawStream(MiniGameStageArt? art)
     {
@@ -109,12 +144,13 @@ public sealed partial class PonteSilabasMiniGame
 
     private void DrawStreamShimmer(MiniGameStageArt? art)
     {
+        var animT = Time * Motion;
         var ripple = art?.Prop("mg_11_vfx_ripple") ?? default;
         if (ripple.IsAlive)
         {
             for (var w = 0; w < 5; w++)
             {
-                var wx = 196f + (w * 222f) + (MathF.Sin((Time * 1.3f) + w) * 18f);
+                var wx = 196f + (w * 222f) + (MathF.Sin((animT * 1.3f) + w) * 18f);
                 var wy = 358f + ((w % 2) * 32f);
                 MiniGameStageArt.DrawFit(ripple, new Rectangle(wx - 38f, wy - 18f, 76f, 36f), 0.75f);
             }
@@ -124,7 +160,7 @@ public sealed partial class PonteSilabasMiniGame
 
         for (var w = 0; w < 9; w++)
         {
-            var wx = 138f + (w * 116f) + (MathF.Sin((Time * 2.1f) + w) * 16f);
+            var wx = 138f + (w * 116f) + (MathF.Sin((animT * 2.1f) + w) * 16f);
             var wy = 360f + ((w % 2) * 26f);
             VectorArt.Capsule(new Vector2(wx - 24f, wy), new Vector2(wx + 24f, wy), 2.5f, Color.White.WithAlpha(0.45f));
         }
@@ -133,7 +169,7 @@ public sealed partial class PonteSilabasMiniGame
     // Vão que falta: moldura de madeira pintada em volta do espaço, com o "?" no centro
     private void DrawGapSlot(MiniGameStageArt? art, Rectangle slot)
     {
-        var pulse = 0.5f + (0.5f * MathF.Sin(Time * 4.5f));
+        var pulse = Motion > 0f ? 0.5f + (0.5f * MathF.Sin(Time * 4.5f)) : 0.5f;
         var frame = new Rectangle(slot.X - 4f, slot.Y - 22f, slot.Width + 8f, slot.Height + 44f);
         var painted = art?.Prop("mg_11_slot_gap_glow") ?? default;
         if (painted.IsAlive)
