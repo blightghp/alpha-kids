@@ -19,6 +19,9 @@ public interface IScene
 
     void Update(float dt);
 
+    /// <summary>Optional safe screen strip preventing subtitle collisions with headers, Zona A, or CTAs.</summary>
+    Rendering.SubtitleSafeBand? SubtitleSafeArea => null;
+
     void Draw();
 }
 
@@ -36,6 +39,9 @@ public abstract class Scene(GameServices services) : IScene
 
     /// <summary>Preferred non-overlapping dock zone for the global WCAG AAA subtitle overlay.</summary>
     public virtual Rendering.SubtitleDockMode SubtitleDock => Rendering.SubtitleDockMode.BottomCenter;
+
+    /// <summary>Optional explicit safe strip for collision-free WCAG AAA subtitle docking.</summary>
+    public virtual Rendering.SubtitleSafeBand? SubtitleSafeArea => null;
 
     public virtual void Enter()
     {

@@ -110,7 +110,17 @@ public sealed class StickerAlbumScene(
     private readonly CachedText<int> _lockedHintText =
         new(static island => string.Create(CultureInfo.InvariantCulture, $"Explore a Ilha {island} e complete os desafios para ganhar esta figurinha!"));
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock =>
+        (_selectedSticker is not null || (_showingCover && IsIllustrated))
+            ? SubtitleDockMode.BottomCenter
+            : SubtitleDockMode.TopCenter;
+
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        _selectedSticker is not null
+            ? new(220f, 616f, 840f, 78f, GrowUpward: false, MaxLines: 2)
+            : _showingCover && IsIllustrated
+                ? new(828f, 594f, 432f, 74f, GrowUpward: false, MaxLines: 2)
+                : new(190f, 74f, 900f, 64f, GrowUpward: false, MaxLines: 2);
 
     /// <summary>Verdadeiro quando o álbum está renderizando a casca ilustrada do Lote 7/8.</summary>
     internal bool IsIllustrated => _illustratedArt && _art.IsAvailable;
@@ -340,14 +350,14 @@ public sealed class StickerAlbumScene(
             return;
         }
 
-        // Livro aberto em página dupla creme + lombada central em couro
-        var bookRect = new Rectangle(74f, 82f, 1132f, 558f);
+        // Livro aberto em página dupla creme + lombada central (abaixo da faixa livre y=74..138 da legenda)
+        var bookRect = new Rectangle(74f, 140f, 1132f, 502f);
         _art.DrawUiImage("album_book_open", bookRect, Color.White);
-        _art.DrawUiImage("album_spine_leather", new Rectangle(614f, 86f, 52f, 548f), Color.White);
+        _art.DrawUiImage("album_spine_leather", new Rectangle(614f, 144f, 52f, 494f), Color.White);
 
         if (_art.IsPageFlipPlaying)
         {
-            _art.DrawPageFlipOverlay(new Rectangle(120f, 94f, 1040f, 544f));
+            _art.DrawPageFlipOverlay(new Rectangle(120f, 148f, 1040f, 490f));
         }
         else
         {
@@ -454,18 +464,18 @@ public sealed class StickerAlbumScene(
         // Títulos de página e rodapés dinâmicos (Pág. 01..08) sobre o papel creme limpo
         if (Raylib.IsWindowReady())
         {
-            Text.DrawCentered(LeftPageTitles[_spreadIndex], 376f, 120f, 18.5f, InkDarkBrown, bold: true);
-            Text.DrawCentered(RightPageTitles[_spreadIndex], 904f, 120f, 18.5f, InkDarkBrown, bold: true);
-            Text.Draw(LeftPageFooters[_spreadIndex], 150f, 592f, 14f, InkWarmBrown, bold: true);
-            Text.Draw(RightPageFooters[_spreadIndex], 1072f, 592f, 14f, InkWarmBrown, bold: true);
+            Text.DrawCentered(LeftPageTitles[_spreadIndex], 376f, 168f, 18f, InkDarkBrown, bold: true);
+            Text.DrawCentered(RightPageTitles[_spreadIndex], 904f, 168f, 18f, InkDarkBrown, bold: true);
+            Text.Draw(LeftPageFooters[_spreadIndex], 150f, 598f, 14f, InkWarmBrown, bold: true);
+            Text.Draw(RightPageFooters[_spreadIndex], 1072f, 598f, 14f, InkWarmBrown, bold: true);
         }
 
         // 12 figurinhas (6 na página esquerda 3x2 + 6 na página direita 3x2) sem sobreposição
         var offset = _spreadIndex * StickersPerSpread;
-        const float slotW = 148f;
-        const float slotH = 198f;
-        const float gapX = 16f;
-        const float gapY = 26f;
+        const float slotW = 140f;
+        const float slotH = 180f;
+        const float gapX = 20f;
+        const float gapY = 16f;
 
         for (var i = 0; i < StickersPerSpread; i++)
         {
@@ -479,10 +489,10 @@ public sealed class StickerAlbumScene(
             var col = localIdx % 3;
             var row = localIdx / 3;
 
-            var pageStartX = onRightPage ? 666f : 146f;
+            var pageStartX = onRightPage ? 668f : 150f;
             var slotRect = new Rectangle(
                 pageStartX + (col * (slotW + gapX)),
-                142f + (row * (slotH + gapY)),
+                188f + (row * (slotH + gapY)),
                 slotW,
                 slotH);
 
@@ -708,19 +718,20 @@ public sealed class StickerAlbumScene(
 
     private void DrawVectorOpenBookSpread()
     {
-        var leftPage = new Rectangle(76, 106, 560, 506);
-        var rightPage = new Rectangle(644, 106, 560, 506);
+        // Mesmo corredor superior (y >= 142) do livro ilustrado, preservando y = 74..138 livre para legendas
+        var leftPage = new Rectangle(76, 150, 560, 480);
+        var rightPage = new Rectangle(644, 150, 560, 480);
         if (Raylib.IsWindowReady())
         {
-            var cover = new Rectangle(58, 92, 1164, 536);
+            var cover = new Rectangle(58, 142, 1164, 496);
             Shapes.DrawCard(cover, Theme.Wood, Theme.Wood.Darken(0.28f), 0.05f, 4f, shadow: true);
             Shapes.DrawCard(leftPage, Theme.Panel, Theme.Sand.Darken(0.15f), 0.04f, 2f, shadow: false);
             Shapes.DrawCard(rightPage, Theme.Panel, Theme.Sand.Darken(0.15f), 0.04f, 2f, shadow: false);
-            Raylib.DrawRectangleGradientH(622, 106, 18, 506, Theme.Shadow.WithAlpha(0f), Theme.Shadow.WithAlpha(0.22f));
-            Raylib.DrawRectangleGradientH(640, 106, 18, 506, Theme.Shadow.WithAlpha(0.22f), Theme.Shadow.WithAlpha(0f));
+            Raylib.DrawRectangleGradientH(622, 150, 18, 480, Theme.Shadow.WithAlpha(0f), Theme.Shadow.WithAlpha(0.22f));
+            Raylib.DrawRectangleGradientH(640, 150, 18, 480, Theme.Shadow.WithAlpha(0.22f), Theme.Shadow.WithAlpha(0f));
 
-            Text.DrawCentered(LeftPageTitles[_spreadIndex], leftPage.X + (leftPage.Width * 0.5f), leftPage.Y + 26f, 19f, Theme.Wood.Darken(0.1f), bold: true);
-            Text.DrawCentered(RightPageTitles[_spreadIndex], rightPage.X + (rightPage.Width * 0.5f), rightPage.Y + 26f, 19f, Theme.Wood.Darken(0.1f), bold: true);
+            Text.DrawCentered(LeftPageTitles[_spreadIndex], leftPage.X + (leftPage.Width * 0.5f), leftPage.Y + 22f, 19f, Theme.Wood.Darken(0.1f), bold: true);
+            Text.DrawCentered(RightPageTitles[_spreadIndex], rightPage.X + (rightPage.Width * 0.5f), rightPage.Y + 22f, 19f, Theme.Wood.Darken(0.1f), bold: true);
         }
 
         var offset = _spreadIndex * StickersPerSpread;
@@ -738,12 +749,12 @@ public sealed class StickerAlbumScene(
 
             var pageX = onRightPage ? rightPage.X : leftPage.X;
             const float slotW = 166f;
-            const float slotH = 204f;
+            const float slotH = 192f;
             const float gapX = 15f;
-            const float gapY = 20f;
+            const float gapY = 16f;
             var slotRect = new Rectangle(
                 pageX + 16f + (col * (slotW + gapX)),
-                leftPage.Y + 58f + (row * (slotH + gapY)),
+                leftPage.Y + 50f + (row * (slotH + gapY)),
                 slotW,
                 slotH);
 

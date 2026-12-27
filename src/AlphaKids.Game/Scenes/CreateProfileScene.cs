@@ -39,7 +39,10 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
     private float _avatarBounce = 1f;
     private bool _created;
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.BottomCenter;
+
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        new(870f, 614f, 376f, 80f, GrowUpward: false, MaxLines: 2);
 
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
     internal bool HasIllustratedAvatars => _illustratedArt && _avatars.IsAvailable;

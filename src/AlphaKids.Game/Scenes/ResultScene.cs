@@ -73,6 +73,11 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
 
     private ChildProfile? _profile;
     private CharacterRigActor? _lala;
+    private string? _rewardStickerContext;
+    private ToonAtlas? _rewardStickerAtlas;
+    private bool _rewardStickerTried;
+    private AlphaKids.Domain.Graphics.GraphicsQualityLevel _rewardStickerLevel;
+    private float _rewardStickerScale;
     private WorldTheme _theme;
     private float _levelBannerScale;
     private float _stickerScale;
@@ -109,8 +114,21 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
 
     private bool Calm => Services.QualityManager.ActiveProfile.VisualComfortModeActive;
 
-    // Na casca ilustrada a legenda vai para o alto à direita, onde não cobre a faixa, o cartão nem os botões
-    public override SubtitleDockMode SubtitleDock => IsIllustrated ? SubtitleDockMode.TopRight : SubtitleDockMode.TopCenter;
+    // Em ambas as cascas a legenda vai para o alto à direita (y=10..102), acima do cartão de prêmio (y=108)
+    // e à direita da faixa/título de celebração (x <= 595), com zero sobreposição
+    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopRight;
+
+    public override SubtitleSafeBand? SubtitleSafeArea =>
+        new(622f, 10f, 622f, 92f, GrowUpward: false, MaxLines: 3);
+
+    /// <summary>Verdadeiro quando a miniatura ilustrada real da figurinha premiada está residente.</summary>
+    internal bool HasIllustratedRewardSticker =>
+        _newStickers.Count > 0
+        && _rewardStickerAtlas is { IsDisposed: false } atlas
+        && atlas.TryGetRegion(_newStickers[0].Key, out _);
+
+    /// <summary>Contexto paginado da figurinha premiada carregado sob demanda (ou nulo).</summary>
+    internal string? ResidentRewardStickerContext => _rewardStickerContext;
 
     public override void Enter()
     {
@@ -123,6 +141,10 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
             if (StickerCatalog.Find(key) is { } sticker)
                 _newStickers.Add(sticker);
         }
+
+        _rewardStickerContext = ResolvePrimaryStickerSpreadContext();
+        _rewardStickerAtlas = null;
+        _rewardStickerTried = false;
 
         BuildTexts();
         _levelBannerScale = 0f;
@@ -152,15 +174,97 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     public override void Exit()
     {
         Services.Speech.Stop();
+        ReleaseRewardStickerAtlas();
         Dispose();
     }
 
-    public void Dispose() => _chest.Dispose();
+    public void Dispose()
+    {
+        ReleaseRewardStickerAtlas();
+        _chest.Dispose();
+    }
+
+    private void ReleaseRewardStickerAtlas()
+    {
+        if (_rewardStickerContext is not null)
+        {
+            Services.ToonAtlases.Unload(_rewardStickerContext);
+            _rewardStickerContext = null;
+            _rewardStickerAtlas = null;
+            _rewardStickerTried = false;
+        }
+    }
 
     private void PrepareArt()
     {
         if (_illustratedArt)
+        {
             _kit.Prepare(Services.QualityManager.ActiveProfile);
+            EnsureRewardStickerAtlasLoaded();
+        }
+    }
+
+    private string? ResolvePrimaryStickerSpreadContext()
+    {
+        if (_newStickers.Count == 0)
+            return null;
+
+        var key = _newStickers[0].Key;
+        for (var i = 0; i < StickerCatalog.All.Count; i++)
+        {
+            if (string.Equals(StickerCatalog.All[i].Key, key, StringComparison.Ordinal))
+                return StickerCatalog.AtlasContextForSpread(StickerCatalog.SpreadIndexForSticker(i));
+        }
+
+        return null;
+    }
+
+    private void EnsureRewardStickerAtlasLoaded()
+    {
+        if (_rewardStickerContext is null)
+            return;
+
+        var profile = Services.QualityManager.ActiveProfile;
+        var levelChanged = _rewardStickerTried
+            && (profile.Level != _rewardStickerLevel || MathF.Abs(profile.ToonAtlasScale - _rewardStickerScale) >= 0.01f);
+
+        if (_rewardStickerAtlas is { IsDisposed: false } && !levelChanged
+            && Services.ToonAtlases.TryGetAtlas(_rewardStickerContext, out var current)
+            && ReferenceEquals(current, _rewardStickerAtlas))
+        {
+            return;
+        }
+
+        if (_rewardStickerTried && !levelChanged && _rewardStickerAtlas is null)
+            return;
+
+        _rewardStickerLevel = profile.Level;
+        _rewardStickerScale = profile.ToonAtlasScale;
+        if (!levelChanged && Services.ToonAtlases.TryGetAtlas(_rewardStickerContext, out var resident) && !resident.IsDisposed)
+        {
+            _rewardStickerAtlas = resident;
+            _rewardStickerTried = true;
+            return;
+        }
+
+        if (!File.Exists(Path.Combine(Services.ToonAtlases.AtlasDirectory, _rewardStickerContext + ".atlas.json")))
+        {
+            _rewardStickerAtlas = null;
+            _rewardStickerTried = true;
+            return;
+        }
+
+        var toon = profile.ToToonRenderProfile();
+        var result = Services.ToonAtlases.Load(_rewardStickerContext, toon, profile.WorldRenderScale);
+        if (result.IsLoaded && Services.ToonAtlases.TryGetAtlas(_rewardStickerContext, out var loaded))
+        {
+            _rewardStickerAtlas = loaded;
+            _rewardStickerTried = true;
+            return;
+        }
+
+        _rewardStickerAtlas = null;
+        _rewardStickerTried = result.Status is ToonAtlasLoadStatus.NotFound or ToonAtlasLoadStatus.Invalid;
     }
 
     protected override void OnUpdate(float dt)
@@ -463,14 +567,42 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
             // A figurinha dá um salto curto na abertura; o texto fica parado desde o primeiro quadro
             var s = Calm || !_openedOnce ? 1f : 0.7f + (0.3f * _stickerScale);
             var iconCenter = new Vector2(box.X + 90f, box.Y + 114f);
-            Raylib.DrawCircleV(iconCenter, 58f, new Color(225, 205, 170, 255));
-            Raylib.DrawCircleV(iconCenter, 53f, Color.White);
-            IconLibrary.Draw(primary.Key, iconCenter, 84f * s, Calm ? 0f : Time);
+            if (!TryDrawIllustratedRewardSticker(primary.Key, iconCenter, s))
+            {
+                Raylib.DrawCircleV(iconCenter, 58f, new Color(225, 205, 170, 255));
+                Raylib.DrawCircleV(iconCenter, 53f, Color.White);
+                IconLibrary.Draw(primary.Key, iconCenter, 84f * s, Calm ? 0f : Time);
+            }
+
             Text.DrawWrapped(primary.Fact, new Vector2(box.X + 164f, box.Y + 92f), box.Width - 188f, 18f, ink, lineSpacing: 1.28f);
         }
 
         if (_newStickers.Count > 1)
             Pill("ui_pill_reward_orange", new Rectangle(box.X + 164f, box.Y + 160f, box.Width - 188f, 32f), _bonusText, 15f);
+    }
+
+    private bool TryDrawIllustratedRewardSticker(string stickerKey, Vector2 center, float scale)
+    {
+        if (_rewardStickerAtlas is not { IsDisposed: false } atlas
+            || !atlas.TryGetRegion(stickerKey, out var region)
+            || !atlas.TryGetPageTexture(atlas.GetPage(region), out var tex))
+        {
+            return false;
+        }
+
+        var w = 96f * scale;
+        var h = 128f * scale;
+        var cardRect = new Rectangle(center.X - (w * 0.5f), center.Y - (h * 0.5f), w, h);
+        var frameRect = new Rectangle(cardRect.X - 5f, cardRect.Y - 5f, cardRect.Width + 10f, cardRect.Height + 10f);
+        Raylib.DrawRectangleRounded(
+            new Rectangle(frameRect.X + 2f, frameRect.Y + 4f, frameRect.Width, frameRect.Height),
+            0.14f,
+            8,
+            new Color(40, 24, 10, 75));
+        Raylib.DrawRectangleRounded(frameRect, 0.14f, 8, ToonPalette.ReadBackground);
+        Raylib.DrawRectangleRoundedLinesEx(frameRect, 0.14f, 8, 2.5f, ToonPalette.Gold);
+        Raylib.DrawTexturePro(tex, atlas.GetSourceRect(region), cardRect, Vector2.Zero, 0f, Color.White);
+        return true;
     }
 
     private void Pill(string art, Rectangle rect, string text, float fontSize)
@@ -515,7 +647,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
 
             // Lalá celebrating warmly on the bottom-left
             var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Celebrating;
-            MascotRenderer.Draw(new Vector2(110f, 520f), 1.05f, mood, Time);
+            MascotRenderer.Draw(new Vector2(110f, 520f), 1.05f, mood, Calm ? 0f : Time);
         }
 
         // Right-side summary & new sticker reveal card
@@ -566,7 +698,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     }
 
     private const string AlbumCompleteText =
-        "Incrível! Você já colecionou todas as 24 figurinhas do Brasil! Continue explorando as ilhas!";
+        "Incrível! Você já colecionou todas as 48 figurinhas do Brasil! Continue explorando as ilhas!";
 
     private const string BreakTip = "Bom trabalho! Que tal descansar um pouquinho os olhos ou ver seu álbum?";
 
@@ -578,20 +710,20 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
         if (_summary.LevelUp)
         {
             var s = Math.Clamp(_levelBannerScale, 0.3f, 1.05f);
-            var w = 820f * s;
+            var w = 560f * s;
             var h = 76f * s;
-            var banner = new Rectangle((VirtualScreen.Width - w) * 0.5f, 16f + ((76f - h) * 0.5f), w, h);
+            var banner = new Rectangle(315f - (w * 0.5f), 16f + ((76f - h) * 0.5f), w, h);
             Shapes.DrawCard(banner, Theme.Yellow, Theme.Orange, 0.45f, 4f, shadow: true);
             Text.DrawInRect(
                 _bannerText,
                 banner,
-                30f * Math.Min(1f, s),
+                26f * Math.Min(1f, s),
                 Theme.PrimaryDark,
                 bold: true);
         }
         else
         {
-            Text.DrawShadowed(_bannerText, new Vector2(640f, 52f), 46f, Theme.PrimaryDark, bold: true);
+            Text.DrawShadowed(_bannerText, new Vector2(315f, 52f), 42f, Theme.PrimaryDark, bold: true);
         }
     }
 
@@ -606,7 +738,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
             {
                 var r = 40f * _starScale[i];
                 Shapes.DrawStar(center + new Vector2(0, 4), r, Theme.Shadow);
-                Shapes.DrawStar(center, r, Theme.Yellow, MathF.Sin((Time * 2.5f) + i) * 6f);
+                Shapes.DrawStar(center, r, Theme.Yellow, Calm ? 0f : MathF.Sin((Time * 2.5f) + i) * 6f);
             }
             else
             {
@@ -645,7 +777,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
         var muted = !Services.Speech.Enabled;
         var speaker = new Vector2(card.X + card.Width - 46f, card.Y + 46f);
         if (window
-                ? Widgets.SpeakerButton(speaker, 28f, Services.Speech.IsSpeaking, Time, muted: muted)
+                ? Widgets.SpeakerButton(speaker, 28f, Services.Speech.IsSpeaking, Calm ? 0f : Time, muted: muted)
                 : Input.ClickedInCircle(speaker, 28f))
         {
             ReplayCelebration(muted);
@@ -667,7 +799,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
             var iconCenter = new Vector2(stickerBox.X + 88f, stickerBox.Y + 118f);
             Raylib.DrawCircleV(iconCenter, 58f * s, Theme.Yellow.WithAlpha(0.32f));
             Raylib.DrawCircleV(iconCenter, 50f * s, Color.White);
-            IconLibrary.Draw(primary.Key, iconCenter, 84f * s, Time);
+            IconLibrary.Draw(primary.Key, iconCenter, 84f * s, Calm ? 0f : Time);
 
             Text.Draw(primary.Name, stickerBox.X + 162f, stickerBox.Y + 50f, 28f, Theme.PrimaryDark, bold: true);
             Text.DrawWrapped(
@@ -689,7 +821,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
         else
         {
             Shapes.DrawCard(stickerBox, Theme.Background, Theme.Sea, 0.16f, 2.5f, shadow: false);
-            Shapes.DrawStar(new Vector2(stickerBox.X + 76f, stickerBox.Y + 103f), 38f, Theme.Yellow, Time * 20f);
+            Shapes.DrawStar(new Vector2(stickerBox.X + 76f, stickerBox.Y + 103f), 38f, Theme.Yellow, Calm ? 0f : Time * 20f);
             Text.Draw("Álbum Completo!", stickerBox.X + 140f, stickerBox.Y + 56f, 28f, Theme.PrimaryDark, bold: true);
             Text.DrawWrapped(
                 AlbumCompleteText,

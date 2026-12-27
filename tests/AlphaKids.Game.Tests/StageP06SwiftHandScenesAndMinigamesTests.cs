@@ -307,13 +307,13 @@ public sealed class StageP06SwiftHandScenesAndMinigamesTests : IDisposable
 
     internal static GameServices CreateHeadlessServices(
         int seed,
-        bool toonPreview = false,
+        bool toonPreview = true,
         HardwareCapabilities? hardware = null)
     {
         var rng = new Random(seed);
         string[] args = toonPreview
             ? ["--hidden", "--dev-services", "--seed", seed.ToString(), "--toon"]
-            : ["--hidden", "--dev-services", "--seed", seed.ToString()];
+            : ["--hidden", "--dev-services", "--seed", seed.ToString(), "--classic"];
         return new GameServices
         {
             App = DevAppServices.Create(rng),

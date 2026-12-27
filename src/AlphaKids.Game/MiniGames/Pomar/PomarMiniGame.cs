@@ -151,9 +151,9 @@ public sealed class PomarMiniGame : MiniGameBase
             {
                 case FruitState.Hanging:
                 {
-                    var swayAngle = MathF.Sin((Time * 1.85f) + f.Phase) * 0.08f;
+                    var swayAngle = MathF.Sin((Time * 1.85f) + f.Phase) * 0.08f * Motion;
                     var swayX = MathF.Sin(swayAngle) * 32f;
-                    var swayY = MathF.Abs(MathF.Cos((Time * 1.85f) + f.Phase)) * 3f;
+                    var swayY = Motion > 0f ? MathF.Abs(MathF.Cos((Time * 1.85f) + f.Phase)) * 3f : 0f;
                     f.CurrentPos = f.AnchorPos + new Vector2(swayX, swayY);
                     f.RotationDeg = swayAngle * 65f;
 
@@ -407,7 +407,7 @@ public sealed class PomarMiniGame : MiniGameBase
 
         // Back foliage layer (deep tropical green)
         var canopyDark = Theme.Forest.Darken(0.22f);
-        var sway = MathF.Sin(Time * 1.2f) * 3.5f;
+        var sway = MathF.Sin(Time * 1.2f) * 3.5f * Motion;
         Raylib.DrawCircleV(new Vector2(445f + sway, 318f), 122f, canopyDark);
         Raylib.DrawCircleV(new Vector2(585f + sway, 268f), 132f, canopyDark);
         Raylib.DrawCircleV(new Vector2(755f + sway, 248f), 144f, canopyDark);
@@ -438,14 +438,35 @@ public sealed class PomarMiniGame : MiniGameBase
         Raylib.DrawCircleV(new Vector2(875f + sway, 362f), 58f, canopyLight.WithAlpha(0.55f));
     }
 
-    // Cajueiro no traço da arte: contorno escuro, copa recortada e folhas pintadas por cima
+    // Cajueiro 100% pintado (mg_polish: tronco esculpido + copa tropical frondosa); recua para o recorte cartum se faltar
     private void DrawPaintedCajueiro(ToonSprite leaves)
     {
         var ink = ToonPalette.Ink;
+        var sway = MathF.Sin(Time * 1.2f) * 3.5f * Motion;
 
         // O fundo pintado já traz o chão
         if (StageArt is not { HasBackdrop: true })
             Raylib.DrawEllipseV(new Vector2(740f, 648f), 640f, 118f, Theme.Green.Darken(0.14f).WithAlpha(0.75f));
+
+        var paintedTrunk = StageArt?.Prop("mg_02_tree_trunk") ?? default;
+        var paintedCanopy = StageArt?.Prop("mg_02_tree_canopy") ?? default;
+        if (paintedTrunk.IsAlive && paintedCanopy.IsAlive)
+        {
+            // Ramo florido pintado que liga a copa ao topo da placa "Ouvir sílaba" (zero traço vetorial)
+            if ((StageArt?.Prop("mg_02_prop_sign_hanging") ?? default).IsAlive)
+            {
+                var floweringBranch = StageArt?.Prop("mg_02_scenery_branch_flowering") ?? default;
+                if (floweringBranch.IsAlive)
+                {
+                    floweringBranch.Draw(new Vector2(236f, 256f), new Vector2(-0.72f, 0.72f), 16f, Color.White);
+                    floweringBranch.Draw(new Vector2(334f, 264f), new Vector2(-0.62f, 0.62f), -8f, Color.White);
+                }
+            }
+
+            MiniGameStageArt.DrawStanding(paintedTrunk, new Vector2(738f, 646f), 322f);
+            MiniGameStageArt.DrawFit(paintedCanopy, new Rectangle(310f + sway, 104f, 896f, 384f));
+            return;
+        }
 
         var trunkDark = Theme.Wood.Darken(0.28f);
         var trunkLight = Theme.Wood.Lighten(0.14f);
@@ -478,7 +499,6 @@ public sealed class PomarMiniGame : MiniGameBase
             DrawLeaf(leaves, 1, new Vector2(256f, 274f), 40f, 0.9f, Color.White);
         }
 
-        var sway = MathF.Sin(Time * 1.2f) * 3.5f * Motion;
         var deep = new Color((byte)54, (byte)94, (byte)42, (byte)255);
         var mid = new Color((byte)74, (byte)118, (byte)48, (byte)255);
         var light = new Color((byte)98, (byte)142, (byte)56, (byte)255);
@@ -726,20 +746,21 @@ public sealed class PomarMiniGame : MiniGameBase
         var alpha = f.Alpha;
         if (isHinted)
         {
-            var pulse = Easing.SmoothPulse(Time, 5.4f);
+            var animT = Time * Motion;
+            var pulse = Motion > 0f ? Easing.SmoothPulse(Time, 5.4f) : 0.45f;
             Raylib.DrawCircleV(pos, (f.Radius + 20f + (pulse * 8f)) * scale, Theme.Yellow.WithAlpha(0.34f * alpha));
             Raylib.DrawCircleV(pos, (f.Radius + 10f + (pulse * 5f)) * scale, Theme.Yellow.WithAlpha(0.28f * alpha));
 
             var sparkle = StageArt?.Vfx.Sparkle ?? default;
             for (var s = 0; s < 5; s++)
             {
-                var ang = (Time * 2.1f) + (s * (MathF.PI * 2f / 5f));
+                var ang = (animT * 2.1f) + (s * (MathF.PI * 2f / 5f));
                 var orbitR = (f.Radius + 22f) * scale;
                 var sp = pos + new Vector2(MathF.Cos(ang) * orbitR, MathF.Sin(ang) * orbitR);
                 var size = 10f + (pulse * 4f);
                 var box = new Rectangle(sp.X - size, sp.Y - size, size * 2f, size * 2f);
-                if (!MiniGameStageArt.DrawFit(sparkle, box, alpha, Time * 90f))
-                    Shapes.DrawSparkle(sp, size, Theme.Yellow.WithAlpha(alpha), Time * 90f);
+                if (!MiniGameStageArt.DrawFit(sparkle, box, alpha, animT * 90f))
+                    Shapes.DrawSparkle(sp, size, Theme.Yellow.WithAlpha(alpha), animT * 90f);
             }
         }
         else if (f.IsHovered)

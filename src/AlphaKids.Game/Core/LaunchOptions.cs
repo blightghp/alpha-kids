@@ -18,7 +18,8 @@ namespace AlphaKids.Game.Core;
 /// --perf                                         show live Stage 2/6 performance &amp; memory telemetry HUD (F3 toggles)
 /// --quality auto|low|medium|high|ultra|eco       override graphics tier for deterministic QA benchmarking
 /// --theme praia|floresta|arraial|rio|folclore    override preferred scenic biome for splash/menu QA
-/// --toon                                         Toon 2D visual preview (ADR-0027 strangler flag; TA-01: iris transitions)
+/// --toon                                         force Toon 2D visual mode (default since v0.4.0-alpha.5 / TA-23)
+/// --classic                                      opt-out to legacy classic transitions &amp; captions for one version (TA-23)
 /// </code>
 /// In screenshot mode the game runs with a fixed timestep of 1/60 s.
 /// </summary>
@@ -42,10 +43,11 @@ public sealed class LaunchOptions
     public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
 
     /// <summary>
-    /// Prévia do visual Toon 2D (flag de migração estranguladora, ADR-0027). Cada pacote de trabalho da Fase A só troca
-    /// o visual de uma tela quando esta flag está ligada, até a tela passar nos portões e virar padrão.
+    /// Visual Toon 2D ativo por padrão desde <c>v0.4.0-alpha.5</c> (TA-23 / ADR-0027): ativa transições de íris
+    /// (com corte calmo no Modo de Conforto Visual) e pílula de legenda no estilo Zona A. Pode ser desativado
+    /// temporariamente por uma versão via <c>--classic</c>.
     /// </summary>
-    public bool ToonPreview { get; private set; }
+    public bool ToonPreview { get; private set; } = true;
 
     public bool IsScreenshotMode => ScreenshotPath is not null && ScreenshotFrames.Count > 0;
 
@@ -114,6 +116,9 @@ public sealed class LaunchOptions
                     break;
                 case "--toon":
                     o.ToonPreview = true;
+                    break;
+                case "--classic":
+                    o.ToonPreview = false;
                     break;
                 case "--dev":
                 case "--dev-services":
@@ -233,20 +238,45 @@ public sealed class LaunchOptions
         if (full.StartsWith(@"\\", StringComparison.Ordinal))
             return false;
 
-        var baseName = Path.GetFileNameWithoutExtension(full);
-        if (string.IsNullOrWhiteSpace(baseName) || ReservedWindowsNames.Contains(baseName))
+        // Reject NTFS Alternate Data Streams (colon after drive letter, e.g. C:\foo\out.json:ads)
+        if (full.IndexOf(':', 2) >= 0)
             return false;
 
-        // Reject existing symlink / reparse point target or parent directory
+        var fileName = Path.GetFileName(full);
+        var firstSegment = fileName.Split('.')[0];
+        var baseName = Path.GetFileNameWithoutExtension(full);
+        if (string.IsNullOrWhiteSpace(baseName)
+            || ReservedWindowsNames.Contains(baseName)
+            || ReservedWindowsNames.Contains(firstSegment))
+        {
+            return false;
+        }
+
+        // Reject symlink / reparse point on target (including dangling links) or any existing ancestor directory (CWE-59)
         try
         {
-            if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+            var fileInfo = new FileInfo(full);
+            if (fileInfo.LinkTarget is not null
+                || (fileInfo.Exists && (fileInfo.Attributes & FileAttributes.ReparsePoint) != 0))
+            {
                 return false;
+            }
 
-            var dir = Path.GetDirectoryName(full);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir) &&
-                (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
-                return false;
+            var cursor = Path.GetDirectoryName(full);
+            while (!string.IsNullOrEmpty(cursor))
+            {
+                var dirInfo = new DirectoryInfo(cursor);
+                if (dirInfo.LinkTarget is not null
+                    || (dirInfo.Exists && (dirInfo.Attributes & FileAttributes.ReparsePoint) != 0))
+                {
+                    return false;
+                }
+
+                var parent = Path.GetDirectoryName(cursor);
+                if (string.Equals(parent, cursor, StringComparison.Ordinal))
+                    break;
+                cursor = parent;
+            }
         }
         catch
         {

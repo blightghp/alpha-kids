@@ -26,6 +26,7 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
     private string _question = "";
     private int _answer;
     private int[] _choices = [];
+    private string[] _choiceLabels = [];
     private string _feedback = "Para continuar, responda:";
     private float _popProgress;
 
@@ -114,7 +115,7 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
 
         // 2×2 grid of numeric answer buttons (click already consumed in OnUpdate)
         for (var i = 0; i < _choices.Length; i++)
-            Widgets.Button(GetChoiceRect(card, i), _choices[i].ToString(), Theme.Primary, Color.White, fontSize: 32f);
+            Widgets.Button(GetChoiceRect(card, i), _choiceLabels[i], Theme.Primary, Color.White, fontSize: 32f);
 
         Widgets.Button(GetCancelRect(card), "Cancelar", Theme.Gray.Lighten(0.35f), Theme.Text, fontSize: 22f);
     }
@@ -183,5 +184,8 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
         }
 
         _choices = set.OrderBy(_ => rng.Next()).ToArray();
+        _choiceLabels = new string[_choices.Length];
+        for (var i = 0; i < _choices.Length; i++)
+            _choiceLabels[i] = _choices[i].ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 }

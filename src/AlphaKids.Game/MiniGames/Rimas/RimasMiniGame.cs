@@ -129,14 +129,17 @@ public sealed class RimasMiniGame : MiniGameBase
                 _speakingOptionId = null;
         }
 
-        // Gentle ambient pond ripples
-        _ambientRippleTimer -= dt;
-        if (_ambientRippleTimer <= 0f)
+        // Gentle ambient pond ripples (desativadas no Modo de Conforto Visual)
+        if (Motion > 0f)
         {
-            _ambientRippleTimer = 1.6f;
-            var rx = 180f + ((float)Services.Random.NextDouble() * 920f);
-            var ry = 250f + ((float)Services.Random.NextDouble() * 290f);
-            SpawnRipple(new Vector2(rx, ry), 58f, 1.8f);
+            _ambientRippleTimer -= dt;
+            if (_ambientRippleTimer <= 0f)
+            {
+                _ambientRippleTimer = 1.6f;
+                var rx = 180f + ((float)Services.Random.NextDouble() * 920f);
+                var ry = 250f + ((float)Services.Random.NextDouble() * 290f);
+                SpawnRipple(new Vector2(rx, ry), 58f, 1.8f);
+            }
         }
 
         UpdateFrog(dt);
@@ -217,8 +220,8 @@ public sealed class RimasMiniGame : MiniGameBase
             var pad = _pads[i];
             var eliminated = EliminatedOptionIds.Contains(pad.Option.Id);
 
-            var bobY = MathF.Sin((Time * 1.8f) + pad.Phase) * 4.5f;
-            var bobX = MathF.Cos((Time * 1.1f) + pad.Phase) * 2.5f;
+            var bobY = MathF.Sin((Time * 1.8f) + pad.Phase) * 4.5f * Motion;
+            var bobX = MathF.Cos((Time * 1.1f) + pad.Phase) * 2.5f * Motion;
             var wobbleX = 0f;
             if (pad.WobbleTimer > 0f)
             {
@@ -365,33 +368,43 @@ public sealed class RimasMiniGame : MiniGameBase
         DrawPondEffects();
     }
 
-    // Lagoa com a arte: margem de grama no traço cartum, água em camadas, vitórias-régias e taboas
+    // Lagoa 100% pintada (mg_polish: bacia em aquarela/cáusticas + tronco + mourões + vitórias-régias e taboas)
     private void DrawPaintedPond(MiniGameStageArt art)
     {
-        var center = new Vector2(640f, 404f);
-        var ink = ToonPalette.Ink;
-        var grass = new Color((byte)96, (byte)142, (byte)62, (byte)255);
-        var grassLight = new Color((byte)126, (byte)170, (byte)74, (byte)255);
-
-        for (var i = 0; i < 64; i++)
-            Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i) + 4f, ink);
-        DrawSmoothEllipse(center, 604f, 222f, ink);
-        for (var i = 0; i < 64; i++)
-            Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i), grass);
-        DrawSmoothEllipse(center, 600f, 218f, grass);
-        for (var i = 1; i < 64; i += 4)
-            Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i) * 0.5f, grassLight);
-
-        DrawSmoothEllipse(center, 582f, 204f, new Color((byte)196, (byte)158, (byte)104, (byte)255));
-        DrawSmoothEllipse(center, 568f, 193f, new Color((byte)52, (byte)132, (byte)146, (byte)255));
-        DrawSmoothEllipse(center + new Vector2(0f, -6f), 544f, 176f, new Color((byte)72, (byte)160, (byte)170, (byte)255));
-        DrawSmoothEllipse(new Vector2(624f, 388f), 436f, 128f, new Color((byte)104, (byte)186, (byte)190, (byte)150));
-
-        for (var i = 0; i < 6; i++)
+        var basin = art.Prop("mg_04_pond_basin");
+        if (basin.IsAlive)
         {
-            var sx = 350f + (i * 135f) + (MathF.Sin((Time * 1.4f) + i) * 14f * Motion);
-            var sy = 250f + ((i % 3) * 115f);
-            Raylib.DrawEllipseV(new Vector2(sx, sy), 34f, 4f, Color.White.WithAlpha(0.28f));
+            MiniGameStageArt.DrawFit(basin, new Rectangle(32f, 178f, 1216f, 456f));
+            MiniGameStageArt.DrawStanding(art.Prop("mg_04_scenery_log"), new Vector2(182f, 598f), 84f);
+            MiniGameStageArt.DrawStanding(art.Prop("mg_04_scenery_rope_posts"), new Vector2(1078f, 294f), 96f);
+        }
+        else
+        {
+            var center = new Vector2(640f, 404f);
+            var ink = ToonPalette.Ink;
+            var grass = new Color((byte)96, (byte)142, (byte)62, (byte)255);
+            var grassLight = new Color((byte)126, (byte)170, (byte)74, (byte)255);
+
+            for (var i = 0; i < 64; i++)
+                Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i) + 4f, ink);
+            DrawSmoothEllipse(center, 604f, 222f, ink);
+            for (var i = 0; i < 64; i++)
+                Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i), grass);
+            DrawSmoothEllipse(center, 600f, 218f, grass);
+            for (var i = 1; i < 64; i += 4)
+                Raylib.DrawCircleV(BankPoint(center, i), BankTuft(i) * 0.5f, grassLight);
+
+            DrawSmoothEllipse(center, 582f, 204f, new Color((byte)196, (byte)158, (byte)104, (byte)255));
+            DrawSmoothEllipse(center, 568f, 193f, new Color((byte)52, (byte)132, (byte)146, (byte)255));
+            DrawSmoothEllipse(center + new Vector2(0f, -6f), 544f, 176f, new Color((byte)72, (byte)160, (byte)170, (byte)255));
+            DrawSmoothEllipse(new Vector2(624f, 388f), 436f, 128f, new Color((byte)104, (byte)186, (byte)190, (byte)150));
+
+            for (var i = 0; i < 6; i++)
+            {
+                var sx = 350f + (i * 135f) + (MathF.Sin((Time * 1.4f) + i) * 14f * Motion);
+                var sy = 250f + ((i % 3) * 115f);
+                Raylib.DrawEllipseV(new Vector2(sx, sy), 34f, 4f, Color.White.WithAlpha(0.28f));
+            }
         }
 
         var ripple = art.Prop("mg_04_vfx_ripple");
@@ -541,7 +554,7 @@ public sealed class RimasMiniGame : MiniGameBase
 
     private void DrawStartLilyPad()
     {
-        var bobY = MathF.Sin(Time * 1.9f) * 3.5f;
+        var bobY = MathF.Sin(Time * 1.9f) * 3.5f * Motion;
         var blank = StageArt?.Prop("mg_04_lilypad_blank") ?? default;
         var host = StageArt?.Prop("mg_04_host_frog_lilypad") ?? default;
         if (blank.IsAlive && host.IsAlive)
@@ -575,21 +588,22 @@ public sealed class RimasMiniGame : MiniGameBase
         var squash = painted ? 0.8f : 1f;
         var haloPos = pos + new Vector2(0f, painted && !hasPic ? 6f * scale : 0f);
 
-        // Shimmering golden lotus halo on hint / reveal
+        // Shimmering golden lotus halo on hint / reveal (estático no Modo de Conforto Visual)
         if (isHinted)
         {
-            var pulse = Easing.SmoothPulse(Time, 5.2f);
+            var animT = Time * Motion;
+            var pulse = Motion > 0f ? Easing.SmoothPulse(Time, 5.2f) : 0.45f;
             Raylib.DrawEllipseV(haloPos, r + 18f + (pulse * 8f), (r + 18f + (pulse * 8f)) * squash, Theme.Yellow.WithAlpha(0.35f * alpha));
             Raylib.DrawEllipseV(haloPos, r + 8f + (pulse * 5f), (r + 8f + (pulse * 5f)) * squash, Theme.Yellow.WithAlpha(0.32f * alpha));
 
             var sparkle = StageArt?.Vfx.Sparkle ?? default;
             for (var s = 0; s < 6; s++)
             {
-                var ang = (Time * 1.4f) + (s * MathF.PI / 3f);
+                var ang = (animT * 1.4f) + (s * MathF.PI / 3f);
                 var sp = haloPos + new Vector2(MathF.Cos(ang) * (r + 16f), MathF.Sin(ang) * (r + 16f) * squash);
                 var size = 9f + (pulse * 4f);
-                if (!MiniGameStageArt.DrawFit(sparkle, new Rectangle(sp.X - size, sp.Y - size, size * 2f, size * 2f), alpha, Time * 60f))
-                    Shapes.DrawSparkle(sp, size, Theme.Yellow.WithAlpha(alpha), Time * 60f);
+                if (!MiniGameStageArt.DrawFit(sparkle, new Rectangle(sp.X - size, sp.Y - size, size * 2f, size * 2f), alpha, animT * 60f))
+                    Shapes.DrawSparkle(sp, size, Theme.Yellow.WithAlpha(alpha), animT * 60f);
             }
         }
         else if (pad.IsHovered)
@@ -613,7 +627,7 @@ public sealed class RimasMiniGame : MiniGameBase
         {
             var picPos = pos + new Vector2(0, -22f * scale);
             Raylib.DrawCircleV(picPos, 33f * scale, Theme.Panel.WithAlpha(0.92f * alpha));
-            IconLibrary.Draw(pad.Option.ImageKey, picPos, 60f * scale, Time);
+            IconLibrary.Draw(pad.Option.ImageKey, picPos, 60f * scale, Time * Motion);
         }
 
         // O sapo pintado que pousou fica sobre a figura e atrás da palavra, que continua legível
@@ -738,7 +752,7 @@ public sealed class RimasMiniGame : MiniGameBase
 
         if (_frogOnPad is not null) return true;
 
-        var bobY = MathF.Sin(Time * 1.9f) * 3.5f;
+        var bobY = MathF.Sin(Time * 1.9f) * 3.5f * Motion;
         var feet = StartPadPos + new Vector2(0f, 58f + bobY);
         if (_sadTimer > 0f && MiniGameStageArt.DrawStanding(StageArt!.Prop("mg_04_pose_frog_sad"), feet, 146f))
             return true;
@@ -761,8 +775,8 @@ public sealed class RimasMiniGame : MiniGameBase
         Raylib.DrawEllipseV(groundPos + new Vector2(0, 18f), 34f * shadowScale, 12f * shadowScale, Theme.Shadow.WithAlpha(0.32f));
 
         // Joyful victory ribbit bounce or calm idle breathing
-        var victoryHop = _frogVictoryBounce ? -MathF.Abs(MathF.Sin(Time * 8.5f)) * 22f : 0f;
-        var breathe = _frogJumping ? 0f : MathF.Sin(Time * 3.4f) * 2.5f;
+        var victoryHop = _frogVictoryBounce && Motion > 0f ? -MathF.Abs(MathF.Sin(Time * 8.5f)) * 22f : 0f;
+        var breathe = _frogJumping ? 0f : MathF.Sin(Time * 3.4f) * 2.5f * Motion;
         var stretchY = _frogJumping ? 1.15f : 1f;
         var squashX = _frogJumping ? 0.88f : 1f + (breathe * 0.015f);
         var dir = _frogFacingRight ? 1f : -1f;

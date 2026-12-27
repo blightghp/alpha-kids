@@ -102,7 +102,7 @@ Source: "{#PublishDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PublishDir}\Assets\Packs\pindorama_meshes.akpak"; DestDir: "{app}\Assets\Packs"; Flags: ignoreversion skipifsourcedoesntexist
 ; Arte ilustrada (atlas + rig) e manifesto de audio ficam fora do exe single-file.
 ; Os itens privados (lala.rig.json e Assets\Audio) sao opcionais em checkouts publicos sem o acervo local.
-Source: "{#PublishDir}\Assets\Toon\*"; DestDir: "{app}\Assets\Toon"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#PublishDir}\Assets\Toon\*"; DestDir: "{app}\Assets\Toon"; Excludes: "*island_map_isl06*"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "{#PublishDir}\Assets\Toon\rig\lala.rig.json"; DestDir: "{app}\Assets\Toon\rig"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#PublishDir}\Assets\Audio\*"; DestDir: "{app}\Assets\Audio"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "..\THIRD_PARTY_ASSETS.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_ASSETS.txt"; Flags: ignoreversion skipifsourcedoesntexist

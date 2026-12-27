@@ -64,7 +64,12 @@ public sealed class IntakeTriageScene(
     private int _questionIndex;
     private TriageEvaluation? _evaluation;
 
-    public override SubtitleDockMode SubtitleDock => SubtitleDockMode.TopCenter;
+    public override SubtitleDockMode SubtitleDock =>
+        _evaluation is null ? SubtitleDockMode.BottomCenter : SubtitleDockMode.TopRight;
+
+    public override SubtitleSafeBand? SubtitleSafeArea => _evaluation is null
+        ? new(120f, 628f, 1040f, 68f, GrowUpward: true, MaxLines: 2)
+        : new(738f, 22f, 414f, 76f, GrowUpward: false, MaxLines: 2);
 
     /// <summary>Verdadeiro quando a tela está desenhando a casca ilustrada <c>ui_universal</c>.</summary>
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
@@ -272,12 +277,12 @@ public sealed class IntakeTriageScene(
         Text.DrawWrapped(q.Prompt, new Vector2(226f, 128f), 926f, 25f, ToonPalette.ReadText, bold: true, lineSpacing: 1.18f);
         Text.Draw(q.HelperText, new Vector2(226f, 172f), 16f, Theme.TextSoft);
 
-        // Multiple-choice option cards
+        // Multiple-choice option cards (mantém faixa livre y=628..696 abaixo das opções para a legenda sem colisão)
         var count = q.Options.Count;
-        var areaTop = 224f;
-        var areaH = 446f;
-        var gap = 14f;
-        var cardH = MathF.Min(108f, (areaH - (gap * (count - 1))) / count);
+        var areaTop = 216f;
+        var areaH = 404f;
+        var gap = 10f;
+        var cardH = MathF.Min(102f, (areaH - (gap * (count - 1))) / count);
         var currentSelected = _answers.GetValueOrDefault(q.Id);
 
         for (var i = 0; i < count; i++)
@@ -392,8 +397,16 @@ public sealed class IntakeTriageScene(
         if (Raylib.IsWindowReady())
             MascotRenderer.Draw(new Vector2(106f, 60f), 0.56f, MascotMood.Celebrating, animTime);
 
-        Text.Draw(_planTitleText, new Vector2(164f, 28f), 25f, Theme.GreenDark, bold: true);
-        Text.Draw(tp.StartHeadline, new Vector2(164f, 60f), 19.5f, HeadingNavy, bold: true);
+        Text.Draw(_planTitleText, new Vector2(164f, 26f), 24f, Theme.GreenDark, bold: true);
+        var headlineSize = 17.5f;
+        if (Raylib.IsWindowReady())
+        {
+            var hw = Text.Measure(tp.StartHeadline, headlineSize, bold: true).X;
+            if (hw > 556f)
+                headlineSize = MathF.Max(14f, headlineSize * (556f / hw));
+        }
+
+        Text.Draw(tp.StartHeadline, new Vector2(164f, 59f), headlineSize, HeadingNavy, bold: true);
 
         var mutedR = !Services.Speech.Enabled;
         if (illustrated)

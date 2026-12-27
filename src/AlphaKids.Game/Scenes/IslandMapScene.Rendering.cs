@@ -358,7 +358,8 @@ public sealed partial class IslandMapScene
             }
             else
             {
-                Text.DrawCentered(node.Order.ToString(), pos, 24f, Color.White, bold: true);
+                var label = index < _orderLabels.Length ? _orderLabels[index] : string.Empty;
+                Text.DrawCentered(label, pos, 24f, Color.White, bold: true);
             }
 
             // Completed stage waving pennant flag!
@@ -541,8 +542,20 @@ public sealed partial class IslandMapScene
                 outlineOnly: !lit);
         }
 
-        Text.Draw(node.Title, drawRect.X + 26f, drawRect.Y + 54f, 28f, Theme.Text, bold: true);
-        Text.Draw(node.Subtitle, drawRect.X + 26f, drawRect.Y + 88f, 18f, Theme.TextSoft);
+        // Limita a coluna de texto da etapa a x <= 492 (maxW = 382 px) para nunca tocar a legenda segura em x = 504..890
+        const float maxStageTextW = 382f;
+        var titleSize = 28f;
+        var titleW = Text.Measure(node.Title, titleSize, bold: true).X;
+        if (titleW > maxStageTextW)
+            titleSize = MathF.Max(18f, titleSize * (maxStageTextW / titleW));
+
+        var subSize = 18f;
+        var subW = Text.Measure(node.Subtitle, subSize, bold: false).X;
+        if (subW > maxStageTextW)
+            subSize = MathF.Max(13.5f, subSize * (maxStageTextW / subW));
+
+        Text.Draw(node.Title, drawRect.X + 26f, drawRect.Y + 54f, titleSize, Theme.Text, bold: true);
+        Text.Draw(node.Subtitle, drawRect.X + 26f, drawRect.Y + 88f, subSize, Theme.TextSoft);
 
         // Big inviting "Jogar Etapa!" CTA
         var playRect = new Rectangle(drawRect.X + drawRect.Width - 294f, drawRect.Y + 22f, 266f, 82f);

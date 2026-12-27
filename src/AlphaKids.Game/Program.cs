@@ -57,8 +57,24 @@ internal static class Program
                     : null;
                 var report = BenchmarkAuditRunner.Run(onlyLevel: singleLevel);
                 var json = report.ToJson();
-                if (!string.IsNullOrEmpty(options.BenchJsonOutputPath))
-                    File.WriteAllText(options.BenchJsonOutputPath, json);
+                if (!string.IsNullOrEmpty(options.BenchJsonOutputPath)
+                    && LaunchOptions.TryValidateSafeOutputPath(options.BenchJsonOutputPath, ".json", out var safeBenchPath))
+                {
+                    var benchDir = Path.GetDirectoryName(safeBenchPath);
+                    if (!string.IsNullOrEmpty(benchDir))
+                        Directory.CreateDirectory(benchDir);
+                    var tmpPath = safeBenchPath + $".{Environment.ProcessId}.tmp";
+                    try
+                    {
+                        File.WriteAllText(tmpPath, json);
+                        File.Move(tmpPath, safeBenchPath, overwrite: true);
+                    }
+                    finally
+                    {
+                        if (File.Exists(tmpPath))
+                            File.Delete(tmpPath);
+                    }
+                }
                 Console.WriteLine(json);
                 return report.AllProfilesCompliant ? 0 : 1;
             }

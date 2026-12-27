@@ -18,7 +18,7 @@ Cada pacote abaixo traz: objetivo · entradas (pranchas e pacotes) · entregáve
 | Marco | Nome | Pacotes | Saída verificável |
 |-------|------|---------|-------------------|
 | **A0** | Fundação | TA-00…TA-06 | Laboratório com arte real, palco em camadas e benchmark por tier |
-| **A1** | Casca do jogo | TA-07…TA-12 | Todas as telas fora das lições no visual Toon (com `--toon`) |
+| **A1** | Casca do jogo | TA-07…TA-12 | Todas as telas fora das lições no visual Toon (padrão desde `TA-23`) |
 | **A2** | Elenco animado | TA-13…TA-15 | Protagonistas e anfitriões animados em flipbook |
 | **A3** | Lições | TA-16…TA-22 | Os 15 minijogos repaginados, áudio sincronizado e vinhetas dos chefes |
 | **A4** | Lançamento da repaginação | TA-23, TA-24 | Visual Toon como padrão; testes com usuários; versão pública |
@@ -32,22 +32,22 @@ flowchart LR
     TA00[TA-00 pranchas ✅] --> TA02
     TA01[TA-01 fundação ✅] --> TA02[TA-02 atlas e flipbook ✅]
     TA01 --> TA04[TA-04 Zona A cartum ✅]
-    TA02 --> TA03[TA-03 kit de UI final]
-    TA02 --> TA05[TA-05 palco em camadas]
-    TA05 --> TA06[TA-06 benchmark]
-    TA02 --> TA13[TA-13 protagonistas I]
-    TA13 --> TA14[TA-14 protagonistas II]
-    TA13 --> TA15[TA-15 anfitriões]
-    TA03 --> A1[TA-07…TA-12 casca]
+    TA02 --> TA03[TA-03 kit de UI final ✅]
+    TA02 --> TA05[TA-05 palco em camadas ✅]
+    TA05 --> TA06[TA-06 benchmark ✅]
+    TA02 --> TA13[TA-13 protagonistas I ✅]
+    TA13 --> TA14[TA-14 protagonistas II ✅]
+    TA13 --> TA15[TA-15 anfitriões ✅]
+    TA03 --> A1[TA-07…TA-12 casca ✅]
     TA05 --> A1
-    TA04 --> TA16[TA-16 moldura da lição]
+    TA04 --> TA16[TA-16 moldura da lição ✅]
     A1 --> TA16
-    TA16 --> LOTES[TA-17…TA-20 lotes de minijogos]
-    TA15 --> TA22[TA-22 vinhetas dos chefes]
-    LOTES --> TA23[TA-23 virada]
-    TA22 --> TA23
-    TA23 --> TA24[TA-24 lançamento]
-    TA24 --> B[Fase B]
+    TA16 --> LOTES[TA-17…TA-20 15 minijogos ✅]
+    TA15 --> TA22[TA-22 chefes pós-v1.0 ⏸️]
+    LOTES --> TA23[TA-23 virada padrão ✅]
+    TA22 -.-> TA24
+    TA23 --> TA24[TA-24 validação e v1.0 ⏳]
+    TA24 --> B[Fase B pós-v1.0]
 ```
 
 **Linha do tempo indicativa** (equipe de 2 desenvolvedores, 1 ilustrador(a), 1 animador(a), 1 artista técnico(a);
@@ -62,8 +62,8 @@ sprints · A4 ≈ 2 sprints → **Fase A em cerca de 6 meses**. Recalibrar ao fi
 * Objetivo: eliminar a divergência entre extensão e formato real das pranchas (DEC-02).
 * Entradas: [06 §2](06_PIPELINE_DE_ASSETS.md#2-higiene-das-pranchas).
 * Entregáveis: substituição das antigas pranchas WebP por JPEG reais em alta resolução; `ToonBoardRegistry` e
-  `ToonCastCatalog` reconciliados (76 pranchas canônicas sem duplicatas `prancha_B*`, incluindo `PR-PAISAGEM-1…6`,
-  `PR-C6-INIMIGOS`, os 11 modelos repaginados de Configurações/Mapa/Mapas Internos/Prêmio/Educador e `PR-F6A`/`PR-F6B`,
+  `ToonCastCatalog` reconciliados (`89` pranchas canônicas sem duplicatas `prancha_B*`, incluindo `PR-PAISAGEM-1…6`,
+  `PR-C6-INIMIGOS`, os modelos repaginados de Configurações/Mapa/Mapas Internos/Prêmio/Educador e `PR-F6A`/`PR-F6B`,
   fechando também a DEC-05; pasta `docs/toons/` mantida apenas localmente em `.gitignore`);
   teste exigindo `IsMislabeled == false` em todas as pranchas.
 * Aceite: teste de repositório verde com zero pranchas com extensão divergente.
@@ -178,8 +178,9 @@ Entradas: TA-08, TA-13.
 
 ### Marco A4 — Lançamento da repaginação
 
-**TA-23 — Virada** · M — `--toon` vira o padrão; `--classic` por uma versão; aposentar o piloto 3D; tirar
-`Map3D/` do caminho padrão. Aceite: suíte completa verde; nenhuma cena de produto sem desenho Toon.
+**TA-23 — Virada** · M · ✅ **entregue** — visual Toon 2D ativo por padrão (com `--classic` como opt-out por uma
+versão); `Map3D/` restrito ao fallback vetorial em clones sem arte privada (piloto 3D mantido apenas como rota
+diagnóstica no Painel do Educador). Aceite: suíte completa verde; nenhuma cena de produto sem desenho Toon.
 
 **TA-24 — Polimento, testes com usuários e vitrine** · G — auditoria completa de acessibilidade, teste de apelo
 com crianças (meta média ≥ 4,2 na escala de carinhas), kit de imprensa com capturas e vídeo gravado do jogo,
@@ -208,16 +209,25 @@ nunca bloqueiam o progresso de leitura.
 
 * **Planejamento do sprint:** só entram pacotes *Ready* ([08 §1](08_GATES_DE_QUALIDADE_E_DOD.md#1-definition-of-ready)).
 * **Revisão de arte semanal:** prancha e captura lado a lado, por tier.
-* **Demonstração quinzenal:** build jogável com `--toon`.
+* **Demonstração quinzenal:** build jogável no visual Toon 2D padrão (com `--classic` disponível para comparação).
 * **Retrospectiva por marco** e revisão deste roadmap (tamanhos, ordem, riscos).
 
-## 6. Estado atual
+## 6. Estado atual (`v0.4.0-alpha.5` — Estágio Alpha)
 
 | Pacote | Estado |
 |--------|--------|
-| TA-01 | ✅ Entregue (fundação, laboratório, documentação, ADRs) |
-| TA-00 | ✅ Entregue (76 pranchas canônicas em JPEG real, locais em `.gitignore`, sem duplicatas; DEC-02 e DEC-05 fechadas) |
-| TA-02 | ✅ Entregue (atlas, flipbook, sockets, empacotador, arte de amostra e aba 4 do laboratório) |
-| TA-04 | ✅ Entregue (`ToonZoneA`, balões multilinha/silabados e legendas sincronizadas no estilo do kit) |
-| TA-05 | Pronto para *Ready* — palco em camadas, papel e pós-processo |
-| Demais | Planejados |
+| **TA-00** | ✅ Entregue (`89` pranchas canônicas verificadas em `.gitignore`, `IsMislabeled == false`; DEC-02 e DEC-05 fechadas) |
+| **TA-01** | ✅ Entregue (fundação Toon, laboratório, documentação, ADRs) |
+| **TA-02** | ✅ Entregue (atlas mestra única `2x`, flipbook, sockets, `AtlasPacker`, `ArtBake`) |
+| **TA-03** | ✅ Entregue (`ui_universal` em 9-slice, 4 estados, logotipo madeira/corda e fallback vetorial) |
+| **TA-04** | ✅ Entregue (`ToonZoneA`, contraste WCAG AA/AAA com `#1A66CC` `5,06:1`, balões e legendas ancoradas sem colisão) |
+| **TA-05** | ✅ Entregue (`ToonStage` 12 faixas, parallax das ilhas, papel pergaminho e vinheta fora da Zona A, desligados no `Baixo` e no Conforto Visual) |
+| **TA-06** | ✅ Entregue (`--bench-json` e auditoria determinística nos 4 perfis `Baixo`/`Médio`/`Alto`/`Muito Alto`) |
+| **TA-07…TA-12** | ✅ Entregue (casca 100 % ilustrada: Splash, Transições/Íris/Loading com 42 cartões, Perfis com 8 avatares, Boas-Vindas, Termos LGPD, Triagem, Arquipélago, Mapas Internos Ilhas 1–5, Álbum 48 figurinhas, Configurações com botão de Conforto Visual e Painel do Educador) |
+| **TA-13…TA-15** | ✅ Entregue (`9` rigs animados truecolor: Lalá, Lucas, Bia, Tico + Caju, Dona Capivara, Pipoca, Saci sem cachimbo e Boi-Bumbá) |
+| **TA-16…TA-20** | ✅ Entregue (moldura da lição, `ResultScene` com baú 2D e figurinha real ilustrada, `15/15` minijogos 100 % pintados incluindo fechamento de `mg_02`/`mg_04`/`mg_11` e pictogramas `lexicon_icons`) |
+| **TA-21** | 🟡 Parcial (manifesto ISO de 1.151 clipes validado e gatilhos sincronizados prontos; gravação/masterização final de voz fora do escopo visual) |
+| **TA-22** | ⏸️ Reservado pós-`v1.0` (acervos de Chefes das Ilhas 1–6 catalogados em reserva estrita pós-`v1.0`) |
+| **TA-23** | ✅ Entregue (visual Toon 2D e `IrisTransition` com suporte a Conforto Visual ativos por padrão; `--classic` mantido por uma versão; `Map3D/` apenas no fallback vetorial e piloto diagnóstico) |
+| **TA-24** | ⏳ Próximo marco pré-`v1.0` (testes empíricos com crianças/educadores e publicação `v1.0`) |
+| **TB-01…TB-11** | ⏸️ Planejados para Fase B pós-`v1.0` (jogos eletrônicos de plataforma) |

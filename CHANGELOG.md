@@ -4,6 +4,19 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Pictogramas do Léxico, Fechamento Pintado dos Minijogos e Virada Padrão Toon 2D (0.4.0-alpha.5)
+
+- **Miniatura real da figurinha premiada em `ResultScene`:** carrega sob demanda apenas o atlas paginado (`album_stickers_pN`) da figurinha conquistada, exibindo sua ilustração oficial emoldurada e liberando o atlas deterministicamente em `ResultScene.Exit()` (com fallback vetorial em clones sem arte privada); texto de álbum completo atualizado para `48` figurinhas.
+- **Atlas `lexicon_icons` (`LexiconIconAtlas`):** `promote_lote8_lexicon_and_polish.py` (com confinamento `CWE-22`, anti-symlink/ReparsePoint `CWE-59`, tetos de bytes/pixels `CWE-400`, bloqueio pós-`v1.0`, gravação atômica e manifesto `art/manifest/lote8_lexicon_polish_provenance.json`) promove **30 pictogramas ilustrados** do léxico fonológico + **6 medalhões de categoria** para os 42 cartões neuroeducativos de `LoadingTransitionScene`, integrados em `IconLibrary` com `0 B/quadro` GC e fallback vetorial peça a peça.
+- **Fechamento 100 % pintado nos 3 últimos minijogos com peça central vetorial (`mg_polish`):**
+  - `RimasMiniGame` (`mg_04`): bacia de lagoa pintada em aquarela/cáusticas (`mg_04_pond_basin`) + tronco musgoso (`mg_04_scenery_log`) e mourões com corda (`mg_04_scenery_rope_posts`);
+  - `PomarMiniGame` (`mg_02`): copa frondosa pintada (`mg_02_tree_canopy`) + tronco tropical esculpido (`mg_02_tree_trunk`);
+  - `PonteSilabasMiniGame` (`mg_11`): sapinho pintado parado/saltando (`mg_11_frog_idle`, `mg_11_frog_jump`) + tirantes verticais de corda trançada XPBD (`mg_11_rope_hanger`).
+- **Ancoragem segura de legendas sem sobreposição (`SubtitleSafeBand`):** `SubtitleOverlayRenderer` respeita faixas livres declaradas por cena em todas as 16 telas (eliminando colisões de legenda sobre cabeçalhos e textos em `LegalTermsScene`, `IntakeTriageScene`, `StickerAlbumScene`, `IslandMapScene`, `ProfileSelectScene`, `CreateProfileScene`, `WelcomeOnboardingScene`, `LoadingTransitionScene` e `WorldMapScene`), com `0 B/quadro` GC e testes automatizados de interseção zero.
+- **Pacotes `TA-05 / TA-08 / TA-23` — Virada Padrão Toon 2D:** `LaunchOptions.ToonPreview` passa a ser **`true` por padrão** (com `--classic` como opt-out temporário por uma versão); `IrisTransition.DrawOverlayComfortAware` aplica a íris cartum nas transições e troca automaticamente para corte suave creme sem movimento circular no Modo de Conforto Visual; acabamento opcional de papel pergaminho e vinheta (`vfx_toon_paper_grain` / `vfx_toon_vignette`) restrito ao palco atrás da Zona A e desligado no perfil `Baixo` e no Modo de Conforto Visual.
+- **Otimização de folga do instalador (`<= 88 MB`):** quantização perceptual `--palette` aplicada seletivamente aos 3 grandes atlas não-rig (`world_map`, `splash_ilha1` e `ui_universal`), `PngEncoder` em `CompressionLevel.SmallestSize` nos 9 rigs truecolor (sem `--palette`) e exclusão apenas na pasta `publish` do mapa reservado `island_map_isl06*` (mantido e validado localmente).
+- `validate_art_library.py` expandido com `--require-lote8` (validando `lexicon_icons`, `mg_polish`, truecolor nos 9 rigs, `.gitignore` e bloqueio pós-`v1.0`); documentação normativa `docs/toon2d/` atualizada; versão de assemblies e instalador atualizada para **`0.4.0-alpha.5`** (estágio **Alpha**).
+
 ### Added — Álbum de Figurinhas 100 % Ilustrado e 48 Figurinhas (0.4.0-alpha.4)
 
 - `StickerCatalog` expandido de 24 para **48 figurinhas** (`24` clássicas preservando 100 % das chaves legadas em perfis salvos em `%USERPROFILE%\.alphakids` + `24` regionais das Ilhas 1–6), distribuídas em 4 páginas duplas navegáveis (`12` figurinhas por página dupla).
