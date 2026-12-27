@@ -426,6 +426,12 @@ public sealed class PescariaMiniGame : MiniGameBase
         if (StageArt is not { } art)
             return;
 
+        if (SuppressStaticLalaHost)
+        {
+            MiniGameStageArt.DrawStanding(art.Prop("mg_07_scenery_dock"), HostFeet, 80f);
+            return;
+        }
+
         var bob = new Vector2(0f, MathF.Sin(Time * 2f) * 1.5f * Motion);
         var pose = IsCompleting && !RevealedAnswer
             ? art.Prop("mg_07_pose_lala_cheer_fish")

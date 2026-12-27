@@ -343,7 +343,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
     // Lalá leitora na margem direita: vira a página no começo, festeja no acerto e pensa junto num engano
     private void DrawHost()
     {
-        if (StageArt is not { } art)
+        if (SuppressStaticLalaHost || StageArt is not { } art)
             return;
 
         if (IsCompleting && !RevealedAnswer)

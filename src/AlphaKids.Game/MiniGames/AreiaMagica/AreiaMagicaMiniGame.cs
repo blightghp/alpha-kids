@@ -701,7 +701,7 @@ public sealed class AreiaMagicaMiniGame : MiniGameBase
     // Lalá desenha na areia; aponta na dica, pensa junto ao limpar o traço e festeja cada traço pronto
     private void DrawHost()
     {
-        if (StageArt is not { } art)
+        if (SuppressStaticLalaHost || StageArt is not { } art)
             return;
 
         if (IsCompleting && !RevealedAnswer)

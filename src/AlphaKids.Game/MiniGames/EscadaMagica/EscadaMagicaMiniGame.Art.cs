@@ -159,6 +159,9 @@ public sealed partial class EscadaMagicaMiniGame
     // Lalá ao pé da escada: espera, sobe de novo depois de um engano e comemora com a varinha
     private void DrawLadderHost(MiniGameStageArt art)
     {
+        if (SuppressStaticLalaHost)
+            return;
+
         var feet = new Vector2(1158f, 614f);
         if (_transformed && !RevealedAnswer)
         {

@@ -4,6 +4,32 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Álbum de Figurinhas 100 % Ilustrado e 48 Figurinhas (0.4.0-alpha.4)
+
+- `StickerCatalog` expandido de 24 para **48 figurinhas** (`24` clássicas preservando 100 % das chaves legadas em perfis salvos em `%USERPROFILE%\.alphakids` + `24` regionais das Ilhas 1–6), distribuídas em 4 páginas duplas navegáveis (`12` figurinhas por página dupla).
+- `StickerAlbumScene` e `StickerAlbumArt` repaginados com arte ilustrada (`album_ui`, `album_vfx` e lotes paginados sob demanda `album_stickers_p1`..`p4`): mesa de madeira rústica, capa fechada em couro na abertura/toggle, livro aberto em papel creme com lombada vertical, flipbook de virada de página em 6 quadros, fita *washi-tape*, slot bloqueado `?`, selo `NOVA!`, barra de progresso de madeira/âmbar, placas de título/categoria, balão de dica em pergaminho, medalhões expressivos de Lalá, Lucas, Bia e Tico e flipbooks de confete (12q), poeira dourada (6q) e máscara holográfica furta-cor (pausados no Modo de Conforto Visual).
+- Residência enxuta de VRAM no Álbum: apenas a página dupla visível (`album_stickers_pN`) fica residente por vez, e todos os contextos do álbum são liberados em `Exit()`.
+- `promote_lote7_album_and_profiles.py` promove com leitura confinada (`CWE-22`), bloqueio de symlinks/ReparsePoints (`CWE-59`), tetos de bytes/pixels (`CWE-400`), guarda estrita contra ativos reservados pós-`v1.0`, gravação atômica e manifesto `art/manifest/lote7_album_profiles_provenance.json` com SHA-256.
+
+### Added — 8 Avatares Infantis, Casca Final Pré-v1.0 e Modo de Conforto Visual (0.4.0-alpha.4)
+
+- Atlas `avatars_ui` com os **8 medalhões de avatares infantis ilustrados** (`PR-UI-04`: Caio, Bia, Lucas, Tainá, Pedro, Mariana, Yumi e Léo) e selos de coleção integrados via `AvatarAtlasKit` em `ProfileSelectScene`, `CreateProfileScene`, `WelcomeOnboardingScene`, HUD do `WorldMapScene` e `StickerAlbumScene`, mantendo mapeamento retrocompatível com IDs antigos (`avatar_arara`..`avatar_jabuti`) e fallback vetorial em clones sem arte privada.
+- Casca ilustrada `ui_universal` (`IllustratedUiKit` em 9-slice, pergaminhos, botões táteis e Zona A creme `#FBF5E6`) aplicada às telas finais restantes: `ProfileSelectScene`, `CreateProfileScene`, `WelcomeOnboardingScene`, `LegalTermsScene` (preservando integralmente textos LGPD Art. 14 / ECA e `ParentalGateOverlay`), `IntakeTriageScene`, `LoadingTransitionScene` (42 cartões neuroeducativos) e `PlacementScene` (com bloco creme `typo_zona_a`).
+- Controle visível e acessível para alternar o **Modo de Conforto Visual** (`VisualComfortMode`) diretamente na aba de leitura de `SettingsScene`, persistido sem PII.
+
+### Added — Anfitriões Animados das Ilhas 2 a 5 (0.4.0-alpha.4)
+
+- `build_island_hosts_rigs.py` constrói e empacota em mestra única `2x` truecolor (sem `--palette`) os 5 rigs leves (`driver: "poses"`, `45–61` vértices, `<= 364 KB` cada) de **Caju Sapo** (Ilha 2), **Dona Capivara** (Ilha 3), **Pipoca Boto** (Ilha 4), **Saci** (sem cachimbo, adequado a 5–10 anos) e **Boi-Bumbá** (Ilha 5), com respiração, piscada, reação ao toque e sincronia labial.
+- `IslandHostActor` substitui os recortes estáticos nos mapas internos (`IslandMapScene`) e nos splashes das Ilhas 2–5 (`SplashParallaxStage`), mantendo estritamente apenas o anfitrião da ilha ativa residente em memória e liberando ao sair/trocar.
+
+### Changed & Fixed — Polimento de Acessibilidade, Minijogos e Testes (0.4.0-alpha.4)
+
+- **Unificação da anfitriã nos minijogos (Decisão 7):** nos 11 minijogos com recorte estático de Lalá roxa (`mg_01`, `mg_02`, `mg_05`, `mg_06`, `mg_07`, `mg_08`, `mg_09`, `mg_11`, `mg_12`, `mg_14`, `mg_15`), a duplicata estática é suprimida quando o guia texturizado já está presente no poleiro (`MiniGameBase.SuppressStaticLalaHost`), preservando cenário e adereços (píer, boi, selos VFX).
+- **Contraste WCAG AA em corpo normal na Zona A:** `Theme.SyllableA` e `ToonPaletteTokens.ReadSyllableA` ajustados de `#1E6FD9` (`4,46:1`) para **`#1A66CC`** (`5,06:1` sobre `#FBF5E6` e `5,41:1` sobre `#FFFDF7`), mantendo separação cromática segura para daltônicos contra `SyllableB` (`#C62828`).
+- Migrados os 6 últimos testes legados com retorno cedo silencioso para `[PrivateArtFact]`/`[PrivateArtTheory]`/`[PrivateRepoFact]`, garantindo `SKIP` explícito em clones públicos sem acervo privado.
+- `validate_art_library.py` expandido com `--require-lote7` (48 figurinhas, 8 avatares, 9-slices do álbum e 5 rigs truecolor das Ilhas 2–5).
+- Assemblies, telas e instalador passam a informar **`0.4.0-alpha.4`** (estágio **Alpha**).
+
 ### Added — Rigs definitivos (0.4.0-alpha.3)
 
 - Lucas: tronco com a gola fechada e o pescoço inteiro (some a fresta sob o queixo) e oito níveis de boca na fala.

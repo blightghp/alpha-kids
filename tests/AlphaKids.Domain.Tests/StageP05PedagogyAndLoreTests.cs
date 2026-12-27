@@ -115,10 +115,10 @@ public sealed class StageP05PedagogyAndLoreTests
             Assert.False(string.IsNullOrWhiteSpace(v.VictoryRetreatLine));
         }
 
-        Assert.Equal(24, StickerCatalog.All.Count);
+        Assert.Equal(48, StickerCatalog.All.Count);
         foreach (var s in StickerCatalog.All)
         {
-            Assert.InRange(s.IslandNumber, 1, 5);
+            Assert.InRange(s.IslandNumber, 1, 6);
             Assert.False(string.IsNullOrWhiteSpace(s.FieldNote));
         }
     }

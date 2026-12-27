@@ -185,7 +185,7 @@ public sealed class ParticleSystem
     public void Draw()
     {
         var count = _world.Count;
-        if (count == 0) return;
+        if (count == 0 || !Raylib.IsWindowReady()) return;
 
         ActiveGlobalParticles += count;
 

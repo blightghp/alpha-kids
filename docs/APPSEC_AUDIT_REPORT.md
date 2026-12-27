@@ -122,3 +122,15 @@ Comum às duas: só HTTPS para `api.github.com`; sem redirecionamento, cookies o
 - **Ferramentas de arte novas** (`extract_and_promote_lote6_minigames_vfx.py` e `promote_lote5_and_lote6_environments.py`): caminhos confinados ao repositório, recusa de link ou junção em qualquer componente, teto de bytes por arquivo e de pixels por imagem, gravação por substituição atômica (`CWE-22`, `CWE-59`, `CWE-400`).
 - **Validador:** a varredura geral de `*.9slice.json` e `*.rig.json` passou a ler com limite de tamanho, o que encerra a pendência da seção 6.
 - Nenhuma dependência, permissão ou endereço de rede novo.
+
+## 8. Revisão 0.4.0-alpha.4 (26/12/2026): Álbum de 48 figurinhas, 8 avatares, anfitriões das Ilhas 2–5 e contraste WCAG AA
+
+- **Ferramentas de arte novas (`promote_lote7_album_and_profiles.py` e `build_island_hosts_rigs.py`):** leitura estritamente confinada ao repositório (`CWE-22`), bloqueio recursivo de symlinks e `ReparsePoint` (`CWE-59`), tetos rígidos de bytes/pixels (`CWE-400`), substituição atômica em gravação, guarda explícita de exclusão contra ativos reservados pós-`v1.0` (Chefes das Ilhas 1–6 e Phase Building) e manifestos de proveniência SHA-256 (`lote7_album_profiles_provenance.json` e `lote7_island_hosts_provenance.json`).
+- **Leitura de sidecars e atlas do Álbum (`StickerAlbumArt` e `AvatarAtlasKit`):** reutilizam `IllustratedUiKit.TryReadSlices` com teto de `64 KiB`, `MaxDepth = 8`, recusa de `ReparsePoint` e fallback vetorial integral sem exceção em clones sem arte privada.
+- **Residência estrita de VRAM (CWE-400 / 8 GB RAM):** `StickerAlbumArt` mantém no máximo 1 página dupla de figurinhas (`album_stickers_p1`..`p4`) residente por vez e descarrega todos os contextos em `Exit()`; `IslandHostActor` descarrega todos os anfitriões das demais ilhas ao entrar/trocar e ao sair de `IslandMapScene` e `SplashScene`.
+- **Acessibilidade e Privacidade Infantil (WCAG 2.1 AA/AAA & LGPD Art. 14):**
+  - `Theme.SyllableA` / `ToonPaletteTokens.ReadSyllableA` aprofundado para `#1A66CC` (`5,06:1 >= 4,50:1` WCAG AA em corpo normal sobre `#FBF5E6`, preservando distinção daltônica `>= 60` contra `SyllableB` `#C62828`).
+  - Controle de **Modo de Conforto Visual** (`VisualComfortMode`) exposto em `SettingsScene` e persistido sem PII, pausando animações decorativas (confete, poeira dourada, brilho holográfico, virada de página, faíscas de carregamento e tremores).
+  - Rig de Saci-Pererê (`host_saci`) construído sem cachimbo para adequação etária (5–10 anos).
+  - `LegalTermsScene` e `WelcomeOnboardingScene` repaginadas preservando 100 % dos textos jurídicos LGPD Art. 14 / ECA e `ParentalGateOverlay`.
+- **Validação ISO (`--require-lote7`) e Higiene:** verificado no validador que nenhum rig de anfitrião usa PNG indexado (`--palette` proibido em rigs); zero blocos `unsafe`; zero novas dependências ou chamadas de rede; 100 % dos testes dependentes de acervo privado reportam `SKIP` explícito em clones públicos.

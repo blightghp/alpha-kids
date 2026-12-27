@@ -19,10 +19,17 @@ public static class DevSceneLauncher
         name.ToLowerInvariant() switch
         {
             "splash" => new SplashScene(services),
+            "splash_floresta" => CreateSplashForTheme(services, WorldTheme.Floresta),
+            "splash_arraial" => CreateSplashForTheme(services, WorldTheme.Arraial),
+            "splash_rio" => CreateSplashForTheme(services, WorldTheme.Rio),
+            "splash_folclore" => CreateSplashForTheme(services, WorldTheme.Folclore),
             "legal" => new LegalTermsScene(services),
+            "legal_vetorial" => new LegalTermsScene(services, illustratedArt: false),
             "welcome" => new WelcomeOnboardingScene(services),
+            "welcome_vetorial" => new WelcomeOnboardingScene(services, illustratedArt: false),
             "welcome_child" => new WelcomeOnboardingScene(services, AccessRole.Crianca),
             "triage" => CreateWithProfile(services, () => new IntakeTriageScene(services, services.CurrentProfile!)),
+            "triage_vetorial" => CreateWithProfile(services, () => new IntakeTriageScene(services, services.CurrentProfile!, illustratedArt: false)),
             "triage_plan" => CreateWithProfile(services, () =>
             {
                 var sampleEval = services.App.Onboarding.EvaluateTriage(
@@ -46,9 +53,20 @@ public static class DevSceneLauncher
                 "Chegando à Praia das Vogais...",
                 "mirror",
                 allowAutoAdvance: false)),
+            "loading_vetorial" => CreateWithProfile(services, () => new LoadingTransitionScene(
+                services,
+                () => new WorldMapScene(services),
+                WorldTheme.Praia,
+                "Chegando à Praia das Vogais...",
+                "mirror",
+                allowAutoAdvance: false,
+                illustratedArt: false)),
             "profiles" => new ProfileSelectScene(services),
+            "profiles_vetorial" => new ProfileSelectScene(services, illustratedArt: false),
             "create" => new CreateProfileScene(services),
+            "create_vetorial" => new CreateProfileScene(services, illustratedArt: false),
             "placement" => CreateWithProfile(services, () => new PlacementScene(services)),
+            "placement_vetorial" => CreateWithProfile(services, () => new PlacementScene(services, illustratedArt: false)),
             "map" => CreateWithProfile(services, () => new WorldMapScene(services)),
             "map_mockup" => CreateMockupWorldMapScene(services),
             "island_map" or "island_praia" => CreateWithProfile(services, () => new IslandMapScene(services, 1)),
@@ -71,6 +89,9 @@ public static class DevSceneLauncher
             "boss_arraial" => CreateWithProfile(services, () => new SessionScene(services, 3, "a_boss_fogueira")),
             "result" => CreateWithProfile(services, () => new ResultScene(services, CreateDemoSummary(services.CurrentProfile!))),
             "album" => CreateWithProfile(services, () => new StickerAlbumScene(services)),
+            "album_capa" => CreateWithProfile(services, () => new StickerAlbumScene(services, illustratedArt: true, startWithCover: true)),
+            "album_p3" => CreateWithProfile(services, () => new StickerAlbumScene(services, illustratedArt: true, startWithCover: false, initialSpread: 2)),
+            "album_vetorial" => CreateWithProfile(services, () => new StickerAlbumScene(services, illustratedArt: false)),
             "educator" => CreateWithProfile(services, () => new EducatorPanelScene(services)),
             "educator_system" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSystemTab: true)),
             "educator_skills" => CreateWithProfile(services, () => new EducatorPanelScene(services, startOnSkillsTab: true)),
@@ -104,6 +125,14 @@ public static class DevSceneLauncher
             "toon_rigs_espirro" => CreateWithProfile(services, () => new ToonRigGalleryScene(services, previewClip: "sneeze")),
             _ => null,
         };
+
+    private static IScene CreateSplashForTheme(GameServices services, WorldTheme theme)
+    {
+        EnsureDemoProfile(services);
+        services.CurrentProfile!.Settings.PreferredTheme = theme;
+        services.ApplySettings(services.CurrentProfile.Settings);
+        return new SplashScene(services);
+    }
 
     private static IScene CreateWithProfile(GameServices services, Func<IScene> factory)
     {

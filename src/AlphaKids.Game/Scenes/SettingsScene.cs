@@ -461,66 +461,77 @@ public sealed class SettingsScene(
         }
     }
 
+    internal Rectangle VisualComfortToggleRect => new(32f + 486f, 144f + 286f, 84f, 38f);
+
     private void DrawReadingCard(ProfileSettings settings)
     {
         var card = new Rectangle(32, 144, 594, 464);
         MainPanel(card, Theme.Primary.WithAlpha(0.42f));
 
-        Say("Leitura e Acessibilidade", card.X + 24f, card.Y + 16f, 22f, Heading, bold: true);
+        Say("Leitura e Acessibilidade", card.X + 24f, card.Y + 14f, 21f, Heading, bold: true);
 
         // 1. Letter Case selector
-        Say("Tipo de letra nos exercícios:", card.X + 24f, card.Y + 50f, 17f, Ink, bold: true);
+        Say("Tipo de letra nos exercícios:", card.X + 24f, card.Y + 44f, 16.5f, Ink, bold: true);
         var upperActive = settings.LetterCase == LetterCase.Upper;
-        var upperRect = new Rectangle(card.X + 24f, card.Y + 76f, 266f, 46f);
-        if (Option(upperRect, upperRect, "MAIÚSCULA (Bastão)", upperActive, Theme.Primary, 17.5f, "ui_btn_option_teal_active", "ui_btn_option_wood_idle"))
+        var upperRect = new Rectangle(card.X + 24f, card.Y + 68f, 266f, 44f);
+        if (Option(upperRect, upperRect, "MAIÚSCULA (Bastão)", upperActive, Theme.Primary, 17f, "ui_btn_option_teal_active", "ui_btn_option_wood_idle"))
         {
             settings.LetterCase = LetterCase.Upper;
             ApplyAndPersist(settings);
         }
 
-        var lowerRect = new Rectangle(card.X + 304f, card.Y + 76f, 266f, 46f);
-        if (Option(lowerRect, lowerRect, "minúscula", !upperActive, Theme.Primary, 19f, "ui_btn_option_teal_active", "ui_btn_option_wood_idle"))
+        var lowerRect = new Rectangle(card.X + 304f, card.Y + 68f, 266f, 44f);
+        if (Option(lowerRect, lowerRect, "minúscula", !upperActive, Theme.Primary, 18.5f, "ui_btn_option_teal_active", "ui_btn_option_wood_idle"))
         {
             settings.LetterCase = LetterCase.Lower;
             ApplyAndPersist(settings);
         }
 
         // 2. Always Show Syllable Colors toggle
-        Say("Sempre colorir sílabas (azul / vermelho):", card.X + 24f, card.Y + 136f, 17f, Ink, bold: true);
-        Say("Ajuda na segmentação silábica para crianças com dislexia.", card.X + 24f, card.Y + 160f, 13.5f, Soft);
-        if (Switch(new Rectangle(card.X + 486f, card.Y + 138f, 84f, 38f), settings.AlwaysShowSyllableColors))
+        Say("Sempre colorir sílabas (azul / vermelho):", card.X + 24f, card.Y + 122f, 16.5f, Ink, bold: true);
+        Say("Ajuda na segmentação silábica para crianças com dislexia.", card.X + 24f, card.Y + 144f, 13f, Soft);
+        if (Switch(new Rectangle(card.X + 486f, card.Y + 122f, 84f, 38f), settings.AlwaysShowSyllableColors))
         {
             settings.AlwaysShowSyllableColors = !settings.AlwaysShowSyllableColors;
             ApplyAndPersist(settings);
         }
 
         // Live Typography Preview box
-        var previewBox = new Rectangle(card.X + 24f, card.Y + 186f, card.Width - 48f, 68f);
+        var previewBox = new Rectangle(card.X + 24f, card.Y + 166f, card.Width - 48f, 54f);
         Box(previewBox, "ui_frame_card_inset_cream", Theme.Background, Theme.Primary.WithAlpha(0.3f), 0.25f, 2f);
-        Say("Prévia:", previewBox.X + 16f, previewBox.Y + 24f, 15.5f, Soft, bold: true);
+        Say("Prévia:", previewBox.X + 16f, previewBox.Y + 18f, 15f, Soft, bold: true);
         if (Raylib.IsWindowReady())
         {
             Text.DrawSyllablesCentered(
                 PreviewSyllables,
-                new Vector2(previewBox.X + (previewBox.Width * 0.56f), previewBox.Y + 34f),
-                40f,
+                new Vector2(previewBox.X + (previewBox.Width * 0.56f), previewBox.Y + 27f),
+                36f,
                 settings.AlwaysShowSyllableColors,
                 Ink,
                 bold: true);
         }
 
         // 3. Global Synchronized WCAG AAA Subtitles toggle
-        Say("Legendas na tela (acessibilidade):", card.X + 24f, card.Y + 268f, 17f, Ink, bold: true);
-        Say("Exibe todas as falas em legendas sincronizadas.", card.X + 24f, card.Y + 292f, 13.5f, Soft);
-        if (Switch(new Rectangle(card.X + 486f, card.Y + 270f, 84f, 38f), settings.SubtitlesEnabled))
+        Say("Legendas na tela (acessibilidade):", card.X + 24f, card.Y + 230f, 16.5f, Ink, bold: true);
+        Say("Exibe todas as falas em legendas sincronizadas.", card.X + 24f, card.Y + 252f, 13f, Soft);
+        if (Switch(new Rectangle(card.X + 486f, card.Y + 230f, 84f, 38f), settings.SubtitlesEnabled))
         {
             settings.SubtitlesEnabled = !settings.SubtitlesEnabled;
             ApplyAndPersist(settings);
         }
 
-        // 4. Session Length selector (6, 8, 10, 12)
-        Say("Desafios por sessão:", card.X + 24f, card.Y + 332f, 17f, Ink, bold: true);
-        Say("Recomendamos 8 desafios (cerca de 8–10 minutos diários).", card.X + 24f, card.Y + 356f, 13.5f, Soft);
+        // 4. Visual / Vestibular Comfort Mode toggle (ADR-0026 — zero PII persistence)
+        Say("Modo de Conforto Visual (menos movimento):", card.X + 24f, card.Y + 286f, 16.5f, Ink, bold: true);
+        Say("Pausa brilhos, partículas e animações decorativas.", card.X + 24f, card.Y + 308f, 13f, Soft);
+        if (Switch(new Rectangle(card.X + 486f, card.Y + 286f, 84f, 38f), settings.VisualComfortMode))
+        {
+            settings.VisualComfortMode = !settings.VisualComfortMode;
+            ApplyAndPersist(settings);
+        }
+
+        // 5. Session Length selector (6, 8, 10, 12)
+        Say("Desafios por sessão:", card.X + 24f, card.Y + 344f, 16.5f, Ink, bold: true);
+        Say("Recomendamos 8 desafios (cerca de 8–10 minutos diários).", card.X + 24f, card.Y + 366f, 13f, Soft);
 
         const float optW = 126f;
         const float optGap = 14f;
@@ -528,7 +539,7 @@ public sealed class SettingsScene(
         {
             var len = SessionLengthOptions[i];
             var selected = settings.SessionLength == len;
-            var rect = new Rectangle(card.X + 24f + (i * (optW + optGap)), card.Y + 386f, optW, 48f);
+            var rect = new Rectangle(card.X + 24f + (i * (optW + optGap)), card.Y + 392f, optW, 46f);
             if (Option(rect, rect, SessionLengthLabels[i], selected, Theme.Orange, 21f, "ui_btn_chip_teal_active", "ui_btn_chip_wood_idle"))
             {
                 settings.SessionLength = len;

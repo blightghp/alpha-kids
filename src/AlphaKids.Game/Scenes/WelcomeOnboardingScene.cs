@@ -6,6 +6,7 @@ using AlphaKids.Game.Art;
 using AlphaKids.Game.Audio;
 using AlphaKids.Game.Core;
 using AlphaKids.Game.Rendering;
+using AlphaKids.Game.Toon;
 using AlphaKids.Game.UI;
 using Raylib_cs;
 
@@ -16,9 +17,12 @@ namespace AlphaKids.Game.Scenes;
 /// Step 1 asks who is accessing (Professor, Responsável, or Criança).
 /// Step 2 collects child info — and if Criança was chosen, requires the child's birth date (calculating age)
 /// plus a legal guardian's birth date (18+) and typed relationship (grau de parentesco) under LGPD Art. 14.
-/// Then flows directly into <see cref="IntakeTriageScene"/>.
+/// Uses the <c>ui_universal</c> 9-slice shell and 8 child avatars (<c>avatars_ui</c>) with full vector fallback.
 /// </summary>
-public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? preselectedRole = null) : Scene(services)
+public sealed class WelcomeOnboardingScene(
+    GameServices services,
+    AccessRole? preselectedRole = null,
+    bool illustratedArt = true) : Scene(services)
 {
     private enum FieldId
     {
@@ -29,6 +33,16 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
     }
 
     private static readonly string[] RelationshipChips = ["Mãe", "Pai", "Avó", "Avô", "Tio(a)", "Tutor"];
+    private static readonly Color HeadingNavy = new(33, 56, 82, 255);
+
+    private readonly IllustratedUiKit _kit = new(
+        services.ToonAtlases,
+        "ui_frame_topbar_parchment", "ui_btn_round_rope_back_idle", "ui_frame_panel_parchment_rope",
+        "ui_frame_card_rope_orange", "ui_frame_card_rope_green", "ui_frame_card_rope_blue",
+        "ui_frame_card_inset_cream", "ui_btn_wood_blue_idle", "ui_btn_option_wood_idle",
+        "ui_btn_option_teal_active", "ui_btn_rope_green_wide_idle");
+    private readonly AvatarAtlasKit _avatars = new(services.ToonAtlases);
+    private readonly bool _illustratedArt = illustratedArt;
 
     private AccessRole? _selectedRole = preselectedRole;
     private FieldId _activeField = FieldId.ChildName;
@@ -45,10 +59,14 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
     public override SubtitleDockMode SubtitleDock =>
         _selectedRole is null ? SubtitleDockMode.BottomCenter : SubtitleDockMode.TopCenter;
 
+    internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
+    internal bool HasIllustratedAvatars => _illustratedArt && _avatars.IsAvailable;
+
     public override void Enter()
     {
         _errorMessage = null;
         _hasExistingProfiles = Services.App.Profiles.ListProfiles().Count > 0;
+        PrepareArt();
         if (_selectedRole is null)
         {
             Services.Speech.Speak(
@@ -64,10 +82,22 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
     public override void Exit()
     {
         Services.Speech.Stop();
+        _avatars.Release();
+    }
+
+    private void PrepareArt()
+    {
+        if (!_illustratedArt)
+            return;
+
+        var profile = Services.QualityManager.ActiveProfile;
+        _kit.Prepare(profile);
+        _avatars.Prepare(profile);
     }
 
     protected override void OnUpdate(float dt)
     {
+        PrepareArt();
         if (_selectedRole is not null)
         {
             if (Input.KeyPressed(KeyboardKey.Tab))
@@ -87,8 +117,20 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
     protected override void OnDraw()
     {
-        WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time);
-        Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background.WithAlpha(0.76f));
+        if (!Raylib.IsWindowReady())
+            return;
+
+        var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+        if (Raylib.IsWindowReady())
+        {
+            WorldBackgrounds.Draw(Services.ActivePreferredTheme, comfort ? 0f : Time);
+            Raylib.DrawRectangle(
+                0,
+                0,
+                VirtualScreen.Width,
+                VirtualScreen.Height,
+                Theme.Background.WithAlpha(IsIllustrated ? 0.36f : 0.76f));
+        }
 
         if (_selectedRole is null)
             DrawRoleSelectionStep();
@@ -97,7 +139,12 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         else
             DrawAdultSetupStep(_selectedRole.Value);
 
-        BrandFooter.Draw(lightText: false, rightAligned: false, y: 706f);
+        if (Raylib.IsWindowReady())
+        {
+            if (IsIllustrated)
+                Raylib.DrawRectangleRounded(new Rectangle(498f, 695f, 284f, 23f), 0.9f, 8, ToonPalette.ReadBackground.WithAlpha(0.9f));
+            BrandFooter.Draw(lightText: false, rightAligned: false, y: 706f);
+        }
     }
 
     private void DrawRoleSelectionStep()
@@ -113,7 +160,13 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
         if (_hasExistingProfiles)
         {
-            if (Widgets.Button(new Rectangle(972, 28, 274, 52), "Já tenho perfil >", Theme.Primary, Color.White, fontSize: 19f))
+            var existingRect = new Rectangle(972, 24, 274, 52);
+            var existingClicked = IsIllustrated
+                ? _kit.Button(existingRect, "ui_btn_wood_blue_idle", "Já tenho perfil >", 18.5f, Color.White, shadow: true)
+                : Raylib.IsWindowReady()
+                    ? Widgets.Button(existingRect, "Já tenho perfil >", Theme.Primary, Color.White, fontSize: 19f)
+                    : Input.ClickedIn(existingRect);
+            if (existingClicked)
             {
                 Services.Sfx.Play(SfxId.Click);
                 Services.Scenes.Go(new ProfileSelectScene(Services));
@@ -122,14 +175,24 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         }
 
         // Warm header with Lalá + Fredoka Display heading
-        MascotRenderer.Draw(new Vector2(640, 134), 0.92f, Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy, Time);
-        Text.DrawDisplayCentered("Quem está acessando agora?", new Vector2(640f, 232f), 44f, Theme.PrimaryDark);
-        Text.DrawCentered(
-            "Vamos adaptar a tela, as orientações e os jogos especialmente para você.",
-            640f,
-            274f,
-            20f,
-            Theme.TextSoft);
+        if (Raylib.IsWindowReady())
+        {
+            var t = Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time;
+            MascotRenderer.Draw(new Vector2(640, 134), 0.92f, Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy, t);
+            if (IsIllustrated)
+            {
+                var headingPill = new Rectangle(300f, 206f, 680f, 92f);
+                _kit.Panel("ui_frame_card_inset_cream", headingPill, Color.White);
+            }
+
+            Text.DrawDisplayCentered("Quem está acessando agora?", new Vector2(640f, 232f), 42f, IsIllustrated ? HeadingNavy : Theme.PrimaryDark);
+            Text.DrawCentered(
+                "Vamos adaptar a tela, as orientações e os jogos especialmente para você.",
+                640f,
+                274f,
+                19.5f,
+                IsIllustrated ? ToonPalette.ReadText : Theme.TextSoft);
+        }
 
         // 3 large intuitive role cards
         DrawRoleCard(
@@ -160,23 +223,55 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
     private void DrawRoleCard(Rectangle rect, AccessRole role, string title, string desc, string iconKey, Color accent)
     {
         var hover = Input.IsHover(rect);
-        var drawRect = hover
+        var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+        var drawRect = hover && !comfort
             ? new Rectangle(rect.X - 4f, rect.Y - 6f, rect.Width + 8f, rect.Height + 10f)
             : rect;
 
-        Shapes.DrawCard(drawRect, Theme.Panel, hover ? accent : accent.Lighten(0.35f), 0.12f, hover ? 4.5f : 3f, shadow: true);
+        if (IsIllustrated)
+        {
+            var frameId = role switch
+            {
+                AccessRole.Crianca => "ui_frame_card_rope_orange",
+                AccessRole.Responsavel => "ui_frame_card_rope_green",
+                _ => "ui_frame_card_rope_blue",
+            };
+            _kit.Panel(frameId, drawRect, Color.White);
+            IllustratedUiKit.ReadingSurface(drawRect, 20f, 18f, 22f);
+        }
+        else if (Raylib.IsWindowReady())
+        {
+            Shapes.DrawCard(drawRect, Theme.Panel, hover ? accent : accent.Lighten(0.35f), 0.12f, hover ? 4.5f : 3f, shadow: true);
+        }
 
-        // Top soft circle with illustration
-        var iconCenter = new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 72f);
-        Raylib.DrawCircleV(iconCenter, 50f, accent.Lighten(0.82f));
-        IconLibrary.Draw(iconKey, iconCenter, 78f, Time);
+        if (Raylib.IsWindowReady())
+        {
+            var iconCenter = new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 74f);
+            if (role == AccessRole.Crianca && _avatars.DrawAvatar("avatar_arara", iconCenter, 96f, selected: hover))
+            {
+                // Medalhão infantil ilustrado
+            }
+            else
+            {
+                Raylib.DrawCircleV(iconCenter, 50f, accent.Lighten(0.82f));
+                IconLibrary.Draw(iconKey, iconCenter, 78f, comfort ? 0f : Time);
+            }
 
-        Text.DrawCentered(title, new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 148f), 27f, accent.Darken(0.18f), bold: true);
-        Text.DrawWrapped(desc, new Vector2(drawRect.X + 24f, drawRect.Y + 174f), drawRect.Width - 48f, 16f, Theme.TextSoft, lineSpacing: 1.24f, centerLines: true);
+            Text.DrawCentered(title, new Vector2(drawRect.X + (drawRect.Width * 0.5f), drawRect.Y + 148f), 26f, accent.Darken(0.22f), bold: true);
+            Text.DrawWrapped(desc, new Vector2(drawRect.X + 26f, drawRect.Y + 174f), drawRect.Width - 52f, 15.5f, ToonPalette.ReadText, lineSpacing: 1.24f, centerLines: true);
 
-        var cta = new Rectangle(drawRect.X + 34f, drawRect.Y + drawRect.Height - 62f, drawRect.Width - 68f, 46f);
-        Raylib.DrawRectangleRounded(cta, 0.45f, 10, accent);
-        Text.DrawInRect("Escolher", cta, 20f, Color.White, bold: true);
+            var cta = new Rectangle(drawRect.X + 34f, drawRect.Y + drawRect.Height - 64f, drawRect.Width - 68f, 46f);
+            if (IsIllustrated)
+            {
+                _kit.Panel(hover ? "ui_btn_option_teal_active" : "ui_btn_wood_blue_idle", cta, Color.White, cta.Height / 42f);
+                IllustratedUiKit.Centered("Escolher", cta, 19.5f, Color.White, bold: true);
+            }
+            else
+            {
+                Raylib.DrawRectangleRounded(cta, 0.45f, 10, accent);
+                Text.DrawInRect("Escolher", cta, 20f, Color.White, bold: true);
+            }
+        }
 
         if (Input.ClickedIn(rect))
         {
@@ -194,7 +289,7 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
         // LEFT CARD — Dados da Criança
         var leftCard = new Rectangle(46, 118, 578, 494);
-        Shapes.DrawCard(leftCard, Theme.Panel, Theme.Orange, 0.06f, 3f);
+        DrawFormPanel(leftCard, Theme.Orange);
         Text.Draw("1. Sobre você (Criança)", new Vector2(leftCard.X + 24, leftCard.Y + 18), 22f, Theme.Orange.Darken(0.15f), bold: true);
 
         Text.Draw("Seu primeiro nome:", new Vector2(leftCard.X + 24, leftCard.Y + 58), 17f, Theme.Text, bold: true);
@@ -208,12 +303,12 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         _childDobDigits = Widgets.TextInput(dobRect, _childDobDigits, "DDMMAAAA", 8, Time, active: _activeField == FieldId.ChildDob, digitsOnly: true, fontSize: 24f);
         DrawFormattedDateAndAge(new Vector2(dobRect.X + dobRect.Width + 16, dobRect.Y + 14), _childDobDigits, isGuardian: false);
 
-        Text.Draw("Escolha seu bichinho companheiro:", new Vector2(leftCard.X + 24, leftCard.Y + 244), 17f, Theme.Text, bold: true);
+        Text.Draw(HasIllustratedAvatars ? "Escolha seu avatar explorador:" : "Escolha seu bichinho companheiro:", new Vector2(leftCard.X + 24, leftCard.Y + 244), 17f, Theme.Text, bold: true);
         DrawAvatarPicker(leftCard.X + 24, leftCard.Y + 276, cols: 4, cellW: 132, cellH: 102);
 
         // RIGHT CARD — Autorização do Responsável (LGPD Art. 14)
         var rightCard = new Rectangle(652, 118, 582, 494);
-        Shapes.DrawCard(rightCard, Theme.Panel, Theme.Primary, 0.06f, 3f);
+        DrawFormPanel(rightCard, Theme.Primary);
         Text.Draw("2. Autorização do Responsável (Adulto)", new Vector2(rightCard.X + 24, rightCard.Y + 18), 22f, Theme.PrimaryDark, bold: true);
 
         var infoBanner = new Rectangle(rightCard.X + 24, rightCard.Y + 54, rightCard.Width - 48, 52);
@@ -280,7 +375,7 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         DrawStepHeader(title, sub);
 
         var leftCard = new Rectangle(76, 126, 520, 476);
-        Shapes.DrawCard(leftCard, Theme.Panel, isProf ? Theme.Purple : Theme.Green, 0.06f, 3f);
+        DrawFormPanel(leftCard, isProf ? Theme.Purple : Theme.Green);
 
         MascotRenderer.Draw(new Vector2(leftCard.X + 78, leftCard.Y + 86), 0.78f, MascotMood.Happy, Time);
         var welcomeMsg = isProf
@@ -306,16 +401,49 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
         // Right card: avatar picker
         var rightCard = new Rectangle(624, 126, 580, 476);
-        Shapes.DrawCard(rightCard, Theme.Panel, Theme.Primary, 0.06f, 3f);
-        Text.Draw("Escolha o avatar brasileiro da criança:", new Vector2(rightCard.X + 26, rightCard.Y + 24), 22f, Theme.PrimaryDark, bold: true);
+        DrawFormPanel(rightCard, Theme.Primary);
+        Text.Draw(
+            HasIllustratedAvatars ? "Escolha o avatar da criança:" : "Escolha o avatar brasileiro da criança:",
+            new Vector2(rightCard.X + 26, rightCard.Y + 24),
+            22f,
+            IsIllustrated ? HeadingNavy : Theme.PrimaryDark,
+            bold: true);
         DrawAvatarPicker(rightCard.X + 26, rightCard.Y + 74, cols: 4, cellW: 134, cellH: 182);
 
         DrawFooterActionBar(isChildFlow: false);
     }
 
+    private void DrawFormPanel(Rectangle rect, Color vectorBorder)
+    {
+        if (IsIllustrated)
+        {
+            _kit.Panel("ui_frame_panel_parchment_rope", rect, Color.White);
+            IllustratedUiKit.ReadingSurface(rect, 20f, 18f, 24f);
+        }
+        else if (Raylib.IsWindowReady())
+        {
+            Shapes.DrawCard(rect, Theme.Panel, vectorBorder, 0.06f, 3f);
+        }
+    }
+
     private void DrawStepHeader(string title, string subtitle)
     {
-        if (Widgets.BackButton(new Vector2(56, 56)))
+        if (IsIllustrated)
+            _kit.Panel("ui_frame_topbar_parchment", new Rectangle(0f, 0f, VirtualScreen.Width, 98f), Color.White);
+
+        var backCenter = new Vector2(56, 50);
+        bool back;
+        if (IsIllustrated)
+        {
+            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), Color.White);
+            back = Input.ClickedInCircle(backCenter, 31f);
+        }
+        else
+        {
+            back = Raylib.IsWindowReady() ? Widgets.BackButton(backCenter) : Input.ClickedInCircle(backCenter, 28f);
+        }
+
+        if (back)
         {
             Services.Sfx.Play(SfxId.Click);
             _selectedRole = null;
@@ -323,11 +451,11 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
             return;
         }
 
-        Text.Draw(title, new Vector2(106, 24), 30f, Theme.PrimaryDark, bold: true);
-        Text.Draw(subtitle, new Vector2(106, 62), 18f, Theme.TextSoft);
+        IllustratedUiKit.Label(title, 106, 20, 29f, IsIllustrated ? HeadingNavy : Theme.PrimaryDark, bold: true);
+        IllustratedUiKit.Label(subtitle, 106, 56, 17.5f, IsIllustrated ? ToonPalette.ReadText : Theme.TextSoft);
 
         var muted = !Services.Speech.Enabled;
-        if (Widgets.SpeakerButton(new Vector2(1220, 56), 28, Services.Speech.IsSpeaking, Time, muted: muted))
+        if (Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(1220, 50), 28, Services.Speech.IsSpeaking, Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
             if (muted) Services.ToggleNarration();
@@ -361,24 +489,39 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
     private void DrawAvatarPicker(float startX, float startY, int cols, float cellW, float cellH)
     {
+        var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         for (var i = 0; i < ArtKeys.Avatars.Count; i++)
         {
             var col = i % cols;
             var row = i / cols;
             var rect = new Rectangle(startX + (col * cellW), startY + (row * cellH), cellW - 10f, cellH - 10f);
             var selected = i == _avatarIndex;
-            Shapes.DrawCard(
-                rect,
-                selected ? Theme.Yellow.Lighten(0.72f) : Theme.Background,
-                selected ? Theme.Primary : Theme.Gray.Lighten(0.2f),
-                0.2f,
-                selected ? 3.5f : 2f,
-                shadow: selected);
+            if (IsIllustrated)
+            {
+                _kit.Panel("ui_frame_card_inset_cream", rect, Color.White);
+            }
+            else if (Raylib.IsWindowReady())
+            {
+                Shapes.DrawCard(
+                    rect,
+                    selected ? Theme.Yellow.Lighten(0.72f) : Theme.Background,
+                    selected ? Theme.Primary : Theme.Gray.Lighten(0.2f),
+                    0.2f,
+                    selected ? 3.5f : 2f,
+                    shadow: selected);
+            }
 
-            var iconSz = MathF.Min(rect.Width, rect.Height) * 0.62f;
-            IconLibrary.Draw(ArtKeys.Avatars[i], new Vector2(rect.X + (rect.Width * 0.5f), rect.Y + (rect.Height * 0.44f)), iconSz, Time);
-            var label = AvatarDisplayName(ArtKeys.Avatars[i]);
-            Text.DrawCentered(label, new Vector2(rect.X + (rect.Width * 0.5f), rect.Y + rect.Height - 16f), 14f, Theme.Text, bold: selected);
+            var iconSz = MathF.Min(rect.Width, rect.Height) * 0.68f;
+            var iconCenter = new Vector2(rect.X + (rect.Width * 0.5f), rect.Y + (rect.Height * 0.43f));
+            if (!_avatars.DrawAvatar(ArtKeys.Avatars[i], iconCenter, iconSz, selected: selected))
+            {
+                if (Raylib.IsWindowReady())
+                    IconLibrary.Draw(ArtKeys.Avatars[i], iconCenter, iconSz * 0.92f, comfort ? 0f : Time);
+            }
+
+            var label = AvatarAtlasKit.DisplayNameFor(ArtKeys.Avatars[i], HasIllustratedAvatars);
+            if (Raylib.IsWindowReady())
+                Text.DrawCentered(label, new Vector2(rect.X + (rect.Width * 0.5f), rect.Y + rect.Height - 15f), 14f, ToonPalette.ReadText, bold: selected);
 
             if (Input.ClickedIn(rect))
             {
@@ -390,15 +533,20 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
 
     private void DrawFooterActionBar(bool isChildFlow)
     {
-        if (!string.IsNullOrEmpty(_errorMessage))
+        if (!string.IsNullOrEmpty(_errorMessage) && Raylib.IsWindowReady())
         {
             var errBanner = new Rectangle(46, 622, 780, 56);
             Shapes.DrawCard(errBanner, Theme.Red.Lighten(0.86f), Theme.Red, 0.25f, 2.5f, shadow: false);
             Text.DrawInRect(_errorMessage, errBanner, 17f, Theme.Red.Darken(0.2f), bold: true);
         }
 
-        var btnRect = new Rectangle(854, 622, 380, 60);
-        if (Widgets.Button(btnRect, "Ir para a Triagem Inteligente >", Theme.Green, Color.White, fontSize: 22f))
+        var btnRect = new Rectangle(854, 620, 380, 62);
+        var clicked = IsIllustrated
+            ? _kit.Button(btnRect, "ui_btn_rope_green_wide_idle", "Ir para a Triagem Inteligente >", 20f, ToonPalette.ReadText)
+            : Raylib.IsWindowReady()
+                ? Widgets.Button(btnRect, "Ir para a Triagem Inteligente >", Theme.Green, Color.White, fontSize: 22f)
+                : Input.ClickedIn(btnRect);
+        if (clicked)
             SubmitProfile(isChildFlow);
     }
 
@@ -488,17 +636,4 @@ public sealed class WelcomeOnboardingScene(GameServices services, AccessRole? pr
         };
         Services.Speech.Speak(text, interrupt: true);
     }
-
-    private static string AvatarDisplayName(string key) => key switch
-    {
-        "avatar_arara" => "Arara",
-        "avatar_tucano" => "Tucano",
-        "avatar_onca" => "Onça",
-        "avatar_boto" => "Boto",
-        "avatar_mico" => "Mico",
-        "avatar_tatu" => "Tatu",
-        "avatar_capivara" => "Capivara",
-        "avatar_jabuti" => "Jabuti",
-        _ => key,
-    };
 }

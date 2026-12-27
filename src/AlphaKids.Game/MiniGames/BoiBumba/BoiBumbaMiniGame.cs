@@ -375,7 +375,7 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
     // Lalá de cena com maracás: balança a cada batida e comemora no acerto
     private void DrawHost()
     {
-        if (StageArt is not { } art) return;
+        if (SuppressStaticLalaHost || StageArt is not { } art) return;
 
         var feet = new Vector2(1180f, 326f);
         if (_victoryDance

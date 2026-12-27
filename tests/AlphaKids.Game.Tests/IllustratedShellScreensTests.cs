@@ -17,7 +17,7 @@ namespace AlphaKids.Game.Tests;
 /// <summary>
 /// Casca ilustrada (atlas <c>ui_universal</c>) das Configurações e do prêmio do baú: leitura segura das margens,
 /// volta ao desenho vetorial sem a arte, mesmas ações nas duas cascas e zero alocação por quadro. Os testes que
-/// precisam do atlas local voltam cedo num clone limpo. Sem janela o desenho é pulado, mas toda a lógica de
+/// precisam do atlas local usam <see cref="PrivateArtFactAttribute"/> e são ignorados explicitamente (<c>SKIP</c>) num clone limpo. Sem janela o desenho é pulado, mas toda a lógica de
 /// layout, rótulos e toque de <c>Draw()</c> roda.
 /// </summary>
 [Collection("HeadlessInput")]
@@ -278,12 +278,13 @@ public sealed class IllustratedShellScreensTests
     {
         { 1, 32, 88, 340, 44 },
         { 0, 384, 88, 390, 44 },
-        { 0, 336, 220, 266, 46 },
-        { 0, 518, 282, 84, 38 },
-        { 0, 518, 414, 84, 38 },
-        { 0, 56, 530, 126, 48 },
-        { 0, 336, 530, 126, 48 },
-        { 0, 476, 530, 126, 48 },
+        { 0, 336, 212, 266, 44 },
+        { 0, 518, 266, 84, 38 },
+        { 0, 518, 374, 84, 38 },
+        { 0, 518, 430, 84, 38 },
+        { 0, 56, 536, 126, 46 },
+        { 0, 336, 536, 126, 46 },
+        { 0, 476, 536, 126, 46 },
         { 0, 1130, 196, 80, 36 },
         { 0, 678, 268, 546, 82 },
         { 0, 678, 382, 114, 40 },
@@ -362,7 +363,7 @@ public sealed class IllustratedShellScreensTests
     {
         var s = services.CurrentProfile!.Settings;
         var o = s.GraphicsOverrides;
-        return $"{scene.ActiveTab} {s.LetterCase} {s.AlwaysShowSyllableColors} {s.SubtitlesEnabled} {s.SessionLength} "
+        return $"{scene.ActiveTab} {s.LetterCase} {s.AlwaysShowSyllableColors} {s.SubtitlesEnabled} {s.VisualComfortMode} {s.SessionLength} "
             + $"{s.NarrationEnabled} {s.VoicePersona} {s.SpeechSpeed} {s.MusicEnabled} {s.GraphicsQuality} "
             + $"{s.DynamicPerformanceProtection} {o.RadianceCascades} {o.WaterReflections} {o.CastShadows} "
             + $"{o.AtmosphericEffects} {o.XpbdPhysics} {o.AmbientFauna} {services.ActivePreferredTheme} {Clicks(services)}";

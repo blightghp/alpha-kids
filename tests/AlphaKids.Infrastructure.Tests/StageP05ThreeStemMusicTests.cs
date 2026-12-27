@@ -5,7 +5,7 @@ namespace AlphaKids.Infrastructure.Tests;
 
 public sealed class StageP05ThreeStemMusicTests
 {
-    [Theory]
+    [PrivateArtTheory("assets/audio/audio_manifest.json")]
     [InlineData(WorldTheme.Praia, 1)]
     [InlineData(WorldTheme.Floresta, 2)]
     [InlineData(WorldTheme.Arraial, 3)]
@@ -14,8 +14,7 @@ public sealed class StageP05ThreeStemMusicTests
     public void AudioManifestCatalog_DefinesThreeSynchronizedPreRecordedStemsAndAmbiencePerBiome(WorldTheme theme, int islandId)
     {
         var catalog = AudioManifestCatalog.LoadDefault();
-        if (catalog.TotalClips == 0)
-            return; // assets/audio/ é local-only e não é distribuído no repositório público.
+        Assert.True(catalog.TotalClips > 0, "assets/audio/audio_manifest.json presente mas vazio.");
         Assert.True(catalog.TryGetById($"AMB-ISL-0{islandId}", out var amb), $"Missing ambience for {theme}");
         Assert.Equal(AudioLoadStrategy.StreamDisk, amb.LoadStrategy);
         Assert.Equal(-28f, amb.IntegratedLufs, 2);

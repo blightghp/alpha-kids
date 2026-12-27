@@ -15,12 +15,23 @@ public sealed partial class IslandMapScene
 {
     // Altura do Tico texturizado e onde ele se agarra ao galho, em relação ao ponto do anfitrião
     private const float TicoHostHeight = 100f;
+    private const float IslandHostHeight = 122f;
+    private const float IslandCoHostHeight = 106f;
     private static readonly Vector2 TicoFeetOffset = new(0f, 20f);
+    private static readonly Vector2 IslandHostFeetOffset = new(0f, 32f);
 
     private TicoHostActor? _ticoHost;
+    private IslandHostActor? _islandHost;
+    private IslandHostActor? _islandCoHost;
 
     /// <summary>Tico texturizado da Ilha 1; <c>null</c> nas outras ilhas ou sem o rig local.</summary>
     internal TicoHostActor? TicoHost => _ticoHost;
+
+    /// <summary>Anfitrião animado texturizado das Ilhas 2–5 (<c>host_caju</c>, <c>host_capivara</c>, <c>host_pipoca</c>, <c>host_saci</c>).</summary>
+    internal IslandHostActor? IslandHost => _islandHost;
+
+    /// <summary>Co-anfitrião animado da Ilha 5 (<c>host_boibumba</c> ao lado do Saci).</summary>
+    internal IslandHostActor? IslandCoHost => _islandCoHost;
 
     internal Vector2 HostAnchor() => _painted is not null
         ? _paintedHostAnchor
@@ -72,6 +83,65 @@ public sealed partial class IslandMapScene
     internal void UpdateTicoHost(float dt) =>
         _ticoHost?.Update(dt, HostAnchor() + TicoFeetOffset, TicoHostHeight, Services.QualityManager.ActiveProfile);
 
+    private void EnterIslandHosts()
+    {
+        ReleaseIslandHosts();
+        var (primaryId, secondaryId) = IslandHostActor.HostIdsForWorld(_worldId);
+        if (primaryId is null)
+            return;
+
+        // Residência estrita: descarrega todos os outros anfitriões antes de criar o da ilha atual
+        IslandHostActor.UnloadAllExcept(Services.ToonAtlases);
+        _islandHost = IslandHostActor.TryCreate(Services, primaryId);
+        _islandCoHost = secondaryId is not null ? IslandHostActor.TryCreate(Services, secondaryId) : null;
+
+        var celebrate = !string.IsNullOrWhiteSpace(_newlyCompletedStageId);
+        if (celebrate)
+        {
+            _islandHost?.Celebrate();
+            _islandCoHost?.Celebrate();
+        }
+        else
+        {
+            _islandHost?.Greet();
+            _islandCoHost?.Greet();
+        }
+
+        UpdateIslandHosts(0f);
+    }
+
+    internal void UpdateIslandHosts(float dt)
+    {
+        if (_islandHost is null && _islandCoHost is null)
+            return;
+
+        var anchor = HostAnchor();
+        var profile = Services.QualityManager.ActiveProfile;
+        var inwardFacing = anchor.X > VirtualScreen.Width * 0.5f ? -1 : 1;
+
+        if (_islandHost is not null)
+        {
+            _islandHost.Facing = inwardFacing;
+            var offsetX = _islandCoHost is not null ? -32f : 0f;
+            _islandHost.Update(dt, anchor + IslandHostFeetOffset + new Vector2(offsetX, 0f), _islandCoHost is not null ? 114f : IslandHostHeight, profile);
+        }
+
+        if (_islandCoHost is not null)
+        {
+            _islandCoHost.Facing = inwardFacing;
+            _islandCoHost.Update(dt, anchor + IslandHostFeetOffset + new Vector2(38f, 2f), IslandCoHostHeight, profile);
+        }
+    }
+
+    private void ReleaseIslandHosts()
+    {
+        _islandHost?.Release();
+        _islandHost = null;
+        _islandCoHost?.Release();
+        _islandCoHost = null;
+        IslandHostActor.UnloadAllExcept(Services.ToonAtlases);
+    }
+
     internal void HandleHostTap()
     {
         // Fora da faixa do mapa (câmera arrastada) o toque é da barra superior ou do cartão da etapa
@@ -84,7 +154,10 @@ public sealed partial class IslandMapScene
 
         var anchor = HostAnchor();
         // A malha soma área ao círculo de 48 px, nunca tira: ao lado do corpo o toque continua valendo
-        var onBody = (_ticoHost is { } tico && tico.HitTest(Input.Mouse)) || Input.IsHoverCircle(anchor, 48f)
+        var onBody = (_ticoHost is { } tico && tico.HitTest(Input.Mouse))
+            || (_islandHost is { } host && host.HitTest(Input.Mouse))
+            || (_islandCoHost is { } coHost && coHost.HitTest(Input.Mouse))
+            || Input.IsHoverCircle(anchor, 48f)
             || (_painted is { Host.IsEmpty: false } art && Input.IsHover(PaintedHostBounds(art.Host, anchor)));
         if (!(onBody || Input.IsHover(HostTagRect(anchor))) || !Input.ConsumeClick())
             return;
@@ -92,11 +165,14 @@ public sealed partial class IslandMapScene
         var (_, _, sfx, whisper, speech) = HostLines();
         _hostReactionTimer = 0.95f;
         Services.Sfx.Play(sfx);
-        Particles.BurstSparkles(anchor + new Vector2(18f, -10f), Theme.Yellow, 14, 85f);
+        if (!Services.QualityManager.ActiveProfile.VisualComfortModeActive)
+            Particles.BurstSparkles(anchor + new Vector2(18f, -10f), Theme.Yellow, 14, 85f);
         _statusWhisper = whisper;
         _whisperTimer = 3.8f;
         Services.Speech.Speak(speech, interrupt: true);
         _ticoHost?.Sneeze();
+        _islandHost?.React();
+        _islandCoHost?.React();
     }
 
     private void DrawBiomeHost()
@@ -105,30 +181,40 @@ public sealed partial class IslandMapScene
         var reacting = _hostReactionTimer > 0f;
         var (hostLabel, accent, _, _, _) = HostLines();
 
-        switch (DrawPaintedHost(anchor, reacting) ? 0 : _worldId)
+        // Ilhas 2–5: quando o rig texturizado do anfitrião está residente, substitui o recorte estático do mapa pintado
+        if (_worldId is >= 2 and <= 5 && _islandHost is { IsDrawable: true })
         {
-            case 0:
-                break;
-            case 1 when _ticoHost is { IsDrawable: true }:
-                _ticoHost.Draw();
-                break;
-            case 1:
-                // No modo de conforto o tucano vetorial não treme
-                var sneezing = reacting && !Services.QualityManager.ActiveProfile.VisualComfortModeActive;
-                CastRenderer.DrawTicoTucano(anchor, 0.72f, Time, flipX: false, sneezing);
-                break;
-            case 2:
-                CastRenderer.DrawCajuSapo(anchor + new Vector2(0f, 8f), 0.78f, Time, puffing: reacting);
-                break;
-            case 3:
-                CastRenderer.DrawDonaCapivara(anchor + new Vector2(0f, 2f), 0.74f, Time, playingAccordion: reacting);
-                break;
-            case 4:
-                CastRenderer.DrawPipocaHost(anchor + new Vector2(4f, 6f), 0.76f, Time, spinning: reacting);
-                break;
-            default:
-                CastRenderer.DrawSaciAndBoiEstrela(anchor + new Vector2(10f, 2f), 0.68f, Time, dancing: reacting);
-                break;
+            _islandHost.Draw();
+            if (_islandCoHost is { IsDrawable: true })
+                _islandCoHost.Draw();
+        }
+        else
+        {
+            switch (DrawPaintedHost(anchor, reacting) ? 0 : _worldId)
+            {
+                case 0:
+                    break;
+                case 1 when _ticoHost is { IsDrawable: true }:
+                    _ticoHost.Draw();
+                    break;
+                case 1:
+                    // No modo de conforto o tucano vetorial não treme
+                    var sneezing = reacting && !Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+                    CastRenderer.DrawTicoTucano(anchor, 0.72f, Time, flipX: false, sneezing);
+                    break;
+                case 2:
+                    CastRenderer.DrawCajuSapo(anchor + new Vector2(0f, 8f), 0.78f, Time, puffing: reacting);
+                    break;
+                case 3:
+                    CastRenderer.DrawDonaCapivara(anchor + new Vector2(0f, 2f), 0.74f, Time, playingAccordion: reacting);
+                    break;
+                case 4:
+                    CastRenderer.DrawPipocaHost(anchor + new Vector2(4f, 6f), 0.76f, Time, spinning: reacting);
+                    break;
+                default:
+                    CastRenderer.DrawSaciAndBoiEstrela(anchor + new Vector2(10f, 2f), 0.68f, Time, dancing: reacting);
+                    break;
+            }
         }
 
         var tagRect = HostTagRect(anchor);

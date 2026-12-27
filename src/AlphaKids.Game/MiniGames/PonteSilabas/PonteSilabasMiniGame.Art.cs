@@ -205,7 +205,7 @@ public sealed partial class PonteSilabasMiniGame
     // acima da faixa de baixo à direita, onde a legenda encosta quando há balão de retorno
     private void DrawHost(MiniGameStageArt? art)
     {
-        if (art is null)
+        if (SuppressStaticLalaHost || art is null)
             return;
 
         if (IsCompleting && !RevealedAnswer)

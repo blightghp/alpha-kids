@@ -131,6 +131,7 @@ public sealed partial class IslandMapScene(
         _avatarPos = GetNodeScreenPos(startNode);
 
         EnterTicoHost();
+        EnterIslandHosts();
         BuildXpbdBiomeDecorations();
         ConfigureDyslexiaSafeFauna();
 
@@ -210,6 +211,7 @@ public sealed partial class IslandMapScene(
 
     public void Dispose()
     {
+        ReleaseIslandHosts();
         _painted?.Release(Services.ToonAtlases);
         _painted = null;
         _praiaTerrain3D?.Dispose();
@@ -270,6 +272,7 @@ public sealed partial class IslandMapScene(
 
         // Anfitrião da ilha: depois da câmera, para o apoio acompanhar o terreno no mesmo quadro
         UpdateTicoHost(dt);
+        UpdateIslandHosts(dt);
         HandleHostTap();
 
         // Step XPBD physical festive ropes scaled by active GraphicsFeatureSet

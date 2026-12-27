@@ -108,6 +108,9 @@ public sealed partial class MemoriaFlorestaMiniGame
         var flutter = new Vector2(MathF.Sin(Time * 0.7f) * 26f, MathF.Sin(Time * 1.9f) * 10f) * Motion;
         MiniGameStageArt.DrawFit(butterfly, new Rectangle(96f + flutter.X, 216f + flutter.Y, 42f, 42f));
 
+        if (SuppressStaticLalaHost)
+            return;
+
         if (IsCompleting && !RevealedAnswer)
             MiniGameStageArt.DrawStanding(art.Prop("mg_12_pose_lala_celebrate"), new Vector2(1178f, 556f), 136f);
         else if (_matchTimer > 0f)

@@ -35,7 +35,7 @@ public sealed class Stage6GoldenReplayAndAccessibilityTests
         const uint panelCream = 0xFFFDF7;
         const uint textDark = 0x2B2B2B;
         const uint primaryDark = 0x1553A6;
-        const uint syllableBlue = 0x1E6FD9;
+        const uint syllableBlue = 0x1A66CC; // Deepened from #1E6FD9 (4.46:1 on #FBF5E6) to #1A66CC (5.06:1 WCAG AA+)
         const uint syllableRed = 0xC62828; // Deepened from #D93B3B (4.45:1) to #C62828 (~5.5:1 WCAG AA+)
 
         // BDA Style Guide: soft cream reading surfaces instead of pure white glare

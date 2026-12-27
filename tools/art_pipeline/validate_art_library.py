@@ -31,13 +31,21 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
+import stat
 import struct
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ART_ROOT = REPO_ROOT / "assets" / "art"
+
+POST_V1_FORBIDDEN_FRAGMENTS = (
+    "07_chefes_de_ilha_rigs_veiculos_vfx",
+    "02_chefes_ilhas_04_a_06_pos_v1_jogos_eletronicos",
+    "06_phase_building_ilha01_praia",
+)
 
 NAME_RE = re.compile(
     r"^(ui|map|env|mg|chr|lex|til|vfx)_([a-z0-9_]+?)(?:__(idle|hover|pressed|disabled|locked|active|unlocked|open|closed|cracking|open_glow|completed|f[0-9]{2}))?\.png$"
@@ -85,8 +93,43 @@ LOTE1_EXPECTED_REL_PATHS = [
 ]
 
 
+def _is_reparse_or_link(path: Path) -> bool:
+    info = os.lstat(path)
+    reparse = getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return stat.S_ISLNK(info.st_mode) or bool(reparse)
+
+
+def _check_no_symlink_chain(path: Path, root: Path) -> None:
+    """Bloqueia symlinks e junções NTFS (CWE-59) nos segmentos não resolvidos de `path` dentro de `root`."""
+    try:
+        rel = path.relative_to(root)
+    except ValueError:
+        try:
+            rel = path.relative_to(root.resolve())
+        except ValueError as exc:
+            raise ValueError(f"caminho fora de {root.name}") from exc
+    if any(p == ".." for p in rel.parts):
+        raise ValueError(f"travessia '..' fora de {root.name}")
+    cur = root
+    for part in rel.parts:
+        cur = cur / part
+        if os.path.lexists(cur) and _is_reparse_or_link(cur):
+            raise ValueError(f"symlink ou junção não permitido (CWE-59): {cur.name}")
+
+
+def _has_post_v1_fragment(rel_path: str) -> bool:
+    low = rel_path.replace("\\", "/").lower()
+    return any(frag in low for frag in POST_V1_FORBIDDEN_FRAGMENTS)
+
+
 def read_png_dimensions(png_path: Path) -> tuple[int, int]:
-    with png_path.open("rb") as handle:
+    _check_no_symlink_chain(png_path, ART_ROOT)
+    resolved = png_path.resolve()
+    if not resolved.is_relative_to(ART_ROOT.resolve()):
+        raise ValueError("PNG fora de assets/art")
+    if not resolved.is_file():
+        raise ValueError("não é um arquivo comum")
+    with resolved.open("rb") as handle:
         header = handle.read(24)
     if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("Assinatura PNG inválida")
@@ -103,7 +146,8 @@ MALFORMED = (AttributeError, TypeError, KeyError, ValueError, IndexError, Overfl
 
 
 def read_confined(path: Path, root: Path, limit: int) -> bytes:
-    """Lê um arquivo que precisa estar dentro de `root` (CWE-22) e não passar de `limit` bytes (CWE-400)."""
+    """Lê um arquivo dentro de `root` (CWE-22), sem symlinks/junções (CWE-59) e até `limit` bytes (CWE-400)."""
+    _check_no_symlink_chain(path, root)
     resolved = path.resolve()
     if not resolved.is_relative_to(root.resolve()):
         raise ValueError(f"caminho fora de {root.name}")
@@ -1070,7 +1114,8 @@ ALL_MINIGAME_KITS = tuple(f"mg{i:02d}" for i in range(1, 16))
 
 
 def hash_confined(path: Path, root: Path, limit: int) -> str:
-    """SHA-256 em blocos, com o mesmo confinamento (CWE-22) e teto (CWE-400) das leituras."""
+    """SHA-256 em blocos, com confinamento (CWE-22), recusa de symlinks/junções (CWE-59) e teto (CWE-400)."""
+    _check_no_symlink_chain(path, root)
     resolved = path.resolve()
     if not resolved.is_relative_to(root.resolve()):
         raise ValueError(f"caminho fora de {root.name}")
@@ -1302,6 +1347,218 @@ def check_lote6(errors: list[str]) -> str:
             f"VFX, Zona A e minijogos: {status}")
 
 
+LOTE7_ALBUM_CONTEXTS = (
+    "album_ui",
+    "album_vfx",
+    "album_stickers_p1",
+    "album_stickers_p2",
+    "album_stickers_p3",
+    "album_stickers_p4",
+    "avatars_ui",
+)
+LOTE7_HOST_IDS = ("host_caju", "host_capivara", "host_pipoca", "host_saci", "host_boibumba")
+LOTE7_HOST_CLIPS = ("idle", "greet", "speak", "react", "celebrate")
+LOTE7_AVATAR_IDS = (
+    "avatar_01_caio", "avatar_02_bia", "avatar_03_lucas", "avatar_04_taina",
+    "avatar_05_pedro", "avatar_06_mariana", "avatar_07_yumi", "avatar_08_leo",
+)
+
+
+def png_color_type(data: bytes) -> int | None:
+    if len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return int(data[25])
+
+
+def check_album_ui_slices(errors: list[str]) -> None:
+    name = "album_ui.9slice.json"
+    sidecar = load_json_object(ATLAS_DIR / name, errors, "Lote 7")
+    job = load_json_object(JOBS_DIR / "album_ui.job.json", errors, "Lote 7")
+    if sidecar is None or job is None:
+        return
+    slices = sidecar.get("slices") or {}
+    if sidecar.get("schema_version") != 1 or sidecar.get("context") != "album_ui" or not slices:
+        errors.append(f"[{name}] schema_version/context/slices inválidos")
+        return
+    sizes = {d.get("id"): (d.get("width"), d.get("height")) for d in job.get("drawings") or []}
+    for key, cut in slices.items():
+        if key not in sizes:
+            errors.append(f"[{name}] região fora do job album_ui: {key}")
+        else:
+            check_margins(cut, sizes[key], f"[{name}] {key}", errors)
+
+
+def check_lote7_host_rig(host_id: str, expected_regions: set[str], errors: list[str]) -> bool:
+    before = len(errors)
+    file_name = f"{host_id}.rig.json"
+    rig = load_json_object(ART_ROOT / "characters" / host_id / "rig" / file_name, errors, "Lote 7")
+    if rig is None:
+        return False
+
+    def fail(msg: str) -> None:
+        errors.append(f"[{file_name}] {msg}")
+
+    for key, expected in (("schemaVersion", 1), ("rigId", host_id), ("atlasContext", f"{host_id}_rig"), ("driver", "poses")):
+        if rig.get(key) != expected:
+            fail(f"{key} = {rig.get(key)!r} (esperado {expected!r})")
+
+    bones = rig.get("bones") or []
+    bone_count = rig.get("boneCount", 0)
+    if not (1 <= bone_count <= 32) or len(bones) != bone_count:
+        fail(f"boneCount/bones inválido ({bone_count})")
+    names = [b.get("id") for b in bones]
+    if len(set(names)) != len(names):
+        fail("ossos repetidos")
+    for idx, bone in enumerate(bones):
+        parent = bone.get("parent", -2)
+        if (parent != -1) if idx == 0 else not (0 <= parent < idx):
+            fail(f"osso '{bone.get('id')}' com parent inválido ({parent})")
+
+    roles = rig.get("roles") or {}
+    for req_role in ("root", "chest", "head"):
+        if roles.get(req_role) not in names:
+            fail(f"roles.{req_role} inválido")
+
+    mesh_vertices: dict[str, int] = {}
+    for mesh in rig.get("meshes") or []:
+        mid = mesh.get("id")
+        v_count = len(mesh.get("vertices", [])) // 2
+        mesh_vertices[mid] = v_count
+        if mesh.get("regionId") not in expected_regions:
+            fail(f"malha '{mid}' aponta região fora do job: {mesh.get('regionId')}")
+        if any(not 0.0 <= val <= 1.0 for val in mesh.get("uvs", [])):
+            fail(f"malha '{mid}' tem UV fora de [0, 1]")
+    if sum(mesh_vertices.values()) > 220:
+        fail(f"excede orçamento ISO de 220 vértices ({sum(mesh_vertices.values())})")
+
+    slots: dict[str, dict] = {}
+    for slot in rig.get("slots") or []:
+        sid = slot.get("id")
+        attachments = slot.get("attachments") or {}
+        slots[sid] = attachments
+        for aname, att in attachments.items():
+            if att.get("mesh") not in mesh_vertices or att.get("region") not in expected_regions:
+                fail(f"slot {sid}/{aname} aponta malha/região inexistente")
+
+    lip = rig.get("lipSync") or {}
+    lip_slot = lip.get("slot")
+    lip_levels = [lvl.get("attachment") for lvl in lip.get("levels") or []]
+    if not (2 <= len(lip_levels) <= 8) or any(n not in slots.get(lip_slot, {}) for n in lip_levels):
+        fail("lipSync inválido")
+
+    blink = rig.get("blink") or {}
+    if blink.get("attachment") not in slots.get(blink.get("slot"), {}) or not blink.get("whenHead"):
+        fail("blink inválido")
+
+    states = rig.get("states") or {}
+    if set(states) != set(LALA_EXPRESSIONS):
+        fail(f"states incompletos: {sorted(states)}")
+
+    clip_ids = {c.get("id") for c in (rig.get("clips") or [])}
+    if missing_clips := [c for c in LOTE7_HOST_CLIPS if c not in clip_ids]:
+        fail(f"clipes obrigatórios ausentes: {missing_clips}")
+
+    if len(errors) == before:
+        check_rig_vertex_budgets(mesh_vertices, slots, states, lip_slot, lip_levels, blink, fail)
+    return len(errors) == before
+
+
+def check_lote7(errors: list[str]) -> str:
+    """Valida Lote 7/8 Pré-v1.0: Álbum (48 figurinhas + UI + VFX), 8 avatares infantis e 5 rigs de anfitriões (Ilhas 2–5)."""
+    before = len(errors)
+    sticker_count = 0
+    avatar_count = 0
+    hosts_ok = 0
+    try:
+        # 1. Álbum de Figurinhas + 8 Avatares Infantis
+        album_prov = load_json_object(REPO_ROOT / "art" / "manifest" / "lote7_album_profiles_provenance.json", errors, "Lote 7")
+        if album_prov is not None:
+            raw_sources = album_prov.get("sources")
+            if isinstance(raw_sources, dict):
+                for srel in raw_sources:
+                    if _has_post_v1_fragment(str(srel)):
+                        errors.append(f"[lote7_album_profiles_provenance.json] fonte reservada pós-v1.0 proibida: {srel}")
+            elif isinstance(raw_sources, list):
+                for sentry in raw_sources:
+                    srel = str(sentry.get("path", sentry) if isinstance(sentry, dict) else sentry)
+                    if _has_post_v1_fragment(srel):
+                        errors.append(f"[lote7_album_profiles_provenance.json] fonte reservada pós-v1.0 proibida: {srel}")
+
+            for item in album_prov.get("assets") or []:
+                master_rel = str(item.get("file") or item.get("master_path") or item.get("masterPath") or "")
+                source_rel = str(item.get("source") or item.get("source_path") or "")
+                expected_sha = str(item.get("sha256") or item.get("output_sha256") or "")
+                if _has_post_v1_fragment(source_rel) or _has_post_v1_fragment(master_rel):
+                    errors.append(f"[lote7_album_profiles_provenance.json] ativo reservado pós-v1.0 proibido: {item.get('id')}")
+                    continue
+                if (not is_repo_relative(master_rel) or not SHA256_RE.fullmatch(expected_sha)
+                        or "_inbox_raw" in master_rel.replace("\\", "/").lower()):
+                    errors.append(f"[lote7_album_profiles_provenance.json] entrada inválida: {item.get('id')}")
+                    continue
+                master_path = REPO_ROOT / master_rel
+                data = read_checked(master_path, ART_ROOT, MAX_PNG_BYTES, errors, "Lote 7")
+                if data is not None and hashlib.sha256(data).hexdigest() != expected_sha:
+                    errors.append(f"[Lote 7] master alterado após promoção: {master_rel}")
+
+        for ctx in LOTE7_ALBUM_CONTEXTS:
+            check_atlas(ctx, "Lote 7", errors)
+            job = load_json_object(JOBS_DIR / f"{ctx}.job.json", errors, "Lote 7")
+            if job is None:
+                continue
+            ids = {str(d.get("id", "")) for d in job.get("drawings") or []}
+            if ctx.startswith("album_stickers_p"):
+                sticker_count += sum(1 for i in ids if i.startswith("fig_"))
+            elif ctx == "avatars_ui":
+                avatar_count = sum(1 for a in LOTE7_AVATAR_IDS if a in ids)
+                if missing_av := [a for a in LOTE7_AVATAR_IDS if a not in ids]:
+                    errors.append(f"[avatars_ui] avatares infantis ausentes: {missing_av}")
+
+        if sticker_count != 48:
+            errors.append(f"[Lote 7] esperado exatamente 48 figurinhas empacotadas, encontrado {sticker_count}")
+        check_album_ui_slices(errors)
+
+        # 2. 5 Rigs Animados dos Anfitriões das Ilhas 2–5 (truecolor obrigatório — nunca PNG indexado!)
+        hosts_prov = load_json_object(REPO_ROOT / "art" / "manifest" / "lote7_island_hosts_provenance.json", errors, "Lote 7")
+        by_host = {h.get("hostId"): h for h in (hosts_prov.get("hosts") or [])} if hosts_prov else {}
+        for host_id in LOTE7_HOST_IDS:
+            ctx = f"{host_id}_rig"
+            if host_id not in by_host:
+                errors.append(f"[lote7_island_hosts_provenance.json] anfitrião ausente: {host_id}")
+                continue
+            rec = by_host[host_id]
+            src_rel = str(rec.get("sourceRelPath") or "")
+            if _has_post_v1_fragment(src_rel):
+                errors.append(f"[lote7_island_hosts_provenance.json] fonte reservada pós-v1.0 proibida em {host_id}: {src_rel}")
+            for m in rec.get("masters") or []:
+                mrel = str(m.get("masterPath", ""))
+                msha = str(m.get("sha256", ""))
+                if (_has_post_v1_fragment(mrel) or not is_repo_relative(mrel)
+                        or not SHA256_RE.fullmatch(msha)
+                        or "_inbox_raw" in mrel.replace("\\", "/").lower()):
+                    errors.append(f"[lote7_island_hosts_provenance.json] master inválido em {host_id}: {mrel}")
+                    continue
+                data = read_checked(REPO_ROOT / mrel, ART_ROOT, MAX_PNG_BYTES, errors, "Lote 7")
+                if data is not None and hashlib.sha256(data).hexdigest() != msha:
+                    errors.append(f"[Lote 7] master de rig alterado: {mrel}")
+
+            job = load_json_object(JOBS_DIR / f"{ctx}.job.json", errors, "Lote 7")
+            expected_regions = {str(d.get("id", "")) for d in (job.get("drawings") or [])} if job else set()
+            rig_ok = check_lote7_host_rig(host_id, expected_regions, errors)
+            atlas_ok = check_atlas(ctx, "Lote 7", errors)
+            png_path = ATLAS_DIR / f"{ctx}@2x_0.png"
+            png_data = read_checked(png_path, ATLAS_DIR, MAX_PNG_BYTES, errors, "Lote 7")
+            if png_data is not None and png_color_type(png_data) == 3:
+                errors.append(f"[{png_path.name}] rig empacotado com paleta indexada (--palette é proibido em rigs!)")
+                atlas_ok = False
+            if rig_ok and atlas_ok:
+                hosts_ok += 1
+    except MALFORMED as exc:
+        errors.append(f"[Lote 7] estrutura inesperada ({type(exc).__name__}: {exc})")
+    status = "OK" if len(errors) == before else "FALHA"
+    return (f"Prontidão Lote 7 : {sticker_count}/48 figurinhas · {avatar_count}/8 avatares · "
+            f"{hosts_ok}/{len(LOTE7_HOST_IDS)} rigs de anfitriões (Ilhas 2–5 truecolor): {status}")
+
+
 def check_slice_sidecar(path: Path, errors: list[str]) -> None:
     """Margens do *.9slice.json avulso contra o PNG de mesmo nome."""
     meta = load_json_object(path, errors, "Biblioteca")
@@ -1352,7 +1609,7 @@ def check_library_rig(path: Path, errors: list[str]) -> None:
 
 def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, require_lote3: bool = False,
                       require_lote3b: bool = False, require_lote4: bool = False, require_lote5: bool = False,
-                      require_lote6: bool = False) -> int:
+                      require_lote6: bool = False, require_lote7: bool = False) -> int:
     errors: list[str] = []
     png_count = 0
     slice_count = 0
@@ -1396,6 +1653,7 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
     lote4_summary = check_lote4(errors) if require_lote4 else None
     lote5_summary = check_lote5(errors) if require_lote5 else None
     lote6_summary = check_lote6(errors) if require_lote6 else None
+    lote7_summary = check_lote7(errors) if require_lote7 else None
 
     print("=== AUDITORIA ISO DA BIBLIOTECA VISUAL (/assets/art/) ===")
     print(f"PNGs catalogados : {png_count} | Sidecars 9-Slice: {slice_count} | Rigs/Meshes 2D: {rig_count}")
@@ -1412,6 +1670,8 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
         print(lote5_summary)
     if lote6_summary is not None:
         print(lote6_summary)
+    if lote7_summary is not None:
+        print(lote7_summary)
 
     if errors:
         print(f"\nFALHA NA VALIDAÇÃO ({len(errors)} erros):", file=sys.stderr)
@@ -1432,9 +1692,11 @@ def main() -> None:
     parser.add_argument("--require-lote4", action="store_true")
     parser.add_argument("--require-lote5", action="store_true")
     parser.add_argument("--require-lote6", action="store_true")
+    parser.add_argument("--require-lote7", action="store_true")
     args = parser.parse_args()
     sys.exit(validate_art_tree(args.require_lote1, args.require_lote2, args.require_lote3,
-                               args.require_lote3b, args.require_lote4, args.require_lote5, args.require_lote6))
+                               args.require_lote3b, args.require_lote4, args.require_lote5,
+                               args.require_lote6, args.require_lote7))
 
 
 if __name__ == "__main__":

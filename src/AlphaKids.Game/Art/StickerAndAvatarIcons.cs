@@ -181,9 +181,71 @@ internal static class StickerAndAvatarIcons
                 DrawPaoDeQueijo(pCenter, inner, time);
                 VectorArt.DrawStickerOverlay(c, size, time);
                 return true;
+            // 24 figurinhas regionais (Nº 25–48) — fallback vetorial em clones sem arte privada
+            case "fig_cuica_de_couro" or "fig_maraca" or "fig_rabeca_do_sertao" or "fig_tambor_da_mare_cheia":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xFFEBD2), Theme.Orange);
+                DrawSanfona(pCenter, inner, time);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_coroa_do_fandango" or "fig_centelha_do_pampa":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xFFF2C8), Theme.Yellow.Darken(0.12f));
+                Shapes.DrawStar(pCenter, inner * 0.42f, Theme.Yellow, time * 16f);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_lobo_guara_e_lobeira":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xFFE5CA), Theme.Hex(0xD96426));
+                DrawLoboGuara(pCenter, inner);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_chuveirinho_do_cerrado" or "fig_cacho_de_buriti" or "fig_raizes_escora" or "fig_xique_xique_em_flor" or "fig_cipo_escada" or "fig_butiazal_rasteiro":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xDAF2D8), Theme.Green);
+                DrawRegionalFlora(pCenter, inner);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_olho_dagua_do_sumidouro" or "fig_pedra_do_letreiro" or "fig_eco_da_mata_fechada":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xD0EEF7), Theme.Sea);
+                DrawRegionalLandmark(pCenter, inner, time);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_guara_vermelho" or "fig_uirapuru_do_sub_bosque" or "fig_quero_quero_sentinela":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xFFE0D6), Theme.Red);
+                WordIconsPart1.DrawArara(pCenter, inner, time);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_aratu_das_raizes" or "fig_calango_do_lajedo":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xF6E5C8), Theme.Wood);
+                DrawJabuti(pCenter, inner);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
+            case "fig_cumbuca_de_alua" or "fig_beiju_na_folha" or "fig_panela_de_ferro":
+                VectorArt.DrawStickerBase(c, size, Theme.Hex(0xFFF0D4), Theme.Orange);
+                DrawAcai(pCenter, inner);
+                VectorArt.DrawStickerOverlay(c, size, time);
+                return true;
             default:
                 return false;
         }
+    }
+
+    private static void DrawRegionalFlora(Vector2 c, float size)
+    {
+        var s = size * 0.5f;
+        VectorArt.Capsule(VectorArt.P(c, s, 0f, 0.58f), VectorArt.P(c, s, 0f, -0.10f), 0.08f * s, Theme.GreenDark);
+        VectorArt.Petal(VectorArt.P(c, s, -0.06f, 0.14f), 0.48f * s, 0.22f * s, -145f, Theme.Green);
+        VectorArt.Petal(VectorArt.P(c, s, 0.06f, 0.06f), 0.48f * s, 0.22f * s, -35f, Theme.Green.Lighten(0.1f));
+        for (var i = 0; i < 6; i++)
+            VectorArt.Petal(VectorArt.P(c, s, 0f, -0.22f), 0.34f * s, 0.16f * s, i * 60f, Theme.Yellow);
+        Raylib.DrawCircleV(VectorArt.P(c, s, 0f, -0.22f), 0.13f * s, Theme.Orange);
+    }
+
+    private static void DrawRegionalLandmark(Vector2 c, float size, float time)
+    {
+        var s = size * 0.5f;
+        Raylib.DrawEllipseV(VectorArt.P(c, s, 0f, 0.36f), 0.64f * s, 0.26f * s, Theme.Sea);
+        Raylib.DrawEllipseV(VectorArt.P(c, s, 0f, 0.36f), 0.42f * s, 0.14f * s, Theme.Hex(0x8FE3F5));
+        VectorArt.Tri(VectorArt.P(c, s, -0.52f, 0.28f), VectorArt.P(c, s, -0.10f, -0.44f), VectorArt.P(c, s, 0.28f, 0.28f), Theme.Wood);
+        VectorArt.Tri(VectorArt.P(c, s, -0.06f, 0.28f), VectorArt.P(c, s, 0.30f, -0.28f), VectorArt.P(c, s, 0.60f, 0.28f), Theme.Wood.Lighten(0.14f));
+        Shapes.DrawSparkle(VectorArt.P(c, s, 0.02f, -0.56f), 0.16f * s, Theme.Yellow, time * 24f);
     }
 
     private static void DrawMicoLeao(Vector2 c, float size)

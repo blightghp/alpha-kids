@@ -35,19 +35,31 @@ public sealed partial class SplashParallaxStage
     private int[] _islandBands = [];
     private int _islandHostLayer = -1;
 
+    // Anfitrião animado texturizado das Ilhas 2–5 (apenas o da ilha ativa fica residente em VRAM)
+    private IslandHostActor? _islandSplashHost;
+    private SplashWallpaperId _islandSplashHostWallpaper;
+    private bool _islandSplashHostTried;
+
+    /// <summary>Verdadeiro quando um anfitrião animado das Ilhas 2–5 está residente na tela inicial.</summary>
+    public bool ShowsAnimatedIslandHost =>
+        IsPaintedIsland && _islandSplashHost is { IsDrawable: true } && _islandSplashHostWallpaper == _spec.Id;
+
+    internal IslandHostActor? AnimatedIslandHost => ShowsAnimatedIslandHost ? _islandSplashHost : null;
+
     /// <summary>Uma das ilhas 2–5 está desenhada com a arte pintada.</summary>
     private bool IsPaintedIsland =>
         _paintedIsland == _spec.Id && _islandSprites.Length > 0 && _islandAtlas is { IsDisposed: false };
 
     /// <summary>
     /// A cena informa que a guia texturizada (Lalá no poleiro) aparece: ela assume o lugar da arara vetorial da
-    /// Ilha 2 e o toque de anfitrião vai para o poleiro.
+    /// Ilha 2 e o toque de anfitrião vai para o poleiro (quando não houver Caju animado em cena).
     /// </summary>
     public bool TexturedGuideAvailable { get; set; }
 
-    /// <summary>Na Ilha 2 pintada, o anfitrião é a própria guia no poleiro.</summary>
+    /// <summary>Na Ilha 2 pintada sem Caju animado, o anfitrião é a própria guia no poleiro.</summary>
     public bool GuideIsHost =>
-        IsPaintedIsland && _islandHostLayer < 0 && _spec.Id == SplashWallpaperId.Ilha2Floresta && TexturedGuideAvailable;
+        IsPaintedIsland && _islandHostLayer < 0 && !ShowsAnimatedIslandHost
+        && _spec.Id == SplashWallpaperId.Ilha2Floresta && TexturedGuideAvailable;
 
     // ───────────────────────────── Logo pintado ─────────────────────────────
 
@@ -115,14 +127,89 @@ public sealed partial class SplashParallaxStage
     }
 
     /// <summary>
-    /// Ao sair da tela inicial, descarrega o logo e a ilha pintada (2–5): o anel do perfil não os rastreia. A praia
-    /// continua residente, como antes, e também serve de fundo para as lições.
+    /// Ao sair da tela inicial, descarrega o logo, o anfitrião animado das Ilhas 2–5 e a ilha pintada (2–5): o anel do
+    /// perfil não os rastreia. A praia continua residente, como antes, e também serve de fundo para as lições.
     /// </summary>
     public void ReleaseScreenAtlases(ToonAtlasLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
+        ReleaseAnimatedIslandHost(library);
         UnloadOtherPaintedIslands(library, keep: PraiaAtlasContext);
         library.Unload(LogoAtlasContext);
+    }
+
+    private static string? SplashHostIdFor(SplashWallpaperId id) => id switch
+    {
+        SplashWallpaperId.Ilha2Floresta => IslandHostActor.CajuId,
+        SplashWallpaperId.Ilha3Arraial => IslandHostActor.CapivaraId,
+        SplashWallpaperId.Ilha4Rio => IslandHostActor.PipocaId,
+        SplashWallpaperId.Ilha5Folclore => IslandHostActor.SaciId,
+        _ => null,
+    };
+
+    private void ReleaseAnimatedIslandHost(ToonAtlasLibrary library)
+    {
+        _islandSplashHost?.Release();
+        _islandSplashHost = null;
+        _islandSplashHostTried = false;
+        IslandHostActor.UnloadAllExcept(library);
+    }
+
+    private void EnsureAnimatedIslandHost(GameServices services, GraphicsQualityProfile profile)
+    {
+        var desiredId = IsPaintedIsland ? SplashHostIdFor(_spec.Id) : null;
+        if (desiredId is null)
+        {
+            if (_islandSplashHost is not null || _islandSplashHostTried)
+                ReleaseAnimatedIslandHost(services.ToonAtlases);
+            return;
+        }
+
+        if (_islandSplashHostTried && _islandSplashHostWallpaper == _spec.Id)
+            return;
+
+        ReleaseAnimatedIslandHost(services.ToonAtlases);
+        _islandSplashHostTried = true;
+        _islandSplashHostWallpaper = _spec.Id;
+        _islandSplashHost = IslandHostActor.TryCreate(services, desiredId);
+        if (_islandSplashHost is not null)
+            _islandSplashHost.Greet();
+
+        UpdateAnimatedIslandHost(0f, profile);
+    }
+
+    private (Vector2 Feet, float Height, int Facing) AnimatedIslandHostPlacement()
+    {
+        if (_islandHostLayer >= 0)
+        {
+            var layer = _islandLayers[_islandHostLayer];
+            var sprite = _islandSprites[_islandHostLayer];
+            var size = sprite.LogicalSize * layer.Scale;
+            var topLeft = layer.Position - (sprite.Pivot * layer.Scale);
+            var feet = new Vector2(topLeft.X + (size.X * 0.5f), topLeft.Y + size.Y) + ParallaxOffset(layer.Parallax);
+            var height = Math.Clamp(size.Y, 132f, 196f);
+            var facing = feet.X > VirtualScreen.Width * 0.5f ? -1 : 1;
+            return (feet, height, facing);
+        }
+
+        var shift = ParallaxOffset(SplashWallpaperCatalog.Layer4ForegroundFactor);
+        return _spec.Id switch
+        {
+            SplashWallpaperId.Ilha2Floresta => (new Vector2(1078f, 650f) + shift, 156f, -1),
+            SplashWallpaperId.Ilha3Arraial => (new Vector2(1062f, 646f) + shift, 158f, -1),
+            SplashWallpaperId.Ilha4Rio => (new Vector2(1068f, 640f) + shift, 150f, -1),
+            _ => (new Vector2(1074f, 648f) + shift, 156f, -1),
+        };
+    }
+
+    private void UpdateAnimatedIslandHost(float dt, GraphicsQualityProfile profile)
+    {
+        if (_islandSplashHost is null || !IsPaintedIsland || _islandSplashHostWallpaper != _spec.Id)
+            return;
+
+        var (feet, height, facing) = AnimatedIslandHostPlacement();
+        _islandSplashHost.Facing = facing;
+        _islandSplashHost.Update(dt, feet, height, profile);
     }
 
     // Ativa o contexto da ilha e resolve as camadas; false = desenho procedural
@@ -215,8 +302,8 @@ public sealed partial class SplashParallaxStage
     {
         DrawPaintedBand(2);
 
-        // O boto salta no rio pintado quando não há anfitrião desenhado na arte
-        if (_islandHostLayer < 0 && _spec.Id == SplashWallpaperId.Ilha4Rio && Raylib.IsWindowReady())
+        // O boto salta no rio pintado quando não há anfitrião desenhado na arte nem o rig do Pipoca residente
+        if (_islandHostLayer < 0 && !ShowsAnimatedIslandHost && _spec.Id == SplashWallpaperId.Ilha4Rio && Raylib.IsWindowReady())
         {
             var shift = ParallaxOffset(SplashWallpaperCatalog.Layer3MidgroundFactor);
             CastRenderer.DrawLeapingBoto(new Vector2(760f, 515f) + shift, 1.12f, _frameTime);
@@ -233,6 +320,13 @@ public sealed partial class SplashParallaxStage
 
     private void DrawPaintedHost()
     {
+        // Anfitriões vivos das Ilhas 2–5 substituem o recorte estático quando o rig está residente
+        if (ShowsAnimatedIslandHost)
+        {
+            _islandSplashHost!.Draw();
+            return;
+        }
+
         var hop = _hostCheerTimer > 0f ? MathF.Abs(MathF.Sin(_hostCheerTimer * 9f)) * 12f : 0f;
         if (_islandHostLayer >= 0)
         {
@@ -257,12 +351,19 @@ public sealed partial class SplashParallaxStage
         }
     }
 
-    // Toque de anfitrião sobre a arte: a camada host_*, a guia no poleiro (Ilha 2) ou o ponto vetorial de sempre
+    // Toque de anfitrião sobre a arte: rig vivo das Ilhas 2–5, camada host_*, guia no poleiro (Ilha 2) ou ponto vetorial
     private bool TryPaintedHostAnchor(out Vector2 anchor)
     {
         anchor = default;
         if (!IsPaintedIsland)
             return false;
+
+        if (ShowsAnimatedIslandHost)
+        {
+            var (feet, height, _) = AnimatedIslandHostPlacement();
+            anchor = feet - new Vector2(0f, height * 0.5f);
+            return true;
+        }
 
         if (_islandHostLayer >= 0)
         {
@@ -296,7 +397,7 @@ public sealed partial class SplashParallaxStage
         if (TexturedGuideAvailable)
             zones.Add(new Rectangle(80f, 320f, 220f, 360f)); // a guia no poleiro
 
-        if (_islandHostLayer >= 0 && TryPaintedHostAnchor(out var anchor))
+        if ((_islandHostLayer >= 0 || ShowsAnimatedIslandHost) && TryPaintedHostAnchor(out var anchor))
             zones.Add(new Rectangle(anchor.X - 90f, anchor.Y - 100f, 180f, 200f));
 
         return [.. zones];

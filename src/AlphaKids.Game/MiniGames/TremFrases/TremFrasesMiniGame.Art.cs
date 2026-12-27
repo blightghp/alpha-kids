@@ -251,6 +251,12 @@ public sealed partial class TremFrasesMiniGame
     // Lalá maquinista: bandeira à espera, pulinho a cada palavra certa, confere o relógio com calma no erro
     private void DrawConductor(MiniGameStageArt art)
     {
+        if (IsCompleting && !RevealedAnswer)
+            MiniGameStageArt.DrawFit(art.Prop("mg_14_vfx_success_check"), new Rectangle(704f, 178f, 70f, 70f));
+
+        if (SuppressStaticLalaHost)
+            return;
+
         // Com nove fichas em duas fileiras largas o canto de baixo fica ocupado: ela sobe para a plataforma
         var side = _tilesRight <= 1100f;
         var feet = side ? new Vector2(1184f, 616f) : new Vector2(1202f, 254f);
@@ -274,8 +280,5 @@ public sealed partial class TremFrasesMiniGame
         {
             MiniGameStageArt.DrawStanding(art.Prop("mg_14_pose_lala_flag"), feet, height);
         }
-
-        if (IsCompleting && !RevealedAnswer)
-            MiniGameStageArt.DrawFit(art.Prop("mg_14_vfx_success_check"), new Rectangle(704f, 178f, 70f, 70f));
     }
 }

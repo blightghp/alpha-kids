@@ -10,7 +10,7 @@ namespace AlphaKids.Game.Toon;
 /// <summary>Cores resolvidas de um componente de leitura da Zona A — sempre invariantes, com ou sem destaque externo.</summary>
 /// <param name="Background">Fundo de leitura (<c>#FBF5E6</c> — <see cref="ToonPaletteTokens.ReadBackground"/>).</param>
 /// <param name="Text">Texto de leitura (<c>#2B2B2B</c> — <see cref="ToonPaletteTokens.ReadText"/>).</param>
-/// <param name="SyllableA">Sílaba ímpar (<c>#1E6FD9</c> — <see cref="ToonPaletteTokens.ReadSyllableA"/>).</param>
+/// <param name="SyllableA">Sílaba ímpar (<c>#1A66CC</c> — <see cref="ToonPaletteTokens.ReadSyllableA"/>, contraste ≥ 5,0:1 em <c>#FBF5E6</c>).</param>
 /// <param name="SyllableB">Sílaba par (<c>#C62828</c> — <see cref="ToonPaletteTokens.ReadSyllableB"/>).</param>
 /// <param name="OuterFrame">Moldura externa de madeira (<see cref="ToonPalette.WoodFrame"/>).</param>
 /// <param name="OuterHighlight">Aro externo de dica/foco (<see cref="ToonPalette.Gold"/> quando destacado; nunca invade o interior).</param>
@@ -27,7 +27,7 @@ public readonly record struct ToonZoneAColors(
 /// Garante que cartões de leitura (moldura de madeira por fora, creme por dentro), balões com texto e legendas
 /// sincronizadas do kit preservem integralmente as invariantes de acessibilidade para dislexia:
 /// <list type="number">
-///   <item>Fundo <c>#FBF5E6</c>, texto <c>#2B2B2B</c>, sílabas alternadas <c>#1E6FD9</c> / <c>#C62828</c>.</item>
+///   <item>Fundo <c>#FBF5E6</c>, texto <c>#2B2B2B</c>, sílabas alternadas <c>#1A66CC</c> / <c>#C62828</c>.</item>
 ///   <item>Fonte Lexend em escala nativa 1,0×, alinhamento à esquerda em frases (nunca justificado) e entrelinha ≥ 1,5.</item>
 ///   <item>Superfície estática durante a leitura: zero linha fervendo, zero tremor, zero pós-processo (<c>Pass 4/5</c> estritamente após <c>Pass 3.5</c>).</item>
 ///   <item>Alvos interativos infantis (ex.: botão de áudio "ouvir de novo") com diâmetro de toque ≥ 96 px.</item>
@@ -87,14 +87,14 @@ public static class ToonZoneA
         var sylA = ToonPaletteTokens.ReadSyllableA.Rgb;
         var sylB = ToonPaletteTokens.ReadSyllableB.Rgb;
 
-        // Sílabas coloridas na Zona A são sempre texto grande em negrito (>= 36–48 px; WCAG Large Text >= 3.0:1, > 4.3:1 sobre #FBF5E6).
+        // Sílabas coloridas na Zona A cumprem WCAG AA (>= 4,50:1) mesmo em corpo normal sobre #FBF5E6 (#1A66CC = 5,06:1; #C62828 = 5,32:1).
         return bg == 0xFBF5E6u
             && fg == 0x2B2B2Bu
-            && sylA == 0x1E6FD9u
+            && sylA == 0x1A66CCu
             && sylB == 0xC62828u
             && AccessibilityContrastAudit.IsDyslexiaSoftBackground(bg)
             && AccessibilityContrastAudit.ContrastRatio(fg, bg) >= AccessibilityContrastAudit.WcagAaaNormalTextMin
-            && AccessibilityContrastAudit.ContrastRatio(sylA, bg) >= 4.3
+            && AccessibilityContrastAudit.ContrastRatio(sylA, bg) >= AccessibilityContrastAudit.WcagAaNormalTextMin
             && AccessibilityContrastAudit.ContrastRatio(sylB, bg) >= AccessibilityContrastAudit.WcagAaNormalTextMin;
     }
 
@@ -128,7 +128,7 @@ public static class ToonZoneA
 
     /// <summary>
     /// Cartão de leitura de palavra/sílabas: moldura de madeira por fora, creme invariante (<c>#FBF5E6</c>) por dentro,
-    /// Lexend estática com sílabas alternadas (<c>#1E6FD9</c>/<c>#C62828</c>) e opção de botão de áudio infantil (≥ 96 px).
+    /// Lexend estática com sílabas alternadas (<c>#1A66CC</c>/<c>#C62828</c>) e opção de botão de áudio infantil (≥ 96 px).
     /// Retorna <c>true</c> quando o botão de áudio opcional é acionado.
     /// </summary>
     public static bool WordCard(

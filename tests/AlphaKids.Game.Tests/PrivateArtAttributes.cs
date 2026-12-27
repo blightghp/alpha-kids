@@ -20,7 +20,11 @@ internal static class PrivateArt
             root = root.Parent;
         if (root is null)
             return "raiz do repositório não encontrada";
-        var missing = repositoryPaths.FirstOrDefault(path => !File.Exists(Path.Combine(root.FullName, path)));
+        var missing = repositoryPaths.FirstOrDefault(path =>
+        {
+            var full = Path.Combine(root.FullName, path);
+            return !File.Exists(full) && !Directory.Exists(full);
+        });
         return missing is null ? null : $"arte privada ausente: {missing}";
     }
 }
