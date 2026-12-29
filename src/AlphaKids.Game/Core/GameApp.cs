@@ -5,6 +5,7 @@ using AlphaKids.Application;
 using AlphaKids.Application.Abstractions;
 using AlphaKids.Application.Services;
 using AlphaKids.Domain.Common;
+using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Progress;
 using AlphaKids.Domain.Simulation;
 using AlphaKids.Game.Animation;
@@ -29,22 +30,29 @@ public sealed class GameApp(LaunchOptions options)
     private readonly PerfOverlayRenderer _perfOverlay = new();
     private readonly SubtitleOverlayRenderer _subtitleOverlay = new();
 
+    /// <summary>Relatório do <c>--bench-json</c>, preenchido quando a medição percorre todas as cenas.</summary>
+    public BenchmarkAuditReport? BenchmarkReport { get; private set; }
+
     public void Run()
     {
+        var measuring = options.IsBenchmarkMeasurement;
         var startupRamGb = HardwareProfileDetector.GetTotalSystemRamGb();
         var startupCores = Math.Max(1, Environment.ProcessorCount);
         var useMsaa = options.IsScreenshotMode || HardwareTierAdvisor.ShouldEnableMsaaAtStartup(startupRamGb, startupCores);
 
-        var flags = ConfigFlags.ResizableWindow | ConfigFlags.VSyncHint;
+        // Na medição não há VSync nem limite de quadros: o tempo de cada quadro é o custo dele
+        var flags = measuring ? 0 : ConfigFlags.ResizableWindow | ConfigFlags.VSyncHint;
         if (useMsaa) flags |= ConfigFlags.Msaa4xHint;
         if (options.Hidden) flags |= ConfigFlags.HiddenWindow;
         Raylib.SetConfigFlags(flags);
         Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
         Raylib.InitWindow(1280, 720, "Alpha Kids — Aprender a ler brincando (Léxikognos)");
+        if (measuring && !Raylib.IsWindowReady())
+            throw new InvalidOperationException("Sem janela OpenGL para medir: use --bench-json com --bench-headless.");
         TrySetWindowIcon();
         Raylib.SetWindowMinSize(960, 540);
         Raylib.SetExitKey(KeyboardKey.Null); // children must not quit by accident
-        Raylib.SetTargetFPS(60);
+        Raylib.SetTargetFPS(measuring ? 0 : 60);
         Raylib.InitAudioDevice();
 
         var hardwareCaps = HardwareProfileDetector.DetectAfterWindowInit();
@@ -103,8 +111,13 @@ public sealed class GameApp(LaunchOptions options)
             services.OnRenderScaleRequested = scale => _pendingRenderScale = Math.Clamp(scale, 1.0f, 1.5f);
             services.SelectProfile(null);
             services.Sfx.SetMusicTheme(services.ActivePreferredTheme);
-            services.Scenes.Go(CreateInitialScene(services));
+            var benchmark = measuring ? new BenchmarkSession(options) : null;
+            services.Scenes.Go(benchmark?.CreateCurrentScene(services) ?? CreateInitialScene(services));
 
+            var fixedTimestep = options.IsScreenshotMode || measuring;
+            Input.DevicesIgnored = measuring;
+            if (measuring)
+                Input.InteractionEnabled = false; // nem realce sob o ponteiro, nem atalho de teclado
             var screenshotIndex = 0;
             var prevTimestamp = Stopwatch.GetTimestamp();
             var tickToMs = 1000.0 / Stopwatch.Frequency;
@@ -115,6 +128,7 @@ public sealed class GameApp(LaunchOptions options)
                 var frameStart = Stopwatch.GetTimestamp();
                 var frameElapsedMs = (float)((frameStart - prevTimestamp) * tickToMs);
                 prevTimestamp = frameStart;
+                var allocatedAtStart = benchmark is null ? 0L : GC.GetAllocatedBytesForCurrentThread();
 
                 if (MathF.Abs(_pendingRenderScale - VirtualScreen.RenderScale) > 0.01f)
                 {
@@ -123,11 +137,12 @@ public sealed class GameApp(LaunchOptions options)
                     _target = CreateRenderTarget(_pendingRenderScale);
                 }
 
-                if (Raylib.IsKeyPressed(KeyboardKey.F3))
+                if (!measuring && Raylib.IsKeyPressed(KeyboardKey.F3))
                     services.ShowPerfOverlay = !services.ShowPerfOverlay;
 
-                var rawDt = options.IsScreenshotMode ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
-                var (fixedSteps, alpha) = StepFixedClock(services.FixedClock, rawDt, options.IsScreenshotMode);
+                // Passo fixo também na medição: cada quadro medido desenha o mesmo conteúdo em qualquer máquina
+                var rawDt = fixedTimestep ? FixedTimestepClock.DefaultFixedStep : Math.Min(Raylib.GetFrameTime(), 1f / 20f);
+                var (fixedSteps, alpha) = StepFixedClock(services.FixedClock, rawDt, fixedTimestep);
                 var simDt = fixedSteps > 0 ? fixedSteps * services.FixedClock.FixedStep : rawDt;
                 RenderClock.Advance(rawDt);
 
@@ -144,6 +159,7 @@ public sealed class GameApp(LaunchOptions options)
                 ParticleSystem.GlobalBudgetMultiplier = services.EffectiveFeatures.FaunaDensityMultiplier;
                 ParticleSystem.ActiveGlobalParticles = 0;
                 GraphicsQualityRuntime.Reset3DTelemetry();
+                services.PassGraph.ResetToonStageTelemetry();
                 VirtualScreen.SetDynamic3DScale(services.FramePacer.Render3DViewportMultiplier);
 
                 var letterbox = ComputeLetterbox(out var windowToVirtual);
@@ -157,6 +173,7 @@ public sealed class GameApp(LaunchOptions options)
                     services.Scenes.FixedUpdate(services.FixedClock.FixedStep);
                 services.Scenes.Update(simDt);
 
+                var updateEnd = Stopwatch.GetTimestamp();
                 VirtualScreen.ActiveHostTarget = _target;
                 Raylib.BeginTextureMode(_target);
                 Raylib.ClearBackground(Theme.Background);
@@ -183,8 +200,24 @@ public sealed class GameApp(LaunchOptions options)
                 Rlgl.EnableColorBlend();
                 Raylib.EndDrawing();
 
+                if (benchmark is not null)
+                {
+                    GlSync.Finish();
+                    var frameEnd = Stopwatch.GetTimestamp();
+                    if (benchmark.EndFrame(
+                            services,
+                            (frameEnd - frameStart) * tickToMs,
+                            (updateEnd - frameStart) * tickToMs,
+                            (cpuEnd - updateEnd) * tickToMs,
+                            GC.GetAllocatedBytesForCurrentThread() - allocatedAtStart))
+                    {
+                        BenchmarkReport = benchmark.BuildReport(services, hardwareCaps, CreateRunSettings(hardwareCaps));
+                        break;
+                    }
+                }
+
                 services.QualityManager.SetPedagogicalInteractionActive(services.Speech.IsSpeaking);
-                if (!options.IsScreenshotMode && Input.Frame > 2)
+                if (!fixedTimestep && Input.Frame > 2)
                 {
                     services.FramePacer.RecordFrame(frameElapsedMs, cpuWorkMs);
                     services.QualityManager.RecordFrame(frameElapsedMs, rawDt);
@@ -258,11 +291,23 @@ public sealed class GameApp(LaunchOptions options)
         return rt;
     }
 
+    private BenchmarkRunSettings CreateRunSettings(Domain.Progress.HardwareCapabilities hardwareCaps) => new(
+        GpuRenderer: hardwareCaps.GpuRenderer,
+        GpuVendor: hardwareCaps.GpuVendor,
+        GlVersion: hardwareCaps.GlVersion,
+        OsDescription: System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+        WindowWidth: Raylib.GetScreenWidth(),
+        WindowHeight: Raylib.GetScreenHeight(),
+        WindowHidden: options.Hidden,
+        VSync: false,
+        WarmupFrames: options.BenchWarmupFrames,
+        MeasuredFrames: options.BenchFrames);
+
     private GameServices CreateServices(Domain.Progress.HardwareCapabilities hardwareCaps)
     {
         var random = options.Seed is { } seed ? new Random(seed) : new Random();
         ParticleSystem.CaptureSeed = options.IsScreenshotMode ? options.Seed ?? 42 : null;
-        var quiet = options.Hidden || options.IsScreenshotMode;
+        var quiet = options.Hidden || options.IsScreenshotMode || options.IsBenchmarkMeasurement;
         var initialProfile = HardwareTierAdvisor.Resolve(hardwareCaps, options.QualityOverride ?? GraphicsQualityTier.Auto);
         var dataRoot = options.DevServices ? UserDataPaths.GetDefaultHiddenDataRoot() : UserDataPaths.EnsureHiddenUserDataRoot();
         var audioCatalog = AudioManifestCatalog.LoadDefault(options.Seed ?? 42);

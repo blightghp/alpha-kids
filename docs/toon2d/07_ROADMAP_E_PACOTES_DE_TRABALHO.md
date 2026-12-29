@@ -218,7 +218,7 @@ nunca bloqueiam o progresso de leitura.
 | **TA-03** | ✅ Entregue (`ui_universal` em 9-slice, 4 estados unificados `Idle/Hover/Pressed/Disabled`, logotipo madeira/corda e fallback vetorial) |
 | **TA-04** | ✅ Entregue (`ToonZoneA`, contraste WCAG AA/AAA com `#1A66CC` `5,06:1`, balões, legendas ancoradas sem colisão e alvos táteis infantis ergonômicos) |
 | **TA-05** | ✅ Entregue (`ToonStage` 12 faixas, parallax das ilhas, papel pergaminho e vinheta fora da Zona A, desligados no `Baixo` e no Conforto Visual) |
-| **TA-06** | ✅ Entregue (`--bench-json` e auditoria determinística nos 4 perfis `Baixo`/`Médio`/`Alto`/`Muito Alto`) |
+| **TA-06** | ✅ Entregue (`--bench-json` mede quadros reais nos 4 perfis; `--bench-headless` mantém a auditoria determinística de VRAM e de comandos). Na medição de 29/12/2026 (Intel UHD, 8 GB) as metas de quadro passam até o perfil recomendado (`Médio`) e no `Alto`, o `Muito Alto` oscila em torno da meta de 12 ms (p95 de 9,5 a 13,1 ms entre rodadas) e o teto de RAM não é cumprido em `Baixo`, `Médio` e `Alto` |
 | **TA-07…TA-12** | ✅ Entregue (casca 100 % ilustrada: Splash, Transições/Íris/Loading com 42 cartões, Perfis com 8 avatares, Boas-Vindas, Termos LGPD, Triagem, Arquipélago, Mapas Internos Ilhas 1–5, Álbum 48 figurinhas, Configurações com botão de Conforto Visual e Painel do Educador + navegação por teclado `KeyboardFocusNav`) |
 | **TA-13…TA-15** | ✅ Entregue (`9` rigs animados truecolor: Lalá, Lucas, Bia, Tico + Caju, Dona Capivara, Pipoca, Saci sem cachimbo e Boi-Bumbá) |
 | **TA-16…TA-20** | ✅ Entregue (moldura da lição, `ResultScene` com baú 2D e figurinha real ilustrada, `15/15` minijogos 100 % pintados e cobertura **`52/52` (`100 %`)** dos pictogramas do léxico em `lexicon_icons`) |

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using AlphaKids.Domain.Common;
 using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Progress;
@@ -9,13 +10,20 @@ using AlphaKids.Game.Toon;
 namespace AlphaKids.Game.Debug;
 
 /// <summary>
-/// Executor headless determinístico de auditoria dos 4 perfis estritos (<c>--bench-json [caminho.json]</c>,
-/// Micro-Fase A.3 / T-GDD §3.2). Valida orçamentos de RAM/VRAM/FBO/DrawCalls/Mesh/XPBD, isolamento da Zona A
-/// e latência do <see cref="ToonAtlasPreloadCoordinator"/> sem precisar de janela OpenGL.
+/// Os dois modos do <c>--bench-json [caminho.json]</c> (Micro-Fase A.3 / T-GDD §3.2):
+/// <list type="bullet">
+/// <item><see cref="RunMeasuredPerProfile"/>: um processo do jogo por perfil, cada um medindo os quadros reais das
+/// cenas principais (<see cref="BenchmarkSession"/>), como um jogador que escolheu aquele perfil.</item>
+/// <item><see cref="RunBudgetAudit"/> (<c>--bench-headless</c>): só os orçamentos de RAM, VRAM e draw calls, sem
+/// janela nem GPU; nenhum tempo de quadro é informado.</item>
+/// </list>
 /// </summary>
 public static class BenchmarkAuditRunner
 {
-    public static BenchmarkAuditReport Run(
+    private static readonly GraphicsQualityLevel[] AllLevels =
+        [GraphicsQualityLevel.Low, GraphicsQualityLevel.Medium, GraphicsQualityLevel.High, GraphicsQualityLevel.VeryHigh];
+
+    public static BenchmarkAuditReport RunBudgetAudit(
         HardwareCapabilities? hardware = null,
         string? atlasDirectory = null,
         GraphicsQualityLevel? onlyLevel = null)
@@ -23,24 +31,26 @@ public static class BenchmarkAuditRunner
         var hw = hardware ?? new HardwareCapabilities(
             HardwareProfileDetector.GetTotalSystemRamGb(),
             Math.Max(1, Environment.ProcessorCount),
-            "Headless Benchmark Audit");
+            "");
 
-        var bootRecommended = GraphicsQualityProfiles.ResolveBootQualityProfile(hw);
-        var gpuLabel = HardwareTierAdvisor.FormatGpuLabel(hw.GpuRenderer, hw.GpuVendor);
+        // Sem GPU informada, não há o que recomendar
+        var gpuKnown = !string.IsNullOrWhiteSpace(hw.GpuRenderer) || !string.IsNullOrWhiteSpace(hw.GpuVendor);
+        GraphicsQualityLevel? bootRecommended = gpuKnown ? GraphicsQualityProfiles.ResolveBootQualityProfile(hw) : null;
+        var gpuLabel = gpuKnown
+            ? HardwareTierAdvisor.FormatGpuLabel(hw.GpuRenderer, hw.GpuVendor)
+            : "não detectada (sem janela)";
         var dir = string.IsNullOrWhiteSpace(atlasDirectory) ? ToonAtlasLibrary.DefaultDirectory : atlasDirectory;
         var hasLabAtlas = File.Exists(Path.Combine(dir, "toon_lab.atlas.json"));
 
-        GraphicsQualityLevel[] levels = onlyLevel is { } single
-            ? [single]
-            : [GraphicsQualityLevel.Low, GraphicsQualityLevel.Medium, GraphicsQualityLevel.High, GraphicsQualityLevel.VeryHigh];
+        GraphicsQualityLevel[] levels = onlyLevel is { } single ? [single] : AllLevels;
 
-        var snapshots = new List<PerformanceTelemetrySnapshot>(levels.Length);
+        var results = new List<BenchmarkProfileResult>(levels.Length);
         var allCompliant = true;
 
         foreach (var level in levels)
         {
             var profile = GraphicsQualityProfiles.ForLevel(level);
-            var qm = new GraphicsQualityManager(hw, GraphicsQualityProfiles.ToTier(level), visualComfortMode: false, dynamicGovernorEnabled: true);
+            var qm = new GraphicsQualityManager(hw, GraphicsQualityProfiles.ToTier(level), visualComfortMode: false, dynamicGovernorEnabled: false);
             var graph = new RenderPassGraph();
             var stage = new ToonStage();
             var bptc = level >= GraphicsQualityLevel.Medium;
@@ -57,65 +67,46 @@ public static class BenchmarkAuditRunner
                 preload.ActivateContext("toon_lab", profile, profile.WorldRenderScale);
             }
 
-            // Simula 60 quadros determinísticos do palco 12 faixas + orçamento do perfil.
-            var simFrameMs = level switch
-            {
-                GraphicsQualityLevel.Low => 9.5f,
-                GraphicsQualityLevel.Medium => 10.2f,
-                GraphicsQualityLevel.High => 8.4f,
-                _ => 6.8f,
-            };
+            // Palco sintético de 12 faixas: serve para contar os comandos, não para medir tempo
+            var commands = 0;
+            Action draw = () => commands++;
+            stage.Clear();
+            stage.Enqueue(ToonZIndex.SkyBackdrop, draw);
+            stage.Enqueue(ToonZIndex.LighthouseMidBg, draw);
+            stage.Enqueue(ToonZIndex.PierAndWavesMid, draw);
+            stage.Enqueue(ToonZIndex.LalaRigBody, draw);
+            stage.Enqueue(ToonZIndex.ForegroundPalmsAndNotes, draw);
+            stage.Enqueue(ToonZIndex.LighthouseBeamAndFog, draw);
+            stage.Enqueue(ToonZIndex.ZoneACardSurface, draw);
+            stage.Enqueue(ToonZIndex.SubtitlesCaptionLayer, draw);
+            graph.ExecuteToonStagePass(stage, profile);
 
-            var dummy = 0;
-            Action worldDraw = () => dummy++;
-            Action zoneADraw = () => dummy++;
-            var swFrame = Stopwatch.GetTimestamp();
-            for (var f = 0; f < 60; f++)
-            {
-                stage.Clear();
-                stage.Enqueue(ToonZIndex.SkyBackdrop, worldDraw);
-                stage.Enqueue(ToonZIndex.LighthouseMidBg, worldDraw);
-                stage.Enqueue(ToonZIndex.PierAndWavesMid, worldDraw);
-                stage.Enqueue(ToonZIndex.LalaRigBody, worldDraw);
-                stage.Enqueue(ToonZIndex.ForegroundPalmsAndNotes, worldDraw);
-                stage.Enqueue(ToonZIndex.LighthouseBeamAndFog, worldDraw);
-                stage.Enqueue(ToonZIndex.ZoneACardSurface, zoneADraw);
-                stage.Enqueue(ToonZIndex.SubtitlesCaptionLayer, zoneADraw);
-                graph.ExecuteToonStagePass(stage, profile);
-                qm.RecordFrame(simFrameMs, 1f / 60f);
-            }
-
-            var cpuPerFrameMs = (float)(((Stopwatch.GetTimestamp() - swFrame) * 1000.0 / Stopwatch.Frequency) / 60.0);
-            var managedRamBytes = GC.GetTotalMemory(false);
+            var heapBytes = GC.GetTotalMemory(false);
             var atlasBytes = library.ResidentBytes;
             var fboBytes = graph.ActiveWorldFboPlan.EstimatedExtraFboVramBytes;
             var totalVramBytes = atlasBytes + fboBytes;
             var drawCalls = graph.LastToonStageWorldCommands + graph.LastToonStageZoneACommands;
-            var audit = qm.EvaluateBudgetCompliance(managedRamBytes, totalVramBytes, drawCalls);
+            // Sem o jogo rodando não há RAM a julgar: só VRAM e comandos entram no veredito
+            var audit = qm.EvaluateBudgetCompliance(0, totalVramBytes, drawCalls);
 
             const double mb = 1024.0 * 1024.0;
-            var snap = new PerformanceTelemetrySnapshot(
+            var result = new BenchmarkProfileResult(
                 ProfileLevel: level,
                 ProfileNamePtBr: profile.DisplayNamePtBr,
-                IsAutoMode: false,
                 VisualComfortMode: profile.VisualComfortModeActive,
-                GovernorDegradeStep: qm.ActiveDegradeStep,
-                Fps: 1000f / simFrameMs,
-                EwmaMs: simFrameMs,
-                P95Ms: qm.CurrentP95Ms,
-                P99Ms: qm.CurrentP99Ms,
-                LastCpuMs: MathF.Round(cpuPerFrameMs, 3),
-                ProcessRamMb: Math.Round(managedRamBytes / mb, 2),
+                RenderScale: profile.WorldRenderScale,
+                ManagedHeapMb: Math.Round(heapBytes / mb, 2),
+                ProcessWorkingSetMb: null,
                 MaxRamBudgetMb: profile.MaxRamBudgetMb,
-                RamWithinBudget: audit.RamWithinBudget,
+                RamWithinBudget: null,
                 TotalVramMb: Math.Round(totalVramBytes / mb, 2),
                 ToonAtlasVramMb: Math.Round(atlasBytes / mb, 2),
-                WorldFboVramMb: Math.Round(fboBytes / mb, 2),
+                PlannedWorldFboVramMb: Math.Round(fboBytes / mb, 2),
                 MaxVramBudgetMb: profile.MaxVramBudgetMb,
                 VramWithinBudget: audit.VramWithinBudget,
-                DrawCalls: drawCalls,
+                StageDrawCommands: drawCalls,
                 MaxDrawCallsPerFrame: profile.MaxDrawCallsPerFrame,
-                DrawCallsWithinBudget: audit.DrawCallsWithinBudget,
+                StageDrawCommandsWithinBudget: audit.DrawCallsWithinBudget,
                 LalaMeshVertices: profile.LalaMeshVertexCount,
                 LalaMeshTriangles: profile.LalaMeshTriangleCount,
                 XpbdEnabled: profile.XpbdPhysicsEnabled,
@@ -127,22 +118,121 @@ public static class BenchmarkAuditRunner
                 StagingRamMb: Math.Round(preload.StagingRamBytes / mb, 2),
                 PreloadHits: preload.PreloadHits,
                 LastContextSwapMs: Math.Round(preload.LastContextSwapMs, 3),
-                BptcSupported: bptc,
+                BptcSupported: null,
                 ZoneAIsolated: graph.ZoneAIsolatedFromWorldMsaaAndSsaa,
-                IsFullyBudgetCompliant: audit.IsFullyCompliant);
+                IsFullyBudgetCompliant: audit.VramWithinBudget && audit.DrawCallsWithinBudget,
+                FrameTargetP95Ms: Math.Round(profile.TargetP95Ms, 2),
+                WorstSceneP95Ms: null,
+                WorstSceneP99Ms: null,
+                MeetsFrameTarget: null,
+                Scenes: null);
 
-            allCompliant &= snap.IsFullyBudgetCompliant && snap.ZoneAIsolated;
-            snapshots.Add(snap);
+            allCompliant &= result.IsFullyBudgetCompliant && result.ZoneAIsolated;
+            results.Add(result);
         }
 
         return new BenchmarkAuditReport(
             AppVersion: AppVersionInfo.Current,
             SchemaVersion: BenchmarkAuditReport.CurrentSchemaVersion,
+            Mode: BenchmarkMode.BudgetAuditOnly,
+            Summary: BenchmarkAuditReport.BudgetAuditSummary,
             HardwareGpuLabel: gpuLabel,
             DetectedRamGb: Math.Round(hw.TotalRamGb, 2),
             DetectedLogicalCores: hw.LogicalCpuCores,
             BootRecommendedProfile: bootRecommended,
             AllProfilesCompliant: allCompliant,
-            Profiles: snapshots);
+            FrameTargetsMet: null,
+            Measurement: null,
+            Profiles: results);
+    }
+
+    /// <summary>Mede os 4 perfis, um processo por vez, e junta os relatórios.</summary>
+    public static BenchmarkAuditReport RunMeasuredPerProfile(LaunchOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var timeout = ChildTimeout(options);
+        var parts = new List<BenchmarkAuditReport>(AllLevels.Length);
+        foreach (var level in AllLevels)
+        {
+            Console.Error.WriteLine($"bench: medindo o perfil {GraphicsQualityProfiles.ForLevel(level).DisplayNamePtBr}...");
+            parts.Add(RunChild(level, BuildChildArguments(options, level), timeout));
+        }
+
+        return BenchmarkAuditReport.Merge(parts);
+    }
+
+    /// <summary>Argumentos do processo que mede um perfil (sem o caminho de saída: o relatório volta pela saída padrão).</summary>
+    internal static IReadOnlyList<string> BuildChildArguments(LaunchOptions options, GraphicsQualityLevel level)
+    {
+        var quality = level switch
+        {
+            GraphicsQualityLevel.Low => "low",
+            GraphicsQualityLevel.Medium => "medium",
+            GraphicsQualityLevel.High => "high",
+            _ => "veryhigh",
+        };
+
+        List<string> args =
+        [
+            "--bench-json", "--quality", quality,
+            "--bench-frames", options.BenchFrames.ToString(CultureInfo.InvariantCulture),
+            "--bench-warmup", options.BenchWarmupFrames.ToString(CultureInfo.InvariantCulture),
+        ];
+        if (options.MiniGame is { } type)
+            args.AddRange(["--minigame", type.ToString(), "--difficulty", options.Difficulty.ToString(CultureInfo.InvariantCulture)]);
+        if (options.SceneName is { } scene)
+            args.AddRange(["--scene", scene]);
+        if (options.Seed is { } seed)
+            args.AddRange(["--seed", seed.ToString(CultureInfo.InvariantCulture)]);
+        if (options.ThemeOverride is { } theme)
+            args.AddRange(["--theme", theme.ToString()]);
+        if (options.BenchVisible)
+            args.Add("--bench-visible");
+        return args;
+    }
+
+    /// <summary>Limite contra travamento: 5 min para abrir e carregar, mais 100 ms (10 FPS) por quadro pedido.</summary>
+    internal static TimeSpan ChildTimeout(LaunchOptions options)
+    {
+        var frames = (long)BenchmarkSession.ResolveScenes(options).Count
+            * (options.BenchWarmupFrames + options.BenchFrames);
+        return TimeSpan.FromMinutes(5) + TimeSpan.FromMilliseconds(frames * 100L);
+    }
+
+    private static BenchmarkAuditReport RunChild(
+        GraphicsQualityLevel level, IReadOnlyList<string> args, TimeSpan timeout)
+    {
+        var host = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Caminho do executável indisponível.");
+        var info = new ProcessStartInfo(host)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        // Rodando como "dotnet AlphaKids.dll", o host é o dotnet e precisa da dll antes das opções
+        if (Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "AlphaKids.dll"));
+        foreach (var arg in args)
+            info.ArgumentList.Add(arg);
+
+        using var process = Process.Start(info)
+            ?? throw new InvalidOperationException("Não foi possível iniciar o processo de medição.");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeout))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"A medição do perfil {level} passou de {timeout.TotalMinutes:0} minutos.");
+        }
+
+        process.WaitForExit();
+        if (process.ExitCode is not (0 or 1))
+            throw new InvalidOperationException(
+                $"A medição do perfil {level} falhou (código {process.ExitCode}). {errors.GetAwaiter().GetResult().Trim()}");
+
+        return BenchmarkAuditReport.ParseFromConsoleOutput(output.GetAwaiter().GetResult());
     }
 }

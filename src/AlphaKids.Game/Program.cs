@@ -52,10 +52,7 @@ internal static class Program
 
             if (options.BenchJson)
             {
-                var singleLevel = options.QualityOverride is { } qOverride
-                    ? GraphicsQualityProfiles.TryFromTier(qOverride)
-                    : null;
-                var report = BenchmarkAuditRunner.Run(onlyLevel: singleLevel);
+                var report = RunBenchmark(options);
                 var json = report.ToJson();
                 if (!string.IsNullOrEmpty(options.BenchJsonOutputPath)
                     && LaunchOptions.TryValidateSafeOutputPath(options.BenchJsonOutputPath, ".json", out var safeBenchPath))
@@ -76,7 +73,7 @@ internal static class Program
                     }
                 }
                 Console.WriteLine(json);
-                return report.AllProfilesCompliant ? 0 : 1;
+                return report.Passed ? 0 : 1;
             }
 
             new GameApp(options).Run();
@@ -85,7 +82,31 @@ internal static class Program
         catch (Exception ex)
         {
             CrashFlightRecorder.Instance.WriteCrashReport(ex, "MainLoop");
-            return 1;
+            if (!options.BenchJson)
+                return 1;
+
+            // Sem medição não há veredito: código próprio, para não se confundir com orçamento estourado (1)
+            Console.Error.WriteLine($"bench: {ex.Message}");
+            return 2;
         }
+    }
+
+    private static BenchmarkAuditReport RunBenchmark(LaunchOptions options)
+    {
+        var singleLevel = options.QualityOverride is { } tier
+            ? GraphicsQualityProfiles.TryFromTier(tier)
+            : null;
+
+        _ = BenchmarkSession.ResolveScenes(options); // recusa nome errado antes de abrir janela ou processos
+
+        if (options.BenchHeadless)
+            return BenchmarkAuditRunner.RunBudgetAudit(onlyLevel: singleLevel);
+        if (singleLevel is null)
+            return BenchmarkAuditRunner.RunMeasuredPerProfile(options);
+
+        var app = new GameApp(options);
+        app.Run();
+        return app.BenchmarkReport
+            ?? throw new InvalidOperationException("Medição interrompida antes do fim (janela fechada?).");
     }
 }

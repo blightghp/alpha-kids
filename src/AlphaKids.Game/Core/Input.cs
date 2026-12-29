@@ -58,6 +58,12 @@ public static class Input
     /// </summary>
     internal static bool InteractionEnabled { get; set; } = true;
 
+    /// <summary>
+    /// <c>--bench-json</c>: mouse, teclado e controle da máquina não chegam ao jogo (um movimento do mouse mudaria o
+    /// que se mede). O ponteiro fica parado no centro da tela virtual.
+    /// </summary>
+    internal static bool DevicesIgnored { get; set; }
+
     public static bool IsHover(Rectangle r) =>
         InteractionEnabled
         && Mouse.X >= r.X
@@ -159,6 +165,7 @@ public static class Input
         _lastMouse = Vector2.Zero;
         Continuous = default;
         InteractionEnabled = true;
+        DevicesIgnored = false;
         UI.KeyboardFocusNav.ResetOnSceneChange();
     }
 
@@ -172,6 +179,16 @@ public static class Input
     {
         Frame++;
         _consumed = false;
+        if (DevicesIgnored)
+        {
+            Mouse = _lastMouse = new Vector2(VirtualScreen.Width * 0.5f, VirtualScreen.Height * 0.5f);
+            MouseDelta = Vector2.Zero;
+            Pressed = Down = Released = false;
+            Wheel = 0f;
+            Continuous = default;
+            return;
+        }
+
         var raw = Raylib.GetMousePosition();
         var mouse = new Vector2((raw.X - letterbox.X) * windowToVirtual, (raw.Y - letterbox.Y) * windowToVirtual);
         Pressed = Raylib.IsMouseButtonPressed(MouseButton.Left);

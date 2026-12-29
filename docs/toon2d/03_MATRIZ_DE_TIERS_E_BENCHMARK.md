@@ -112,6 +112,17 @@ O conforto **não reduz a fidelidade** (atlas, desenhos por segundo e camadas pe
 4. Repetir para o tier recomendado da classe e para o tier imediatamente acima (para saber a folga).
 5. Anexar o relatório ao PR do pacote e arquivá-lo em `docs/screenshots/toon2d/bench/`.
 
+**O que o `--bench-json` faz hoje** (parcial em relação ao protocolo acima): mede as cenas principais do jogo
+(título, mapa, mapa da ilha, lição, álbum e resultado) em vez das cenas `toon_bench_*`, que ainda não existem; um
+processo por perfil; 2 s de aquecimento (contados depois da transição de cena) e 10 s de jogo por cena
+(`--bench-frames 3600` dá os 60 s); **uma** repetição; sem VSync nem limite de quadros, esperando a GPU a cada
+quadro, com a janela oculta (`--bench-visible` inclui a apresentação na tela); mouse, teclado e controle são ignorados.
+Informa tempo de quadro médio, p50, p95, p99, pior quadro e *1% low*, CPU de `Update` e `Draw`, alocação por
+quadro, coletas de lixo, comandos do `ToonStage`, memória de textura e memória do processo. O FBO de mundo previsto
+pelo perfil, que o jogo ainda não cria, aparece à parte (`plannedWorldFboVramMb`) e não entra no veredito. Não mede
+trocas de textura, carregamento de ilha nem o nível do governador (desligado na medição). `--bench-headless` confere
+só os orçamentos de VRAM e de comandos, sem janela.
+
 ### 7.3 Métricas
 
 | Métrica | Fonte |
