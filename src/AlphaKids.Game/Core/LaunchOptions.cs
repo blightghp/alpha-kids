@@ -19,6 +19,10 @@ namespace AlphaKids.Game.Core;
 /// --quality auto|low|medium|high|ultra|eco       override graphics tier for deterministic QA benchmarking
 /// --theme praia|floresta|arraial|rio|folclore    override preferred scenic biome for splash/menu QA
 /// --toon                                         no-op (visual Toon 2D é o caminho único padrão desde TA-23/TA-24)
+/// --bench-json [out.json]                        measure real frame times of the main scenes per profile (hidden window)
+/// --bench-headless                               with --bench-json: only the resource budgets, no window/GPU, no frame times
+/// --bench-frames 600 / --bench-warmup 120        measured and discarded frames per scene
+/// --bench-visible                                with --bench-json: show the measurement window
 /// --classic                                      aposentado em v0.4.0-alpha.6 (ignorado silenciosamente por compatibilidade)
 /// </code>
 /// In screenshot mode the game runs with a fixed timestep of 1/60 s.
@@ -26,6 +30,10 @@ namespace AlphaKids.Game.Core;
 public sealed class LaunchOptions
 {
     public ExerciseType? MiniGame { get; private set; }
+
+    /// <summary>Valor de <c>--minigame</c> que não é um minijogo; o <c>--bench-json</c> recusa em vez de ignorar.</summary>
+    public string? UnknownMiniGame { get; private set; }
+
     public int Difficulty { get; private set; } = 1;
     public string? SceneName { get; private set; }
     public string? ScreenshotPath { get; private set; }
@@ -38,6 +46,19 @@ public sealed class LaunchOptions
     public bool GoldenReplay { get; private set; }
     public bool BenchJson { get; private set; }
     public string? BenchJsonOutputPath { get; private set; }
+    public bool BenchHeadless { get; private set; }
+    public bool BenchVisible { get; private set; }
+    public int BenchFrames { get; private set; } = DefaultBenchFrames;
+    public int BenchWarmupFrames { get; private set; } = DefaultBenchWarmupFrames;
+
+    /// <summary>10 s de jogo por cena com o passo fixo de 1/60 s.</summary>
+    public const int DefaultBenchFrames = 600;
+
+    /// <summary>2 s para a transição e a carga de atlas antes de medir.</summary>
+    public const int DefaultBenchWarmupFrames = 120;
+
+    /// <summary><c>--bench-json</c> medindo quadros numa janela (tudo menos <c>--bench-headless</c>).</summary>
+    public bool IsBenchmarkMeasurement => BenchJson && !BenchHeadless;
     public string? SimulatedUpdateVersion { get; private set; }
     public Domain.Progress.GraphicsQualityTier? QualityOverride { get; private set; }
     public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
@@ -49,7 +70,7 @@ public sealed class LaunchOptions
     /// </summary>
     public bool ToonPreview => true;
 
-    public bool IsScreenshotMode => ScreenshotPath is not null && ScreenshotFrames.Count > 0;
+    public bool IsScreenshotMode => !BenchJson && ScreenshotPath is not null && ScreenshotFrames.Count > 0;
 
     public static LaunchOptions Parse(string[] args)
     {
@@ -63,8 +84,11 @@ public sealed class LaunchOptions
             switch (a)
             {
                 case "--minigame":
-                    if (Enum.TryParse<ExerciseType>(Next(), ignoreCase: true, out var parsedType))
+                    var miniGame = Next();
+                    if (Enum.TryParse<ExerciseType>(miniGame, ignoreCase: true, out var parsedType) && Enum.IsDefined(parsedType))
                         o.MiniGame = parsedType;
+                    else
+                        o.UnknownMiniGame = miniGame;
                     break;
                 case "--difficulty":
                     if (int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var diff))
@@ -144,6 +168,20 @@ public sealed class LaunchOptions
                     }
 
                     break;
+                case "--bench-headless":
+                    o.BenchHeadless = true;
+                    break;
+                case "--bench-visible":
+                    o.BenchVisible = true;
+                    break;
+                case "--bench-frames":
+                    if (int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var benchFrames))
+                        o.BenchFrames = Math.Clamp(benchFrames, 60, 36_000);
+                    break;
+                case "--bench-warmup":
+                    if (int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var warmup))
+                        o.BenchWarmupFrames = Math.Clamp(warmup, 0, 3_600);
+                    break;
                 case "--simulate-update":
                     var ver = Next().Trim();
                     if (ver.Length is >= 3 and <= 24)
@@ -161,6 +199,13 @@ public sealed class LaunchOptions
         }
 
         o.ScreenshotFrames.Sort();
+        if (o.IsBenchmarkMeasurement)
+        {
+            // A medição nunca toca em perfis, registro ou rede do usuário e não abre janela por cima do trabalho dele
+            o.DevServices = true;
+            o.Hidden = !o.BenchVisible;
+        }
+
         return o;
     }
 

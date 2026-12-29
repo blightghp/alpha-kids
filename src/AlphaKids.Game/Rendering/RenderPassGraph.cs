@@ -182,6 +182,15 @@ public sealed class RenderPassGraph
         IsBptcSupported = bptcSupported;
     }
 
+    /// <summary>Zera a telemetria do <see cref="ToonStage"/> no início do quadro: cena que não o usa informa 0.</summary>
+    public void ResetToonStageTelemetry()
+    {
+        LastToonStageUsedWorldFbo = false;
+        LastToonStageExecutedPostProcess = false;
+        LastToonStageWorldCommands = 0;
+        LastToonStageZoneACommands = 0;
+    }
+
     /// <summary>
     /// Executa um quadro completo do <see cref="ToonStage"/> nas 12 faixas canônicas de Z-Index (0..1100):
     /// <list type="number">

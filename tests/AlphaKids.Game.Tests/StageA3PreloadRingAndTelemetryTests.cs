@@ -209,7 +209,7 @@ public sealed class StageA3PreloadRingAndTelemetryTests : IDisposable
         Assert.Contains("XPBD:8s", auditLine, StringComparison.Ordinal);
 
         // 2) Relatório JSON completo --bench-json cobrindo os 4 perfis estritos
-        var report = BenchmarkAuditRunner.Run(hw);
+        var report = BenchmarkAuditRunner.RunBudgetAudit(hw);
         var json = report.ToJson();
         var roundTrip = BenchmarkAuditReport.Parse(json);
 
@@ -218,7 +218,7 @@ public sealed class StageA3PreloadRingAndTelemetryTests : IDisposable
         Assert.True(roundTrip.AllProfilesCompliant);
         Assert.Equal([0, 40, 112, 208], roundTrip.Profiles.Select(p => p.LalaMeshVertices).ToArray());
         Assert.Equal([0, 4, 6, 8], roundTrip.Profiles.Select(p => p.XpbdSubSteps).ToArray());
-        Assert.Equal(0.0, roundTrip.Profiles[0].WorldFboVramMb);
+        Assert.Equal(0.0, roundTrip.Profiles[0].PlannedWorldFboVramMb);
         Assert.True(roundTrip.Profiles[0].UseBakedCrestFallback);
         Assert.All(roundTrip.Profiles, p =>
         {

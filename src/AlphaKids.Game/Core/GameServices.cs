@@ -308,7 +308,8 @@ public sealed class GameServices
         if (distinct.Count > 0 && !distinct.Contains(settings.VoicePersona))
             settings.VoicePersona = distinct[0];
 
-        var master = Math.Clamp(settings.MasterVolume, 0f, 1f);
+        // A medição do --bench-json roda sem som
+        var master = Options.IsBenchmarkMeasurement ? 0f : Math.Clamp(settings.MasterVolume, 0f, 1f);
         var narrationVol = Math.Clamp(settings.NarrationVolume, 0f, 1f);
         var fxVol = Math.Clamp(settings.EffectsVolume, 0f, 1f);
         var musVol = Math.Clamp(settings.MusicVolume, 0f, 1f);
@@ -332,7 +333,8 @@ public sealed class GameServices
         QualityManager.Configure(
             requestedMode: requestedTier,
             visualComfortMode: settings.VisualComfortMode,
-            dynamicGovernorEnabled: settings.DynamicPerformanceProtection && !Options.IsScreenshotMode);
+            dynamicGovernorEnabled: settings.DynamicPerformanceProtection
+                && !Options.IsScreenshotMode && !Options.IsBenchmarkMeasurement);
         GraphicsQualityRuntime.ActiveProfile = QualityManager.ActiveProfile;
         PassGraph.ConfigureForQualityProfile(QualityManager.ActiveProfile, GpuCompressionSupport.DetectFromActiveGlContext());
         GenerativeAi.Configure(ActiveHardwareProfile, settings.LocalGenerativeAiEnabled);

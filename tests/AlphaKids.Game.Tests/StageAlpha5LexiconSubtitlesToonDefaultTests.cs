@@ -456,7 +456,7 @@ public sealed class StageAlpha5LexiconSubtitlesToonDefaultTests : IDisposable
         Assert.False(LaunchOptions.TryValidateSafeOutputPath(@"CON.test.json", ".json", out _));
 
         // TA-06: benchmark determinístico nos 4 perfis (Baixo, Médio, Alto, Muito Alto)
-        var report = BenchmarkAuditRunner.Run();
+        var report = BenchmarkAuditRunner.RunBudgetAudit();
         Assert.Equal(4, report.Profiles.Count);
         Assert.True(report.AllProfilesCompliant);
         Assert.All(report.Profiles, p =>

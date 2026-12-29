@@ -4,6 +4,14 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Changed — `--bench-json` mede quadros reais (esquema 2)
+
+- **Medição:** o benchmark abre uma janela (oculta; `--bench-visible` mostra) e roda as cenas principais (título, mapa, mapa da ilha, lição, álbum e resultado) sem VSync nem limite de quadros, esperando a GPU a cada quadro, um processo por perfil. Informa média, p50, p95, p99, pior quadro e 1% mais lento, CPU de atualização e desenho, alocação por quadro e memória do processo. `--scene`, `--minigame`, `--quality`, `--bench-frames` e `--bench-warmup` restringem a medição.
+- **Sem GPU:** `--bench-headless` audita só os orçamentos de VRAM e de comandos. Não informa tempo de quadro nem julga o teto de RAM, porque o jogo não roda: `ramWithinBudget` e o que dependeria da placa (`bptcSupported`, perfil recomendado) vêm `null`.
+- **VRAM e comandos:** o FBO de mundo previsto pelo perfil, que o jogo não cria, deixou de somar na VRAM medida e aparece à parte (`plannedWorldFboVramMb`). A contagem de comandos do `ToonStage` passou a zerar a cada quadro (antes, as cenas seguintes repetiam a do título).
+- **Números honestos:** os FPS e tempos de quadro do esquema 1 eram constantes no código. No esquema 2, o que não foi medido vem `null`; no modo medido, o teto de RAM é comparado com o pico do conjunto de trabalho do processo (antes, com o heap gerenciado de um palco sintético).
+- **Código de saída:** 1 quando um orçamento (em qualquer perfil medido) ou a meta de quadro do perfil recomendado no boot (ou de um abaixo) estoura; 2 quando não foi possível medir (cena ou minijogo que não existe, janela fechada antes do fim).
+
 ### Fixed — Teclado, Conforto Visual, memória e ferramentas no fechamento (0.4.0-alpha.6)
 
 - **Teclado:** quando o foco está em um controle, o campo de texto deixa de capturar `Enter`, `Espaço` e setas, e ele próprio entra na ordem de foco; o controle desabilitado guarda o lugar, então a virada de página do álbum e a troca de página dos perfis não jogam mais o foco para "Voltar"; no formulário de boas-vindas o `Tab` sai do último campo para os botões e avatares; os botões redondos de voltar passam a ter os 4 estados e o anel de foco (`IllustratedUiKit.RoundButton`); cartões de perfil, de papel e de avatar, o botão de áudio e as figurinhas do álbum entram no `KeyboardFocusNav`; `Esc` volta das telas de perfis e de criação de perfil.

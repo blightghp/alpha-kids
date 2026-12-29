@@ -207,7 +207,12 @@ dotnet test AlphaKids.sln -c Release
 
 # Verificação determinística e benchmark dos 4 perfis
 dotnet run --project src/AlphaKids.Game -c Release --no-build -- --golden-replay --seed 42
+# Mede quadros reais das cenas principais, um processo por perfil, com janela oculta (cerca de 2 min).
+# Código de saída: 0 cumpriu; 1 estourou um orçamento ou a meta de quadro do perfil recomendado no boot
+# (ou de um abaixo); 2 não foi possível medir.
 dotnet run --project src/AlphaKids.Game -c Release --no-build -- --bench-json bench.json
+# Só os orçamentos de VRAM e de comandos, sem janela nem GPU (não julga RAM nem informa tempo de quadro)
+dotnet run --project src/AlphaKids.Game -c Release --no-build -- --bench-json bench.json --bench-headless
 
 # Executar o jogo (visual Toon 2D ativo por padrão; usa fallback procedural caso os atlas privados locais não estejam presentes)
 dotnet run --project src/AlphaKids.Game -c Release
