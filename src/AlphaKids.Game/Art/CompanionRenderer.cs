@@ -80,7 +80,7 @@ public static class CompanionRenderer
             ProtectedZoneA: null);
 
         SharedLalaPreviewRig.Step(dt, in input, GraphicsQualityRuntime.ActiveProfile);
-        LalaRig2DRenderer.Draw(SharedLalaPreviewRig, drawGroundShadow: true);
+        LalaRig2DRenderer.Draw(SharedLalaPreviewRig, drawGroundShadow: true, calm: GraphicsQualityRuntime.ActiveProfile.VisualComfortModeActive);
     }
 
     private static void DrawLucasGuide(Vector2 center, float scale, MascotMood mood, float time, Vector2? pointTarget, float speechAmp)

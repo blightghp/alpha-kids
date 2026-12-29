@@ -19,8 +19,10 @@ namespace AlphaKids.Game.Scenes;
 /// history of reading, and practical tips) framed in the illustrated <c>ui_universal</c> shell with
 /// Zona A cream reading surface, Lexend AAA typography, Visual Comfort Mode respect, and 0 B/frame GC.
 /// </summary>
-public sealed class LoadingTransitionScene : Scene
+public sealed class LoadingTransitionScene : Scene, IPaintedBackdropScene
 {
+    private readonly StageGuide _soaringGuide = new();
+
     private const float AutoCompleteSeconds = 3.8f;
 
     private static readonly Color BannerInk = new(96, 48, 14, 255);
@@ -173,7 +175,7 @@ public sealed class LoadingTransitionScene : Scene
             return;
         }
 
-        if ((Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space)) && _progress >= 0.35f)
+        if (!KeyboardFocusNav.IsKeyboardMode && (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space)) && _progress >= 0.35f)
             FinishLoading();
     }
 
@@ -185,7 +187,7 @@ public sealed class LoadingTransitionScene : Scene
         var motion = Services.QualityManager.ActiveProfile.VisualComfortModeActive
             ? 0f
             : Services.QualityManager.ActiveProfile.MotionAmplitude;
-        WorldBackgrounds.Draw(_theme, Time * motion);
+        Services.Backdrop.Draw(_theme, Services.QualityManager.ActiveProfile, Time * motion);
 
         // Soft calm veil so editorial card stays ultra-readable on dark or bright worlds
         var darkWorld = _theme == WorldTheme.Folclore;
@@ -432,7 +434,8 @@ public sealed class LoadingTransitionScene : Scene
 
             // Lalá flying smoothly above the progress tip!
             var lalaPos = GetFlyingLalaPos(motion);
-            MascotRenderer.Draw(lalaPos, 0.62f, _progress >= 1f ? MascotMood.Happy : MascotMood.Idle, Time * motion);
+            if (!_soaringGuide.TryShowSoaring(Services, lalaPos, 0.62f, Time))
+                MascotRenderer.Draw(lalaPos, 0.62f, _progress >= 1f ? MascotMood.Happy : MascotMood.Idle, Time * motion);
         }
 
         // Bottom controls: Pause-to-read or Continue immediately

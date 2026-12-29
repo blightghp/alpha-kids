@@ -30,6 +30,9 @@ public sealed class MiniGameHarnessScene(GameServices services, ExerciseType ini
     {
         Services.Speech.Stop();
         Toon.MiniGameStageArt.Release(Services.ToonAtlases);
+        if (ReferenceEquals(Art.IconLibrary.ActiveLexicon, Services.LexiconIcons))
+            Art.IconLibrary.ActiveLexicon = null;
+        Services.LexiconIcons.Release();
     }
 
     protected override void OnUpdate(float dt)

@@ -27,7 +27,10 @@ public sealed class IllustratedUiKit
     private const int MaxSlices = 512;
     private const int MaxMargin = 4096;
 
-    private static readonly Color PressedTint = new(222, 214, 204, 255);
+    private static readonly Color HoverTint = new(255, 250, 234, 255);
+    private static readonly Color PressedTint = new(218, 208, 196, 255);
+    private static readonly Color DisabledTint = new(182, 178, 172, 195);
+    private static readonly Color DisabledText = new(102, 96, 88, 220);
 
     private readonly ToonAtlasLibrary _atlases;
     private readonly string[] _required;
@@ -161,25 +164,81 @@ public sealed class IllustratedUiKit
         Rlgl.PopMatrix();
     }
 
-    /// <summary>Botão de arte que ocupa o próprio alvo de toque; <paramref name="label"/> vazio desenha só a arte.</summary>
-    public bool Button(Rectangle target, string artId, string label, float fontSize, Color textColor, bool shadow = false)
+    /// <summary>
+    /// Botão ilustrado com feedback claro de 4 estados (<c>Idle / Hover / Pressed / Disabled</c>),
+    /// suporte opcional a <c>hit-padding</c> ergonômico infantil e navegação por teclado (<c>Tab/Enter/Espaço</c>).
+    /// </summary>
+    public bool Button(
+        Rectangle target,
+        string artId,
+        string label,
+        float fontSize,
+        Color textColor,
+        bool shadow = false,
+        bool enabled = true,
+        float hitPadX = 0f,
+        float hitPadY = 0f)
     {
-        var hover = Input.IsHover(target);
+        var padX = MathF.Max(0f, hitPadX);
+        var padY = MathF.Max(0f, hitPadY);
+        var hit = (padX > 0f || padY > 0f)
+            ? new Rectangle(target.X - padX, target.Y - padY, target.Width + (padX * 2f), target.Height + (padY * 2f))
+            : target;
+        var hover = enabled && Input.IsHover(hit);
         var pressed = hover && Input.Down;
-        var face = new Rectangle(target.X, target.Y + (pressed ? 2f : hover ? -1.5f : 0f), target.Width, target.Height);
+        var keyActivated = UI.KeyboardFocusNav.RegisterRect(target, enabled, out var keyFocused);
+        var visualHover = hover || keyFocused;
+        var face = new Rectangle(target.X, target.Y + (pressed ? 2f : visualHover ? -1.5f : 0f), target.Width, target.Height);
         var height = Size(artId).Y;
-        Panel(artId, face, pressed ? PressedTint : Color.White, height > 0f ? face.Height / height : 1f);
-        if (shadow)
+        var tint = !enabled
+            ? DisabledTint
+            : pressed
+                ? PressedTint
+                : visualHover
+                    ? HoverTint
+                    : Color.White;
+        Panel(artId, face, tint, height > 0f ? face.Height / height : 1f);
+        if (enabled && visualHover && !pressed && Raylib.IsWindowReady())
+            Raylib.DrawRectangleRoundedLinesEx(face, 0.24f, 8, 2.2f, ToonPalette.GoldLight.WithAlpha(0.75f));
+
+        var resolvedText = enabled ? textColor : DisabledText;
+        if (shadow && enabled)
             Centered(label, new Rectangle(face.X, face.Y + 1.8f, face.Width, face.Height), fontSize, new Color(30, 22, 12, 170), bold: true);
-        Centered(label, face, fontSize, textColor, bold: true);
-        return Input.ClickedIn(target);
+        Centered(label, face, fontSize, resolvedText, bold: true);
+        return enabled && (keyActivated || Input.ClickedIn(hit));
     }
 
-    /// <summary>Chave liga/desliga ilustrada no retângulo de toque.</summary>
-    public bool Toggle(Rectangle target, bool value)
+    /// <summary>
+    /// Botão redondo ilustrado (voltar) com os 4 estados e navegação por teclado. A área de toque tem no mínimo
+    /// 32 px de raio; sem arte ou sem janela o desenho é no-op e a lógica de toque e teclado continua.
+    /// </summary>
+    public bool RoundButton(Vector2 center, float radius, string artId, bool enabled = true, float hitRadius = 0f)
     {
-        Image(value ? "ui_toggle_switch_active" : "ui_toggle_switch_idle", target, Color.White);
-        return Input.ClickedIn(target);
+        var effectiveHit = hitRadius > 0f ? hitRadius : MathF.Max(radius, 32f);
+        var hover = enabled && Input.IsHoverCircle(center, effectiveHit);
+        var pressed = hover && Input.Down;
+        var keyActivated = UI.KeyboardFocusNav.RegisterCircle(center, radius, enabled, out var keyFocused);
+        var visualHover = hover || keyFocused;
+        var tint = !enabled ? DisabledTint : pressed ? PressedTint : visualHover ? HoverTint : Color.White;
+        var face = new Rectangle(center.X - radius, center.Y - radius + (pressed ? 1.5f : 0f), radius * 2f, radius * 2f);
+        Image(artId, face, tint);
+        if (enabled && visualHover && !pressed && Raylib.IsWindowReady())
+            Raylib.DrawRing(center, radius - 1.2f, radius + 1.2f, 0f, 360f, 40, ToonPalette.GoldLight.WithAlpha(0.75f));
+        return enabled && (keyActivated || Input.ClickedInCircle(center, effectiveHit));
+    }
+
+    /// <summary>Chave liga/desliga ilustrada com 4 estados e navegação por teclado.</summary>
+    public bool Toggle(Rectangle target, bool value, bool enabled = true)
+    {
+        var hover = enabled && Input.IsHover(target);
+        var pressed = hover && Input.Down;
+        var keyActivated = UI.KeyboardFocusNav.RegisterRect(target, enabled, out var keyFocused);
+        var visualHover = hover || keyFocused;
+        var tint = !enabled ? DisabledTint : pressed ? PressedTint : visualHover ? HoverTint : Color.White;
+        Image(value ? "ui_toggle_switch_active" : "ui_toggle_switch_idle", target, tint);
+        if (enabled && visualHover && !pressed && Raylib.IsWindowReady())
+            Raylib.DrawRectangleRoundedLinesEx(target, 0.85f, 8, 2.2f, ToonPalette.GoldLight.WithAlpha(0.85f));
+        return enabled && (keyActivated || Input.ClickedIn(target));
     }
 
     /// <summary>

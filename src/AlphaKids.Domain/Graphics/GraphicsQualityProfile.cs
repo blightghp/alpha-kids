@@ -163,6 +163,12 @@ public sealed record GraphicsQualityProfile(
     bool VisualComfortModeActive,
     int DynamicDegradeStep)
 {
+    /// <summary>
+    /// Intensidade dos enfeites em movimento (respirar, balançar, pulsar): zero no Modo de Conforto Visual, onde
+    /// <see cref="MotionAmplitude"/> continua em 0,35.
+    /// </summary>
+    public float DecorativeMotionAmplitude => VisualComfortModeActive ? 0f : Math.Clamp(MotionAmplitude, 0f, 1f);
+
     /// <summary>Orçamento máximo de memória de processo em bytes.</summary>
     public long MaxRamBudgetBytes => (long)MaxRamBudgetMb * 1024L * 1024L;
 

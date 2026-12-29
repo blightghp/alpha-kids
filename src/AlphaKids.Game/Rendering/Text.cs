@@ -82,6 +82,10 @@ public static class Text
 
     public static void Draw(string text, Vector2 position, float size, Color color, bool bold = false)
     {
+        // Os desenhos de texto são no-op sem janela (testes): sem fonte na GPU a chamada nativa derrubaria o processo
+        if (!Raylib.IsWindowReady())
+            return;
+
         var font = bold ? Fonts.Bold : Fonts.Regular;
         var spacing = SpacingFor(size);
         if (!ContainsInlineArrow(text))
@@ -146,6 +150,9 @@ public static class Text
     /// <summary>Draws text centered horizontally and vertically around <paramref name="center"/>.</summary>
     public static void DrawCentered(string text, Vector2 center, float size, Color color, bool bold = false)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var m = Measure(text, size, bold);
         Draw(text, new Vector2(center.X - (m.X / 2f), center.Y - (m.Y / 2f)), size, color, bold);
     }
@@ -167,9 +174,27 @@ public static class Text
         DrawCentered(text, center, size, color, bold);
     }
 
+    /// <summary>Palavra entalhada numa tábua: brilho claro logo abaixo e tinta escura, girada com a placa.</summary>
+    public static void DrawCarved(string text, Vector2 center, float size, float rotationDeg = 0f)
+    {
+        // Sem janela não há fonte na GPU (testes): desenhar derrubaria o processo
+        if (!Raylib.IsWindowReady())
+            return;
+
+        var font = Fonts.Bold;
+        var spacing = SpacingFor(size);
+        var origin = Raylib.MeasureTextEx(font, text, size, spacing) * 0.5f;
+        var light = center + Vector2.Transform(new Vector2(0f, size * 0.07f), Matrix3x2.CreateRotation(rotationDeg * MathF.PI / 180f));
+        Raylib.DrawTextPro(font, text, light, origin, rotationDeg, size, spacing, new Color(255, 232, 186, 190));
+        Raylib.DrawTextPro(font, text, center, origin, rotationDeg, size, spacing, new Color(84, 45, 20, 255));
+    }
+
     /// <summary>Draws playful rounded display typography (Fredoka) for logos, banners and world headings.</summary>
     public static void DrawDisplayCentered(string text, Vector2 center, float size, Color color, bool extraBold = true)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var font = extraBold ? Fonts.Display : Fonts.DisplaySemi;
         var spacing = size * 0.04f;
         var m = Raylib.MeasureTextEx(font, text, size, spacing);
@@ -188,6 +213,9 @@ public static class Text
         float outlinePx = 6f,
         float extrudePx = 7f)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var font = Fonts.Display;
         var spacing = size * 0.02f;
         var m = Raylib.MeasureTextEx(font, glyph, size, spacing);
@@ -233,7 +261,7 @@ public static class Text
         Color normalColor,
         bool bold = true)
     {
-        if (syllables.Count == 0) return;
+        if (syllables.Count == 0 || !Raylib.IsWindowReady()) return;
 
         var useColors = colorSyllables || AlwaysColorSyllables;
         var font = bold ? Fonts.Bold : Fonts.Regular;
@@ -270,6 +298,9 @@ public static class Text
         float lineSpacing = 1.32f,
         bool centerLines = false)
     {
+        if (!Raylib.IsWindowReady())
+            return 0f;
+
         var lines = WrapLines(text, maxWidth, size, bold);
         var step = size * lineSpacing;
         var y = topLeft.Y;

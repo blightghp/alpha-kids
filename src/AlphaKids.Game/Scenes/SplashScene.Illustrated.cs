@@ -16,7 +16,7 @@ namespace AlphaKids.Game.Scenes;
 /// </summary>
 public sealed partial class SplashScene
 {
-    private const float SpeakerHitRadius = 22f;
+    private const float SpeakerHitRadius = 32f;
     private const float SpeakerArtScale = 0.74f; // arte de 68 px desenhada com 50 px, sem cobrir os controles vizinhos
 
     private static readonly Vector2 SpeakerCenter = new(1100f, 41f);
@@ -171,14 +171,16 @@ public sealed partial class SplashScene
 
         var hovered = Input.IsHover(rect);
         var pressed = hovered && Input.Down;
+        var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled: true, out var keyFocused);
+        var visualHover = hovered || keyFocused;
         var draw = pressed
             ? new Rectangle(rect.X, rect.Y + 1f, rect.Width, rect.Height)
-            : hovered
+            : visualHover
                 ? new Rectangle(rect.X - 1f, rect.Y - 1f, rect.Width + 2f, rect.Height + 2f)
                 : rect;
-        _uiPillVoice.Draw(draw, pressed ? UiPressedTint : off ? UiOffTint : hovered ? UiHoverTint : Color.White);
+        _uiPillVoice.Draw(draw, pressed ? UiPressedTint : off ? UiOffTint : visualHover ? UiHoverTint : Color.White);
         DrawUiLabel(label, new Vector2(draw.X + (draw.Width * 0.5f), draw.Y + (draw.Height * 0.49f)), fontSize, Color.White, UiOutlineBlue);
-        return Input.ClickedIn(rect);
+        return keyActivated || Input.ClickedIn(rect);
     }
 
     private bool SplashSpeaker(float motionAmp)
@@ -186,13 +188,15 @@ public sealed partial class SplashScene
         var speaking = Services.Speech.IsSpeaking;
         var muted = !Services.Speech.Enabled;
         if (!_useIllustratedChrome)
-            return Widgets.SpeakerButton(SpeakerCenter, SpeakerHitRadius, speaking, Time, muted: muted);
+            return Widgets.SpeakerButton(SpeakerCenter, 22f, speaking, _frameProfile.VisualComfortModeActive ? 0f : Time, muted: muted, hitRadius: SpeakerHitRadius);
 
         var hovered = Input.IsHoverCircle(SpeakerCenter, SpeakerHitRadius);
         var pressed = hovered && Input.Down;
+        var keyActivated = KeyboardFocusNav.RegisterCircle(SpeakerCenter, 24f, enabled: true, out var keyFocused);
+        var visualHover = hovered || keyFocused;
         var pulse = speaking ? 1f + (0.05f * motionAmp * MathF.Sin(Time * 5f)) : 1f;
-        var scale = SpeakerArtScale * (pressed ? 0.94f : hovered ? 1.06f : pulse);
-        var tint = muted ? UiMutedTint : pressed ? UiPressedTint : hovered ? UiHoverTint : Color.White;
+        var scale = SpeakerArtScale * (pressed ? 0.94f : visualHover ? 1.06f : pulse);
+        var tint = muted ? UiMutedTint : pressed ? UiPressedTint : visualHover ? UiHoverTint : Color.White;
         _uiSpeaker.Draw(SpeakerCenter, scale, 0f, tint);
         if (muted)
         {
@@ -202,7 +206,7 @@ public sealed partial class SplashScene
             Raylib.DrawLineEx(SpeakerCenter - reach, SpeakerCenter + reach, 4f, ToonPalette.Ink);
         }
 
-        return Input.ClickedInCircle(SpeakerCenter, SpeakerHitRadius);
+        return keyActivated || Input.ClickedInCircle(SpeakerCenter, SpeakerHitRadius);
     }
 
     private bool SplashAdultSettingsButton() =>
@@ -242,12 +246,14 @@ public sealed partial class SplashScene
     {
         var hovered = enabled && Input.IsHover(rect);
         var pressed = hovered && Input.Down;
+        var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled, out var keyFocused);
+        var visualHover = hovered || keyFocused;
         var draw = pressed
             ? new Rectangle(rect.X, rect.Y + 2f, rect.Width, rect.Height)
-            : hovered
+            : visualHover
                 ? new Rectangle(rect.X - 2f, rect.Y - 2f, rect.Width + 4f, rect.Height + 4f)
                 : rect;
-        var tint = !enabled ? UiDisabledTint : pressed ? UiPressedTint : hovered ? UiHoverTint : Color.White;
+        var tint = !enabled ? UiDisabledTint : pressed ? UiPressedTint : visualHover ? UiHoverTint : Color.White;
 
         art.Draw(draw, tint);
         var center = new Vector2(draw.X + (draw.Width * 0.5f), draw.Y + (draw.Height * 0.49f));
@@ -263,7 +269,7 @@ public sealed partial class SplashScene
         }
 
         DrawUiLabel(label, center, fontSize, textColor, outline);
-        return enabled && Input.ClickedIn(rect);
+        return enabled && (keyActivated || Input.ClickedIn(rect));
     }
 
     // Rótulo Fredoka com contorno, como nos botões do mapa-múndi; contorno nulo = só o preenchimento

@@ -88,7 +88,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         for (var i = 0; i < _motes.Count; i++)
         {
             var m = _motes[i];
-            m.Y -= m.Speed * dt;
+            m.Y -= m.Speed * dt * Motion; // Conforto: brilhos parados
             if (m.Y < BookOuter.Y - 26f)
                 m.Y = BookOuter.Y + BookOuter.Height + 12f;
             _motes[i] = m;
@@ -213,9 +213,10 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         if (count == 0)
             return;
 
-        // Figuras pintadas só quando TODAS as opções têm cartão: um cartão diferente entregaria a resposta
+        // Quando o atlas unificado lexicon_icons está residente, todas as cartas usam o papel em branco + aquarela nova
+        // (evita misturar cartas pré-pintadas legadas de mg_08 com as novas aquarelas de palavras)
         var stage = StageArt;
-        _allFigureCards = stage is not null;
+        _allFigureCards = stage is not null && IconLibrary.ActiveLexicon is not { IsAvailable: true };
         for (var i = 0; i < count && _allFigureCards; i++)
         {
             var id = FigureCardId(Exercise.Options[i].ImageKey);
@@ -357,7 +358,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
             if (MiniGameStageArt.DrawStanding(art.Prop("mg_08_pose_lala_thinking"), HostFeet, 120f))
                 return;
         }
-        else if (Time < PageTurnSeconds && MiniGameStageArt.DrawStanding(art.Prop("mg_08_pose_lala_turn_page"), HostFeet, 112f))
+        else if (RealTime < PageTurnSeconds && MiniGameStageArt.DrawStanding(art.Prop("mg_08_pose_lala_turn_page"), HostFeet, 112f))
         {
             return;
         }
@@ -368,10 +369,10 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
     // Folhas virando no alto do livro enquanto ele se abre
     private void DrawPageTurn()
     {
-        if (Time >= PageTurnSeconds || StageArt is not { } art)
+        if (RealTime >= PageTurnSeconds || StageArt is not { } art)
             return;
 
-        var t = Time / PageTurnSeconds;
+        var t = RealTime / PageTurnSeconds;
         var piece = art.Prop(t < 0.5f ? "mg_08_vfx_page_turn_a" : "mg_08_vfx_page_turn_b");
         DrawPiece(piece, new Vector2(652f, 214f - (t * 10f * Motion)), 0.9f, MathF.Min(1f, (1f - t) * 2.5f));
     }
@@ -737,7 +738,7 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
         var fit = MathF.Min(CardArtScale, MathF.Min(card.Rect.Width / natural.X, card.Rect.Height / natural.Y));
         var scale = fit * card.Scale * (1f + (0.05f * card.HoverT)) * (isCorrectShown ? 1.06f : 1f);
         var size = natural * scale;
-        var wobble = card.ShakeTimer > 0f ? MathF.Sin(card.ShakeTimer * 44f) * 9f * (card.ShakeTimer / 0.45f) : 0f;
+        var wobble = card.ShakeTimer > 0f ? MathF.Sin(card.ShakeTimer * 16f) * 9f * (card.ShakeTimer / 0.45f) * Motion : 0f;
         var hop = card.PopTimer > 0f ? MathF.Sin(card.PopTimer / PopSeconds * MathF.PI) * 12f : 0f;
         var center = GetCardCenter(card.Rect) + new Vector2(wobble, (-5f * card.HoverT) - hop);
         var rect = new Rectangle(center.X - (size.X / 2f), center.Y - (size.Y / 2f), size.X, size.Y);
@@ -760,17 +761,19 @@ public sealed class LivroMagicoMiniGame : MiniGameBase
 
         MiniGameStageArt.DrawFit(art, rect, alpha);
 
-        // Sem figura pintada para todas as opções: cartão em branco com o mesmo desenho vetorial em todas
+        // Papel em branco com aquarela unificada (ou medalhão vetorial em clones sem arte privada)
         if (card.ArtId == BlankCardId)
         {
+            var hasLexicon = IconLibrary.HasPaintedWord(card.Option.ImageKey);
             CardDeckRenderer.DrawIllustratedMedallion(
                 card.Option.ImageKey,
-                center - new Vector2(0f, size.Y * 0.08f),
-                size.X * 0.84f,
+                center - new Vector2(0f, size.Y * (hasLexicon ? 0.04f : 0.08f)),
+                size.X * (hasLexicon ? 0.90f : 0.84f),
                 isCorrectShown ? Theme.Green : biomeAccent,
                 Vector2.Zero,
-                Time,
-                alpha);
+                Time * Motion,
+                alpha,
+                drawBackingRing: !hasLexicon);
         }
 
         return rect;

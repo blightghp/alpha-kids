@@ -136,9 +136,9 @@ public sealed class BiomeIslandTerrain3D : IDisposable
 
     public void ResetPan() => _cameraPanOffset = Vector2.Zero;
 
-    public void Update(float dt, Vector3 lalaWorldPos)
+    public void Update(float dt, Vector3 lalaWorldPos, bool calm = false)
     {
-        _time += dt;
+        _time = calm ? 0f : _time + dt; // Conforto: cenário parado; a câmera continua acompanhando
         var desired = new Vector2(
             Math.Clamp((lalaWorldPos.X * 0.22f) + _cameraPanOffset.X, -2.6f, 2.6f),
             Math.Clamp((lalaWorldPos.Z * 0.16f) + _cameraPanOffset.Y, -1.2f, 1.2f));

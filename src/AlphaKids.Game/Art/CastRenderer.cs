@@ -107,7 +107,7 @@ public static class CastRenderer
     {
         var s = scale;
         var dir = flipX ? -1f : 1f;
-        var sneezeShake = sneezing ? MathF.Sin(time * 42f) * 4.5f * s : 0f;
+        var sneezeShake = sneezing ? MathF.Sin(time * 16f) * 4.5f * s : 0f;
         var bob = (MathF.Sin((time * 2.8f) + 0.8f) * 4f * s) + (sneezing ? -6f * s : 0f);
         var c = perchPos + new Vector2(sneezeShake, bob);
 
@@ -189,7 +189,7 @@ public static class CastRenderer
 
         // Plump body + light green belly (throat puffs into a golden mini-drum on "Poim!")
         Raylib.DrawEllipseV(c, 32f * s * stretchX, 24f * s * stretchY, green);
-        var throatBoost = puffing ? 1.38f + (0.14f * MathF.Sin(time * 24f)) : 1f;
+        var throatBoost = puffing ? 1.38f + (0.14f * MathF.Sin(time * 16f)) : 1f;
         Raylib.DrawEllipseV(c + new Vector2(0f, 6f * s), 20f * s * stretchX * throatBoost, 13f * s * stretchY * throatBoost, puffing ? Theme.Yellow.Lighten(0.32f) : belly);
 
         // Big expressive frog eyes perched on top
@@ -213,7 +213,7 @@ public static class CastRenderer
         var pos = center + new Vector2(
             MathF.Sin((time * 0.9f) + phase) * 34f * s,
             MathF.Cos((time * 1.6f) + phase) * 16f * s);
-        var flap = 0.35f + (0.65f * MathF.Abs(MathF.Sin((time * 9.5f) + phase)));
+        var flap = 0.35f + (0.65f * MathF.Abs(MathF.Sin((time * 8.4f) + phase)));
 
         var wingCol = Theme.Hex(0x2EA6FF);
         var wingTrim = Theme.Hex(0x134B9E);
@@ -329,7 +329,7 @@ public static class CastRenderer
         VectorArt.Cheek(c + new Vector2(15f * s, -3f * s), 4.5f * s, 3f * s);
 
         var openAmt = expression == 4
-            ? (speechAmplitude > 0.04f ? Math.Clamp(speechAmplitude * 1.55f, 0.2f, 1f) : 0.35f + (0.65f * MathF.Abs(MathF.Sin(time * 11f))))
+            ? (speechAmplitude > 0.04f ? Math.Clamp(speechAmplitude * 1.55f, 0.2f, 1f) : 0.35f + (0.65f * MathF.Abs(MathF.Sin(time * 8.8f))))
             : 0f;
         if (openAmt > 0.12f)
             Raylib.DrawEllipseV(c + new Vector2(0f, 1.5f * s), (4.5f + (openAmt * 3.5f)) * s, (2.5f + (openAmt * 3.8f)) * s, Theme.Hex(0x8C2A32));
@@ -408,7 +408,7 @@ public static class CastRenderer
         VectorArt.Cheek(c + new Vector2(14f * s, -2f * s), 4.5f * s, 3f * s);
 
         var openAmt = expression == 4
-            ? (speechAmplitude > 0.04f ? Math.Clamp(speechAmplitude * 1.55f, 0.2f, 1f) : 0.35f + (0.65f * MathF.Abs(MathF.Sin(time * 10.5f))))
+            ? (speechAmplitude > 0.04f ? Math.Clamp(speechAmplitude * 1.55f, 0.2f, 1f) : 0.35f + (0.65f * MathF.Abs(MathF.Sin(time * 8.8f))))
             : 0f;
         if (openAmt > 0.12f)
             Raylib.DrawEllipseV(c + new Vector2(0f, 2f * s), (4.2f + (openAmt * 3.3f)) * s, (2.4f + (openAmt * 3.6f)) * s, Theme.Hex(0x8C2A32));
@@ -470,7 +470,7 @@ public static class CastRenderer
         VectorArt.Capsule(c + new Vector2(-17f * s, -27f * s), c + new Vector2((-23f - ribWave) * s, -10f * s), 2.5f * s, Theme.Green);
 
         // 8-bass mini-accordion (sanfona) expanding/contracting on her chest!
-        var bellowsW = (14f + (playingAccordion ? MathF.Abs(MathF.Sin(time * 13f)) * 10f : MathF.Abs(MathF.Sin(time * 2.8f)) * 4f)) * s;
+        var bellowsW = (14f + (playingAccordion ? MathF.Abs(MathF.Sin(time * 8.8f)) * 10f : MathF.Abs(MathF.Sin(time * 2.8f)) * 4f)) * s;
         Raylib.DrawRectangleRounded(new Rectangle(c.X - (bellowsW * 0.5f), c.Y + 6f * s, bellowsW, 18f * s), 0.2f, 4, Theme.Panel);
         Raylib.DrawRectangleRounded(new Rectangle(c.X - (bellowsW * 0.5f) - 7f * s, c.Y + 5f * s, 8f * s, 20f * s), 0.3f, 4, Theme.Orange);
         Raylib.DrawRectangleRounded(new Rectangle(c.X + (bellowsW * 0.5f) - 1f * s, c.Y + 5f * s, 8f * s, 20f * s), 0.3f, 4, Theme.Orange);
@@ -485,7 +485,7 @@ public static class CastRenderer
     public static void DrawPipocaHost(Vector2 pos, float scale, float time, bool spinning = false)
     {
         var s = scale;
-        var bounce = spinning ? -MathF.Abs(MathF.Sin(time * 12f)) * 16f * s : MathF.Sin(time * 3.1f) * 4f * s;
+        var bounce = spinning ? -MathF.Abs(MathF.Sin(time * 8.8f)) * 16f * s : MathF.Sin(time * 3.1f) * 4f * s;
         var tilt = spinning ? MathF.Sin(time * 14f) * 22f : MathF.Sin(time * 2.2f) * 6f;
         var c = pos + new Vector2(0f, bounce);
         var pink = Theme.Hex(0xFF7EB3);
@@ -523,9 +523,9 @@ public static class CastRenderer
     public static void DrawSaciAndBoiEstrela(Vector2 pos, float scale, float time, bool dancing = false)
     {
         var s = scale;
-        var hop = MathF.Abs(MathF.Sin(time * (dancing ? 10f : 3.6f))) * (dancing ? 12f : 4f) * s;
+        var hop = MathF.Abs(MathF.Sin(time * (dancing ? 8.4f : 3.6f))) * (dancing ? 12f : 4f) * s;
         var saciPos = pos + new Vector2(-20f * s, -hop);
-        var boiPos = pos + new Vector2(22f * s, -MathF.Abs(MathF.Sin((time * (dancing ? 9f : 3.2f)) + 1.2f)) * (dancing ? 8f : 2.5f) * s);
+        var boiPos = pos + new Vector2(22f * s, -MathF.Abs(MathF.Sin((time * (dancing ? 8.0f : 3.2f)) + 1.2f)) * (dancing ? 8f : 2.5f) * s);
         var ink = Theme.Hex(0x2A2238);
 
         VectorArt.SoftShadow(pos + new Vector2(0f, 44f * s), 52f * s, 10f * s);

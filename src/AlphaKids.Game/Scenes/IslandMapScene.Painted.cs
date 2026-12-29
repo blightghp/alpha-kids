@@ -33,6 +33,7 @@ public sealed partial class IslandMapScene
     private static readonly Func<float, float, float> FlatGround = static (_, _) => 0f;
     private static readonly Color LockedDotTint = new(150, 140, 132, 170);
     private static readonly Color BackdropTint = new(128, 118, 136, 255);
+    private static readonly Color BackdropVeil = new(38, 30, 52, 128);
 
     private IslandMapArt? _painted;
     private Vector2 _paintedHostAnchor;
@@ -245,7 +246,12 @@ public sealed partial class IslandMapScene
     private void DrawPaintedBackdrop()
     {
         var art = _painted!;
-        art.DrawBackdrop(new Vector2(VirtualScreen.Width, VirtualScreen.Height), BackdropTint);
+        // A paisagem pintada da ilha, escurecida; esticar o próprio mapa duplicava a moldura e as bandeirolas
+        if (Services.Backdrop.TryDraw(_map.Theme, Services.QualityManager.ActiveProfile))
+            Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, BackdropVeil);
+        else
+            art.DrawBackdrop(new Vector2(VirtualScreen.Width, VirtualScreen.Height), BackdropTint);
+
         art.DrawLayers(Color.White);
         if (!Raylib.IsWindowReady())
             return;
@@ -265,7 +271,7 @@ public sealed partial class IslandMapScene
             return false;
 
         var hop = reacting && !Services.QualityManager.ActiveProfile.VisualComfortModeActive
-            ? MathF.Abs(MathF.Sin(_hostReactionTimer * 10f)) * 10f
+            ? MathF.Abs(MathF.Sin(_hostReactionTimer * 8.5f)) * 10f
             : 0f;
         var scale = PaintedHostHeight / size.Y;
         var feet = anchor + new Vector2(0f, PaintedHostFeet - hop);

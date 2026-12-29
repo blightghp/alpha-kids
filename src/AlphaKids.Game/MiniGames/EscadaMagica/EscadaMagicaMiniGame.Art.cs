@@ -113,9 +113,12 @@ public sealed partial class EscadaMagicaMiniGame
         Text.DrawCentered("?", center.X, center.Y, 44f, StartInk, bold: true);
     }
 
-    // Carta pintada do alvo (gato ou pato) no lugar do medalhão; a faixa creme leva o texto
+    // Carta pintada do alvo (gato ou pato) somente quando a palavra não tem aquarela em lexicon_icons
     private bool DrawArtTargetCard(MiniGameStageArt? art, bool highlighted)
     {
+        if (Art.IconLibrary.HasPaintedWord(Exercise.ImageKey))
+            return false;
+
         var card = art is null
             ? default
             : Exercise.ImageKey switch

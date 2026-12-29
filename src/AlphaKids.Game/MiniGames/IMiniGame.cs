@@ -85,7 +85,16 @@ public abstract class MiniGameBase : IMiniGame
     protected ParticleSystem Particles { get; } = new();
     protected AmbientFaunaLayer AmbientFauna { get; } = new();
 
+    /// <summary>Relógio das animações. Durante o desenho no modo Conforto fica parado em zero.</summary>
     protected float Time { get; private set; }
+
+    /// <summary>Relógio do exercício que nunca para: entrada de cena, ritmo da dica e piscada.</summary>
+    protected float RealTime => _clock;
+
+    /// <summary>Relógio usado no desenho: parado em zero no modo de conforto visual.</summary>
+    internal float DrawClock => Motion == 0f ? 0f : _clock;
+
+    private float _clock;
     protected int Errors { get; private set; }
     protected bool HintActive { get; set; }
     protected bool HintUsed { get; set; }
@@ -161,6 +170,7 @@ public abstract class MiniGameBase : IMiniGame
             protectedZoneA: GetProtectedZoneARect(),
             plaqueLabel: LalaTutorStageView.ResolvePlaqueLabel(exercise.Type),
             persona: context.Services.Speech.Persona);
+        _clock = 0f;
         Time = 0f;
         _elapsedPlaySeconds = 0f;
         _nextTutorEvalSeconds = 7.5f;
@@ -195,7 +205,8 @@ public abstract class MiniGameBase : IMiniGame
 
     public void Update(float dt)
     {
-        Time += dt;
+        _clock += dt;
+        Time = _clock;
         var activeProfile = Services.QualityManager.ActiveProfile;
         if (_stageArt is not null)
         {
@@ -218,7 +229,7 @@ public abstract class MiniGameBase : IMiniGame
         }
         Timeline.Update(dt);
         Particles.Update(dt);
-        AmbientFauna.Update(dt, Time);
+        AmbientFauna.Update(dt * Motion, Time); // no Conforto os bichinhos ficam parados
 
         if (!IsCompleting && MascotMood == MascotMood.Talking && !Services.Speech.IsSpeaking)
             MascotMood = MascotMood.Idle;
@@ -254,11 +265,16 @@ public abstract class MiniGameBase : IMiniGame
         if (!Raylib.IsWindowReady())
             return;
 
+        // Modo Conforto: desenha com o relógio parado, então nenhum pulso, balanço ou giro decorativo
+        // continua. O relógio real volta logo depois do desenho
+        Time = DrawClock;
+
         DrawBackground();
         AmbientFauna.Draw(Time);
         OnDraw();
         DrawMascotAndBanner();
         Particles.Draw();
+        Time = _clock;
     }
 
     // Ids de cartão montados uma vez por exercício: interpolar a cada quadro alocaria no laço de desenho
@@ -344,7 +360,7 @@ public abstract class MiniGameBase : IMiniGame
     /// <summary>Draws the top instruction banner in Toon 2D Zona A (#FBF5E6 / #2B2B2B) + replay speaker + optional hint button.</summary>
     protected void DrawInstructionBar(string? customText = null, bool showHintButton = true)
     {
-        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
+        var motionAmp = Services.QualityManager.ActiveProfile.DecorativeMotionAmplitude;
         var muted = !Services.Speech.Enabled;
         var text = customText ?? Exercise.Instruction;
 
@@ -358,7 +374,9 @@ public abstract class MiniGameBase : IMiniGame
             time: Time,
             motionAmplitude: motionAmp);
 
-        if (actions.SpeakerClicked)
+        var helpKey = !IsCompleting && UI.KeyboardFocusNav.ConsumeHelpKey();
+        // F1 sempre repete o áudio de apoio com segurança (sem penalizar HintUsed nem interromper celebração)
+        if (actions.SpeakerClicked || helpKey)
         {
             if (muted)
                 Services.ToggleNarration();
@@ -531,7 +549,7 @@ public abstract class MiniGameBase : IMiniGame
             HintAlreadyActive: HintActive,
             SyllableColorsAlreadyOn: ShowSyllableColors,
             ConsecutiveFirstTryCorrect: 0,
-            SessionMinutes: Math.Clamp(Time / 60f, 0f, 30f),
+            SessionMinutes: Math.Clamp(RealTime / 60f, 0f, 30f),
             IsReadingExercise: !AutoSpeakPrompt);
 
         var decision = Services.TutorBrain.Evaluate(in ctx);

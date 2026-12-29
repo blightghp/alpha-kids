@@ -128,7 +128,7 @@ public sealed partial class EducatorPanelScene
 
         // Cenário favorito parado (sem movimento atrás das áreas de leitura)
         if (IsIllustrated)
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, 0f);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, 0f);
         else
             Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background);
     }
@@ -194,18 +194,22 @@ public sealed partial class EducatorPanelScene
     {
         var hover = enabled && Input.IsHover(target);
         var pressed = hover && Input.Down;
+        var keyActivated = KeyboardFocusNav.RegisterRect(target, enabled, out var keyFocused);
+        var visualHover = hover || keyFocused;
         if (Raylib.IsWindowReady())
         {
-            var face = new Rectangle(target.X, target.Y + (pressed ? 2f : hover ? -1.5f : 0f), target.Width, target.Height);
+            var face = new Rectangle(target.X, target.Y + (pressed ? 2f : visualHover ? -1.5f : 0f), target.Width, target.Height);
             var artHeight = _kit.Size(artId).Y;
-            var tint = !enabled ? ArtDisabled : pressed ? ArtPressed : Color.White;
+            var tint = !enabled ? ArtDisabled : pressed ? ArtPressed : visualHover ? new Color(255, 250, 234, 255) : Color.White;
             _kit.Panel(artId, face, tint, artHeight > 0f ? face.Height / artHeight : 1f);
+            if (enabled && visualHover && !pressed)
+                Raylib.DrawRectangleRoundedLinesEx(face, 0.24f, 8, 2f, ToonPalette.GoldLight.WithAlpha(0.75f));
 
             var onParchment = string.Equals(artId, ParchmentButton, StringComparison.Ordinal);
             ArtLabel(face, label, fontSize, onParchment ? ToonPalette.ReadText : Color.White, iconId, shadow: !onParchment);
         }
 
-        return enabled && Input.ClickedIn(target);
+        return enabled && (keyActivated || Input.ClickedIn(target));
     }
 
     // Rótulo centrado, com o ícone à esquerda quando houver; só chamado com janela
@@ -251,6 +255,7 @@ public sealed partial class EducatorPanelScene
         }
 
         var target = new Rectangle(rect.X - 3f, 12f, rect.Width + 6f, 59f);
+        var keyActivated = KeyboardFocusNav.RegisterRect(target, enabled, out var keyFocused);
         if (selected)
         {
             _kit.Panel("ui_tab_blue_leaves_active", target, Color.White);
@@ -258,12 +263,12 @@ public sealed partial class EducatorPanelScene
         }
         else
         {
-            var lift = enabled && Input.IsHover(target) ? -1.5f : 0f;
+            var lift = enabled && (Input.IsHover(target) || keyFocused) ? -1.5f : 0f;
             _kit.Panel("ui_tab_cream_idle", new Rectangle(rect.X, 20f + lift, rect.Width, 44f), Color.White);
         }
 
         IllustratedUiKit.Centered(label, rect, 17f, selected ? Color.White : ToonPalette.ReadText, bold: true);
-        return enabled && Input.ClickedIn(target);
+        return enabled && (keyActivated || Input.ClickedIn(target));
     }
 
     // Setas de rolagem da lista de habilidades (alvos grandes para toque)
@@ -280,12 +285,13 @@ public sealed partial class EducatorPanelScene
         // para continuar cobrindo o ponto onde o botão vetorial ficava
         var target = new Rectangle(rect.X - 4f, rect.Y, rect.Width + 8f, rect.Height + (up ? 0f : 19f));
         var center = new Vector2(rect.X + (rect.Width / 2f), rect.Y + (rect.Height / 2f));
+        var keyActivated = KeyboardFocusNav.RegisterCircle(center, 22f, enabled, out _);
         var tint = enabled ? Color.White : ArtDisabled;
         _kit.Image("ui_btn_round_rope_idle", new Rectangle(center.X - 22f, center.Y - 22f, 44f, 44f), tint);
         var size = _kit.Size("ui_icon_arrow_up");
         if (size.Y > 0f)
             _kit.Sprite("ui_icon_arrow_up", center, new Vector2(24f / size.Y), up ? 0f : 180f, tint);
-        return enabled && Input.ClickedIn(target);
+        return enabled && (keyActivated || Input.ClickedIn(target));
     }
 
     // Botão de ouvir a síntese: sem narração fica cinza e riscado; falando, pulsa
@@ -294,14 +300,15 @@ public sealed partial class EducatorPanelScene
         if (!IsIllustrated)
         {
             return Raylib.IsWindowReady()
-                ? Widgets.SpeakerButton(center, 20f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted)
+                ? Widgets.SpeakerButton(center, 20f, Services.Speech.IsSpeaking, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time, Theme.Primary, muted: muted)
                 : Input.ClickedInCircle(center, 20f);
         }
 
         const float radius = 23f;
         if (Raylib.IsWindowReady())
         {
-            var pulse = !muted && Services.Speech.IsSpeaking ? 1f + (0.06f * MathF.Sin(Time * 5f)) : 1f;
+            var talking = !muted && Services.Speech.IsSpeaking && !Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+            var pulse = talking ? 1f + (0.06f * MathF.Sin(Time * 5f)) : 1f;
             var hover = Input.IsHoverCircle(center, radius) ? 1.06f : 1f;
             var side = 2f * radius * pulse * hover;
             _kit.Image(

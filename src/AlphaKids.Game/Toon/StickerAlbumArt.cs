@@ -38,16 +38,16 @@ public sealed class StickerAlbumArt
     private ToonAtlas? _vfxAtlas;
     private ToonAtlas? _stickersAtlas;
     private int _loadedSpread = -1;
+    private ToonAtlas? _heldAtlas;
+    private int _heldSpread = -1;
     private bool _loadTried;
     private bool _uiResident;
     private bool _stickersResident;
     private bool _complete;
     private GraphicsQualityLevel _loadLevel;
 
-    private readonly FlipbookPlayer _pageFlipPlayer = new();
     private readonly FlipbookPlayer _confettiPlayer = new();
     private readonly FlipbookPlayer _goldDustPlayer = new();
-    private readonly FlipbookPlayer _holoPlayer = new();
     private bool _vfxBound;
 
     public StickerAlbumArt(ToonAtlasLibrary atlases)
@@ -62,7 +62,6 @@ public sealed class StickerAlbumArt
     /// <summary>Atlas paginado de figurinhas atualmente residente (apenas a página dupla visível).</summary>
     public int LoadedSpread => _loadedSpread;
 
-    public bool IsPageFlipPlaying => IsActive(_pageFlipPlayer);
     public bool IsConfettiPlaying => IsActive(_confettiPlayer);
     public bool IsGoldDustPlaying => IsActive(_goldDustPlayer);
 
@@ -126,20 +125,14 @@ public sealed class StickerAlbumArt
         {
             _vfxBound = true;
             toonProfile ??= profile.ToToonRenderProfile();
-            _pageFlipPlayer.SetProfile(toonProfile);
             _confettiPlayer.SetProfile(toonProfile);
             _goldDustPlayer.SetProfile(toonProfile);
-            _holoPlayer.SetProfile(toonProfile);
-            if (_vfxAtlas is { IsDisposed: false } vfx && vfx.TryGetClip("album_holo_sheen", out var holoClip))
-                _holoPlayer.Play(holoClip);
         }
         else if (levelChanged)
         {
             toonProfile ??= profile.ToToonRenderProfile();
-            _pageFlipPlayer.SetProfile(toonProfile);
             _confettiPlayer.SetProfile(toonProfile);
             _goldDustPlayer.SetProfile(toonProfile);
-            _holoPlayer.SetProfile(toonProfile);
         }
 
         // Residência enxuta: descarrega o lote de figurinhas anterior e carrega apenas a página dupla atual
@@ -148,7 +141,7 @@ public sealed class StickerAlbumArt
         var stickersEvicted = _stickersResident && !stickerResident;
         if (_loadedSpread != clampedSpread || levelChanged || stickersEvicted)
         {
-            if (_loadedSpread >= 0 && _loadedSpread != clampedSpread)
+            if (_loadedSpread >= 0 && _loadedSpread != clampedSpread && _loadedSpread != _heldSpread)
                 _atlases.Unload(StickerCatalog.AtlasContextForSpread(_loadedSpread));
 
             _loadedSpread = clampedSpread;
@@ -166,28 +159,41 @@ public sealed class StickerAlbumArt
         return true;
     }
 
+    /// <summary>
+    /// Mantém a página dupla atual residente por mais um instante, para a folha que está virando mostrar as figurinhas
+    /// antigas. Encerrar com <see cref="ReleaseHeld"/> assim que a virada terminar.
+    /// </summary>
+    public void HoldLoadedSpread()
+    {
+        ReleaseHeld();
+        if (_loadedSpread < 0 || _stickersAtlas is null)
+            return;
+
+        _heldSpread = _loadedSpread;
+        _heldAtlas = _stickersAtlas;
+    }
+
+    /// <summary>Descarrega a página dupla mantida por <see cref="HoldLoadedSpread"/> (se não for a atual).</summary>
+    public void ReleaseHeld()
+    {
+        if (_heldSpread >= 0 && _heldSpread != _loadedSpread)
+            _atlases.Unload(StickerCatalog.AtlasContextForSpread(_heldSpread));
+
+        _heldSpread = -1;
+        _heldAtlas = null;
+    }
+
     public void UpdateAnimations(float dt, bool comfortMode)
     {
         if (comfortMode)
         {
-            _pageFlipPlayer.Stop();
             _confettiPlayer.Stop();
             _goldDustPlayer.Stop();
             return;
         }
 
-        _pageFlipPlayer.Update(dt);
         _confettiPlayer.Update(dt);
         _goldDustPlayer.Update(dt);
-        _holoPlayer.Update(dt);
-    }
-
-    public void TriggerPageFlip(bool comfortMode)
-    {
-        if (comfortMode || _uiAtlas is not { IsDisposed: false } ui)
-            return;
-        if (ui.TryGetClip("album_page_turn", out var clip))
-            _pageFlipPlayer.Play(clip);
     }
 
     public void TriggerStickerRevealFx(bool comfortMode)
@@ -212,15 +218,15 @@ public sealed class StickerAlbumArt
         _vfxAtlas = null;
         _stickersAtlas = null;
         _loadedSpread = -1;
+        _heldSpread = -1;
+        _heldAtlas = null;
         _loadTried = false;
         _uiResident = false;
         _stickersResident = false;
         _complete = false;
         _vfxBound = false;
-        _pageFlipPlayer.Stop();
         _confettiPlayer.Stop();
         _goldDustPlayer.Stop();
-        _holoPlayer.Stop();
     }
 
     public void DrawUiImage(string regionId, Rectangle destination, Color tint)
@@ -256,47 +262,37 @@ public sealed class StickerAlbumArt
         Rlgl.PopMatrix();
     }
 
+    /// <summary>Textura e recorte da figurinha na página dupla residente (ou na que está saindo durante a virada).</summary>
+    public bool TryGetStickerTexture(string stickerKey, out Texture2D texture, out Rectangle source) =>
+        TryGetTexture(_stickersAtlas, stickerKey, out texture, out source)
+        || TryGetTexture(_heldAtlas, stickerKey, out texture, out source);
+
+    /// <summary>Textura e recorte de uma peça de <c>album_ui</c>.</summary>
+    public bool TryGetUiTexture(string regionId, out Texture2D texture, out Rectangle source) =>
+        TryGetTexture(_uiAtlas, regionId, out texture, out source);
+
     public bool DrawStickerCard(string stickerKey, Rectangle destination, Color tint)
     {
-        if (!Raylib.IsWindowReady() || _stickersAtlas is not { IsDisposed: false } atlas
-            || !atlas.TryGetRegion(stickerKey, out var region)
-            || !atlas.TryGetPageTexture(atlas.GetPage(region), out var texture))
+        if (!TryGetStickerTexture(stickerKey, out var texture, out var source))
+            return false;
+
+        Raylib.DrawTexturePro(texture, source, destination, Vector2.Zero, 0f, tint);
+        return true;
+    }
+
+    private static bool TryGetTexture(ToonAtlas? atlas, string regionId, out Texture2D texture, out Rectangle source)
+    {
+        texture = default;
+        source = default;
+        if (!Raylib.IsWindowReady() || atlas is not { IsDisposed: false }
+            || !atlas.TryGetRegion(regionId, out var region)
+            || !atlas.TryGetPageTexture(atlas.GetPage(region), out texture))
         {
             return false;
         }
 
-        Raylib.DrawTexturePro(texture, atlas.GetSourceRect(region), destination, Vector2.Zero, 0f, tint);
+        source = atlas.GetSourceRect(region);
         return true;
-    }
-
-    public void DrawHoloSheen(Rectangle destination, byte alpha = 155)
-    {
-        if (!Raylib.IsWindowReady() || !IsActive(_holoPlayer) || _vfxAtlas is not { IsDisposed: false } vfx)
-            return;
-
-        var frameRegion = _holoPlayer.RegionIndex;
-        if (frameRegion < 0 || !vfx.TryGetPageTexture(vfx.GetPage(frameRegion), out var texture))
-            return;
-
-        Raylib.DrawTexturePro(
-            texture,
-            vfx.GetSourceRect(frameRegion),
-            destination,
-            Vector2.Zero,
-            0f,
-            new Color((byte)255, (byte)255, (byte)255, alpha));
-    }
-
-    public void DrawPageFlipOverlay(Rectangle bookRect)
-    {
-        if (!Raylib.IsWindowReady() || !IsActive(_pageFlipPlayer) || _uiAtlas is not { IsDisposed: false } ui)
-            return;
-
-        var frameRegion = _pageFlipPlayer.RegionIndex;
-        if (frameRegion < 0 || !ui.TryGetPageTexture(ui.GetPage(frameRegion), out var texture))
-            return;
-
-        Raylib.DrawTexturePro(texture, ui.GetSourceRect(frameRegion), bookRect, Vector2.Zero, 0f, Color.White);
     }
 
     public void DrawRevealVfx(Vector2 center, float size)

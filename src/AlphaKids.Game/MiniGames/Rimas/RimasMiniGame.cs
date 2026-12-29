@@ -79,7 +79,8 @@ public sealed class RimasMiniGame : MiniGameBase
         _speakingGlowTimer = 0f;
         _ambientRippleTimer = 0.6f;
         // Só mostra medalhões ilustrados nas opções quando TODAS as opções têm imagem (evita denunciar a resposta certa)
-        _showOptionPics = Exercise.Options.Count > 0 && Exercise.Options.All(o => !string.IsNullOrWhiteSpace(o.ImageKey));
+        _showOptionPics = Exercise.Options.Count > 0
+            && Exercise.Options.All(o => !string.IsNullOrWhiteSpace(Services.LexiconIcons.ResolveWordKey(o.ImageKey, o.Text)));
 
         var count = Exercise.Options.Count;
         if (count == 0) return;
@@ -226,7 +227,7 @@ public sealed class RimasMiniGame : MiniGameBase
             if (pad.WobbleTimer > 0f)
             {
                 pad.WobbleTimer = MathF.Max(0f, pad.WobbleTimer - dt);
-                wobbleX = MathF.Sin(pad.WobbleTimer * 34f) * 8f * (pad.WobbleTimer / 0.55f);
+                wobbleX = MathF.Sin(pad.WobbleTimer * 16f) * 8f * (pad.WobbleTimer / 0.55f) * Motion;
             }
 
             if (pad.IsSubmerging)
@@ -505,7 +506,8 @@ public sealed class RimasMiniGame : MiniGameBase
         var card = new Rectangle(82f, 182f, 330f, 114f);
         LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
-        var hasPicture = !string.IsNullOrWhiteSpace(Exercise.ImageKey);
+        var refPicKey = Services.LexiconIcons.ResolveWordKey(Exercise.ImageKey, Exercise.PromptText ?? Exercise.Focus);
+        var hasPicture = !string.IsNullOrWhiteSpace(refPicKey);
         var displayWord = Text.FormatReading(Exercise.PromptText ?? Exercise.Focus);
 
         if (hasPicture)
@@ -513,7 +515,7 @@ public sealed class RimasMiniGame : MiniGameBase
             var picPos = new Vector2(138f, 239f);
             Raylib.DrawCircleV(picPos, 41f, Theme.Background);
             Raylib.DrawCircleLinesV(picPos, 41f, Theme.Sea.WithAlpha(0.6f));
-            IconLibrary.Draw(Exercise.ImageKey, picPos, 76f, Time);
+            IconLibrary.Draw(refPicKey, picPos, 76f, Time);
 
             var wordCenter = new Vector2(262f, 239f);
             var fontSize = displayWord.Length >= 8 ? 24f : 32f;
@@ -581,7 +583,8 @@ public sealed class RimasMiniGame : MiniGameBase
         var isHinted = (HintActive || RevealedAnswer) && pad.Option.IsCorrect;
         var isSpeaking = _speakingOptionId == pad.Option.Id && _speakingGlowTimer > 0f;
 
-        var hasPic = _showOptionPics && !string.IsNullOrWhiteSpace(pad.Option.ImageKey);
+        var optPicKey = Services.LexiconIcons.ResolveWordKey(pad.Option.ImageKey, pad.Option.Text);
+        var hasPic = _showOptionPics && !string.IsNullOrWhiteSpace(optPicKey);
         var padArt = StageArt?.Prop(hasPic ? "mg_04_lilypad_word" : "mg_04_lilypad_blank") ?? default;
         var painted = padArt.IsAlive;
         // A folha pintada é oval: o brilho acompanha
@@ -627,7 +630,7 @@ public sealed class RimasMiniGame : MiniGameBase
         {
             var picPos = pos + new Vector2(0, -22f * scale);
             Raylib.DrawCircleV(picPos, 33f * scale, Theme.Panel.WithAlpha(0.92f * alpha));
-            IconLibrary.Draw(pad.Option.ImageKey, picPos, 60f * scale, Time * Motion);
+            IconLibrary.Draw(optPicKey, picPos, 60f * scale, Time * Motion);
         }
 
         // O sapo pintado que pousou fica sobre a figura e atrás da palavra, que continua legível
@@ -669,7 +672,7 @@ public sealed class RimasMiniGame : MiniGameBase
             var spColor = isSpeaking ? Theme.Orange : Theme.Primary;
 
             if (isSpeaking)
-                Raylib.DrawCircleV(spPos, spRadius + 6f + (MathF.Sin(Time * 10f) * 3f), Theme.Yellow.WithAlpha(0.45f));
+                Raylib.DrawCircleV(spPos, spRadius + 6f + (MathF.Sin(Time * 10f) * 3f * Motion), Theme.Yellow.WithAlpha(0.45f));
 
             Raylib.DrawCircleV(spPos + new Vector2(0, 3f), spRadius, Theme.Shadow);
             Raylib.DrawCircleV(spPos, spRadius, spColor.WithAlpha(alpha));
@@ -812,7 +815,7 @@ public sealed class RimasMiniGame : MiniGameBase
         Raylib.DrawCircleV(c + new Vector2(14f, 24f), 6f, frogGreen);
 
         // Big expressive bulbous frog eyes (blink periodically!)
-        var isBlinking = !_frogJumping && (Time % 3.8f) > 3.66f;
+        var isBlinking = !_frogJumping && (RealTime % 3.8f) > 3.66f;
         var leftEye = c + new Vector2(-13f, -20f);
         var rightEye = c + new Vector2(13f, -20f);
 

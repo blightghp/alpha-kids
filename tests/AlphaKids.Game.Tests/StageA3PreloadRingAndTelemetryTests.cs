@@ -240,7 +240,7 @@ public sealed class StageA3PreloadRingAndTelemetryTests : IDisposable
 
     // ───────────────────────────── Auxiliares de teste ─────────────────────────────
 
-    private static void WriteSyntheticAtlas(string directory, string context, int width, int height)
+    internal static void WriteSyntheticAtlas(string directory, string context, int width, int height)
     {
         float[] scales = [1f, 1.5f, 2f, 3f];
         var variants = new List<ToonAtlasVariant>(scales.Length);

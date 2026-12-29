@@ -28,6 +28,9 @@ public static class Input
     private static int _simReleaseFrame = -1;
     private static bool _headlessOverride;
     private static KeyboardKey _headlessPressedKey = KeyboardKey.Null;
+    private static bool _headlessShiftDown;
+    private static string _headlessTyped = "";
+    private static int _headlessTypedIndex;
 
     public static Vector2 Mouse { get; private set; }
     public static Vector2 MouseDelta { get; private set; }
@@ -91,6 +94,22 @@ public static class Input
     public static bool KeyPressed(KeyboardKey key) =>
         InteractionEnabled && (_headlessOverride ? (_headlessPressedKey == key && key != KeyboardKey.Null) : (bool)Raylib.IsKeyPressed(key));
 
+    /// <summary>Verdadeiro quando <c>Shift</c> está pressionado (usado por <c>Shift+Tab</c> na navegação por teclado).</summary>
+    public static bool IsShiftDown() =>
+        InteractionEnabled && (_headlessOverride
+            ? _headlessShiftDown
+            : Raylib.IsWindowReady() && (Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)));
+
+    /// <summary>Próximo caractere digitado neste quadro (<c>0</c> quando não há mais), usado pelos campos de texto.</summary>
+    public static int CharPressed()
+    {
+        if (!InteractionEnabled)
+            return 0;
+        if (!_headlessOverride)
+            return Raylib.IsWindowReady() ? Raylib.GetCharPressed() : 0;
+        return _headlessTypedIndex < _headlessTyped.Length ? _headlessTyped[_headlessTypedIndex++] : 0;
+    }
+
     /// <summary>
     /// Feeds a synthetic input frame for headless SwiftHand state-machine tests in <c>AlphaKids.Game.Tests</c>
     /// without invoking any native Raylib window or OpenGL API.
@@ -101,7 +120,9 @@ public static class Input
         bool down = false,
         bool released = false,
         KeyboardKey pressedKey = KeyboardKey.Null,
-        ContinuousInputState? continuous = null)
+        ContinuousInputState? continuous = null,
+        bool shiftDown = false,
+        string typedText = "")
     {
         _headlessOverride = true;
         Frame++;
@@ -114,6 +135,9 @@ public static class Input
         Released = released;
         Wheel = 0f;
         _headlessPressedKey = pressedKey;
+        _headlessShiftDown = shiftDown;
+        _headlessTyped = typedText;
+        _headlessTypedIndex = 0;
         Continuous = continuous ?? default;
     }
 
@@ -122,6 +146,9 @@ public static class Input
     {
         _headlessOverride = false;
         _headlessPressedKey = KeyboardKey.Null;
+        _headlessShiftDown = false;
+        _headlessTyped = "";
+        _headlessTypedIndex = 0;
         _consumed = false;
         Pressed = false;
         Down = false;
@@ -132,6 +159,7 @@ public static class Input
         _lastMouse = Vector2.Zero;
         Continuous = default;
         InteractionEnabled = true;
+        UI.KeyboardFocusNav.ResetOnSceneChange();
     }
 
     /// <summary>Force-consumes any pending click for the remainder of the frame (used on deferred scene transitions).</summary>

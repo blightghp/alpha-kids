@@ -37,6 +37,15 @@ public sealed partial class SplashParallaxStage
     private static readonly Vector2 CrabAnchor = new(950f, 665f);
     private static readonly Color VowelGlowGold = new(255, 214, 110, 255);
 
+    // Tico pintado na camada da direita (parallax em zero): pés na placa, pescoço e área que ele ocupa
+    private static readonly PaintedCharacter TicoOnSign = new(
+        new Vector2(1143f, 547f), new Vector2(1136f, 464f), new Vector2(1122f, 466f), new Vector2(102f, 108f));
+
+    // Face da placa de seta (inclinada) e a palavra entalhada nela
+    private static readonly Vector2 TicoSignFace = new(1132f, 578f);
+    private const float TicoSignTiltDeg = 11f;
+    private const string TicoSignText = "PRAIA";
+
     private ToonSprite _praiaSky;
     private ToonSprite _praiaPromontory;
     private ToonSprite _praiaShore;
@@ -119,10 +128,24 @@ public sealed partial class SplashParallaxStage
     {
         var shift = ParallaxOffset(SplashWallpaperCatalog.Layer4ForegroundFactor);
         _praiaPalmsLeft.Draw(PalmsLeftTopLeft + shift, PraiaLayerScale, 0f, Color.White);
-        _praiaPalmsRight.Draw(PalmsRightTopLeft + shift, PraiaLayerScale, 0f, Color.White);
+        DrawPraiaRightPalmsWithTico(shift);
         DrawPraiaCrab(shift);
         DrawPraiaFlowFx();
         ForegroundOverlay?.Invoke();
+    }
+
+    // O Tico respira e olha em volta sem sair da placa, que leva o nome da praia
+    private void DrawPraiaRightPalmsWithTico(Vector2 shift)
+    {
+        var motion = PraiaMotion;
+        var tico = new PaintedCharacter(
+            TicoOnSign.Feet + shift, TicoOnSign.Neck + shift, TicoOnSign.Center + shift, TicoOnSign.Radius);
+        var breathe = 0.018f * MathF.Sin(_frameTime * MathF.Tau * 0.4f) * motion;
+        var look = (MathF.Sin(_frameTime * MathF.Tau * 0.19f) + (0.4f * MathF.Sin((_frameTime * MathF.Tau * 0.09f) + 1f)))
+            * (3f * MathF.PI / 180f) * motion;
+
+        PaintedWarp.Draw(_praiaPalmsRight, PalmsRightTopLeft + shift, PraiaLayerScale, tico, breathe, look);
+        Text.DrawCarved(TicoSignText, TicoSignFace + shift, 30f, TicoSignTiltDeg);
     }
 
     private void DrawPraiaCrab(Vector2 shift)

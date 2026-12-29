@@ -59,7 +59,7 @@ public sealed class SplashAtmosphereShaders : IDisposable
             float shaft = 0.86 + 0.14 * sin(dy * 9.0 - uTime * 1.4 * uMotionAmp);
             vec2 dustCell = floor(vec2(x * 20.0 - uTime * 0.45 * uMotionAmp, (fragTexCoord.y - 0.5) * 14.0));
             float dustSeed = hash21(dustCell);
-            float dustTwinkle = dustSeed > 0.82 ? (0.5 + 0.5 * sin(uTime * 3.8 + dustSeed * 25.0)) * radial * along : 0.0;
+            float dustTwinkle = (dustSeed > 0.82 && uMotionAmp > 0.01) ? (0.5 + 0.5 * sin(uTime * 3.8 + dustSeed * 25.0)) * radial * along * uMotionAmp : 0.0;
 
             float intensity = (radial * 0.58 + coreBeam * 0.48) * along * pulse * shaft;
             intensity += dustTwinkle * 0.28;
@@ -95,7 +95,7 @@ public sealed class SplashAtmosphereShaders : IDisposable
         {
             vec2 uv = fragTexCoord;
             float depthT = clamp(uv.y, 0.0, 1.0);
-            float t = uTime * max(0.25, uMotionAmp);
+            float t = uMotionAmp <= 0.001 ? 0.0 : uTime * max(0.25, uMotionAmp);
 
             // Gradiente de profundidade: mar profundo no horizonte -> turquesa raso na praia
             vec3 water = mix(uDeepColor.rgb, uShallowColor.rgb, smoothstep(0.0, 0.88, depthT));

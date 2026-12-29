@@ -98,7 +98,8 @@ public sealed partial class EscadaMagicaMiniGame : MiniGameBase
 
         if (IsCompleting) return;
 
-        if (!string.IsNullOrWhiteSpace(Exercise.ImageKey) && Input.ClickedIn(TargetMedallionRect))
+        if (!string.IsNullOrWhiteSpace(Services.LexiconIcons.ResolveWordKey(Exercise.ImageKey, _targetWord))
+            && Input.ClickedIn(TargetMedallionRect))
         {
             Services.Sfx.Play(SfxId.Click);
             MascotMood = MascotMood.Talking;
@@ -170,13 +171,14 @@ public sealed partial class EscadaMagicaMiniGame : MiniGameBase
             _transformed ? Theme.Green : Theme.Yellow);
 
         // Target Illustrated Medallion mounted gracefully to the right of the top rung (clickable to hear word!)
-        if (!string.IsNullOrWhiteSpace(Exercise.ImageKey))
+        var targetPicture = Services.LexiconIcons.ResolveWordKey(Exercise.ImageKey, _targetWord);
+        if (!string.IsNullOrWhiteSpace(targetPicture))
         {
             var medHover = !IsCompleting && Input.IsHover(TargetMedallionRect);
             if (!DrawArtTargetCard(art, medHover || HintActive))
             {
                 LessonHudKit.DrawToonReadingCard(TargetMedallionRect, highlighted: medHover || HintActive);
-                CardDeckRenderer.DrawIllustratedMedallion(Exercise.ImageKey, new Vector2(1024f, 250f), 96f, Theme.Orange, Vector2.Zero, Time);
+                CardDeckRenderer.DrawIllustratedMedallion(targetPicture, new Vector2(1024f, 250f), 96f, Theme.Orange, Vector2.Zero, Time * Motion, drawBackingRing: !IconLibrary.HasPaintedWord(targetPicture));
             }
 
             Text.DrawCentered(

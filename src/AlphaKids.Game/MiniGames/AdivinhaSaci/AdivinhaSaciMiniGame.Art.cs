@@ -23,6 +23,9 @@ public sealed partial class AdivinhaSaciMiniGame
 
     private static ToonSprite AnswerCardArt(MiniGameStageArt art, string? imageKey)
     {
+        if (Art.IconLibrary.HasPaintedWord(imageKey))
+            return art.Prop("mg_13_card_frame_blank");
+
         var fruit = imageKey switch
         {
             "abacaxi" => art.Prop("mg_13_card_abacaxi"),
@@ -73,12 +76,14 @@ public sealed partial class AdivinhaSaciMiniGame
         if (art is null)
             return false;
 
-        var spinning = !IsCompleting && (_saciCapSpin > 0.15f || Time < 0.9f);
+        var spinning = !IsCompleting && (_saciCapSpin > 0.15f || RealTime < 0.9f);
+        var celebrating = IsCompleting && !RevealedAnswer;
         ToonSprite pose;
         float height;
-        if (IsCompleting && !RevealedAnswer)
+        if (celebrating)
         {
-            pose = art.Prop("mg_13_pose_saci_celebrate");
+            // No acerto ele pula no redemoinho (a pose de comemoração da prancha o desenha com duas pernas)
+            pose = art.Prop("mg_13_pose_saci_whirlwind");
             height = 156f;
         }
         else if (_oopsTimer > 0f)
@@ -103,7 +108,9 @@ public sealed partial class AdivinhaSaciMiniGame
         if (spinning)
             MiniGameStageArt.DrawFit(art.Prop("mg_13_vfx_whirlwind"), new Rectangle(146f, 298f, 116f, 62f), 0.85f);
 
-        var bob = MathF.Sin(Time * 2.4f) * 2.5f * Motion;
+        var bob = celebrating
+            ? -MathF.Abs(MathF.Sin(Time * 6f)) * 14f * Motion
+            : MathF.Sin(Time * 2.4f) * 2.5f * Motion;
         return MiniGameStageArt.DrawStanding(pose, new Vector2(204f, 348f + bob), height);
     }
 

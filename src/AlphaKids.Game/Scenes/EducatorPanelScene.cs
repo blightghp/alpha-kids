@@ -33,7 +33,7 @@ public sealed partial class EducatorPanelScene(
     bool startOnSystemTab = false,
     bool illustratedArt = true,
     bool startOnSkillsTab = false,
-    IEducatorReportService? reports = null) : Scene(services)
+    IEducatorReportService? reports = null) : Scene(services), IPaintedBackdropScene
 {
     private enum Tab
     {
@@ -296,8 +296,7 @@ public sealed partial class EducatorPanelScene(
         bool back;
         if (IsIllustrated)
         {
-            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), enabled ? Color.White : ArtDisabled);
-            back = enabled && Input.ClickedInCircle(backCenter, 31f);
+            back = _kit.RoundButton(backCenter, 31f, "ui_btn_round_rope_back_idle", enabled);
         }
         else
         {

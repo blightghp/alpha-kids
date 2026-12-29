@@ -174,9 +174,10 @@ public sealed class TremSilabasMiniGame : MiniGameBase
                 // Mesmo consumo do sorteio com ou sem arte: só muda quem desenha a fumaça
                 var velocity = new Vector2(-28f - (_trainSpeed * 0.25f), -58f - ((float)Services.Random.NextDouble() * 28f));
                 var life = _departing ? 0.95f : 0.8f;
-                if (HasPaintedSmoke)
+                // No Conforto não sai fumaça (o sorteio acontece do mesmo jeito)
+                if (HasPaintedSmoke && Motion > 0f)
                     SpawnPuff(stackPos, velocity, _departing ? 50f : 32f, life, _departing);
-                else
+                else if (Motion > 0f)
                     Particles.Emit(stackPos, velocity, Color.White.WithAlpha(0.85f), size: _departing ? 18f : 13f, life: life, shape: ParticleShape.Circle, gravity: -22f);
             }
         }
@@ -507,7 +508,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
         if (StageArt is not { } art) return;
 
         MiniGameStageArt.DrawStanding(art.Prop("mg_03_prop_signal_post"), new Vector2(58f, 420f), 112f);
-        var ring = MathF.Sin(Time * 22f) * 3f * Math.Clamp(_bellSwing, 0f, 1f) * Motion;
+        var ring = MathF.Sin(Time * 16f) * 3f * Math.Clamp(_bellSwing, 0f, 1f) * Motion;
         MiniGameStageArt.DrawStanding(art.Prop("mg_03_prop_bell_post"), new Vector2(1222f + ring, 420f), 114f);
 
         if (art.HasBackdrop) return;
@@ -560,14 +561,15 @@ public sealed class TremSilabasMiniGame : MiniGameBase
 
     private void DrawTopPromptOrAssembledWord()
     {
-        var hasPicture = !string.IsNullOrWhiteSpace(Exercise.ImageKey);
+        var picKey = Services.LexiconIcons.ResolveWordKey(Exercise.ImageKey, Exercise.Focus);
+        var hasPicture = !string.IsNullOrWhiteSpace(picKey);
 
         if (_showAssembledWord)
         {
             var banner = new Rectangle(350f, 174f, 580f, 94f);
             LessonHudKit.DrawToonReadingCard(banner, highlighted: true);
             if (hasPicture)
-                IconLibrary.Draw(Exercise.ImageKey, new Vector2(414f, 221f), 74f, Time);
+                IconLibrary.Draw(picKey, new Vector2(414f, 221f), 74f, Time);
 
             var wordCenter = new Vector2(hasPicture ? 672f : 640f, 221f);
             Text.DrawSyllablesCentered(_targetSequence, wordCenter, 48f, ShowSyllableColors || RevealedAnswer, Theme.Text, bold: true);
@@ -582,7 +584,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
             var picCenter = new Vector2(532f, 221f);
             Raylib.DrawCircleV(picCenter, 38f, Theme.Background);
             Raylib.DrawCircleLinesV(picCenter, 38f, Theme.Orange.WithAlpha(0.65f));
-            IconLibrary.Draw(Exercise.ImageKey, picCenter, 72f, Time);
+            IconLibrary.Draw(picKey, picCenter, 72f, Time);
 
             var muted = !Services.Speech.Enabled;
             if (Widgets.SpeakerButton(new Vector2(636f, 221f), 31f, Services.Speech.IsSpeaking, Time, Theme.Primary, muted: muted))
@@ -752,7 +754,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
     private void DrawPaintedLocomotive(ToonSprite loco)
     {
         var left = GetPaintedLocomotiveLeft();
-        var bounce = 1f + (MathF.Sin(Time * 22f) * 0.025f * Math.Clamp(_bellSwing, 0f, 1f) * Motion);
+        var bounce = 1f + (MathF.Sin(Time * 16f) * 0.025f * Math.Clamp(_bellSwing, 0f, 1f) * Motion);
         var height = LocoArtHeight * bounce;
         MiniGameStageArt.DrawStanding(loco, new Vector2(left + (135f * LocoArtScale), WheelFeetY), height, mirror: true);
 
@@ -818,7 +820,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
 
         // Bright brass bell on top of boiler
         var bellPivot = new Vector2(x + 92f, baseY - 84f);
-        var swingX = MathF.Sin(Time * 22f) * 6f * Math.Clamp(_bellSwing, 0f, 1f);
+        var swingX = MathF.Sin(Time * 16f) * 6f * Math.Clamp(_bellSwing, 0f, 1f) * Motion;
         Raylib.DrawLineEx(new Vector2(x + 92f, baseY - 72f), bellPivot, 4f, Theme.Hex(0x4A4E69));
         Raylib.DrawCircleV(bellPivot + new Vector2(swingX, 2f), 11f, Theme.Yellow);
         Raylib.DrawCircleLinesV(bellPivot + new Vector2(swingX, 2f), 11f, Theme.Orange.Darken(0.2f));
@@ -870,7 +872,7 @@ public sealed class TremSilabasMiniGame : MiniGameBase
     private void DrawCrate(CrateItem c, bool isDragged)
     {
         var wobbleX = c.WobbleTimer > 0f
-            ? MathF.Sin(c.WobbleTimer * 40f) * 10f * (c.WobbleTimer / 0.45f)
+            ? MathF.Sin(c.WobbleTimer * 16f) * 10f * (c.WobbleTimer / 0.45f) * Motion
             : 0f;
 
         var pos = c.Position + new Vector2(wobbleX, 0f);

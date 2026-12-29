@@ -163,13 +163,13 @@ public sealed class BaloesMiniGame : MiniGameBase
             var eliminated = EliminatedOptionIds.Contains(b.Option.Id);
 
             // Smooth bob & breeze sway
-            var bobY = MathF.Sin((Time * 2.1f) + b.Phase) * 11f;
-            var swayX = MathF.Cos((Time * 1.35f) + b.Phase) * 6f;
+            var bobY = MathF.Sin((Time * 2.1f * Motion) + b.Phase) * 11f;
+            var swayX = MathF.Cos((Time * 1.35f * Motion) + b.Phase) * 6f;
             var entryOffsetY = (1f - b.EntryProgress) * 150f;
 
             // Extra friendly gentle bounce when hinted
             var hintBounceY = (HintActive || RevealedAnswer) && b.Option.IsCorrect && !b.IsPopped
-                ? -MathF.Abs(MathF.Sin(Time * 4.2f)) * 12f
+                ? -MathF.Abs(MathF.Sin(Time * 4.2f * Motion)) * 12f
                 : 0f;
 
             // Gentle wobble when wrong
@@ -177,7 +177,7 @@ public sealed class BaloesMiniGame : MiniGameBase
             if (b.WobbleTimer > 0f)
             {
                 b.WobbleTimer = MathF.Max(0f, b.WobbleTimer - dt);
-                wobbleX = MathF.Sin(b.WobbleTimer * 36f) * 11f * (b.WobbleTimer / 0.45f);
+                wobbleX = MathF.Sin(b.WobbleTimer * 16f) * 11f * (b.WobbleTimer / 0.45f) * Motion;
             }
 
             if (b.IsFading)
@@ -211,7 +211,7 @@ public sealed class BaloesMiniGame : MiniGameBase
         var feat = Services.EffectiveFeatures;
         if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0)
         {
-            var breeze = new Vector2(28f + (MathF.Sin(Time * 2.1f) * 24f), 0f);
+            var breeze = new Vector2(28f + (MathF.Sin(Time * 2.1f * Motion) * 24f), 0f);
             _stringSolver.Step(dt, new Vector2(0f, 380f), breeze, damping: 1.9f, subSteps: feat.XpbdSubSteps);
         }
     }

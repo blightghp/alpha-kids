@@ -13,6 +13,8 @@ namespace AlphaKids.Game.Scenes;
 
 public sealed partial class IslandMapScene
 {
+    private readonly StageGuide _flyingGuide = new();
+
     // Altura do Tico texturizado e onde ele se agarra ao galho, em relação ao ponto do anfitrião
     private const float TicoHostHeight = 100f;
     private const float IslandHostHeight = 122f;
@@ -40,6 +42,9 @@ public sealed partial class IslandMapScene
         : _biomeTerrain3D is not null
             ? _biomeTerrain3D.GetHostScreenPos() + new Vector2(0f, -24f)
             : new Vector2(124f, 340f);
+
+    /// <summary>Relógio dos enfeites do mapa: parado no modo de conforto visual.</summary>
+    private float AmbientTime => Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time;
 
     private (string Label, Color Accent, SfxId Sfx, string Whisper, string Speech) HostLines() => _worldId switch
     {
@@ -200,19 +205,19 @@ public sealed partial class IslandMapScene
                 case 1:
                     // No modo de conforto o tucano vetorial não treme
                     var sneezing = reacting && !Services.QualityManager.ActiveProfile.VisualComfortModeActive;
-                    CastRenderer.DrawTicoTucano(anchor, 0.72f, Time, flipX: false, sneezing);
+                    CastRenderer.DrawTicoTucano(anchor, 0.72f, AmbientTime, flipX: false, sneezing);
                     break;
                 case 2:
-                    CastRenderer.DrawCajuSapo(anchor + new Vector2(0f, 8f), 0.78f, Time, puffing: reacting);
+                    CastRenderer.DrawCajuSapo(anchor + new Vector2(0f, 8f), 0.78f, AmbientTime, puffing: reacting);
                     break;
                 case 3:
-                    CastRenderer.DrawDonaCapivara(anchor + new Vector2(0f, 2f), 0.74f, Time, playingAccordion: reacting);
+                    CastRenderer.DrawDonaCapivara(anchor + new Vector2(0f, 2f), 0.74f, AmbientTime, playingAccordion: reacting);
                     break;
                 case 4:
-                    CastRenderer.DrawPipocaHost(anchor + new Vector2(4f, 6f), 0.76f, Time, spinning: reacting);
+                    CastRenderer.DrawPipocaHost(anchor + new Vector2(4f, 6f), 0.76f, AmbientTime, spinning: reacting);
                     break;
                 default:
-                    CastRenderer.DrawSaciAndBoiEstrela(anchor + new Vector2(10f, 2f), 0.68f, Time, dancing: reacting);
+                    CastRenderer.DrawSaciAndBoiEstrela(anchor + new Vector2(10f, 2f), 0.68f, AmbientTime, dancing: reacting);
                     break;
             }
         }
@@ -260,7 +265,15 @@ public sealed partial class IslandMapScene
             birdPos = _avatarPos + new Vector2(0f, -42f);
         }
 
-        MascotRenderer.DrawFlying(birdPos, shadowPos, 0.58f, _lastFlightPose, Time, isSpeaking: Services.Speech.IsSpeaking);
+        // Voo da Lalá texturizada com a sombra de altitude; sem a arte, o voo vetorial
+        if (Raylib.IsWindowReady())
+        {
+            VectorArt.SoftShadow(
+                shadowPos, 20f * _lastFlightPose.ShadowScale, 6f * _lastFlightPose.ShadowScale, _lastFlightPose.ShadowAlpha);
+        }
+
+        if (!Raylib.IsWindowReady() || !_flyingGuide.TryShowFlying(Services, birdPos, 0.58f, _lastFlightPose, Time))
+            MascotRenderer.DrawFlying(birdPos, shadowPos, 0.58f, _lastFlightPose, AmbientTime, isSpeaking: Services.Speech.IsSpeaking);
     }
 
     private void DrawXpbdFestiveRopes()
@@ -316,7 +329,7 @@ public sealed partial class IslandMapScene
             // Glowing beacon halo for selected / recommended / bonus station
             if (unlocked && (isSelected || isRecommended || node.Kind == StageNodeKind.Bonus))
             {
-                var pulse = 0.65f + (0.35f * MathF.Sin(Time * 4.5f));
+                var pulse = 0.65f + (0.35f * MathF.Sin(AmbientTime * 4.5f));
                 var haloCol = isSelected ? Theme.Yellow : node.Kind == StageNodeKind.Bonus ? Theme.Orange : Theme.Green;
                 Raylib.DrawCircleV(pos, rDraw + 9f + (3f * pulse), haloCol.WithAlpha(0.28f * pulse));
             }
@@ -346,11 +359,11 @@ public sealed partial class IslandMapScene
             }
             else if (node.Kind == StageNodeKind.BossGate)
             {
-                Shapes.DrawStar(pos, 18f, Color.White, MathF.Sin(Time * 2f) * 8f);
+                Shapes.DrawStar(pos, 18f, Color.White, MathF.Sin(AmbientTime * 2f) * 8f);
             }
             else if (node.Kind == StageNodeKind.Bonus)
             {
-                Shapes.DrawSparkle(pos, 17f, Color.White, Time * 26f);
+                Shapes.DrawSparkle(pos, 17f, Color.White, AmbientTime * 26f);
             }
             else if (node.Kind == StageNodeKind.Remediation)
             {
@@ -432,7 +445,7 @@ public sealed partial class IslandMapScene
         var h = 34f * scale;
         var top = poleBase + new Vector2(0f, -h);
         Raylib.DrawLineEx(poleBase, top, 3f, Theme.Wood.Darken(0.2f));
-        var wave = MathF.Sin((Time * 5.2f) + poleBase.X) * 3.5f;
+        var wave = MathF.Sin((AmbientTime * 5.2f) + poleBase.X) * 3.5f;
         var tip = top + new Vector2(22f * scale, (7f * scale) + wave);
         var low = top + new Vector2(0f, 15f * scale);
         Raylib.DrawTriangle(top, low, tip, Theme.Yellow);
@@ -484,7 +497,7 @@ public sealed partial class IslandMapScene
         }
 
         // Replay voice guidance button
-        if (Widgets.SpeakerButton(new Vector2(1214f, 44f), 27f, Services.Speech.IsSpeaking, Time, accent, muted: !vozOn))
+        if (Widgets.SpeakerButton(new Vector2(1214f, 44f), 27f, Services.Speech.IsSpeaking, AmbientTime, accent, muted: !vozOn))
         {
             Services.Sfx.Play(SfxId.Click);
             if (!vozOn) Services.ToggleNarration();
@@ -515,7 +528,7 @@ public sealed partial class IslandMapScene
             Alpha: 1f,
             CornerRadiusPx: 22f,
             BorderWidth: 3.5f,
-            Time: Time));
+            Time: AmbientTime));
 
         // Kind badge + Stage title + encouraging subtitle
         var (kindText, kindCol) = node.Kind switch

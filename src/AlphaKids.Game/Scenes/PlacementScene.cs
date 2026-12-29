@@ -24,7 +24,7 @@ namespace AlphaKids.Game.Scenes;
 /// <c>typo_zona_a</c> reading blocks (preserving vector fallback in clean clones), allows graceful early
 /// finish at any time, and celebrates the earned explorer badge.
 /// </summary>
-public sealed class PlacementScene(GameServices services, bool illustratedArt = true) : Scene(services)
+public sealed class PlacementScene(GameServices services, bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
     private enum Phase
     {
@@ -83,6 +83,7 @@ public sealed class PlacementScene(GameServices services, bool illustratedArt = 
 
         _session = Services.App.Placement.Start(_profile);
         _tutorView.UseTexturedGuides(Services);
+        _tutorView.PerchGroundY = 588f; // base do cartão, onde o mourão da placa e os guias humanos apoiam
         _currentMiniGame = null;
         _phase = Phase.Intro;
         _revealPop = 0f;
@@ -102,6 +103,9 @@ public sealed class PlacementScene(GameServices services, bool illustratedArt = 
         _zonaAtlas = null;
         _zonaResident = false;
         MiniGameStageArt.Release(Services.ToonAtlases);
+        if (ReferenceEquals(Art.IconLibrary.ActiveLexicon, Services.LexiconIcons))
+            Art.IconLibrary.ActiveLexicon = null;
+        Services.LexiconIcons.Release();
     }
 
     private void PrepareArt()
@@ -244,7 +248,7 @@ public sealed class PlacementScene(GameServices services, bool illustratedArt = 
             : Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         if (Raylib.IsWindowReady())
         {
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time * motionAmp);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, Time * motionAmp);
             Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, ToonPalette.ReadBackground.WithAlpha(0.45f));
         }
 
@@ -283,7 +287,7 @@ public sealed class PlacementScene(GameServices services, bool illustratedArt = 
         var mutedIntro = !Services.Speech.Enabled;
         var speakClicked = illustrated
             ? _kit.Button(new Rectangle(card.X + 44f, card.Y + 28f, 52f, 52f), "ui_btn_round_speaker_blue_idle", string.Empty, 16f, Color.White)
-            : Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(card.X + 76f, card.Y + 58f), 26f, Services.Speech.IsSpeaking, Time, muted: mutedIntro);
+            : Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(card.X + 76f, card.Y + 58f), 26f, Services.Speech.IsSpeaking, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time, muted: mutedIntro);
         if (speakClicked)
         {
             Services.Sfx.Play(SfxId.Click);
@@ -356,7 +360,7 @@ public sealed class PlacementScene(GameServices services, bool illustratedArt = 
             : Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
         if (Raylib.IsWindowReady())
         {
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, Time * motionAmp);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, Time * motionAmp);
             Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, ToonPalette.ReadBackground.WithAlpha(0.45f));
         }
 
@@ -430,7 +434,7 @@ public sealed class PlacementScene(GameServices services, bool illustratedArt = 
         var mutedDone = !Services.Speech.Enabled;
         var doneSpeakClicked = illustrated
             ? _kit.Button(new Rectangle(card.X + card.Width - 84f, card.Y + 24f, 52f, 52f), "ui_btn_round_speaker_blue_idle", string.Empty, 16f, Color.White)
-            : Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(card.X + card.Width - 58f, card.Y + 56f), 26f, Services.Speech.IsSpeaking, Time, muted: mutedDone);
+            : Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(card.X + card.Width - 58f, card.Y + 56f), 26f, Services.Speech.IsSpeaking, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time, muted: mutedDone);
         if (doneSpeakClicked)
         {
             Services.Sfx.Play(SfxId.Click);

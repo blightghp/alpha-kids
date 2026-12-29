@@ -76,7 +76,7 @@ internal static class WordIconsPart1
     private static void DrawAbelha(Vector2 c, float size, float time)
     {
         var s = size * 0.5f;
-        var flutter = MathF.Sin(time * 18f) * 9f;
+        var flutter = MathF.Sin(time * 16f) * 9f;
         var hover = MathF.Sin(time * 4f) * 0.04f * s;
         var bc = c + new Vector2(0f, hover);
 

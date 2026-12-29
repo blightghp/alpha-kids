@@ -40,6 +40,8 @@ public sealed class IslandHostActor
     private readonly RigClip _celebrate;
 
     private RigClip _clip;
+    private Vector2 _feet;
+    private float _height;
     private float _clipTime;
     private long _followedSpeech;
     private bool _followPending;
@@ -149,6 +151,8 @@ public sealed class IslandHostActor
 
         var step = float.IsFinite(dt) ? Math.Clamp(dt, 0f, MaxStepSeconds) : 0f;
         var speech = _services.Speech;
+        _feet = feet;
+        _height = heightPx;
 
         if (_followPending)
         {
@@ -167,11 +171,15 @@ public sealed class IslandHostActor
     /// <summary>Toque no corpo deformado do anfitrião.</summary>
     public bool HitTest(Vector2 point) => IsDrawable && _actor.Rig.HitTest(point);
 
-    /// <summary>Desenha o anfitrião; no-op se o atlas não estiver residente ou sem janela.</summary>
+    /// <summary>Desenha a sombra de contato e o anfitrião; no-op se o atlas não estiver residente ou sem janela.</summary>
     public void Draw()
     {
-        if (IsDrawable)
-            _actor.Draw();
+        if (!IsDrawable)
+            return;
+
+        var rig = _actor.Rig;
+        GroundShadow.Draw(_feet, _height * (rig.RestMax.X - rig.RestMin.X) / rig.RestHeight, rig.CartoonLift);
+        _actor.Draw();
     }
 
     /// <summary>Descarrega imediatamente o atlas deste anfitrião da VRAM.</summary>

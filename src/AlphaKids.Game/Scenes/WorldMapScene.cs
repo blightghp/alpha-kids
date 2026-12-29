@@ -253,10 +253,10 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         EnsureWorldMapAtlasBound();
 
         var quality = GraphicsQualityRuntime.ActiveProfile;
-        var motion = quality.MotionAmplitude;
+        var motion = quality.VisualComfortModeActive ? 0f : quality.MotionAmplitude; // Conforto: mapa parado
 
         if (_hasBonfireClip)
-            _bonfirePlayer.Update(dt * MathF.Max(0.35f, motion));
+            _bonfirePlayer.Update(dt * (quality.VisualComfortModeActive ? 0f : MathF.Max(0.35f, motion)));
 
         if (_unlockRevealTimer > 0f)
         {
@@ -283,7 +283,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
         Services.ActiveMinigameBannerText = _mascotMessage;
 
         var quality = GraphicsQualityRuntime.ActiveProfile;
-        var motion = quality.MotionAmplitude;
+        var motion = quality.VisualComfortModeActive ? 0f : quality.MotionAmplitude;
 
         // 1. Fundo Oceano + Céu (100% textura ilustrada real) + brilho solar sutil em MÉDIO+
         DrawOceanAndCaustics(quality, motion);
@@ -472,7 +472,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             if (!sprite.IsAlive)
                 continue;
 
-            var phase = Time * f.Speed * MathF.Max(0.25f, motion) + f.Phase;
+            var phase = Time * f.Speed * (quality.VisualComfortModeActive ? 0f : MathF.Max(0.25f, motion)) + f.Phase;
             var x = f.Center.X + MathF.Cos(phase) * f.RadiusX;
             var y = f.Center.Y + MathF.Sin(phase * 1.5f) * f.RadiusY;
             var dx = -MathF.Sin(phase);
@@ -511,7 +511,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
             _lalaMistFlySprite.Draw(
                 new Vector2(flyX, flyY),
                 0.78f,
-                MathF.Sin(Time * 4f) * 4f,
+                quality.VisualComfortModeActive ? 0f : MathF.Sin(Time * 4f) * 4f,
                 new Color((byte)255, (byte)255, (byte)255, alpha));
         }
     }
@@ -935,7 +935,7 @@ public sealed class WorldMapScene(GameServices services, int? newlyUnlockedWorld
 
     private void HandleKeyboardNavigation()
     {
-        if (_profile is null)
+        if (_profile is null || UI.KeyboardFocusNav.IsKeyboardMode)
             return;
 
         if (Input.KeyPressed(KeyboardKey.Right) || Input.KeyPressed(KeyboardKey.D))

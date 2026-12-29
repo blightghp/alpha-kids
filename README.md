@@ -5,15 +5,15 @@
   <p><strong>Aprender a ler brincando — Alfabetização gamificada baseada em neurociência para crianças brasileiras com dislexia (do nível 0 ao leitor fluente).</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Est%C3%A1gio-v0.4.0--alpha.5%20(Alpha)-E67E22?style=for-the-badge" alt="Estágio atual: v0.4.0-alpha.5 (Alpha)" />
-    <a href="https://github.com/blightghp/alpha-kids/releases/tag/v0.4.0-alpha.5">
-      <img src="https://img.shields.io/badge/Baixar%20Alpha-Windows%20x64%20(v0.4.0--alpha.5%20%E2%80%A2%2069%2C6%20MB)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Alpha Kids v0.4.0-alpha.5 Windows x64" />
+    <img src="https://img.shields.io/badge/Est%C3%A1gio-v0.4.0--alpha.6%20(Alpha)-E67E22?style=for-the-badge" alt="Estágio atual: v0.4.0-alpha.6 (Alpha)" />
+    <a href="https://github.com/blightghp/alpha-kids/releases/tag/v0.4.0-alpha.6">
+      <img src="https://img.shields.io/badge/Baixar%20Alpha-Windows%20x64%20(v0.4.0--alpha.6%20%E2%80%A2%2071%2C2%20MB)-2EC96B?style=for-the-badge&logo=windows" alt="Baixar Alpha Kids v0.4.0-alpha.6 Windows x64" />
     </a>
     <a href="#apoie-o-projeto-sponsor--pix">
       <img src="https://img.shields.io/badge/Apoie%20o%20Projeto-Pix%20%2F%20Sponsor-FF7A29?style=for-the-badge&logo=githubsponsors" alt="Apoie via Sponsor ou Pix" />
     </a>
     <img src="https://img.shields.io/badge/.NET%209-C%23%2013-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 9 / C#" />
-    <img src="https://img.shields.io/badge/Testes-2278%20Aprovados-1E6FD9?style=for-the-badge" alt="2278 Testes Automatizados" />
+    <img src="https://img.shields.io/badge/Testes-2293%20Aprovados-1E6FD9?style=for-the-badge" alt="2293 Testes Automatizados" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/Licen%C3%A7a-Uso%20Educacional%20L%C3%A9xikognos-8E6CEF?style=for-the-badge" alt="Licença de Uso Educacional" />
     </a>
@@ -36,13 +36,13 @@
 
 O **Alpha Kids** é uma ferramenta gamificada de apoio à alfabetização desenvolvida em **C# / .NET 9** pela **Lexikognos Apoio A Educacao LTDA** (`CNPJ 68.352.391/0001-47`) para apoiar famílias, professores, salas de recursos multifuncionais e profissionais de **AEE / psicopedagogia** no ensino da leitura para crianças brasileiras com **dislexia** ou dificuldades iniciais de leitura.
 
-O cliente opera **por padrão** sobre a **arquitetura ilustrada em 2D artesanal (Programa Toon 2D / Fase 0 ISO)** — com **100 % das 16 telas de sistema, 5 ilhas em parallax, mapas internos com insígnias, Álbum de 48 Figurinhas ilustradas, 8 avatares infantis, pictogramas ilustrados do léxico e dos 42 cartões neuroeducativos, os 15 minijogos brasileiros 100 % pintados, transições em íris cartum com Modo de Conforto Visual, legendas sincronizadas sem sobreposição (`SubtitleSafeBand`), molduras `9-slice`, 9 rigs 2D truecolor (4 protagonistas + 5 anfitriões das ilhas) com IK/XPBD e sincronia labial** e **áudio dirigido por manifesto** (`ManifestAudioEngine`) — preservando integralmente o núcleo pedagógico, sem cronômetros punitivos, sem anúncios e 100 % offline.
+O cliente opera **como caminho único padrão** sobre a **arquitetura ilustrada em 2D artesanal (Programa Toon 2D / Fase 0 ISO)** — com **100 % das 16 telas de sistema sobre cenários pintados (`PaintedBackdrop`), 5 ilhas em parallax (+ papel de parede desbloqueável da Torre), mapas internos com insígnias, Álbum de 48 Figurinhas ilustradas com virada curva 3D e figurinha inclinável furta-cor, 8 avatares infantis, catálogo em aquarela com 123 palavras (`52/52` `ArtKeys.Words`) e 6 medalhões cobrindo os 42 cartões neuroeducativos, os 15 minijogos brasileiros 100 % pintados, navegação completa por teclado (`KeyboardFocusNav` `0 Hz`), certificação matemática para daltonismo e fotossensibilidade (`<= 3,0 Hz`) com Modo de Conforto Visual, legendas sincronizadas sem sobreposição (`SubtitleSafeBand`), molduras `9-slice`, 9 rigs 2D truecolor (4 protagonistas + 5 anfitriões das ilhas com `CartoonPerformer` e `StageGuide`)** e **áudio dirigido por manifesto** (`ManifestAudioEngine`) — preservando integralmente o núcleo pedagógico, sem cronômetros punitivos, sem anúncios e 100 % offline.
 
 ---
 
 ## Galeria — Nova Arte Ilustrada
 
-> Capturas reais do cliente desktop (`v0.4.0-alpha.5`) com a arte ilustrada completa dos **Lotes 1 a 8**: *Telas Iniciais parallax com logotipo de madeira e corda*, *Mapa das Ilhas*, *Mapas Internos com insígnias e anfitriões animados*, *15/15 Minijogos Brasileiros 100 % pintados com pictogramas ilustrados*, *Álbum de 48 Figurinhas*, *8 Avatares Infantis*, *Prêmio com Baú 2D e miniatura real da figurinha*, *Configurações (com Modo de Conforto Visual)* e *Painel do Educador*.
+> Capturas reais do cliente desktop (`v0.4.0-alpha.6`) com a arte ilustrada completa dos **Lotes 1 a 8**: *Telas Iniciais parallax com logotipo de madeira e corda e placas entalhadas*, *Mapa das Ilhas*, *Mapas Internos com insígnias e anfitriões animados*, *15/15 Minijogos Brasileiros 100 % pintados com catálogo unificado em aquarela*, *Álbum de 48 Figurinhas com objetos da mesa visíveis e virada curva*, *8 Avatares Infantis*, *Prêmio com Baú 2D e figurinha real*, *Configurações (com Modo de Conforto Visual)* e *Painel do Educador*.
 
 <table>
   <tr>
@@ -51,8 +51,8 @@ O cliente opera **por padrão** sobre a **arquitetura ilustrada em 2D artesanal 
       <br /><sub><strong>Tela Inicial — Ilha 3: Arraial Junino &amp; Logotipo Ilustrado (Lotes 5 &amp; 7)</strong><br />Logotipo <code>ALPHA KIDS</code> de madeira e corda, parallax noturno com lanternas, rig animado da <strong>Dona Capivara</strong>, botões <code>9-slice</code> e rig definitivo da <strong>Lalá</strong></sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/toon2d/lote3b_splash_lala_tico.png" alt="Tela Inicial da Ilha 1 Praia das Vogais ilustrada com Lalá e Tico texturizados nos poleiros" />
-      <br /><sub><strong>Tela Inicial — Ilha 1: Praia das Vogais (Lotes 2 &amp; 3B)</strong><br />5 camadas parallax ilustradas, 3 veleiros, caranguejo animado, feixe do farol, notas flutuantes e rigs truecolor da <strong>Lalá</strong> e do <strong>Tico</strong></sub>
+      <img src="docs/screenshots/toon2d/lote3b_splash_lala_tico.png" alt="Tela Inicial da Ilha 1 Praia das Vogais ilustrada com logotipo de madeira e corda, Lalá e Tico apoiados nas placas entalhadas LALÁ e PRAIA" />
+      <br /><sub><strong>Tela Inicial — Ilha 1: Praia das Vogais (Lotes 2, 3B &amp; 8)</strong><br />5 camadas parallax ilustradas, logotipo de madeira e corda, placas entalhadas (<code>LALÁ</code> e <code>PRAIA</code>), 3 veleiros, caranguejo animado e rigs truecolor da <strong>Lalá</strong> e do <strong>Tico</strong></sub>
     </td>
   </tr>
   <tr>
@@ -77,8 +77,8 @@ O cliente opera **por padrão** sobre a **arquitetura ilustrada em 2D artesanal 
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/toon2d/lote7_album_illustrated.png" alt="Álbum de Figurinhas 100% ilustrado aberto nas páginas de Folclore e Cultura Brasileira com figurinhas do Saci-Pererê, Caju e Pipa coladas com fita washi-tape" />
-      <br /><sub><strong>Álbum de Figurinhas 100 % Ilustrado — 48 Figurinhas (Lote 7)</strong><br />Mesa rústica, capa de couro, páginas duplas creme com virada <code>6q</code>, fita <em>washi-tape</em>, confete <code>12q</code>, brilho holográfico e residência de 1 página dupla por vez</sub>
+      <img src="docs/screenshots/toon2d/lote7_album_illustrated.png" alt="Álbum de Figurinhas 100% ilustrado aberto sobre a mesa de madeira rústica com xícara de café, pão de queijo, lupa e fitas do Bonfim visíveis" />
+      <br /><sub><strong>Álbum de Figurinhas 100 % Ilustrado — 48 Figurinhas (Lotes 7 &amp; 8)</strong><br />Mesa rústica com objetos visíveis nas bordas, capa girando na lombada, virada de página curva, fita <em>washi-tape</em>, figurinha inclinável furta-cor e residência de 1 página dupla por vez</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/toon2d/lote7_avatars_create_profile.png" alt="Tela Nova Criança ilustrada com os 8 medalhões de avatares infantis brasileiros Caio, Bia, Lucas, Tainá, Pedro, Mariana, Yumi e Léo" />
@@ -97,7 +97,7 @@ O cliente opera **por padrão** sobre a **arquitetura ilustrada em 2D artesanal 
   </tr>
 </table>
 
-### Estado Atual da Repaginação (Fase 0 ISO — `v0.4.0-alpha.5`)
+### Estado Atual da Repaginação (Fase 0 ISO — `v0.4.0-alpha.6`)
 
 | Entrega | Status | Escopo |
 | :--- | :---: | :--- |
@@ -106,27 +106,27 @@ O cliente opera **por padrão** sobre a **arquitetura ilustrada em 2D artesanal 
 | **Lote 2 (`WBS 0.5`)** | ✅ Concluído | `SplashScene` da Ilha 1 (*Praia das Vogais*) ilustrada em 5 camadas parallax + rig texturizado da Lalá com comemoração, susto ao toque, piscada e sincronia labial |
 | **Lotes 3 & 3B (`WBS 0.5.2`)** | ✅ Concluído | Rigs truecolor definitivos dos 4 protagonistas/anfitriões (**Lucas** com gola fechada e 8 visemas, **Bia** com óculos lilás/dois puffs e 7 visemas, **Lalá** com íris âmbar e 7 bicos, e **Tico** com espirro distinto do susto e bico fechado limpo) |
 | **Lote 4 (`WBS 0.5.1`)** | ✅ Concluído | Atlas `ui_universal` (86 regiões, 47 em `9-slice`) e `IllustratedUiKit`: **Configurações**, **Painel do Educador** (3 abas) e **Resultado / Prêmio** com **Baú 2D** animado em 4 estados e `0 B/quadro` GC |
-| **Lote 5 (`WBS 0.5.3`)** | ✅ Concluído | Telas Iniciais parallax das **Ilhas 2 a 5**, logotipo `ALPHA KIDS` de madeira e corda, salão da biblioteca e **Mapas Internos ilustrados das Ilhas 1 a 5** (`IslandMapScene`) com medalhões de insígnia (`A, E, I, O, U`) e 1 ilha residente por vez |
+| **Lote 5 (`WBS 0.5.3`)** | ✅ Concluído | Telas Iniciais parallax das **Ilhas 2 a 5** (+ papel de parede desbloqueável `splash_ilha6`), logotipo `ALPHA KIDS` de madeira e corda, salão da biblioteca e **Mapas Internos ilustrados das Ilhas 1 a 5** (`IslandMapScene`) com medalhões de insígnia (`A, E, I, O, U`) e 1 ilha residente por vez |
 | **Lote 6 (`WBS 0.5.4–0.5.5`)** | ✅ Concluído | **15 de 15 minijogos brasileiros ilustrados**, bloco creme `typo_zona_a` na Zona A de leitura, efeitos `vfx_universal` e páginas mestras únicas `2x` com derivação em carga |
-| **Lote 7 (`WBS 0.5.6`)** | ✅ Concluído | **Álbum de Figurinhas 100 % ilustrado** (`48` figurinhas em 4 páginas duplas sob demanda), **8 avatares infantis** (`avatars_ui`), casca `ui_universal` nas **7 telas finais de sistema**, **Modo de Conforto Visual**, **5 rigs truecolor animados dos anfitriões das Ilhas 2–5** e contraste WCAG AA (`5,06:1`) em `SyllableA` |
-| **Lote 8 & Virada Toon 2D (`WBS 0.5.7` / `TA-05, 06, 08, 23`)** | ✅ Concluído | Atlas `lexicon_icons` (**30 pictogramas de palavras + 6 medalhões cobrindo 42/42 cartões educativos**), fechamento 100 % pintado de `Rimas`/`Pomar`/`PonteSilabas` (`mg_polish`), miniatura real da figurinha em `ResultScene`, **ancoragem `SubtitleSafeBand` sem sobreposição nas 16 cenas**, **visual Toon 2D + `IrisTransition` ativos por padrão**, benchmark `TA-06` aprovado nos 4 perfis e **instalador otimizado de `92,44 MB` para `69,55 MB`** (`54` atlas locais, `9/9` rigs truecolor RGBA8) |
-| **Fechamento Rumo ao `v1.0.0` (`TA-21, TA-22, TA-24`)** | 🔄 Em andamento | Vinhetas ilustradas de história dos chefes no portão final de cada ilha (`BossLoreCatalog`, sem combate de plataforma na Fase A), expansão final de pictogramas para 100 % das palavras secundárias do léxico, masterização/integração dos `1.151` clipes do `audio_manifest.json` e certificação `Beta` / `RC` / `1.0.0` |
+| **Lote 7 (`WBS 0.5.6`)** | ✅ Concluído | **Álbum de Figurinhas 100 % ilustrado** (`48` figurinhas em 4 páginas duplas sob demanda, virada curva `AlbumPageLeaf` e brilho `StickerFoil`), **8 avatares infantis** (`avatars_ui`), casca `ui_universal` e fundo `PaintedBackdrop` nas telas de sistema, **Modo de Conforto Visual**, **5 rigs inteiros animados dos anfitriões das Ilhas 2–5** (`CartoonPerformer`) e contraste WCAG AA (`5,06:1`) em `SyllableA` |
+| **Lote 8, Acessibilidade Total & Consolidação Toon 2D (`WBS 0.5.7` / `TA-05, 06, 08, 23, 24`)** | ✅ Concluído | Atlas `lexicon_icons` em aquarela (**123 palavras cobrindo `52/52` `ArtKeys.Words` + 6 medalhões nos 42/42 cartões educativos**), fechamento 100 % pintado (`mg_polish`), guia texturizada `StageGuide` em todas as telas, **legendas `SubtitleSafeBand` sem colisão nas 16 cenas**, **navegação completa por teclado (`KeyboardFocusNav` `0 Hz`) e 4 estados táteis**, **certificação CVD (Machado et al., 2009) e fotossensível (`<= 2,80 Hz <= 3,0 Hz`)**, aposentadoria do `--classic`, **Soak Test (`>= 320` transições)** e **instalador em `71,21 MB`** (`55` atlas locais / `54` publicados, `9/9` rigs truecolor RGBA8) |
+| **Fechamento Rumo ao `v1.0.0` (`TA-21, TA-24`)** | 🔄 Em andamento | Masterização e integração dos `1.151` clipes de voz e áudio do `audio_manifest.json`, validação empírica com crianças/educadores e certificação `Beta` / `RC` / `1.0.0` (acervos de Chefes das Ilhas 1–6 e Fase B de plataforma reservados para o pós-`v1.0`) |
 
 ---
 
 ## Download Rápido (Windows)
 
-> **Versão mais atual (Estágio Alpha):** **[Releases → v0.4.0-alpha.5 (Alpha)](https://github.com/blightghp/alpha-kids/releases/tag/v0.4.0-alpha.5)** — instalador completo Windows x64 (**`69,55 MB`**, `25,45 MB` abaixo do teto de `95 MB`, não exige instalar o .NET separadamente), já com **visual Toon 2D ativo por padrão**, **`53` atlas publicados e `9` rigs truecolor** cobrindo **100 % das 16 telas e dos 15 minijogos** (*Lotes 1 a 8*).
+> **Versão mais atual (Estágio Alpha):** **[Releases → v0.4.0-alpha.6 (Alpha)](https://github.com/blightghp/alpha-kids/releases/tag/v0.4.0-alpha.6)** — instalador completo Windows x64 (**`71,21 MB`**, `23,79 MB` abaixo do teto de `95 MB`, não exige instalar o .NET separadamente), com **arquitetura Toon 2D consolidada**, **`54` atlas publicados, `123` aquarelas do léxico e `9` rigs truecolor** cobrindo **100 % das 16 telas e dos 15 minijogos** (*Lotes 1 a 8*).
 >
 > *(O jogo está em desenvolvimento ativo no estágio **Alpha** rumo à versão `1.0.0` de lançamento. A linha anterior `v3.0.0` permanece arquivada em [Releases](https://github.com/blightghp/alpha-kids/releases).)*
 
-1. Baixe e execute **`AlphaKids-Setup-v0.4.0-alpha.5-win-x64.exe`** (`69,55 MB`):
+1. Baixe e execute **`AlphaKids-Setup-v0.4.0-alpha.6-win-x64.exe`** (`71,21 MB`):
    - Instala em **`Arquivos de Programas\Alpha Kids`** com desinstalador oficial integrado;
    - Cria ícone no **Menu Iniciar** e oferece opção para **ícone na Área de Trabalho**;
-   - Detecta instalações anteriores (inclusive `alpha.1`–`alpha.4` e a linha antiga `v1.x–v3.x`) permitindo **Atualizar**, **Reparar** ou **Instalar novamente** preservando os perfis e figurinhas locais;
+   - Detecta instalações anteriores (inclusive `alpha.1`–`alpha.5` e a linha antiga `v1.x–v3.x`) permitindo **Atualizar**, **Reparar** ou **Instalar novamente** preservando os perfis e figurinhas locais;
    - Na desinstalação, permite escolher entre **manter perfis e progresso** ou **remover tudo** (inclusive `%USERPROFILE%\.alphakids`);
    - Checagem opcional e sem dados pessoais de novas versões Alpha publicadas no GitHub Releases.
-2. Confira a integridade usando **`AlphaKids-v0.4.0-alpha.5-SHA256.txt`** (`72ee2f303d277d3f8a1adf14dc3f2661c428ee58676600c625e839c0f11c5d5c`).
+2. Confira a integridade usando **`AlphaKids-v0.4.0-alpha.6-SHA256.txt`** (`e166cd80a2ae9383204a40c4b7b99db984e868903d774efe0a13d9c4edaac86f`).
 
 ---
 
@@ -136,7 +136,7 @@ Para proteger os direitos autorais da **Lexikognos Apoio A Educacao LTDA** (Lei 
 
 - Este repositório público contém **código-fonte completo, núcleo pedagógico, camada de aplicação/infraestrutura, motor gráfico e de áudio, ferramentas de pipeline, testes automatizados e documentação técnica**;
 - **Documentos artísticos individuais, pranchas de referência, masters, planilhas/gravações de áudio, manifestos de proveniência e atlas ilustrados (`art/`, `assets/`, `docs/toons/` e atlas privados `world_map`, `splash_ilha*`, `island_map*`, `mg_*`, `vfx_*`, `typo_*`, `album_*`, `avatars_*`, `host_*`, `lexicon*`, `lala_rig`, `lucas_rig`, `bia_rig`, `tico_rig`, `ui_universal` e lotes subsequentes) NÃO são distribuídos neste repositório remoto nem em forks**;
-- Qualquer pessoa pode **fazer fork** no próprio perfil do GitHub para estudar, auditar, compilar e executar o software: na ausência do acervo artístico privado local, o jogo compila sem avisos, passa na suíte de testes (`[PrivateArtFact]`/`[PrivateArtTheory]` ignoram de forma explícita os 118 testes exclusivos do acervo local) e executa normalmente usando o renderizador procedural de fallback e legendas sincronizadas.
+- Qualquer pessoa pode **fazer fork** no próprio perfil do GitHub para estudar, auditar, compilar e executar o software: na ausência do acervo artístico privado local, o jogo compila sem avisos, passa na suíte de testes (`[PrivateArtFact]`/`[PrivateArtTheory]` ignoram de forma explícita os 120 testes exclusivos do acervo local) e executa normalmente usando o renderizador procedural de fallback e legendas sincronizadas.
 - **Contribuições:** apenas o mantenedor proprietário (`blightghp`) tem permissão de envio de commits e criação de branches neste repositório oficial.
 
 ---
@@ -151,7 +151,7 @@ Toda a experiência segue evidências científicas ([docs/PEDAGOGY.md](docs/PEDA
   - Tipografia **Lexend** (OFL) com espaçamento ampliado (+8 %) para leitura e **Fredoka** (OFL) para títulos lúdicos;
   - Papel creme (`#FBF5E6`) com tinta sépia (`#2B2B2B`, contraste > 12:1, WCAG AAA), sem itálico, sem texto justificado e isolado de pós-processamento ou partículas;
   - **Letra bastão (MAIÚSCULA)** por padrão (alternável pelo educador) e **coloração alternada de sílabas** (azul `#1A66CC` `5,06:1` / vermelho `#C62828` `5,32:1` — WCAG AA em corpo normal e separação segura para daltônicos);
-  - **Modo de Conforto Visual** acessível nas Configurações (pausa animações decorativas, partículas, flipbooks e troca a transição de íris por corte suave creme), **legendas sincronizadas WCAG AAA com ancoragem `SubtitleSafeBand` sem sobreposição**, *auto-ducking* automático de `-9 dB` na música durante falas, alvos táteis grandes (`≥ 96 px`), **zero cronômetro regressivo** e andaimes em 3 etapas com dica física 2-Bone IK.
+  - **Modo de Conforto Visual** acessível nas Configurações (pausa animações decorativas, partículas, flipbooks e troca a transição de íris por corte suave creme), **navegação completa por teclado (`KeyboardFocusNav`) com anel de foco estático `0 Hz` de alto contraste**, **segurança fotossensível `<= 3,0 Hz`**, **legendas sincronizadas WCAG AAA com ancoragem `SubtitleSafeBand` sem sobreposição**, *auto-ducking* automático de `-9 dB` na música durante falas, alvos táteis infantis ergonômicos (`≥ 64–96 px`), **zero cronômetro regressivo** e andaimes em 3 etapas com dica física 2-Bone IK.
 - **Telas de Carregamento Educativas (42 Cartões Curados com Medalhões Ilustrados)**: neurociência da leitura, afetividade, história da escrita e dicas práticas para família e escola.
 
 ---
@@ -236,7 +236,7 @@ src/
   AlphaKids.Application/     Casos de uso e serviços (perfis, onboarding/LGPD, avaliação, sessões, relatórios e contratos de expansão)
   AlphaKids.AI/              Camada opcional de IA local (Gemma 3 270M/1B com SHA-256, OWASP LLM01/LLM05 e auto-descarga 90 s)
   AlphaKids.Infrastructure/  Persistência JSON atômica + `.alphakids`, ManifestAudioEngine (audio_manifest.json + envelope lip-sync 60 Hz + auto-ducking -9 dB + fallback dev), update check e exportador HTML5
-  AlphaKids.Game/            Cliente desktop Raylib-cs (Toon 2D ativo por padrão + fallback procedural, NineSliceSprite, IrisTransition, SubtitleSafeBand, LexiconIconAtlas, 9 rigs truecolor, Álbum de 48 figurinhas, 8 avatares, 16 telas e 15 minijogos)
+  AlphaKids.Game/            Cliente desktop Raylib-cs (Toon 2D consolidado + fallback procedural, NineSliceSprite, IrisTransition, SubtitleSafeBand, KeyboardFocusNav, LexiconIconAtlas 123 palavras, CartoonPerformer, StageGuide, PaintedBackdrop, AlbumPageLeaf, StickerFoil, 9 rigs truecolor, Álbum de 48 figurinhas, 8 avatares, 16 telas e 15 minijogos)
 tools/
   AlphaKids.AtlasPacker/     Empacotador e validador profundo de atlas (mestra única 2x com derivação em carga, PNG indexado --palette, PMA, Voronoi bleed, BC7)
   AlphaKids.ArtBake/         Gerador procedural de flipbooks e efeitos (splash_fx, toon_lab)

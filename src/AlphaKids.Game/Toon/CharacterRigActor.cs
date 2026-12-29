@@ -24,6 +24,7 @@ public sealed class CharacterRigActor
         _atlases = atlases;
         _rig = rig;
         CharacterId = characterId;
+        _rig.Performer = new CartoonPerformer(CartoonStyle.For(characterId), CartoonPerformer.SeedFor(characterId));
     }
 
     public string CharacterId { get; }
@@ -51,7 +52,8 @@ public sealed class CharacterRigActor
         float speechAmplitude,
         LalaRect2D? protectedZone,
         GraphicsQualityProfile profile,
-        RigClip? clip = null)
+        RigClip? clip = null,
+        RigFlight? flight = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (!EnsureAtlas(profile))
@@ -61,7 +63,7 @@ public sealed class CharacterRigActor
         }
 
         var pose = new RigArtPose(
-            feet, _rig.ScaleForHeight(heightPx), facing, expression, pointTarget, speechAmplitude, protectedZone, clip);
+            feet, _rig.ScaleForHeight(heightPx), facing, expression, pointTarget, speechAmplitude, protectedZone, clip, flight);
         _rig.Pose(_controller, in pose, profile, dt);
         _posed = true;
     }

@@ -94,15 +94,15 @@ public sealed class StageTA01ToonLabTests : IDisposable
     }
 
     [Fact]
-    public void LaunchOptions_ToonIsDefaultAndClassicFlagOptsOut()
+    public void LaunchOptions_ToonIsPermanentDefaultAndRetiredClassicFlagIsSafelyIgnored()
     {
-        // TA-23 (v0.4.0-alpha.5): visual Toon 2D ativo por padrão; --classic desativa temporariamente por uma versão
+        // TA-23 → TA-24 (v0.4.0-alpha.6): --classic aposentada; Toon 2D é o caminho único padrão (fallback vetorial automático sem arte privada)
         Assert.True(LaunchOptions.Parse([]).ToonPreview);
         Assert.True(LaunchOptions.Parse(["--dev", "--hidden"]).ToonPreview);
         Assert.True(LaunchOptions.Parse(["--toon"]).ToonPreview);
         Assert.True(LaunchOptions.Parse(["--scene", "toon_lab", "--toon", "--quality", "high"]).ToonPreview);
-        Assert.False(LaunchOptions.Parse(["--classic"]).ToonPreview);
-        Assert.False(LaunchOptions.Parse(["--dev", "--hidden", "--classic"]).ToonPreview);
+        Assert.True(LaunchOptions.Parse(["--classic"]).ToonPreview);
+        Assert.True(LaunchOptions.Parse(["--dev", "--hidden", "--classic"]).ToonPreview);
     }
 
     [Fact]

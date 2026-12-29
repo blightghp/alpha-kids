@@ -372,13 +372,14 @@ public sealed partial class SplashParallaxStage : IDisposable
             _sparklePlayer.SetProfile(profile.ToToonRenderProfile());
         }
 
-        _sparklePlayer.Update(clampedDt);
+        _sparklePlayer.Update(profile.VisualComfortModeActive ? 0f : clampedDt);
 
-        // Parallax suave: respiração contínua + resposta sutil ao ponteiro (atenuada no Modo Conforto)
+        // Parallax suave: resposta sutil ao ponteiro (atenuada no Modo Conforto) e respiração contínua (parada nele)
+        var breath = profile.VisualComfortModeActive ? 0f : 1f;
         var pointerNormX = Math.Clamp((pointerVirtual.X - 640f) / 640f, -1f, 1f);
         var pointerNormY = Math.Clamp((pointerVirtual.Y - 360f) / 360f, -1f, 1f);
-        var targetX = ((MathF.Sin(elapsedTime * 0.34f) * 14f) - (pointerNormX * 18f)) * amp;
-        var targetY = ((MathF.Cos(elapsedTime * 0.28f) * 4f) - (pointerNormY * 6f)) * amp;
+        var targetX = ((MathF.Sin(elapsedTime * 0.34f) * 14f * breath) - (pointerNormX * 18f)) * amp;
+        var targetY = ((MathF.Cos(elapsedTime * 0.28f) * 4f * breath) - (pointerNormY * 6f)) * amp;
         var lerp = Math.Clamp(clampedDt * 3.5f, 0f, 1f);
         _parallaxBaseX += (targetX - _parallaxBaseX) * lerp;
         _parallaxBaseY += (targetY - _parallaxBaseY) * lerp;
@@ -395,7 +396,7 @@ public sealed partial class SplashParallaxStage : IDisposable
         };
         _activeBreezeCount = Math.Min(targetBreeze, Math.Min(MaxBreezeParticles, Math.Max(8, profile.MaxParticles / 2)));
 
-        var speedScale = Math.Max(0.28f, amp);
+        var speedScale = profile.VisualComfortModeActive ? 0f : Math.Max(0.28f, amp); // Conforto: notas paradas
 
         // Atualiza notas musicais e vogais flutuantes desviando dos botões via FlowField2D (O(1), 0 B GC!)
         for (var i = 0; i < MaxFloatingNotes; i++)
@@ -475,7 +476,7 @@ public sealed partial class SplashParallaxStage : IDisposable
         EnsureSplashAtlasLoaded(services, profile);
         _frameServices = services;
         _frameProfile = profile;
-        _frameTime = elapsedTime;
+        _frameTime = profile.VisualComfortModeActive ? 0f : elapsedTime; // Conforto: cenário parado
 
         stage.Enqueue(ToonZIndex.SkyBackdrop, _drawLayer1);
         stage.Enqueue(ToonZIndex.LighthouseMidBg, _drawLayer2);
@@ -625,7 +626,8 @@ public sealed partial class SplashParallaxStage : IDisposable
         {
             var bx = 280f + (b * 215f) + (MathF.Sin((_frameTime * 0.6f) + b) * 18f) + (dx * 1.4f);
             var by = 148f + ((b % 2) * 34f) + (MathF.Cos((_frameTime * 0.9f) + b) * 6f);
-            var flap = MathF.Sin((_frameTime * 4.8f) + (b * 1.5f)) * 4f * Math.Max(0.3f, _frameProfile.MotionAmplitude);
+            var birdAmp = _frameProfile.VisualComfortModeActive ? 0f : Math.Max(0.3f, _frameProfile.MotionAmplitude);
+            var flap = MathF.Sin((_frameTime * 4.8f) + (b * 1.5f)) * 4f * birdAmp;
             var ink = ToonPalette.Ink.WithAlpha(0.55f);
             Raylib.DrawLineEx(new Vector2(bx - 10f, by + flap), new Vector2(bx, by - 2f), 2f, ink);
             Raylib.DrawLineEx(new Vector2(bx, by - 2f), new Vector2(bx + 10f, by + flap), 2f, ink);
@@ -752,7 +754,8 @@ public sealed partial class SplashParallaxStage : IDisposable
 
     private void DrawLanternHalo(Vector2 center, float scale, Color tint)
     {
-        var pulse = 0.88f + (0.12f * MathF.Sin((_frameTime * 2.8f) * Math.Max(0.25f, _frameProfile.MotionAmplitude)));
+        var lanternAmp = _frameProfile.VisualComfortModeActive ? 0f : Math.Max(0.25f, _frameProfile.MotionAmplitude);
+        var pulse = 0.88f + (0.12f * MathF.Sin((_frameTime * 2.8f) * lanternAmp));
         if (_frameServices is not null && _atlasLoaded)
         {
             var sp = _frameServices.ToonAtlases.Sprite(SplashWallpaperCatalog.SplashFxAtlasContext, "prop_lantern_glow_00");

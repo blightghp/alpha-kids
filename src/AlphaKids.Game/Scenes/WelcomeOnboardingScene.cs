@@ -22,8 +22,11 @@ namespace AlphaKids.Game.Scenes;
 public sealed class WelcomeOnboardingScene(
     GameServices services,
     AccessRole? preselectedRole = null,
-    bool illustratedArt = true) : Scene(services)
+    bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
+    private readonly StageGuide _headerGuide = new();
+    private readonly StageGuide _formGuide = new();
+
     private enum FieldId
     {
         ChildName,
@@ -52,6 +55,7 @@ public sealed class WelcomeOnboardingScene(
     private string _guardianDobDigits = "";
     private string _relationship = "";
     private bool _guardianConsent;
+    private bool _leavingFields;
     private int _avatarIndex;
     private string? _errorMessage;
     private bool _hasExistingProfiles;
@@ -64,6 +68,10 @@ public sealed class WelcomeOnboardingScene(
 
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
     internal bool HasIllustratedAvatars => _illustratedArt && _avatars.IsAvailable;
+    internal AccessRole? SelectedRoleForTest => _selectedRole;
+    internal string ChildNameForTest => _childName;
+    internal string ChildDobForTest => _childDobDigits;
+    internal int AvatarIndexForTest => _avatarIndex;
 
     public override void Enter()
     {
@@ -103,15 +111,33 @@ public sealed class WelcomeOnboardingScene(
         PrepareArt();
         if (_selectedRole is not null)
         {
-            if (Input.KeyPressed(KeyboardKey.Tab))
-                CycleActiveField();
+            // O formulário trata o Tab entre campos e o Enter de envio. No modo teclado (cartões, botões ou um campo
+            // focalizado) quem trata é o foco.
+            var keyboard = KeyboardFocusNav.IsKeyboardMode;
+            if (!keyboard && Input.KeyPressed(KeyboardKey.Tab))
+            {
+                var back = Input.IsShiftDown();
+                // Shift+Tab no primeiro campo segue para o foco comum, que vai ao último controle
+                if (!back || _activeField != FieldId.ChildName)
+                {
+                    // Aqui o Tab troca de campo; ligar o modo teclado faria o campo seguinte parar de receber digitação
+                    KeyboardFocusNav.ResetOnSceneChange();
+                    KeyboardFocusNav.ConsumeTabThisFrame();
+                    var last = _selectedRole == AccessRole.Crianca ? FieldId.Relationship : FieldId.ChildDob;
+                    if (!back && _activeField == last)
+                        _leavingFields = true; // do último campo o Tab segue para os cartões
+                    else
+                        CycleActiveField(back);
+                }
+            }
             else if (Input.KeyPressed(KeyboardKey.Escape))
             {
+                KeyboardFocusNav.ResetOnSceneChange();
                 _selectedRole = null;
                 _errorMessage = null;
                 Services.Sfx.Play(SfxId.Click);
             }
-            else if (Input.KeyPressed(KeyboardKey.Enter))
+            else if (!keyboard && Input.KeyPressed(KeyboardKey.Enter))
             {
                 SubmitProfile(_selectedRole == AccessRole.Crianca);
             }
@@ -120,13 +146,11 @@ public sealed class WelcomeOnboardingScene(
 
     protected override void OnDraw()
     {
-        if (!Raylib.IsWindowReady())
-            return;
-
+        // Sem janela (testes) os desenhos são no-op, mas os controles continuam registrados e clicáveis
         var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         if (Raylib.IsWindowReady())
         {
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, comfort ? 0f : Time);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, comfort ? 0f : Time);
             Raylib.DrawRectangle(
                 0,
                 0,
@@ -153,7 +177,7 @@ public sealed class WelcomeOnboardingScene(
     private void DrawRoleSelectionStep()
     {
         // Top speaker + optional shortcut to existing profiles (cached in Enter to avoid 60 FPS disk I/O)
-        if (Widgets.SpeakerButton(new Vector2(60, 56), 30, Services.Speech.IsSpeaking, Time, muted: !Services.Speech.Enabled))
+        if (Widgets.SpeakerButton(new Vector2(60, 56), 30, Services.Speech.IsSpeaking, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time, muted: !Services.Speech.Enabled))
         {
             Services.Sfx.Play(SfxId.Click);
             if (!Services.Speech.Enabled)
@@ -166,9 +190,7 @@ public sealed class WelcomeOnboardingScene(
             var existingRect = new Rectangle(972, 24, 274, 52);
             var existingClicked = IsIllustrated
                 ? _kit.Button(existingRect, "ui_btn_wood_blue_idle", "Já tenho perfil >", 18.5f, Color.White, shadow: true)
-                : Raylib.IsWindowReady()
-                    ? Widgets.Button(existingRect, "Já tenho perfil >", Theme.Primary, Color.White, fontSize: 19f)
-                    : Input.ClickedIn(existingRect);
+                : Widgets.Button(existingRect, "Já tenho perfil >", Theme.Primary, Color.White, fontSize: 19f);
             if (existingClicked)
             {
                 Services.Sfx.Play(SfxId.Click);
@@ -181,7 +203,10 @@ public sealed class WelcomeOnboardingScene(
         if (Raylib.IsWindowReady())
         {
             var t = Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time;
-            MascotRenderer.Draw(new Vector2(640, 134), 0.92f, Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy, t);
+            var headerMood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
+            // A arte pousa em cima da faixa do título (pés em y≈207)
+            if (!_headerGuide.TryShow(Services, new Vector2(640, 154), 0.92f, headerMood, Time))
+                MascotRenderer.Draw(new Vector2(640, 134), 0.92f, headerMood, t);
             if (IsIllustrated)
             {
                 var headingPill = new Rectangle(300f, 206f, 680f, 92f);
@@ -225,7 +250,8 @@ public sealed class WelcomeOnboardingScene(
 
     private void DrawRoleCard(Rectangle rect, AccessRole role, string title, string desc, string iconKey, Color accent)
     {
-        var hover = Input.IsHover(rect);
+        var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled: true, out var keyFocused);
+        var hover = Input.IsHover(rect) || keyFocused;
         var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         var drawRect = hover && !comfort
             ? new Rectangle(rect.X - 4f, rect.Y - 6f, rect.Width + 8f, rect.Height + 10f)
@@ -276,8 +302,11 @@ public sealed class WelcomeOnboardingScene(
             }
         }
 
-        if (Input.ClickedIn(rect))
+        if (keyActivated || Input.ClickedIn(rect))
         {
+            // Sai do modo teclado: o formulário abre já recebendo a digitação no primeiro campo
+            KeyboardFocusNav.ResetOnSceneChange();
+            _leavingFields = false;
             _selectedRole = role;
             _activeField = FieldId.ChildName;
             _errorMessage = null;
@@ -295,15 +324,18 @@ public sealed class WelcomeOnboardingScene(
         DrawFormPanel(leftCard, Theme.Orange);
         Text.Draw("1. Sobre você (Criança)", new Vector2(leftCard.X + 24, leftCard.Y + 18), 22f, Theme.Orange.Darken(0.15f), bold: true);
 
+        var caretTime = Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time;
         Text.Draw("Seu primeiro nome:", new Vector2(leftCard.X + 24, leftCard.Y + 58), 17f, Theme.Text, bold: true);
         var nameRect = new Rectangle(leftCard.X + 24, leftCard.Y + 84, leftCard.Width - 48, 52);
         if (Input.ClickedIn(nameRect)) _activeField = FieldId.ChildName;
-        _childName = Widgets.TextInput(nameRect, _childName, "Ex.: Sofia, Lucas...", 18, Time, active: _activeField == FieldId.ChildName, fontSize: 26f);
+        _childName = Widgets.TextInput(nameRect, _childName, "Ex.: Sofia, Lucas...", 18, caretTime, active: _activeField == FieldId.ChildName, fontSize: 26f);
+        FollowFocus(FieldId.ChildName);
 
         Text.Draw("Sua data de nascimento (DD/MM/AAAA):", new Vector2(leftCard.X + 24, leftCard.Y + 150), 17f, Theme.Text, bold: true);
         var dobRect = new Rectangle(leftCard.X + 24, leftCard.Y + 176, 300, 52);
         if (Input.ClickedIn(dobRect)) _activeField = FieldId.ChildDob;
-        _childDobDigits = Widgets.TextInput(dobRect, _childDobDigits, "DDMMAAAA", 8, Time, active: _activeField == FieldId.ChildDob, digitsOnly: true, fontSize: 24f);
+        _childDobDigits = Widgets.TextInput(dobRect, _childDobDigits, "DDMMAAAA", 8, caretTime, active: _activeField == FieldId.ChildDob, digitsOnly: true, fontSize: 24f);
+        FollowFocus(FieldId.ChildDob);
         DrawFormattedDateAndAge(new Vector2(dobRect.X + dobRect.Width + 16, dobRect.Y + 14), _childDobDigits, isGuardian: false);
 
         Text.Draw(HasIllustratedAvatars ? "Escolha seu avatar explorador:" : "Escolha seu bichinho companheiro:", new Vector2(leftCard.X + 24, leftCard.Y + 244), 17f, Theme.Text, bold: true);
@@ -315,7 +347,8 @@ public sealed class WelcomeOnboardingScene(
         Text.Draw("2. Autorização do Responsável (Adulto)", new Vector2(rightCard.X + 24, rightCard.Y + 18), 22f, Theme.PrimaryDark, bold: true);
 
         var infoBanner = new Rectangle(rightCard.X + 24, rightCard.Y + 54, rightCard.Width - 48, 52);
-        Raylib.DrawRectangleRounded(infoBanner, 0.25f, 8, Theme.Primary.Lighten(0.88f));
+        if (Raylib.IsWindowReady())
+            Raylib.DrawRectangleRounded(infoBanner, 0.25f, 8, Theme.Primary.Lighten(0.88f));
         Text.DrawWrapped(
             "Conforme a LGPD (Art. 14), um adulto maior de 18 anos precisa confirmar o acesso da criança.",
             new Vector2(infoBanner.X + 12, infoBanner.Y + 8),
@@ -328,13 +361,16 @@ public sealed class WelcomeOnboardingScene(
         Text.Draw("Data de nascimento do responsável (DD/MM/AAAA):", new Vector2(rightCard.X + 24, rightCard.Y + 120), 17f, Theme.Text, bold: true);
         var gDobRect = new Rectangle(rightCard.X + 24, rightCard.Y + 146, 290, 52);
         if (Input.ClickedIn(gDobRect)) _activeField = FieldId.GuardianDob;
-        _guardianDobDigits = Widgets.TextInput(gDobRect, _guardianDobDigits, "DDMMAAAA", 8, Time, active: _activeField == FieldId.GuardianDob, digitsOnly: true, fontSize: 24f);
+        _guardianDobDigits = Widgets.TextInput(gDobRect, _guardianDobDigits, "DDMMAAAA", 8, caretTime, active: _activeField == FieldId.GuardianDob, digitsOnly: true, fontSize: 24f);
+        FollowFocus(FieldId.GuardianDob);
         DrawFormattedDateAndAge(new Vector2(gDobRect.X + gDobRect.Width + 14, gDobRect.Y + 14), _guardianDobDigits, isGuardian: true);
 
         Text.Draw("Grau de parentesco (digite ou escolha abaixo):", new Vector2(rightCard.X + 24, rightCard.Y + 214), 17f, Theme.Text, bold: true);
         var relRect = new Rectangle(rightCard.X + 24, rightCard.Y + 240, rightCard.Width - 48, 52);
         if (Input.ClickedIn(relRect)) _activeField = FieldId.Relationship;
-        _relationship = Widgets.TextInput(relRect, _relationship, "Ex.: Mãe, Pai, Avó, Tio, Tutor...", 24, Time, active: _activeField == FieldId.Relationship, allowHyphen: true, fontSize: 24f);
+        _relationship = Widgets.TextInput(relRect, _relationship, "Ex.: Mãe, Pai, Avó, Tio, Tutor...", 24, caretTime, active: _activeField == FieldId.Relationship, allowHyphen: true, fontSize: 24f);
+        FollowFocus(FieldId.Relationship);
+        FocusAfterLastField();
 
         // Quick relationship suggestion chips
         for (var i = 0; i < RelationshipChips.Length; i++)
@@ -380,16 +416,20 @@ public sealed class WelcomeOnboardingScene(
         var leftCard = new Rectangle(76, 126, 520, 476);
         DrawFormPanel(leftCard, isProf ? Theme.Purple : Theme.Green);
 
-        MascotRenderer.Draw(new Vector2(leftCard.X + 78, leftCard.Y + 86), 0.78f, MascotMood.Happy, Time);
+        var formGuideAt = new Vector2(leftCard.X + 78, leftCard.Y + 86);
+        if (Raylib.IsWindowReady() && !_formGuide.TryShow(Services, formGuideAt, 0.78f, MascotMood.Happy, Time))
+            MascotRenderer.Draw(formGuideAt, 0.78f, MascotMood.Happy, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
         var welcomeMsg = isProf
             ? "Bem-vindo(a), educador(a)! Todas as métricas de dislexia ficarão no Painel do Educador."
             : "Bem-vindo(a)! Em 1 minuto vamos personalizar o jogo para o ritmo exato da criança.";
         Text.DrawWrapped(welcomeMsg, new Vector2(leftCard.X + 146, leftCard.Y + 38), leftCard.Width - 170, 17f, Theme.Text, bold: true, lineSpacing: 1.3f);
 
+        var caretTime = Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time;
         Text.Draw("Primeiro nome da criança:", new Vector2(leftCard.X + 26, leftCard.Y + 174), 18f, Theme.Text, bold: true);
         var nameRect = new Rectangle(leftCard.X + 26, leftCard.Y + 204, leftCard.Width - 52, 56);
         if (Input.ClickedIn(nameRect)) _activeField = FieldId.ChildName;
-        _childName = Widgets.TextInput(nameRect, _childName, "Ex.: Ana, Pedro...", 18, Time, active: _activeField == FieldId.ChildName, fontSize: 28f);
+        _childName = Widgets.TextInput(nameRect, _childName, "Ex.: Ana, Pedro...", 18, caretTime, active: _activeField == FieldId.ChildName, fontSize: 28f);
+        FollowFocus(FieldId.ChildName);
 
         var dobLabel = isProf
             ? "Data de nascimento da criança (opcional — DD/MM/AAAA):"
@@ -397,8 +437,11 @@ public sealed class WelcomeOnboardingScene(
         Text.Draw(dobLabel, new Vector2(leftCard.X + 26, leftCard.Y + 286), 17f, Theme.Text, bold: true);
         var dobRect = new Rectangle(leftCard.X + 26, leftCard.Y + 316, 260, 54);
         if (Input.ClickedIn(dobRect)) _activeField = FieldId.ChildDob;
-        _childDobDigits = Widgets.TextInput(dobRect, _childDobDigits, "DDMMAAAA", 8, Time, active: _activeField == FieldId.ChildDob, digitsOnly: true, fontSize: 24f);
+        _childDobDigits = Widgets.TextInput(dobRect, _childDobDigits, "DDMMAAAA", 8, caretTime, active: _activeField == FieldId.ChildDob, digitsOnly: true, fontSize: 24f);
+        FollowFocus(FieldId.ChildDob);
         DrawFormattedDateAndAge(new Vector2(dobRect.X + dobRect.Width + 14, dobRect.Y + 15), _childDobDigits, isGuardian: false);
+
+        FocusAfterLastField(); // nos perfis adultos a data da criança é o último campo
 
         Text.Draw("Os dados ficam gravados apenas neste computador (LGPD).", new Vector2(leftCard.X + 26, leftCard.Y + 416), 15f, Theme.TextSoft);
 
@@ -435,16 +478,9 @@ public sealed class WelcomeOnboardingScene(
             _kit.Panel("ui_frame_topbar_parchment", new Rectangle(0f, 0f, VirtualScreen.Width, 98f), Color.White);
 
         var backCenter = new Vector2(56, 50);
-        bool back;
-        if (IsIllustrated)
-        {
-            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), Color.White);
-            back = Input.ClickedInCircle(backCenter, 31f);
-        }
-        else
-        {
-            back = Raylib.IsWindowReady() ? Widgets.BackButton(backCenter) : Input.ClickedInCircle(backCenter, 28f);
-        }
+        var back = IsIllustrated
+            ? _kit.RoundButton(backCenter, 31f, "ui_btn_round_rope_back_idle")
+            : Widgets.BackButton(backCenter);
 
         if (back)
         {
@@ -458,7 +494,7 @@ public sealed class WelcomeOnboardingScene(
         IllustratedUiKit.Label(subtitle, 106, 56, 17.5f, IsIllustrated ? ToonPalette.ReadText : Theme.TextSoft);
 
         var muted = !Services.Speech.Enabled;
-        if (Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(1220, 50), 28, Services.Speech.IsSpeaking, Time, muted: muted))
+        if (Widgets.SpeakerButton(new Vector2(1220, 50), 28, Services.Speech.IsSpeaking, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
             if (muted) Services.ToggleNarration();
@@ -499,6 +535,10 @@ public sealed class WelcomeOnboardingScene(
             var row = i / cols;
             var rect = new Rectangle(startX + (col * cellW), startY + (row * cellH), cellW - 10f, cellH - 10f);
             var selected = i == _avatarIndex;
+            var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled: true, out var keyFocused);
+            var clicked = keyActivated || Input.ClickedIn(rect);
+            if (keyFocused && !comfort)
+                rect.Y -= 3f; // o cartão focalizado sobe um pouco
             if (IsIllustrated)
             {
                 _kit.Panel("ui_frame_card_inset_cream", rect, Color.White);
@@ -526,7 +566,7 @@ public sealed class WelcomeOnboardingScene(
             if (Raylib.IsWindowReady())
                 Text.DrawCentered(label, new Vector2(rect.X + (rect.Width * 0.5f), rect.Y + rect.Height - 15f), 14f, ToonPalette.ReadText, bold: selected);
 
-            if (Input.ClickedIn(rect))
+            if (clicked)
             {
                 _avatarIndex = i;
                 Services.Sfx.Play(SfxId.Pop);
@@ -546,9 +586,7 @@ public sealed class WelcomeOnboardingScene(
         var btnRect = new Rectangle(854, 620, 380, 62);
         var clicked = IsIllustrated
             ? _kit.Button(btnRect, "ui_btn_rope_green_wide_idle", "Ir para a Triagem Inteligente >", 20f, ToonPalette.ReadText)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(btnRect, "Ir para a Triagem Inteligente >", Theme.Green, Color.White, fontSize: 22f)
-                : Input.ClickedIn(btnRect);
+            : Widgets.Button(btnRect, "Ir para a Triagem Inteligente >", Theme.Green, Color.White, fontSize: 22f);
         if (clicked)
             SubmitProfile(isChildFlow);
     }
@@ -611,17 +649,28 @@ public sealed class WelcomeOnboardingScene(
         Services.Scenes.Go(new IntakeTriageScene(Services, profile, role));
     }
 
-    private void CycleActiveField()
+    // O campo focalizado por teclado vira o ativo: um toque no mouse não devolve a digitação a outro campo
+    private void FollowFocus(FieldId field)
+    {
+        if (KeyboardFocusNav.FocusedIndex == KeyboardFocusNav.CurrentFrameControlCount - 1)
+            _activeField = field;
+    }
+
+    // O Tab saiu do último campo: o próximo controle desenhado (atalhos de vínculo ou avatares) recebe o foco
+    private void FocusAfterLastField()
+    {
+        if (!_leavingFields)
+            return;
+        _leavingFields = false;
+        KeyboardFocusNav.FocusNextRegistered();
+    }
+
+    private void CycleActiveField(bool backwards)
     {
         if (_selectedRole == AccessRole.Crianca)
         {
-            _activeField = _activeField switch
-            {
-                FieldId.ChildName => FieldId.ChildDob,
-                FieldId.ChildDob => FieldId.GuardianDob,
-                FieldId.GuardianDob => FieldId.Relationship,
-                _ => FieldId.ChildName,
-            };
+            const int fields = 4;
+            _activeField = (FieldId)(((int)_activeField + (backwards ? fields - 1 : 1)) % fields);
         }
         else
         {

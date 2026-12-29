@@ -109,6 +109,9 @@ public sealed class SceneManager
     /// <summary>Optional zero-PII diagnostic hook invoked on scene transitions (<c>action</c>, <c>sceneTypeName</c>).</summary>
     public Action<string, string>? OnSceneTransition { get; set; }
 
+    /// <summary>Chamado com a cena que vai entrar no lugar das outras, depois de elas saírem.</summary>
+    public Action<IScene>? BeforeEnter { get; set; }
+
     public IScene? Current => _stack.Count > 0 ? _stack[^1] : null;
 
     public int StackDepth => _stack.Count;
@@ -209,6 +212,8 @@ public sealed class SceneManager
                     _pending = null;
                     _pendingReplace = false;
                     ExitAndClearStackLifo();
+                    UI.KeyboardFocusNav.ResetOnSceneChange();
+                    BeforeEnter?.Invoke(next);
                     _stack.Add(next);
                     NotifyTransition("Enter", next);
                     next.Enter();
@@ -259,10 +264,12 @@ public sealed class SceneManager
                 _drawSnapshot[i] = null;
                 if (scene is null) continue;
 
-                // Only the topmost scene is interactive; underlying scenes render cleanly without hover/click bleed.
-                Input.InteractionEnabled = previousInteraction && (i == count - 1);
+                // Only the topmost scene is interactive (and never while fading out); underlying scenes render without input bleed.
+                Input.InteractionEnabled = previousInteraction && (i == count - 1) && (_fadeDir != 1);
                 scene.Draw();
             }
+
+            UI.KeyboardFocusNav.DrawPendingFocusOverlayAndEndFrame();
 
             if (_fade > 0f)
                 _drawFadeOverlay(_fade);
@@ -285,6 +292,7 @@ public sealed class SceneManager
         _pendingReplace = false;
         _fade = 0f;
         _fadeDir = 0;
+        UI.KeyboardFocusNav.ResetOnSceneChange();
         ExitAndClearStackLifo();
     }
 
@@ -293,6 +301,8 @@ public sealed class SceneManager
         NotifyTransition("Go", next);
         if (_stack.Count == 0)
         {
+            UI.KeyboardFocusNav.ResetOnSceneChange();
+            BeforeEnter?.Invoke(next);
             _stack.Add(next);
             NotifyTransition("Enter", next);
             next.Enter();
@@ -308,6 +318,7 @@ public sealed class SceneManager
 
     private void ApplyPush(IScene overlay)
     {
+        UI.KeyboardFocusNav.ResetOnSceneChange();
         _stack.Add(overlay);
         NotifyTransition("Push", overlay);
         overlay.Enter();
@@ -316,6 +327,7 @@ public sealed class SceneManager
     private void ApplyPop()
     {
         if (_stack.Count <= 1) return;
+        UI.KeyboardFocusNav.ResetOnSceneChange();
         var top = _stack[^1];
         _stack.RemoveAt(_stack.Count - 1);
         NotifyTransition("Pop", top);

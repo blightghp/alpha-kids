@@ -247,7 +247,7 @@ public sealed class LalaExpressionController
         if (expression == LalaExpression.Speaking || amp > 0.04f)
         {
             var effectiveAmp = expression == LalaExpression.Speaking
-                ? MathF.Max(amp, 0.16f + (0.28f * MathF.Abs(MathF.Sin(elapsedSeconds * 11.5f))))
+                ? MathF.Max(amp, 0.16f + (0.28f * MathF.Abs(MathF.Sin(elapsedSeconds * 8.8f))))
                 : amp;
             var deg = Math.Clamp(effectiveAmp * MaxBeakOpenDeg, 0f, MaxBeakOpenDeg);
             var step = (int)MathF.Floor(elapsedSeconds * 12f);
@@ -403,7 +403,9 @@ public sealed class LalaRigController
         ArgumentNullException.ThrowIfNull(profile);
 
         var clampedDt = Math.Clamp(float.IsFinite(dt) ? dt : 0f, 0f, 0.05f);
-        var amp = Math.Clamp(profile.MotionAmplitude, 0f, 1f);
+        // No Conforto o corpo para (respiração, pulo, cauda, asas); expressão, piscada e bico continuam
+        var amp = profile.DecorativeMotionAmplitude;
+        var flapAmp = profile.VisualComfortModeActive ? 0f : MathF.Max(0.35f, amp);
         _elapsed += clampedDt;
 
         // 1) Expressões faciais/corporais, lip-sync 0°..22° e transições C1 (InertialSpring1D)
@@ -447,7 +449,7 @@ public sealed class LalaRigController
             {
                 // Ciclo discreto de 6 frames canônico do PR-RIG-LALA
                 var phase = (visual.FastFlightFrameIndex / (float)LalaExpressionController.FastFlightFrameCount) * MathF.Tau;
-                var flap = MathF.Sin(phase) * 0.75f * MathF.Max(0.35f, amp);
+                var flap = MathF.Sin(phase) * 0.75f * flapAmp;
                 leftFlap = -0.35f + flap;
                 rightFlap = -0.35f - flap;
                 break;
@@ -456,7 +458,7 @@ public sealed class LalaRigController
             case LalaPoseMode.HoverAir:
             case LalaPoseMode.WorldMapCarry:
             {
-                var flap = MathF.Sin(_elapsed * 10.5f) * 0.52f * MathF.Max(0.35f, amp);
+                var flap = MathF.Sin(_elapsed * 10.5f) * 0.52f * flapAmp;
                 leftFlap = -0.55f + flap;
                 rightFlap = -0.55f - flap;
                 break;

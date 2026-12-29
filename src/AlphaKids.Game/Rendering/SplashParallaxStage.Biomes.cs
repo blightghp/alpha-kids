@@ -486,7 +486,7 @@ public sealed partial class SplashParallaxStage
 
         // Placa de madeira apontando à direita + Tico Tucano pousado (chapéu de palha + lenço creme — PR-PAISAGEM-1!)
         var signPos = new Vector2(1070f + dx, 588f + dy);
-        DrawWoodenArrowSignpost(signPos);
+        DrawWoodenArrowSignpost(signPos, "PRAIA");
 
         // Com o rig local, o Tico texturizado (com o galho dele) ocupa a placa
         if (ShowsTexturedHost)
@@ -495,7 +495,7 @@ public sealed partial class SplashParallaxStage
             return;
         }
 
-        var cheerHop = _hostCheerTimer > 0f ? MathF.Abs(MathF.Sin(_hostCheerTimer * 9f)) * 12f : 0f;
+        var cheerHop = _hostCheerTimer > 0f ? MathF.Abs(MathF.Sin(_hostCheerTimer * 8.4f)) * 12f : 0f;
         var ticoPos = new Vector2(signPos.X, signPos.Y - 62f - cheerHop);
         CastRenderer.DrawTicoTucano(ticoPos, 1.06f, _frameTime, flipX: true);
 
@@ -548,7 +548,7 @@ public sealed partial class SplashParallaxStage
         }
     }
 
-    private static void DrawWoodenArrowSignpost(Vector2 center)
+    private static void DrawWoodenArrowSignpost(Vector2 center, string label)
     {
         var ink = ToonPalette.Ink;
         ToonShapes.DropShadow(center + new Vector2(0f, 90f), 36f, 9f, 0.28f);
@@ -571,10 +571,10 @@ public sealed partial class SplashParallaxStage
             Theme.Hex(0xBA824D));
 
         // Veios e pregos
-        Raylib.DrawLineEx(new Vector2(board.X + 12f, board.Y + 14f), new Vector2(board.X + 94f, board.Y + 14f), 1.6f, ink.WithAlpha(0.32f));
-        Raylib.DrawLineEx(new Vector2(board.X + 18f, board.Y + 30f), new Vector2(board.X + 102f, board.Y + 30f), 1.6f, ink.WithAlpha(0.32f));
-        Raylib.DrawCircleV(new Vector2(center.X, center.Y - 20f), 3f, ink);
-        Raylib.DrawCircleV(new Vector2(center.X, center.Y - 4f), 3f, ink);
+        Raylib.DrawLineEx(new Vector2(board.X + 12f, board.Y + 7f), new Vector2(board.X + 94f, board.Y + 7f), 1.6f, ink.WithAlpha(0.32f));
+        Raylib.DrawLineEx(new Vector2(board.X + 18f, board.Y + 37f), new Vector2(board.X + 102f, board.Y + 37f), 1.6f, ink.WithAlpha(0.32f));
+        // Nome do lugar entalhado na tábua
+        Text.DrawCarved(label, new Vector2(board.X + (board.Width * 0.5f) + 2f, board.Y + (board.Height * 0.5f)), 26f);
     }
 
     private static void DrawCornerFoliage(Vector2 origin, bool flipX)
@@ -666,7 +666,8 @@ public sealed partial class SplashParallaxStage
         var ink = ToonPalette.Ink;
         // Fogueira central crepitando (PR-PAISAGEM-3)
         var fire = new Vector2(640f + dx, 558f + dy);
-        var flicker = 0.88f + (0.14f * MathF.Sin(_frameTime * 9.5f * Math.Max(0.3f, _frameProfile.MotionAmplitude)));
+        var fireAmp = _frameProfile.VisualComfortModeActive ? 0f : Math.Max(0.3f, _frameProfile.MotionAmplitude);
+        var flicker = 0.88f + (0.14f * MathF.Sin(_frameTime * 9.5f * fireAmp));
         Raylib.DrawLineEx(fire + new Vector2(-34f, 18f), fire + new Vector2(34f, -2f), 9f, ink);
         Raylib.DrawLineEx(fire + new Vector2(-34f, -2f), fire + new Vector2(34f, 18f), 9f, ink);
         Raylib.DrawLineEx(fire + new Vector2(-34f, 18f), fire + new Vector2(34f, -2f), 5.5f, Theme.Hex(0x8C532E));
@@ -792,7 +793,7 @@ public sealed partial class SplashParallaxStage
     {
         // Mirante de madeira à esquerda com placa musical + Kauê (PR-PAISAGEM-6)
         ToonShapes.InkRoundedRect(new Rectangle(0f, 590f + dy, 520f + dx, 130f), 0.06f, Theme.Hex(0x8C5D38), 2.8f);
-        DrawWoodenArrowSignpost(new Vector2(165f + dx, 505f + dy));
+        DrawWoodenArrowSignpost(new Vector2(165f + dx, 505f + dy), "TORRE");
         CastRenderer.DrawLucasExplorador(new Vector2(365f + dx, 535f + dy), 1.05f, _frameTime);
     }
 }

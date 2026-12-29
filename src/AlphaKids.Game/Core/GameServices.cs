@@ -53,6 +53,9 @@ public static class GraphicsQualityRuntime
 /// </summary>
 public sealed class GameServices
 {
+    private SceneManager _scenes = null!;
+    private PaintedBackdrop? _backdrop;
+
     private ProfileSettings _activeSettings = new();
     private HardwareCapabilities _hardware = new(8.0, Math.Max(1, Environment.ProcessorCount), "");
     private LexiconIconAtlas? _lexiconIcons;
@@ -65,7 +68,15 @@ public sealed class GameServices
     public required ISpeechService Speech { get; init; }
     public required ISoundEffects Sfx { get; init; }
     public AudioManifestCatalog AudioManifest { get; init; } = AudioManifestCatalog.Empty();
-    public required SceneManager Scenes { get; init; }
+    public required SceneManager Scenes
+    {
+        get => _scenes;
+        init
+        {
+            _scenes = value;
+            value.BeforeEnter = ReleaseUnusedBackdrop;
+        }
+    }
     public required LaunchOptions Options { get; init; }
     public required Random Random { get; init; }
 
@@ -134,6 +145,16 @@ public sealed class GameServices
 
     /// <summary>Micro-Fase A.3: biblioteca de atlas Toon 2D gerenciada pelo <see cref="AtlasPreload"/>.</summary>
     public ToonAtlasLibrary ToonAtlases => AtlasPreload.Library;
+
+    /// <summary>Fundo pintado das telas de menu, transição e resultado (um atlas de ilha residente por vez).</summary>
+    public PaintedBackdrop Backdrop => _backdrop ??= new PaintedBackdrop(ToonAtlases);
+
+    // Telas que não desenham o fundo pintado não o mantêm ocupando memória de vídeo
+    private void ReleaseUnusedBackdrop(IScene next)
+    {
+        if (next is not IPaintedBackdropScene)
+            _backdrop?.Release();
+    }
 
     /// <summary>Lote 8 Pré-v1.0: atlas compacto de pictogramas do léxico e medalhões dos cartões educativos.</summary>
     public LexiconIconAtlas LexiconIcons => _lexiconIcons ??= new LexiconIconAtlas(ToonAtlases);

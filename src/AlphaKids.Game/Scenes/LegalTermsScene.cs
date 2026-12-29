@@ -21,7 +21,7 @@ public sealed class LegalTermsScene(
     GameServices services,
     bool readOnlyMode = false,
     Func<IScene>? returnSceneFactory = null,
-    bool illustratedArt = true) : Scene(services)
+    bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
     private static readonly Color HeadingNavy = new(33, 56, 82, 255);
     private static readonly string SubtitleLine =
@@ -99,7 +99,7 @@ public sealed class LegalTermsScene(
         var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         if (Raylib.IsWindowReady())
         {
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, comfort ? 0f : Time);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, comfort ? 0f : Time);
             Raylib.DrawRectangle(
                 0,
                 0,
@@ -127,8 +127,7 @@ public sealed class LegalTermsScene(
             bool back;
             if (IsIllustrated)
             {
-                _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backPos.X - 28f, backPos.Y - 28f, 56f, 56f), Color.White);
-                back = Input.ClickedInCircle(backPos, 28f);
+                back = _kit.RoundButton(backPos, 28f, "ui_btn_round_rope_back_idle");
             }
             else
             {
@@ -282,6 +281,7 @@ public sealed class LegalTermsScene(
                 : _scrollY > 1f && Input.ClickedIn(upRect);
         if (IsIllustrated && _scrollY <= 1f)
         {
+            KeyboardFocusNav.RegisterRect(upRect, enabled: false, out _); // guarda o lugar da seta
             _kit.Panel("ui_btn_option_wood_idle", upRect, new Color((byte)205, (byte)200, (byte)194, (byte)190), upRect.Height / 42f);
             IllustratedUiKit.Centered("^", upRect, 20f, Theme.TextSoft, bold: true);
         }
@@ -297,6 +297,7 @@ public sealed class LegalTermsScene(
                 : _scrollY < maxScroll - 1f && Input.ClickedIn(downRect);
         if (IsIllustrated && _scrollY >= maxScroll - 1f)
         {
+            KeyboardFocusNav.RegisterRect(downRect, enabled: false, out _);
             _kit.Panel("ui_btn_option_wood_idle", downRect, new Color((byte)205, (byte)200, (byte)194, (byte)190), downRect.Height / 42f);
             IllustratedUiKit.Centered("v", downRect, 20f, Theme.TextSoft, bold: true);
         }

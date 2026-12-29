@@ -2,6 +2,7 @@ using System.Numerics;
 using AlphaKids.Domain.Graphics;
 using AlphaKids.Domain.Toon.Lala;
 using AlphaKids.Game.Core;
+using AlphaKids.Game.Rendering;
 using Raylib_cs;
 
 namespace AlphaKids.Game.Toon;
@@ -21,11 +22,17 @@ public sealed class LalaSplashActor
     // Espera pela fala antes de encerrar o clipe (narração desligada: a saudação não fica batendo o bico)
     private const float SpeechGraceSeconds = 0.6f;
 
-    /// <summary>Pés da Lalá em px da tela virtual, com o parallax em zero.</summary>
-    public static readonly Vector2 FeetAnchor = new(150f, 600f);
+    /// <summary>Pés da Lalá em px da tela virtual, com o parallax em zero: as duas garras no meio da tábua.</summary>
+    public static readonly Vector2 FeetAnchor = new(130f, 603f);
 
     /// <summary>Onde cai o pivô (topo da tábua) do poleiro.</summary>
     public static readonly Vector2 PerchAnchor = new(138f, 600f);
+
+    /// <summary>Palavra entalhada na tábua do poleiro.</summary>
+    public const string SignText = "LALÁ";
+
+    /// <summary>Centro da face da tábua do poleiro, em px a partir de <see cref="PerchAnchor"/>.</summary>
+    private static readonly Vector2 SignFaceOffset = new(-4f, 37f);
 
     /// <summary>Alvo semântico <c>cta_primary</c>: o centro do botão JOGAR.</summary>
     public static readonly Vector2 PrimaryCtaPoint = new(640f, 412f);
@@ -50,6 +57,7 @@ public sealed class LalaSplashActor
         _services = services;
         _document = rig.Document;
         _rig = rig;
+        _rig.Performer = new CartoonPerformer(CartoonStyle.For("lala"), CartoonPerformer.SeedFor("lala_splash"));
         _profile = profile;
         _clip = _document.IdleClip;
         _timerCountdown = _document.TimerClip?.FirstDelaySeconds ?? 0f;
@@ -116,6 +124,7 @@ public sealed class LalaSplashActor
         }
 
         _perch.Draw(PerchAnchor + _parallax, 1f, 0f, Color.White);
+        Text.DrawCarved(SignText, PerchAnchor + _parallax + SignFaceOffset, 30f);
     }
 
     /// <summary>A Lalá na pose atual; sem o atlas do rig não desenha nada.</summary>

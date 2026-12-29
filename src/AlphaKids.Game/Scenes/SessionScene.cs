@@ -17,7 +17,7 @@ namespace AlphaKids.Game.Scenes;
 /// Adaptive learning session scene hosting a sequence of minigames for a selected world.
 /// Keeps its top HUD strictly within y: 0..74 so <see cref="MiniGameBase.DrawInstructionBar"/> (y: 86+) never overlaps.
 /// </summary>
-public sealed class SessionScene(GameServices services, int worldId, string? stageId = null) : Scene(services)
+public sealed class SessionScene(GameServices services, int worldId, string? stageId = null) : Scene(services), IPaintedBackdropScene
 {
     private readonly int _worldId = Math.Clamp(worldId, 1, 5);
     private readonly string? _stageId = stageId;
@@ -31,6 +31,9 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     private bool _completed;
     private BossLoreVignette? _bossVignette;
     private bool _showBossIntro;
+
+    /// <summary>Relógio dos enfeites da abertura do chefe: parado no modo de conforto visual.</summary>
+    private float AmbientTime => Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time;
     private readonly LalaTutorStageView _bossTutorView = new();
 
     public override SubtitleDockMode SubtitleDock => SubtitleDockMode.MinigameSafe;
@@ -45,6 +48,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         }
 
         _bossTutorView.UseTexturedGuides(Services);
+        _bossTutorView.PerchGroundY = 586f; // base do cartão do desafio
         _world = WorldCatalog.Get(_worldId);
         _stageNode = IslandStageCatalog.FindStage(_worldId, _stageId);
         Services.Sfx.SetMusicTheme(_world.Theme);
@@ -73,6 +77,9 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     {
         Services.Speech.Stop();
         Toon.MiniGameStageArt.Release(Services.ToonAtlases);
+        if (ReferenceEquals(Art.IconLibrary.ActiveLexicon, Services.LexiconIcons))
+            Art.IconLibrary.ActiveLexicon = null;
+        Services.LexiconIcons.Release();
     }
 
     protected override void OnUpdate(float dt)
@@ -95,7 +102,8 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
                 plaqueLabel: "desafio",
                 persona: Services.Speech.Persona);
 
-            if (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space) || Input.ClickedIn(BossStartRect))
+            if ((!KeyboardFocusNav.IsKeyboardMode && (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space)))
+                || Input.ClickedIn(BossStartRect))
             {
                 Services.Sfx.Play(SfxId.Sparkle);
                 _showBossIntro = false;
@@ -167,17 +175,37 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
         if (_showBossIntro && _bossVignette is not null)
         {
-            WorldBackgrounds.Draw(_world.Theme, Time);
-            if (_session is not null)
-                DrawSessionHud(_session);
+            Services.Backdrop.Draw(_world.Theme, Services.QualityManager.ActiveProfile, AmbientTime);
+            var prevBossInteract = Input.InteractionEnabled;
+            Input.InteractionEnabled = false;
+            try
+            {
+                if (_session is not null)
+                    DrawSessionHud(_session);
+            }
+            finally
+            {
+                Input.InteractionEnabled = prevBossInteract;
+            }
+
             DrawBossIntroModal(_bossVignette);
             return;
         }
 
-        _currentMiniGame?.Draw();
+        var prevInteract = Input.InteractionEnabled;
+        if (_confirmExit)
+            Input.InteractionEnabled = false;
+        try
+        {
+            _currentMiniGame?.Draw();
 
-        if (_session is not null)
-            DrawSessionHud(_session);
+            if (_session is not null)
+                DrawSessionHud(_session);
+        }
+        finally
+        {
+            Input.InteractionEnabled = prevInteract;
+        }
 
         if (_confirmExit)
             DrawExitConfirmModal();
@@ -186,7 +214,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
     private void DrawSessionHud(ILearningSession session)
     {
         var profile = Services.QualityManager.ActiveProfile;
-        var motionAmp = Math.Clamp(profile.MotionAmplitude, 0f, 1f);
+        var motionAmp = profile.DecorativeMotionAmplitude;
         var total = Math.Max(1, session.Total);
         var currentNum = Math.Min(session.Answered + 1, total);
         var badgeLabel = _stageNode is not null ? _stageNode.Title : _world.Name;
@@ -235,7 +263,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
         Widgets.DimBackdrop(0.45f);
 
-        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
+        var motionAmp = Services.QualityManager.ActiveProfile.DecorativeMotionAmplitude;
         var accent = Theme.Hex(vignette.AccentColorHex);
         var card = new Rectangle(240, 128, 800, 466);
         ToonUiKit.WoodPanel(card, readingSurface: true);
@@ -248,7 +276,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
         var villainCenter = new Vector2(card.X + 146f, card.Y + 158f);
         Raylib.DrawCircleV(villainCenter, 66f, accent.WithAlpha(0.14f));
         Raylib.DrawCircleLinesV(villainCenter, 66f, ToonPalette.Ink.WithAlpha(0.55f));
-        CastRenderer.DrawBossVillainPortrait(vignette.VillainKey, villainCenter, 1.14f, Time);
+        CastRenderer.DrawBossVillainPortrait(vignette.VillainKey, villainCenter, 1.14f, AmbientTime);
 
         Text.Draw(vignette.VillainName, card.X + 266f, card.Y + 84f, 34f, ToonPalette.ReadText, bold: true);
         Text.Draw(vignette.VillainTitle, card.X + 266f, card.Y + 126f, 17f, Theme.TextSoft, bold: true);
@@ -272,7 +300,12 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
             Services.Speech.CurrentSpeechAmplitude,
             feedbackBanner: null);
 
-        ToonUiKit.LabelButton(BossStartRect, "Vamos Lá!", ToonButtonStyle.ActionGreen, Time, fontSize: 28f, motionAmplitude: motionAmp);
+        if (ToonUiKit.LabelButton(BossStartRect, "Vamos Lá!", ToonButtonStyle.ActionGreen, Time, fontSize: 28f, motionAmplitude: motionAmp))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            _showBossIntro = false;
+            LoadNextExercise();
+        }
     }
 
     private void DrawExitConfirmModal()
@@ -282,7 +315,7 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
 
         Widgets.DimBackdrop(0.5f);
 
-        var motionAmp = Math.Clamp(Services.QualityManager.ActiveProfile.MotionAmplitude, 0f, 1f);
+        var motionAmp = Services.QualityManager.ActiveProfile.DecorativeMotionAmplitude;
         var card = new Rectangle(370, 210, 540, 286);
         ToonUiKit.WoodPanel(card, readingSurface: true);
 
@@ -296,9 +329,22 @@ public sealed class SessionScene(GameServices services, int worldId, string? sta
             lineSpacing: 1.35f,
             centerLines: true);
 
-        // Cliques tratados em OnUpdate para manter isolamento de entrada sobre o minijogo abaixo
-        ToonUiKit.LabelButton(ExitContinueRect, "Continuar", ToonButtonStyle.ActionGreen, Time, fontSize: 23f, motionAmplitude: motionAmp);
-        ToonUiKit.LabelButton(ExitMapRect, "Ir ao Mapa", ToonButtonStyle.Wood, Time, fontSize: 23f, motionAmplitude: motionAmp);
+        // Cliques tratados em OnUpdate; retorno aqui aciona navegação por teclado (Tab + Enter/Espaço)
+        if (ToonUiKit.LabelButton(ExitContinueRect, "Continuar", ToonButtonStyle.ActionGreen, Time, fontSize: 23f, motionAmplitude: motionAmp))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            _confirmExit = false;
+        }
+
+        if (ToonUiKit.LabelButton(ExitMapRect, "Ir ao Mapa", ToonButtonStyle.Wood, Time, fontSize: 23f, motionAmplitude: motionAmp))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Speech.Stop();
+            if (_stageNode is not null)
+                Services.Scenes.Go(new IslandMapScene(Services, _worldId));
+            else
+                Services.Scenes.Go(new WorldMapScene(Services));
+        }
     }
 
     private void LoadNextExercise()

@@ -210,9 +210,9 @@ public sealed class PomarMiniGame : MiniGameBase
                 {
                     f.AnimTimer += dt;
                     var shakeT = f.AnimTimer / 0.24f;
-                    var wobble = MathF.Sin(f.AnimTimer * 44f) * 10f * (1f - Math.Clamp(shakeT, 0f, 1f));
+                    var wobble = MathF.Sin(f.AnimTimer * 16f) * 10f * (1f - Math.Clamp(shakeT, 0f, 1f)) * Motion;
                     f.CurrentPos = f.AnchorPos + new Vector2(wobble, 0f);
-                    f.RotationDeg = MathF.Sin(f.AnimTimer * 44f) * 14f;
+                    f.RotationDeg = MathF.Sin(f.AnimTimer * 16f) * 14f * Motion;
 
                     if (f.AnimTimer >= 0.24f)
                     {

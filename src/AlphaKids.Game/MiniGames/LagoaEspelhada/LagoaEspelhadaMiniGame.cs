@@ -564,7 +564,7 @@ public sealed class LagoaEspelhadaMiniGame : MiniGameBase
             var isHinted = HintActive && opt.IsCorrect && !isMarked;
 
             var bob = isEliminated ? 0f : MathF.Sin((Time * 2.2f) + cell.BobPhase) * 3.5f;
-            var shake = cell.ShakeTimer > 0f ? MathF.Sin(cell.ShakeTimer * 42f) * 8f * (cell.ShakeTimer / 0.45f) : 0f;
+            var shake = cell.ShakeTimer > 0f ? MathF.Sin(cell.ShakeTimer * 16f) * 8f * (cell.ShakeTimer / 0.45f) * Motion : 0f;
             var lift = (cell.HoverT * -5f) + (isMarked ? -3f : 0f);
             var scale = cell.Scale * (1f + (cell.HoverT * 0.05f) + (cell.FoundProgress * 0.04f));
 

@@ -100,9 +100,9 @@ public static class MascotRenderer
         {
             MascotMood.Talking => LiveSpeechAmplitude > 0.04f
                 ? Math.Clamp(LiveSpeechAmplitude * 1.65f, 0.12f, 1.0f)
-                : 0.25f + (0.75f * MathF.Abs(MathF.Sin(time * 11.5f))),
+                : 0.25f + (0.75f * MathF.Abs(MathF.Sin(time * 8.8f))),
             MascotMood.Happy => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.45f + (0.20f * MathF.Sin(time * 5.2f))),
-            MascotMood.Celebrating => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.72f + (0.22f * MathF.Abs(MathF.Sin(time * 9.0f)))),
+            MascotMood.Celebrating => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.72f + (0.22f * MathF.Abs(MathF.Sin(time * 8.4f)))),
             MascotMood.Encouraging => MathF.Max(LiveSpeechAmplitude * 1.4f, 0.28f),
             _ => LiveSpeechAmplitude > 0.04f ? Math.Clamp(LiveSpeechAmplitude * 1.55f, 0f, 0.95f) : 0f,
         };

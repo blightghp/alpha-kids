@@ -23,7 +23,7 @@ Decisões arquiteturais: [ADR-0023 a ADR-0029](../adr/README.md).
 
 ## Estado
 
-**Fase A entregue até a virada padrão (`TA-00`–`TA-20` e `TA-23` concluídos em `v0.4.0-alpha.5`, estágio Alpha; `TA-21` parcial aguardando gravação final de áudio; `TA-22` reservado pós-`v1.0`; `TA-24` e Fase B `TB-01`–`TB-11` planejados).** Higiene das 89 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito, visual Toon 2D ativo por padrão (`--classic` disponível como opt-out por uma versão), `54` atlas empacotados (`52` em mestra única `2x` + `2` públicos multiescala `splash_fx`/`toon_lab`), `9` rigs animados truecolor (4 protagonistas + 5 anfitriões das Ilhas 2–5), 15/15 minijogos 100 % pintados, álbum ilustrado com 48 figurinhas, 8 avatares infantis, pictogramas do léxico (`lexicon_icons`), legendas com ancoragem segura sem sobreposição e benchmark automatizado nos 4 perfis (`--bench-json`).
+**Fase A com código, arte e certificação técnica de acessibilidade/resistência concluídos (`TA-00`–`TA-20`, `TA-23` encerrado com aposentadoria do `--classic` e certificação técnica `TA-24` entregue em `v0.4.0-alpha.6`, estágio Alpha; `TA-21` parcial aguardando gravação final de áudio; `TA-22` reservado pós-`v1.0`; validação empírica de campo `TA-24` com crianças/educadores para `v1.0` e Fase B `TB-01`–`TB-11` planejados).** Higiene das 89 pranchas canônicas concluída (`IsMislabeled == false` em todas; pasta `docs/toons/` mantida apenas localmente em `.gitignore`), ADR-0029 (`DEC-07`) aceito, visual Toon 2D como caminho único padrão (fallback vetorial automático em clones sem arte privada), `54` atlas empacotados (`52` em mestra única `2x` + `2` públicos multiescala `splash_fx`/`toon_lab`), `9` rigs animados truecolor (4 protagonistas + 5 anfitriões das Ilhas 2–5), 15/15 minijogos 100 % pintados, álbum ilustrado com 48 figurinhas, 8 avatares infantis, cobertura `52/52` (`100 %`) dos pictogramas do léxico (`lexicon_icons`), legendas ancoradas sem colisão, alvos táteis ergonômicos + navegação por teclado (`KeyboardFocusNav`) + certificação CVD/`<= 3 Hz`, benchmark nos 4 perfis (`--bench-json`) e Soak Test multi-cena (`>= 240` transições).
 
 | Kit de UI (PR-G3) | Movimento |
 |---|---|
@@ -41,10 +41,10 @@ Laboratório (teclas `1`–`5` trocam de aba, `C` liga o conforto, `I` testa a �
 & "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --scene toon_lab --dev-services --quality ultra
 ```
 
-O jogo já abre no visual Toon 2D por padrão (`TA-23`); para comparar com o modo clássico legado por uma versão:
+O visual Toon 2D é o caminho único padrão desde `v0.4.0-alpha.6` (`TA-23` encerrado; `--classic` foi aposentado e ignorado silenciosamente para compatibilidade com scripts legados, preservando o fallback vetorial automático em clones sem arte privada):
 
 ```powershell
-& "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --classic
+& "src/AlphaKids.Game/bin/Release/net9.0-windows10.0.19041.0/AlphaKids.exe" --quality ultra
 ```
 
 ## Onde está no código
@@ -69,5 +69,5 @@ O jogo já abre no visual Toon 2D por padrão (`TA-23`); para comparar com o mod
 | **Íris** | Transição em que um círculo fecha e abre a cena |
 | **Socket** | Ponto nomeado de um desenho onde se prende boca, acessório ou efeito |
 | **Pacote (`TA-nn`, `TB-nn`)** | Unidade de trabalho auditável de até duas semanas |
-| **Flag `--toon` / `--classic`** | Visual Toon 2D é o padrão desde `v0.4.0-alpha.5` (`TA-23`); `--classic` desativa temporariamente por uma versão |
+| **Visual Toon 2D padrão** | Caminho único padrão desde `v0.4.0-alpha.6` (`TA-23` encerrado; `--toon` e `--classic` são aceitos sem efeito para compatibilidade com scripts legados) |
 | **Modo conforto** | Sem tremor, sem linha fervendo, sem grão, movimento reduzido a 35% |

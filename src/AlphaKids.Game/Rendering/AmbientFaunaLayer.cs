@@ -174,7 +174,7 @@ public sealed class AmbientFaunaLayer
 
     private static void DrawButterfly(Vector2 pos, Vector2 vel, float scale, Color col, float time, float phase)
     {
-        var flap = 0.35f + (0.65f * MathF.Abs(MathF.Sin((time * 9.5f) + phase)));
+        var flap = 0.35f + (0.65f * MathF.Abs(MathF.Sin((time * 8.5f) + phase)));
         var dir = vel.X >= 0f ? 1f : -1f;
         var w = 10.5f * scale * flap;
         var h = 7.5f * scale;
@@ -202,7 +202,7 @@ public sealed class AmbientFaunaLayer
     private static void DrawDragonfly(Vector2 pos, Vector2 vel, float scale, Color col, float time, float phase)
     {
         var dir = vel.X >= 0f ? 1f : -1f;
-        var buzz = MathF.Sin((time * 22f) + phase) * 2.5f * scale;
+        var buzz = MathF.Sin((time * 16f) + phase) * 2.5f * scale;
         Raylib.DrawLineEx(pos - new Vector2(8f * dir * scale, 0f), pos + new Vector2(6f * dir * scale, 0f), 2.4f * scale, col);
         Raylib.DrawEllipseV(pos + new Vector2(-1f * dir * scale, -4.5f * scale + (buzz * 0.4f)), 7.5f * scale, 2.6f * scale, Color.White.WithAlpha(0.68f));
         Raylib.DrawEllipseV(pos + new Vector2(-1f * dir * scale, 4.5f * scale - (buzz * 0.4f)), 7.5f * scale, 2.6f * scale, Color.White.WithAlpha(0.58f));

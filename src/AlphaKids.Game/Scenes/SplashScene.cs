@@ -196,7 +196,7 @@ public sealed partial class SplashScene : Scene, IDisposable
             return;
         }
 
-        if (!_navigated && (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space)))
+        if (!_navigated && !KeyboardFocusNav.IsKeyboardMode && (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space)))
             StartGame();
     }
 
@@ -233,12 +233,12 @@ public sealed partial class SplashScene : Scene, IDisposable
         if (!Raylib.IsWindowReady())
             return;
 
-        var amp = Math.Clamp(_frameProfile.MotionAmplitude, 0f, 1f);
+        var amp = _frameProfile.DecorativeMotionAmplitude;
 
         // 1. Hero Logo ALPHA KIDS (centralizado no céu aberto entre o Farol e os coqueiros direitos): o de madeira e
         // corda quando a arte local existe, senão o vetorial
         if (_logoAppear > 0.01f && !DrawPaintedLogo(amp))
-            BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 178f), 0.94f, amp <= 0f ? 0f : Time * Math.Max(0.25f, amp), _logoAppear);
+            BrandLogoRenderer.DrawHeroLogo(new Vector2(640f, 178f), 0.94f, amp <= 0f || _frameProfile.VisualComfortModeActive ? 0f : Time * Math.Max(0.25f, amp), _logoAppear);
 
         // 2. Cartão de Subtítulo Zona A — creme de leitura #FBF5E6, texto #2B2B2B em Lexend 1.0×, aro de madeira PR-G3
         if (_logoAppear > 0.35f)
@@ -311,7 +311,7 @@ public sealed partial class SplashScene : Scene, IDisposable
         if (!Raylib.IsWindowReady())
             return;
 
-        var motionAmp = Math.Clamp(_frameProfile.MotionAmplitude, 0f, 1f);
+        var motionAmp = _frameProfile.DecorativeMotionAmplitude;
 
         if (!_showAboutModal)
         {
@@ -444,7 +444,7 @@ public sealed partial class SplashScene : Scene, IDisposable
         var modal = new Rectangle(210f, 96f, 860f, 526f);
         ToonUiKit.WoodPanel(modal, readingSurface: true);
 
-        BrandLogoRenderer.DrawCompactLogo(new Vector2(modal.X + 154f, modal.Y + 52f), 0.98f, Time);
+        BrandLogoRenderer.DrawCompactLogo(new Vector2(modal.X + 154f, modal.Y + 52f), 0.98f, _frameProfile.VisualComfortModeActive ? 0f : Time);
         Text.Draw(VersionHeadline, new Vector2(modal.X + 282f, modal.Y + 30f), 18f, Theme.TextSoft, bold: true);
         Text.Draw("Apoio à Alfabetização e Dislexia", new Vector2(modal.X + 282f, modal.Y + 56f), 18f, Theme.TextSoft, bold: true);
 
@@ -480,7 +480,7 @@ public sealed partial class SplashScene : Scene, IDisposable
         Raylib.DrawRectangleRoundedLinesEx(pixPill, 0.45f, 8, 2f, Theme.Orange);
         Text.DrawInRect($"Chave Pix (CNPJ): {LegalDocuments.CompanyCnpj}", pixPill, 17f, Theme.PrimaryDark, bold: true);
 
-        var motionAmp = Math.Clamp(_frameProfile.MotionAmplitude, 0f, 1f);
+        var motionAmp = _frameProfile.DecorativeMotionAmplitude;
         if (ToonUiKit.LabelButton(new Rectangle(pixBox.X + 476f, pixBox.Y + 80f, 214f, 42f), "Copiar Chave Pix", ToonButtonStyle.ActionGreen, Time, fontSize: 16f, motionAmplitude: motionAmp))
         {
             Raylib.SetClipboardText(LegalDocuments.CompanyCnpj);
