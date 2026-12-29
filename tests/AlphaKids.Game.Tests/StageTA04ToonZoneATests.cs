@@ -113,23 +113,24 @@ public sealed class StageTA04ToonZoneATests : IDisposable
     }
 
     [Fact]
-    public void SubtitleOverlay_SwitchesBetweenClassicAndToonKitStyleAndSuppressesDuplicateBanner()
+    public void SubtitleOverlay_AlwaysUsesToonKitStyleAfterClassicRetirementAndSuppressesDuplicateBanner()
     {
-        var classic = CreateServices(toonPreview: false);
+        var legacyFlagServices = CreateServices(toonPreview: false);
         var toon = CreateServices(toonPreview: true);
-        var classicOverlay = new SubtitleOverlayRenderer();
+        var legacyOverlay = new SubtitleOverlayRenderer();
         var toonOverlay = new SubtitleOverlayRenderer();
 
-        classic.Speech.Speak("Toque na sílaba inicial!");
+        legacyFlagServices.Speech.Speak("Toque na sílaba inicial!");
         toon.Speech.Speak("Toque na sílaba inicial!");
 
         for (var i = 0; i < 10; i++)
         {
-            classicOverlay.UpdateAndDraw(classic, 1f / 60f);
+            legacyOverlay.UpdateAndDraw(legacyFlagServices, 1f / 60f);
             toonOverlay.UpdateAndDraw(toon, 1f / 60f);
         }
 
-        Assert.False(classicOverlay.LastRenderedToonKitStyle);
+        // TA-23 → TA-24: --classic aposentada, ambos usam a pílula WCAG AAA do kit Zona A
+        Assert.True(legacyOverlay.LastRenderedToonKitStyle);
         Assert.True(toonOverlay.LastRenderedToonKitStyle);
         Assert.Contains("Toque na sílaba inicial!", toonOverlay.LastCaptionText, StringComparison.Ordinal);
         Assert.True(toonOverlay.LastAlpha > 0.3f);

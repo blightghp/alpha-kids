@@ -15,6 +15,10 @@ public static class Shapes
         float borderThickness = 3f,
         bool shadow = true)
     {
+        // Os desenhos vetoriais abaixo são no-op sem janela: as telas rodam sua lógica nos testes
+        if (!Raylib.IsWindowReady())
+            return;
+
         var radiusPx = Math.Clamp(roundness * 0.5f * MathF.Min(rect.Width, rect.Height), 4f, 44f);
         var borderCol = border ?? fill;
         var bw = border.HasValue ? borderThickness : 0f;
@@ -64,6 +68,9 @@ public static class Shapes
     /// <summary>Draws a 5-pointed star (filled or outline).</summary>
     public static void DrawStar(Vector2 center, float outerRadius, Color color, float rotationDeg = 0f, bool outlineOnly = false)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var innerRadius = outerRadius * 0.45f;
         Span<Vector2> pts = stackalloc Vector2[10]; // pilha: 0 B/quadro
         var rotRad = (rotationDeg - 90f) * MathF.PI / 180f;
@@ -110,6 +117,9 @@ public static class Shapes
     /// or draws a clear mute slash when <paramref name="muted"/> is true.</summary>
     public static void DrawSpeakerIcon(Vector2 center, float size, Color color, bool speaking = false, float time = 0f, bool muted = false)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var s = size * 0.5f;
         // Speaker body
         Raylib.DrawRectangleRounded(new Rectangle(center.X - (s * 0.85f), center.Y - (s * 0.35f), s * 0.45f, s * 0.7f), 0.3f, 6, color);
@@ -145,6 +155,9 @@ public static class Shapes
     /// <summary>Draws a simple left-pointing back arrow.</summary>
     public static void DrawBackArrow(Vector2 center, float size, Color color)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var s = size * 0.45f;
         Raylib.DrawLineEx(new Vector2(center.X + s, center.Y), new Vector2(center.X - (s * 0.65f), center.Y), 5f, color);
         Raylib.DrawLineEx(new Vector2(center.X - (s * 0.8f), center.Y), new Vector2(center.X - (s * 0.05f), center.Y - (s * 0.7f)), 5f, color);
@@ -154,6 +167,9 @@ public static class Shapes
     /// <summary>Draws a checkmark icon.</summary>
     public static void DrawCheck(Vector2 center, float size, Color color)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var s = size * 0.45f;
         var a = new Vector2(center.X - (s * 0.8f), center.Y);
         var b = new Vector2(center.X - (s * 0.15f), center.Y + (s * 0.65f));
@@ -165,6 +181,9 @@ public static class Shapes
     /// <summary>Draws a crisp 8-tooth settings gear icon (Stage P-02 / Settings access).</summary>
     public static void DrawGearIcon(Vector2 center, float size, Color color)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         var rOuter = size * 0.44f;
         var rMid = size * 0.31f;
         var rInner = size * 0.14f;
@@ -206,6 +225,9 @@ public static class Shapes
     /// <summary>Draws a rounded speech bubble pointing toward <paramref name="tailTarget"/>.</summary>
     public static void DrawSpeechBubble(Rectangle rect, Vector2 tailTarget, Color fill, Color border)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         DrawCard(rect, fill, border, 0.25f, 3f, shadow: true);
         var cx = Math.Clamp(tailTarget.X, rect.X + 36, rect.X + rect.Width - 36);
         var baseY = tailTarget.Y >= rect.Y + rect.Height ? rect.Y + rect.Height - 2 : rect.Y + 2;

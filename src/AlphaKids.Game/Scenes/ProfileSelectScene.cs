@@ -18,8 +18,11 @@ namespace AlphaKids.Game.Scenes;
 /// Displays saved child profiles with the 8 illustrated child avatars (PR-UI-04) and <c>ui_universal</c>
 /// 9-slice shell, preserving full vector fallback in clean clones without private art and 0 B/frame GC.
 /// </summary>
-public sealed class ProfileSelectScene(GameServices services, bool illustratedArt = true) : Scene(services)
+public sealed class ProfileSelectScene(GameServices services, bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
+    private readonly StageGuide _welcomeGuide = new();
+    private readonly StageGuide _cornerGuide = new();
+
     private const int ProfilesPerPage = 4;
     private static readonly Color HeadingNavy = new(33, 56, 82, 255);
     private static readonly string[] CardFrames =
@@ -103,17 +106,22 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
             _noticeTimer -= dt;
             if (_noticeTimer <= 0f) _notice = null;
         }
+
+        // O portão dos pais é um overlay: enquanto ele está aberto esta cena não recebe Update
+        if (Input.KeyPressed(KeyboardKey.Escape))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Go(new SplashScene(Services));
+        }
     }
 
     protected override void OnDraw()
     {
-        if (!Raylib.IsWindowReady())
-            return;
-
+        // Sem janela (testes) os desenhos são no-op, mas os controles continuam registrados e clicáveis
         if (Raylib.IsWindowReady())
         {
             var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, comfort ? 0f : Time);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, comfort ? 0f : Time);
 
             // Soft cream veil so cards stay super readable (dyslexia-friendly contrast)
             Raylib.DrawRectangle(
@@ -154,16 +162,9 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
 
         // Back to Title Menu button
         var backCenter = new Vector2(48, 48);
-        bool back;
-        if (IsIllustrated)
-        {
-            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), Color.White);
-            back = Input.ClickedInCircle(backCenter, 31f);
-        }
-        else
-        {
-            back = Raylib.IsWindowReady() ? Widgets.BackButton(backCenter) : Input.ClickedInCircle(backCenter, 28f);
-        }
+        var back = IsIllustrated
+            ? _kit.RoundButton(backCenter, 31f, "ui_btn_round_rope_back_idle")
+            : Widgets.BackButton(backCenter);
 
         if (back)
         {
@@ -174,7 +175,7 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
 
         // Speaker button
         var muted = !Services.Speech.Enabled;
-        if (Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(126, 48), 28, Services.Speech.IsSpeaking, Time, muted: muted))
+        if (Widgets.SpeakerButton(new Vector2(126, 48), 28, Services.Speech.IsSpeaking, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
             if (muted) Services.ToggleNarration();
@@ -195,9 +196,7 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
         var musicRect = new Rectangle(872, 20, 178, 54);
         var musicClicked = IsIllustrated
             ? _kit.Button(musicRect, Services.Sfx.MusicEnabled ? "ui_btn_wood_blue_idle" : "ui_btn_option_wood_idle", musicLabel, 19f, Services.Sfx.MusicEnabled ? Color.White : ToonPalette.ReadText, shadow: Services.Sfx.MusicEnabled)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(musicRect, musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 20f)
-                : Input.ClickedIn(musicRect);
+            : Widgets.Button(musicRect, musicLabel, Services.Sfx.MusicEnabled ? Theme.Sea : Theme.Gray, Color.White, fontSize: 20f);
         if (musicClicked)
         {
             Services.ToggleMusic();
@@ -208,9 +207,7 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
         var edRect = new Rectangle(1066, 20, 184, 54);
         var edClicked = IsIllustrated
             ? _kit.Button(edRect, "ui_btn_flat_purple_idle", "Educador", 21f, Color.White, shadow: true)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(edRect, "Educador", Theme.Purple, Color.White, fontSize: 22f)
-                : Input.ClickedIn(edRect);
+            : Widgets.Button(edRect, "Educador", Theme.Purple, Color.White, fontSize: 22f);
         if (edClicked)
         {
             Services.Sfx.Play(SfxId.Click);
@@ -253,7 +250,8 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
         if (Raylib.IsWindowReady())
         {
             var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
-            MascotRenderer.Draw(new Vector2(360, 365), 1.45f, mood, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
+            if (!_welcomeGuide.TryShow(Services, new Vector2(360, 365), 1.45f, mood, Time))
+                MascotRenderer.Draw(new Vector2(360, 365), 1.45f, mood, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
 
             var bubble = new Rectangle(495, 195, 535, 178);
             Shapes.DrawSpeechBubble(bubble, new Vector2(455, 315), ToonPalette.ReadBackground, Theme.Primary);
@@ -270,9 +268,7 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
         var ctaRect = new Rectangle(520, 430, 440, 90);
         var clicked = IsIllustrated
             ? _kit.Button(ctaRect, "ui_btn_rope_green_wide_idle", "+ Nova Criança", 32f, ToonPalette.ReadText)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(ctaRect, "+ Nova Criança", Theme.Green, Color.White, fontSize: 34f)
-                : Input.ClickedIn(ctaRect);
+            : Widgets.Button(ctaRect, "+ Nova Criança", Theme.Green, Color.White, fontSize: 34f);
         if (clicked)
         {
             Services.Sfx.Play(SfxId.Click);
@@ -311,12 +307,16 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
         // Page buttons when there are more than 4 profiles
         if (totalPages > 1)
         {
+            // Lugares vazios da última página e setas ocultas guardam a posição: o foco não pula ao paginar
+            for (var i = count; i < ProfilesPerPage; i++)
+                KeyboardFocusNav.RegisterRect(default, enabled: false, out _);
+
             var prevRect = new Rectangle(46, 312, 56, 68);
             var prevClicked = IsIllustrated
                 ? _page > 0 && _kit.Button(prevRect, "ui_btn_option_wood_idle", "<", 28f, ToonPalette.ReadText)
-                : Raylib.IsWindowReady()
-                    ? Widgets.Button(prevRect, "<", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page > 0)
-                    : _page > 0 && Input.ClickedIn(prevRect);
+                : Widgets.Button(prevRect, "<", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page > 0);
+            if (IsIllustrated && _page == 0)
+                KeyboardFocusNav.RegisterRect(prevRect, enabled: false, out _);
             if (prevClicked)
             {
                 Services.Sfx.Play(SfxId.Click);
@@ -326,9 +326,9 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
             var nextRect = new Rectangle(1178, 312, 56, 68);
             var nextClicked = IsIllustrated
                 ? _page < totalPages - 1 && _kit.Button(nextRect, "ui_btn_option_wood_idle", ">", 28f, ToonPalette.ReadText)
-                : Raylib.IsWindowReady()
-                    ? Widgets.Button(nextRect, ">", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page < totalPages - 1)
-                    : _page < totalPages - 1 && Input.ClickedIn(nextRect);
+                : Widgets.Button(nextRect, ">", Theme.Panel, Theme.Text, fontSize: 28f, enabled: _page < totalPages - 1);
+            if (IsIllustrated && _page >= totalPages - 1)
+                KeyboardFocusNav.RegisterRect(nextRect, enabled: false, out _);
             if (nextClicked)
             {
                 Services.Sfx.Play(SfxId.Click);
@@ -342,15 +342,14 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
         if (Raylib.IsWindowReady())
         {
             var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Idle;
-            MascotRenderer.Draw(new Vector2(106, 632), 0.78f, mood, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
+            if (!_cornerGuide.TryShow(Services, new Vector2(106, 632), 0.78f, mood, Time))
+                MascotRenderer.Draw(new Vector2(106, 632), 0.78f, mood, Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time);
         }
 
         var newBtn = new Rectangle(450, 564, 380, 78);
         var newClicked = IsIllustrated
             ? _kit.Button(newBtn, "ui_btn_rope_green_wide_idle", "+ Nova Criança", 29f, ToonPalette.ReadText)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(newBtn, "+ Nova Criança", Theme.Green, Color.White, fontSize: 30f)
-                : Input.ClickedIn(newBtn);
+            : Widgets.Button(newBtn, "+ Nova Criança", Theme.Green, Color.White, fontSize: 30f);
         if (newClicked)
         {
             Services.Sfx.Play(SfxId.Click);
@@ -362,7 +361,8 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
 
     private bool DrawProfileCard(Rectangle rect, ChildProfile profile, int index)
     {
-        var hover = Input.IsHover(rect);
+        var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled: true, out var keyFocused);
+        var hover = Input.IsHover(rect) || keyFocused;
         var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         var accent = Theme.Playful[index % Theme.Playful.Length];
         if (!_cardTexts.TryGetValue(profile, out var texts))
@@ -451,7 +451,7 @@ public sealed class ProfileSelectScene(GameServices services, bool illustratedAr
             }
         }
 
-        return Input.ClickedIn(rect);
+        return keyActivated || Input.ClickedIn(rect);
     }
 
     private void DrawFooter()

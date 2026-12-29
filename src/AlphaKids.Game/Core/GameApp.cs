@@ -319,9 +319,8 @@ public sealed class GameApp(LaunchOptions options)
             usingDev = true;
         }
 
-        // TA-08 / TA-23: visual Toon 2D ativo por padrão (íris cartum com corte calmo no Modo de Conforto Visual);
-        // --classic restaura o fade escuro legado por uma versão.
-        var scenes = new SceneManager(options.ToonPreview ? Toon.IrisTransition.DrawOverlayComfortAware : null);
+        // TA-08 / TA-23 → TA-24: visual Toon 2D consolidado como caminho único (íris cartum com corte calmo no Modo de Conforto Visual).
+        var scenes = new SceneManager(Toon.IrisTransition.DrawOverlayComfortAware);
         scenes.OnSceneTransition = static (action, sceneName) =>
             CrashFlightRecorder.Instance.RecordEvent($"Scene.{action}", sceneName);
 

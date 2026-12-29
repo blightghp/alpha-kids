@@ -138,19 +138,19 @@ public sealed class StageAlpha5LexiconSubtitlesToonDefaultTests : IDisposable
     // ──────────────────────── 2. LexiconIconAtlas + 42 Cartões de LoadingTransitionScene ────────────────────────
 
     [PrivateArtFact(LexiconAtlas, UiAtlas, UiSlices)]
-    public void LexiconIconAtlas_Covers30WordsAndAll6Categories_AndAll42LoadingInsightsHavePaintedArt()
+    public void LexiconIconAtlas_Covers52WordsAndAll6Categories_AndAll42LoadingInsightsHavePaintedArt()
     {
         var services = CreateServicesWithProfile(seed: 503);
         services.LexiconIcons.Prepare(services.QualityManager.ActiveProfile);
         Assert.True(services.LexiconIcons.IsAvailable);
-        Assert.Equal(30, LexiconIconAtlas.CatalogedWordCount);
+        Assert.Equal(52, LexiconIconAtlas.CatalogedWordCount);
 
-        string[] sampleWords = ["abacaxi", "arara", "banana", "bola", "boto", "caju", "casa", "coco", "dado", "queijo", "sapo", "trem"];
+        string[] sampleWords = ["abacaxi", "abelha", "arara", "banana", "bola", "boneca", "boto", "caju", "carro", "casa", "chave", "chuva", "coco", "dado", "elefante", "faca", "foca", "hipopotamo", "jacare", "leite", "milho", "ninho", "ovo", "pipoca", "prato", "queijo", "rato", "sapo", "suco", "trem", "uva", "vaca", "xicara", "zebra"];
         foreach (var w in sampleWords)
             Assert.True(services.LexiconIcons.HasWord(w), $"Palavra ausente em lexicon_icons: {w}");
 
-        // Palavra rara fora do atlas retorna false sem exceção (fallback vetorial peça a peça)
-        Assert.False(services.LexiconIcons.HasWord("hipopotamo"));
+        // Chave desconhecida fora do vocabulário retorna false sem exceção (fallback vetorial seguro)
+        Assert.False(services.LexiconIcons.HasWord("dinossauro_inexistente"));
 
         foreach (InsightCategory cat in Enum.GetValues<InsightCategory>())
             Assert.True(services.LexiconIcons.HasCategory(cat), $"Categoria ausente em lexicon_icons: {cat}");
@@ -392,11 +392,11 @@ public sealed class StageAlpha5LexiconSubtitlesToonDefaultTests : IDisposable
     [Fact]
     public void ToonDefault_Island6LockedByDefault_IrisComfort_PaperAndVignetteGuards_AndFourProfileBenchmark_AllComply()
     {
-        // TA-23: Toon ativo por padrão; --classic desativa
+        // TA-23 → TA-24: Toon é o único caminho padrão; --classic é aposentada (ignorada silenciosamente)
         var defaultOpts = LaunchOptions.Parse([]);
         Assert.True(defaultOpts.ToonPreview);
         Assert.False(defaultOpts.DevServices);
-        Assert.False(LaunchOptions.Parse(["--classic"]).ToonPreview);
+        Assert.True(LaunchOptions.Parse(["--classic"]).ToonPreview);
 
         // Garante que a Ilha 6 NÃO destrava por padrão só porque ToonPreview agora é true
         var prodServices = StageP06SwiftHandScenesAndMinigamesTests.CreateHeadlessServices(seed: 506, toonPreview: true);

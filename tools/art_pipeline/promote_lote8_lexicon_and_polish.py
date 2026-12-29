@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Lote 8 Pré-v1.0 (v0.4.0-alpha.5): Pictogramas Ilustrados do Léxico (`lexicon_icons`) e
+"""Lote 8 Pré-v1.0 (v0.4.0-alpha.6): Cobertura 52/52 dos Pictogramas Ilustrados do Léxico (`lexicon_icons`) e
 Fechamento 100% Pintado dos Minijogos + Acabamento Toon 2D (`mg_polish`).
 
 Lê exclusivamente fontes pré-v1.0 confinadas ao repositório (CWE-22), com bloqueio de symlinks/ReparsePoints
@@ -9,7 +9,7 @@ bloqueio explícito contra ativos reservados pós-v1.0 (Chefes Ilhas 1–6 e Pha
 via tempfile + os.fsync + os.replace.
 
 Gera:
-    assets/art/lexicon/word_cards/lex_word_<chave>.png   30 pictogramas ilustrados do léxico
+    assets/art/lexicon/word_cards/lex_word_<chave>.png   52 pictogramas ilustrados do léxico (100% ArtKeys.Words)
     assets/art/lexicon/word_cards/lex_cat_<cat>.png       6 medalhões de categoria dos 42 cartões educativos
     assets/art/minigames/mg02/mg_02_tree_canopy.png       copa pintada do cajueiro (PomarMiniGame)
     assets/art/minigames/mg02/mg_02_tree_trunk.png        tronco tropical pintado (PomarMiniGame)
@@ -40,6 +40,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +51,7 @@ os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(MAX_SOURCE_PIXELS))
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 Image.MAX_IMAGE_PIXELS = MAX_SOURCE_PIXELS
@@ -75,6 +76,16 @@ LOTE6_VFX = "assets/art/_inbox_raw/lote6_acervo_minijogos_vfx_rigs/04_vfx_shader
 LOTE7_XPBD = "assets/art/_inbox_raw/lote7_acervo_toons_fases_chefes_rigs_ui/04_fisica_xpbd_correntes_cordas_vegetacao"
 LOTE7_SHD = "assets/art/_inbox_raw/lote7_acervo_toons_fases_chefes_rigs_ui/05_vfx_flipbooks_smears_e_mascaras_shader"
 LOTE7_FLORESTA = "assets/art/_inbox_raw/lote7_acervo_toons_fases_chefes_rigs_ui/01_camadas_parallax_hd_6_biomas/ilha_02_floresta"
+MINIGAME_WORDS_DEPOSIT = "docs/toons/imagens minijogos"
+
+CANONICAL_ARTKEY_WORDS: tuple[str, ...] = (
+    "abacaxi", "abelha", "arara", "banana", "bola", "boneca", "boto", "caju", "carro", "casa",
+    "chave", "chuva", "coco", "dado", "elefante", "estrela", "faca", "flor", "foca", "fogueira",
+    "gato", "hipopotamo", "ilha", "jacare", "leite", "lua", "macaco", "mala", "milho", "navio",
+    "ninho", "onca", "ovo", "pao", "pato", "peixe", "peteca", "pipa", "pipoca", "prato",
+    "queijo", "rato", "sapo", "sol", "suco", "tatu", "trem", "tucano", "uva", "vaca",
+    "xicara", "zebra",
+)
 
 
 class PipelineError(RuntimeError):
@@ -138,13 +149,18 @@ def write_atomic(rel: str, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path = safe_path(rel)
     fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".part", dir=str(path.parent))
+    fd_owned = True
     try:
-        with os.fdopen(fd, "wb") as fh:
+        fh = os.fdopen(fd, "wb")
+        fd_owned = False
+        with fh:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp_name, path)
-    except Exception:
+    except BaseException:
+        if fd_owned:
+            os.close(fd)
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
         raise
@@ -167,7 +183,7 @@ class SourceCache:
         self.digests: dict[str, str] = {}
         self._images: dict[str, np.ndarray] = {}
 
-    def open_rgba(self, rel: str) -> np.ndarray:
+    def open_rgba(self, rel: str, keep_cached: bool = True) -> np.ndarray:
         if rel in self._images:
             return self._images[rel]
         raw = read_bounded(rel)
@@ -182,19 +198,30 @@ class SourceCache:
             raise
         except Exception as exc:
             raise PipelineError(f"falha ao decodificar imagem '{rel}': {exc}") from exc
-        self._images[rel] = arr
+        if keep_cached:
+            self._images[rel] = arr
         return arr
 
 
 # ─────────────────────────── Utilitários de Imagem / PMA / Recorte ───────────────────────────
 
 
+def normalize_word_key(stem: str) -> str:
+    decomposed = unicodedata.normalize("NFD", stem.strip().lower())
+    ascii_only = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    cleaned = "".join(ch if ch.isalnum() else "_" for ch in ascii_only)
+    while "__" in cleaned:
+        cleaned = cleaned.replace("__", "_")
+    return cleaned.strip("_")
+
+
 def resize_pma(rgba: np.ndarray, width: int, height: int) -> np.ndarray:
-    """Redimensionamento Lanczos em alfa pré-multiplicado (evita halos escuros nas bordas)."""
+    """Redimensionamento em alfa pré-multiplicado (INTER_AREA para forte redução, LANCZOS4 caso contrário)."""
     src = rgba.astype(np.float32)
     a = src[..., 3:4] / 255.0
     pma = np.concatenate([src[..., :3] * a, src[..., 3:4]], axis=-1)
-    resized = cv2.resize(pma, (width, height), interpolation=cv2.INTER_LANCZOS4)
+    interp = cv2.INTER_AREA if (width * 2 < rgba.shape[1] or height * 2 < rgba.shape[0]) else cv2.INTER_LANCZOS4
+    resized = cv2.resize(pma, (width, height), interpolation=interp)
     out_a = np.clip(resized[..., 3:4], 0.0, 255.0)
     rgb = np.zeros_like(resized[..., :3])
     mask = out_a[..., 0] > 0.5
@@ -451,7 +478,7 @@ class BatchCollector:
         manifest = {
             "schema_version": 1,
             "lote": "lote8_lexicon_polish",
-            "stage": "v0.4.0-alpha.5",
+            "stage": "v0.4.0-alpha.6",
             "single_master_scale": 2,
             "sources": [
                 {"path": rel, "sha256": digest}
@@ -473,80 +500,58 @@ def promote_lexicon_icons(sources: SourceCache, batch: BatchCollector) -> None:
     out_dir = "assets/art/lexicon/word_cards"
     tile = 192  # @2x -> 96x96 lógico
 
-    # 1. Palavras extraídas das 48 figurinhas ilustradas (miolo da obra em medalhão circular limpo)
-    sticker_words: list[tuple[str, str, tuple[float, float, float, float]]] = [
-        ("arara", "assets/art/ui/stickers/ui_sticker_01_arara_azul.png", (0.12, 0.14, 0.88, 0.80)),
-        ("tucano", "assets/art/ui/stickers/ui_sticker_02_tucano.png", (0.12, 0.14, 0.88, 0.80)),
-        ("onca", "assets/art/ui/stickers/ui_sticker_03_onca_pintada.png", (0.12, 0.14, 0.88, 0.80)),
-        ("boto", "assets/art/ui/stickers/ui_sticker_05_boto.png", (0.12, 0.14, 0.88, 0.80)),
-        ("tatu", "assets/art/ui/stickers/ui_sticker_06_tatu_bola.png", (0.12, 0.14, 0.88, 0.80)),
-        ("caju", "assets/art/ui/stickers/ui_sticker_18_caju.png", (0.12, 0.14, 0.88, 0.80)),
-        ("pipa", "assets/art/ui/stickers/ui_sticker_20_pipa.png", (0.12, 0.14, 0.88, 0.80)),
-        ("peteca", "assets/art/ui/stickers/ui_sticker_21_peteca.png", (0.12, 0.14, 0.88, 0.80)),
-        ("fogueira", "assets/art/ui/stickers/ui_sticker_22_fogueira.png", (0.12, 0.14, 0.88, 0.80)),
-        ("pao", "assets/art/ui/stickers/ui_sticker_24_pao_de_queijo.png", (0.12, 0.16, 0.88, 0.82)),
-    ]
-    for word, src, box in sticker_words:
-        im = sources.open_rgba(src)
-        med = make_circular_medallion(im, size=tile, crop_box=box)
-        batch.emit(ctx, f"lex_word_{word}", med, f"{out_dir}/lex_word_{word}.png", [src])
+    # 1. Catálogo principal em aquarela recortada (`docs/toons/imagens minijogos`, 119 PNGs RGBA transparentes)
+    deposit_dir = safe_path(MINIGAME_WORDS_DEPOSIT)
+    if not deposit_dir.is_dir():
+        raise PipelineError(f"catálogo de imagens dos minijogos ausente: {MINIGAME_WORDS_DEPOSIT}")
 
-    # 2. Palavras recortadas diretamente de cartões de minijogos (fundo pergaminho removido -> transparente)
-    card_cutouts: list[tuple[str, str, tuple[float, float, float, float], float]] = [
-        ("abacaxi", "assets/art/minigames/mg13/mg_13_card_abacaxi.png", (0.12, 0.08, 0.88, 0.72), 32.0),
+    promoted_words: set[str] = set()
+    deposit_entries: list[tuple[str, str]] = []
+    for entry in sorted(os.listdir(deposit_dir)):
+        if not entry.lower().endswith(".png"):
+            continue
+        rel = f"{MINIGAME_WORDS_DEPOSIT}/{entry}"
+        safe_path(rel)
+        key = normalize_word_key(Path(entry).stem)
+        if not key or key in promoted_words:
+            raise PipelineError(f"chave de palavra inválida ou duplicada no depósito: '{entry}' -> '{key}'")
+        promoted_words.add(key)
+        deposit_entries.append((key, rel))
+
+    for word, src in sorted(deposit_entries, key=lambda kv: kv[0]):
+        im = sources.open_rgba(src, keep_cached=False)
+        sq = fit_square_rgba(im, tile, margin=6)
+        batch.emit(ctx, f"lex_word_{word}", sq, f"{out_dir}/lex_word_{word}.png", [src])
+
+    # 2. Complemento das 4 palavras de ArtKeys.Words ainda não presentes no depósito (recortes transparentes Lote 6)
+    fallback_cutouts: list[tuple[str, str, tuple[float, float, float, float], float]] = [
         ("bola", "assets/art/minigames/mg08/mg_08_card_bola.png", (0.14, 0.15, 0.86, 0.68), 28.0),
-        ("gato", "assets/art/minigames/mg08/mg_08_card_gato.png", (0.10, 0.10, 0.90, 0.72), 28.0),
-        ("pato", "assets/art/minigames/mg15/mg_15_card_pato.png", (0.10, 0.15, 0.90, 0.74), 28.0),
-        ("macaco", "assets/art/minigames/mg10/mg_10_card_macaco.png", (0.12, 0.12, 0.88, 0.76), 28.0),
     ]
-    for word, src, (fx0, fy0, fx1, fy1), tol in card_cutouts:
-        im = sources.open_rgba(src)
+    for word, src, (fx0, fy0, fx1, fy1), tol in fallback_cutouts:
+        if word in promoted_words:
+            continue
+        im = sources.open_rgba(src, keep_cached=False)
         h, w = im.shape[:2]
         patch = im[int(h * fy0):int(h * fy1), int(w * fx0):int(w * fx1)].copy()
         cut = keep_largest_component(extract_on_light_bg(patch, tol=tol), min_area_ratio=0.05)
-        sq = fit_square_rgba(cut, tile, margin=10)
+        sq = fit_square_rgba(cut, tile, margin=8)
         batch.emit(ctx, f"lex_word_{word}", sq, f"{out_dir}/lex_word_{word}.png", [src])
+        promoted_words.add(word)
 
-    # 3. Cenas/insetos em medalhão circular limpo (sem halo retangular nem letras estranhas!)
-    medallion_cards: list[tuple[str, str, tuple[float, float, float, float]]] = [
-        ("casa", "assets/art/minigames/mg08/mg_08_card_casa.png", (0.10, 0.08, 0.90, 0.73)),
-        ("dado", "assets/art/minigames/mg06/mg_06_recorte_card_d_dado.png", (0.64, 0.70, 0.94, 0.95)),
-        ("queijo", "assets/art/minigames/mg06/mg_06_recorte_card_q_queijo.png", (0.64, 0.70, 0.94, 0.95)),
+    fallback_transparent: list[tuple[str, str]] = [
+        ("lua", "assets/art/vfx/vfx_moon.png"),
+        ("estrela", "assets/art/ui/album/ui_album_star_gold.png"),
+        ("navio", "assets/art/maps/world_map/map_sailboat_wooden.png"),
     ]
-    for word, src, box in medallion_cards:
-        med = make_circular_medallion(sources.open_rgba(src), size=tile, crop_box=box)
-        batch.emit(ctx, f"lex_word_{word}", med, f"{out_dir}/lex_word_{word}.png", [src])
-
-    # Coco limpo: cacho de cocos verdes tropicais pintados de xpbd_08 (Row 1 esquerda — zero etiqueta/texto!)
-    src_coco = f"{LOTE7_XPBD}/xpbd_08_copa_coqueiro_palmas_articuladas_vento__d0b6dbeeb34b4a2f.jpeg"
-    coco_sheet = sources.open_rgba(src_coco)
-    ch_c, cw_c = coco_sheet.shape[:2]
-    coco_patch = coco_sheet[int(ch_c * 0.21):int(ch_c * 0.31), int(cw_c * 0.255):int(cw_c * 0.320)].copy()
-    coco_med = make_circular_medallion(coco_patch, size=tile)
-    batch.emit(ctx, "lex_word_coco", coco_med, f"{out_dir}/lex_word_coco.png", [src_coco])
-
-    transparent_props: list[tuple[str, str, tuple[float, float, float, float] | None]] = [
-        ("banana", "assets/art/minigames/mg11/mg_11_medal_banana.png", None),
-        ("sapo", "assets/art/minigames/mg04/mg_04_host_frog_lilypad.png", None),
-        ("peixe", "assets/art/minigames/mg07/mg_07_fish_tangerine.png", None),
-        ("trem", "assets/art/minigames/mg03/mg_03_prop_locomotive.png", None),
-        ("flor", "assets/art/minigames/mg15/mg_15_scenery_flowers.png", None),
-        ("sol", "assets/art/vfx/vfx_sun.png", None),
-        ("lua", "assets/art/vfx/vfx_moon.png", None),
-        ("estrela", "assets/art/ui/album/ui_album_star_gold.png", None),
-        ("ilha", "assets/art/maps/world_map/map_island_01_praia.png", None),
-        ("navio", "assets/art/maps/world_map/map_sailboat_wooden.png", None),
-        ("mala", "assets/art/minigames/mg14/mg_14_scenery_crates_suitcase.png", (0.00, 0.36, 0.44, 1.00)),
-    ]
-    for word, src, crop in transparent_props:
-        im = sources.open_rgba(src)
-        if crop is not None:
-            h, w = im.shape[:2]
-            im = im[int(h * crop[1]):int(h * crop[3]), int(w * crop[0]):int(w * crop[2])].copy()
-        sq = fit_square_rgba(im, tile, margin=10)
+    for word, src in fallback_transparent:
+        if word in promoted_words:
+            continue
+        im = sources.open_rgba(src, keep_cached=False)
+        sq = fit_square_rgba(im, tile, margin=8)
         batch.emit(ctx, f"lex_word_{word}", sq, f"{out_dir}/lex_word_{word}.png", [src])
+        promoted_words.add(word)
 
-    # 5. Os 6 medalhões ilustrados das categorias dos 42 cartões neuroeducativos (LoadingTransitionScene)
+    # 3. Os 6 medalhões ilustrados das categorias dos 42 cartões neuroeducativos (LoadingTransitionScene)
     category_sources: list[tuple[str, str]] = [
         ("cerebro", "assets/art/ui/avatars/ui_seal_mitos.png"),
         ("aprendizagem", "assets/art/ui/avatars/ui_seal_colecao_completa.png"),
@@ -556,7 +561,7 @@ def promote_lexicon_icons(sources: SourceCache, batch: BatchCollector) -> None:
         ("dica", "assets/art/ui/avatars/ui_seal_flora.png"),
     ]
     for cat, src in category_sources:
-        im = sources.open_rgba(src)
+        im = sources.open_rgba(src, keep_cached=False)
         sq = fit_square_rgba(im, tile, margin=8)
         batch.emit(ctx, f"lex_cat_{cat}", sq, f"{out_dir}/lex_cat_{cat}.png", [src])
 
@@ -859,6 +864,7 @@ def pack_contexts(contexts: list[str]) -> None:
     for ctx in contexts:
         job_path = safe_path(f"art/jobs/{ctx}.job.json")
         exports_dir = safe_path(f"art/export_{ctx}")
+        atlas_target = safe_path(f"src/AlphaKids.Game/Assets/Toon/atlas/{ctx}.atlas.json")
         cmd = [
             "dotnet", str(ATLAS_PACKER_DLL), "pack",
             "--job", str(job_path),
@@ -874,37 +880,55 @@ def pack_contexts(contexts: list[str]) -> None:
         print(res.stdout.strip())
 
         val = subprocess.run(
-            ["dotnet", str(ATLAS_PACKER_DLL), "validate", "--deep", "--atlas", str(ATLAS_OUT_DIR / f"{ctx}.atlas.json")],
+            ["dotnet", str(ATLAS_PACKER_DLL), "validate", "--deep", "--atlas", str(atlas_target)],
             cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=180,
         )
         if val.returncode != 0:
             raise PipelineError(f"AtlasPacker validate --deep falhou em '{ctx}':\n{val.stdout}\n{val.stderr}")
 
 
+def _render_contact_sheet(sorted_items: list[tuple[str, np.ndarray]], cols: int, cell_w: int, cell_h: int) -> bytes:
+    rows = max(1, math.ceil(len(sorted_items) / cols))
+    board = Image.new("RGB", (cols * cell_w, rows * cell_h), (42, 46, 54))
+    draw = ImageDraw.Draw(board)
+    for idx, (name, rgba) in enumerate(sorted_items):
+        r, c = divmod(idx, cols)
+        x0, y0 = c * cell_w, r * cell_h
+        for by in range(y0 + 8, y0 + cell_h - 32, 16):
+            for bx in range(x0 + 8, x0 + cell_w - 8, 16):
+                shade = 70 if ((bx // 16) + (by // 16)) % 2 == 0 else 56
+                draw.rectangle([bx, by, min(bx + 15, x0 + cell_w - 9), min(by + 15, y0 + cell_h - 33)],
+                               fill=(shade, shade, shade))
+        im = Image.fromarray(rgba, "RGBA")
+        im.thumbnail((cell_w - 20, cell_h - 46), Image.LANCZOS)
+        px = x0 + (cell_w - im.width) // 2
+        py = y0 + 10 + ((cell_h - 46) - im.height) // 2
+        board.paste(im, (px, py), im)
+        draw.text((x0 + 10, y0 + cell_h - 24), name[:34], fill=(245, 240, 225))
+    buf = io.BytesIO()
+    board.save(buf, "PNG", compress_level=6)
+    return buf.getvalue()
+
+
 def write_contact_sheets(batch: BatchCollector) -> None:
+    canonical_ids = {f"lex_word_{w}" for w in CANONICAL_ARTKEY_WORDS}
     for ctx, items in sorted(batch.previews.items()):
-        cols = 6 if ctx == "lexicon_icons" else 4
-        rows = math.ceil(len(items) / cols)
-        cell_w, cell_h = (220, 240) if ctx == "lexicon_icons" else (360, 260)
-        board = Image.new("RGB", (cols * cell_w, rows * cell_h), (42, 46, 54))
-        draw = ImageDraw.Draw(board)
-        for idx, (name, rgba) in enumerate(items):
-            r, c = divmod(idx, cols)
-            x0, y0 = c * cell_w, r * cell_h
-            for by in range(y0 + 8, y0 + cell_h - 32, 16):
-                for bx in range(x0 + 8, x0 + cell_w - 8, 16):
-                    shade = 70 if ((bx // 16) + (by // 16)) % 2 == 0 else 56
-                    draw.rectangle([bx, by, min(bx + 15, x0 + cell_w - 9), min(by + 15, y0 + cell_h - 33)],
-                                   fill=(shade, shade, shade))
-            im = Image.fromarray(rgba, "RGBA")
-            im.thumbnail((cell_w - 20, cell_h - 46), Image.LANCZOS)
-            px = x0 + (cell_w - im.width) // 2
-            py = y0 + 10 + ((cell_h - 46) - im.height) // 2
-            board.paste(im, (px, py), im)
-            draw.text((x0 + 10, y0 + cell_h - 24), name[:34], fill=(245, 240, 225))
-        buf = io.BytesIO()
-        board.save(buf, "PNG", compress_level=6)
-        write_atomic(f"art/relatorios/capturas_alpha5/contato_{ctx}.png", buf.getvalue())
+        sorted_items = sorted(items, key=lambda kv: kv[0])
+        if ctx == "lexicon_icons":
+            canon_items = [kv for kv in sorted_items if kv[0] in canonical_ids or kv[0].startswith("lex_cat_")]
+            write_atomic(
+                "art/relatorios/capturas_alpha6/contato_lexicon_52_words.png",
+                _render_contact_sheet(canon_items, cols=8, cell_w=200, cell_h=224),
+            )
+            write_atomic(
+                "art/relatorios/capturas_alpha6/contato_lexicon_catalogo_completo.png",
+                _render_contact_sheet(sorted_items, cols=11, cell_w=172, cell_h=196),
+            )
+        else:
+            write_atomic(
+                f"art/relatorios/capturas_alpha6/contato_{ctx}.png",
+                _render_contact_sheet(sorted_items, cols=4, cell_w=360, cell_h=260),
+            )
 
 
 def main() -> int:

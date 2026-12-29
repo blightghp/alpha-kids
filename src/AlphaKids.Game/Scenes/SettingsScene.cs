@@ -32,7 +32,7 @@ public sealed class SettingsScene(
     int initialTab = 0,
     SettingsReturnTarget returnTo = SettingsReturnTarget.WorldMap,
     int returnWorldId = 1,
-    bool illustratedArt = true) : Scene(services)
+    bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
     private static readonly int[] SessionLengthOptions = [6, 8, 10, 12];
     private static readonly string[] PreviewSyllables = ["BA", "NA", "NA"];
@@ -249,7 +249,7 @@ public sealed class SettingsScene(
 
         // Cenário favorito parado (sem movimento atrás das áreas de leitura)
         if (IsIllustrated)
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, 0f);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, 0f);
         else
             Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, Theme.Background);
     }
@@ -345,8 +345,7 @@ public sealed class SettingsScene(
         bool back;
         if (IsIllustrated)
         {
-            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), Color.White);
-            back = Input.ClickedInCircle(backCenter, 31f);
+            back = _kit.RoundButton(backCenter, 31f, "ui_btn_round_rope_back_idle");
         }
         else
         {
@@ -766,7 +765,7 @@ public sealed class SettingsScene(
             center + new Vector2(0f, 2f),
             0.22f,
             mood,
-            Time,
+            Services.QualityManager.ActiveProfile.VisualComfortModeActive ? 0f : Time,
             speechAmplitude: selected ? Services.Speech.CurrentSpeechAmplitude : 0f);
     }
 

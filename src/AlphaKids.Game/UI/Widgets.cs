@@ -23,16 +23,38 @@ public static class Widgets
     {
         var hover = enabled && Input.IsHover(rect);
         var pressed = hover && Input.Down;
+        var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled, out var keyFocused);
+
+        // Sem janela (testes) só a lógica de toque e teclado roda
+        if (Raylib.IsWindowReady())
+            DrawButtonFace(rect, label, color, textColor, fontSize, enabled, bold, hover, pressed, keyFocused);
+
+        return enabled && (keyActivated || Input.ClickedIn(rect));
+    }
+
+    private static void DrawButtonFace(
+        Rectangle rect,
+        string label,
+        Color color,
+        Color? textColor,
+        float fontSize,
+        bool enabled,
+        bool bold,
+        bool hover,
+        bool pressed,
+        bool keyFocused)
+    {
+        var visualHover = hover || keyFocused;
         var lipHeight = Math.Clamp(rect.Height * 0.11f, 4f, 8f);
-        var sink = pressed ? lipHeight * 0.72f : hover ? -2f : 0f;
+        var sink = pressed ? lipHeight * 0.72f : visualHover ? -2f : 0f;
 
         var faceRect = new Rectangle(
-            rect.X - (hover && !pressed ? 2f : 0f),
+            rect.X - (visualHover && !pressed ? 2f : 0f),
             rect.Y + sink,
-            rect.Width + (hover && !pressed ? 4f : 0f),
+            rect.Width + (visualHover && !pressed ? 4f : 0f),
             rect.Height);
 
-        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.08f) : color;
+        var fill = !enabled ? Theme.Gray : visualHover ? color.Lighten(0.08f) : color;
         var lipColor = !enabled ? Theme.Gray.Darken(0.22f) : fill.Darken(0.28f);
         var border = fill.Darken(0.18f);
         var roundness = rect.Height <= 42f ? 0.42f : 0.30f;
@@ -108,8 +130,6 @@ public static class Widgets
 
         var tc = textColor ?? (IsLight(fill) ? Theme.Text : Color.White);
         Text.DrawInRect(label, faceRect, fontSize, enabled ? tc : Theme.TextSoft, bold);
-
-        return enabled && Input.ClickedIn(rect);
     }
 
     /// <summary>Draws a 3D tactile circular button (speaker, back, settings, etc.). Returns true when clicked.</summary>
@@ -120,24 +140,32 @@ public static class Widgets
         Action<Vector2, float> drawIcon,
         bool enabled = true,
         bool pulsing = false,
-        float time = 0f)
+        float time = 0f,
+        float hitRadius = 0f)
     {
-        var (faceCenter, iconSize) = CircleButtonFace(center, radius, color, enabled, pulsing, time);
-        drawIcon(faceCenter, iconSize);
-        return enabled && Input.ClickedInCircle(center, radius);
+        var effectiveHit = hitRadius > 0f ? hitRadius : radius;
+        var keyActivated = KeyboardFocusNav.RegisterCircle(center, radius, enabled, out var keyFocused);
+        var (faceCenter, iconSize) = CircleButtonFace(center, radius, effectiveHit, color, enabled, pulsing, time, keyFocused);
+        if (Raylib.IsWindowReady())
+            drawIcon(faceCenter, iconSize);
+        return enabled && (keyActivated || Input.ClickedInCircle(center, effectiveHit));
     }
 
     private static (Vector2 FaceCenter, float IconSize) CircleButtonFace(
-        Vector2 center, float radius, Color color, bool enabled, bool pulsing, float time)
+        Vector2 center, float radius, float hitRadius, Color color, bool enabled, bool pulsing, float time, bool keyFocused)
     {
-        var hover = enabled && Input.IsHoverCircle(center, radius);
+        var hover = enabled && Input.IsHoverCircle(center, hitRadius);
         var pressed = hover && Input.Down;
-        var r = radius * (hover && !pressed ? 1.07f : 1f);
+        var visualHover = hover || keyFocused;
+        var r = radius * (visualHover && !pressed ? 1.07f : 1f);
         if (pulsing) r *= 1f + (0.05f * MathF.Sin(time * 5f));
 
         var lip = MathF.Max(3.5f, radius * 0.16f);
         var faceCenter = center + new Vector2(0, pressed ? lip * 0.65f : 0f);
-        var fill = !enabled ? Theme.Gray : hover ? color.Lighten(0.10f) : color;
+        if (!Raylib.IsWindowReady())
+            return (faceCenter, r * 1.15f);
+
+        var fill = !enabled ? Theme.Gray : visualHover ? color.Lighten(0.10f) : color;
         var lipCol = fill.Darken(0.28f);
 
         Raylib.DrawCircleV(center + new Vector2(0, lip + 3f), r, Theme.Shadow);
@@ -153,14 +181,24 @@ public static class Widgets
     }
 
     /// <summary>The mandatory replay-audio button on every voiced screen (ACCESSIBILITY #1).</summary>
-    public static bool SpeakerButton(Vector2 center, float radius, bool speaking, float time, Color? color = null, bool muted = false)
+    public static bool SpeakerButton(
+        Vector2 center,
+        float radius,
+        bool speaking,
+        float time,
+        Color? color = null,
+        bool muted = false,
+        float hitRadius = 0f,
+        bool enabled = true)
     {
-        var c = muted ? Theme.Gray : (color ?? Theme.Primary);
-        var sounding = speaking && !muted;
+        var c = !enabled || muted ? Theme.Gray : (color ?? Theme.Primary);
+        var sounding = enabled && speaking && !muted;
+        var effectiveHit = hitRadius > 0f ? hitRadius : radius;
+        var keyActivated = KeyboardFocusNav.RegisterCircle(center, radius, enabled, out var keyFocused);
         // O ícone depende do estado: desenhado aqui para não criar uma lambda a cada quadro
-        var (faceCenter, iconSize) = CircleButtonFace(center, radius, c, enabled: true, pulsing: sounding, time);
-        Shapes.DrawSpeakerIcon(faceCenter, iconSize, Color.White, sounding, time, muted);
-        return Input.ClickedInCircle(center, radius);
+        var (faceCenter, iconSize) = CircleButtonFace(center, radius, effectiveHit, c, enabled, pulsing: sounding, time, keyFocused);
+        Shapes.DrawSpeakerIcon(faceCenter, iconSize, enabled ? Color.White : Theme.TextSoft, sounding, time, muted);
+        return enabled && (keyActivated || Input.ClickedInCircle(center, effectiveHit));
     }
 
     /// <summary>Standard top-left back button.</summary>
@@ -204,16 +242,24 @@ public static class Widgets
             Text.DrawInRect(label, rect, MathF.Min(22f, rect.Height * 0.65f), Theme.Text, bold: true);
     }
 
-    /// <summary>Draws an on/off toggle switch and returns true when toggled.</summary>
-    public static bool Toggle(Rectangle rect, bool value)
+    /// <summary>Draws an on/off toggle switch with 4 visual states and returns true when toggled.</summary>
+    public static bool Toggle(Rectangle rect, bool value, bool enabled = true)
     {
-        var fill = value ? Theme.Green : Theme.Gray;
-        Raylib.DrawRectangleRounded(rect, 0.9f, 12, fill);
-        Raylib.DrawRectangleRoundedLinesEx(rect, 0.9f, 12, 2f, fill.Darken(0.2f));
-        var r = (rect.Height * 0.5f) - 4f;
-        var knobX = value ? rect.X + rect.Width - r - 5f : rect.X + r + 5f;
-        Raylib.DrawCircleV(new Vector2(knobX, rect.Y + (rect.Height * 0.5f)), r, Color.White);
-        return Input.ClickedIn(rect);
+        var hover = enabled && Input.IsHover(rect);
+        var pressed = hover && Input.Down;
+        var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled, out var keyFocused);
+        if (Raylib.IsWindowReady())
+        {
+            var baseFill = !enabled ? Theme.Gray.Lighten(0.15f) : value ? Theme.Green : Theme.Gray;
+            var fill = !enabled ? baseFill : pressed ? baseFill.Darken(0.12f) : (hover || keyFocused) ? baseFill.Lighten(0.08f) : baseFill;
+            Raylib.DrawRectangleRounded(rect, 0.9f, 12, fill);
+            Raylib.DrawRectangleRoundedLinesEx(rect, 0.9f, 12, (hover || keyFocused) ? 2.8f : 2f, fill.Darken(0.24f));
+            var r = (rect.Height * 0.5f) - 4f;
+            var knobX = value ? rect.X + rect.Width - r - 5f : rect.X + r + 5f;
+            Raylib.DrawCircleV(new Vector2(knobX, rect.Y + (rect.Height * 0.5f)), r, enabled ? Color.White : Theme.Panel);
+        }
+
+        return enabled && (keyActivated || Input.ClickedIn(rect));
     }
 
     /// <summary>Draws a horizontal slider (0..1) and returns the updated value.</summary>
@@ -253,11 +299,14 @@ public static class Widgets
         bool allowHyphen = false,
         float fontSize = 32f)
     {
-        Shapes.DrawCard(rect, Color.White, active ? Theme.Primary : Theme.Gray, 0.22f, active ? 3.5f : 2f, shadow: true);
-
-        if (active)
+        // O campo também é um item de foco. No modo teclado só o campo focalizado captura: fora dele, Enter, Espaço e
+        // setas ficam para o controle que está com o foco
+        KeyboardFocusNav.RegisterRect(rect, enabled: true, out var focused);
+        var capturing = KeyboardFocusNav.IsKeyboardMode ? focused : active;
+        if (capturing && Input.InteractionEnabled)
         {
-            var ch = Raylib.GetCharPressed();
+            KeyboardFocusNav.MarkTextInputActive();
+            var ch = Input.CharPressed();
             while (ch > 0)
             {
                 var c = (char)ch;
@@ -266,26 +315,34 @@ public static class Widgets
                     : char.IsLetter(c) || c == ' ' || (allowHyphen && (c == '-' || c == '/'));
                 if (value.Length < maxLength && allowed)
                     value += c;
-                ch = Raylib.GetCharPressed();
+                ch = Input.CharPressed();
             }
 
-            if (Raylib.IsKeyPressed(KeyboardKey.Backspace) && value.Length > 0)
+            if (Input.KeyPressed(KeyboardKey.Backspace) && value.Length > 0)
                 value = value[..^1];
         }
+
+        if (Raylib.IsWindowReady())
+            DrawTextInputBox(rect, value, placeholder, time, capturing, fontSize);
+        return value;
+    }
+
+    private static void DrawTextInputBox(Rectangle rect, string value, string placeholder, float time, bool capturing, float fontSize)
+    {
+        Shapes.DrawCard(rect, Color.White, capturing ? Theme.Primary : Theme.Gray, 0.22f, capturing ? 3.5f : 2f, shadow: true);
 
         var display = string.IsNullOrEmpty(value) ? placeholder : value;
         var col = string.IsNullOrEmpty(value) ? Theme.TextSoft : Theme.Text;
         var textPos = new Vector2(rect.X + 18, rect.Y + ((rect.Height - fontSize) / 2f));
         Text.Draw(display, textPos, fontSize, col, bold: !string.IsNullOrEmpty(value));
 
-        if (active && MathF.Sin(time * 6f) > 0)
+        // >= 0f garante cursor estático visível quando time == 0f (Modo de Conforto Visual)
+        if (capturing && MathF.Sin(time * 6f) >= 0f)
         {
             var w = string.IsNullOrEmpty(value) ? 0f : Text.Measure(value, fontSize, bold: true).X;
             var cx = textPos.X + w + 4f;
             Raylib.DrawLineEx(new Vector2(cx, rect.Y + 12), new Vector2(cx, rect.Y + rect.Height - 12), 3f, Theme.Primary);
         }
-
-        return value;
     }
 
     /// <summary>Draws a large accessible checkbox with label and returns true when toggled.</summary>
@@ -293,25 +350,32 @@ public static class Widgets
     {
         var boxSize = 32f;
         var box = new Rectangle(hitRect.X, hitRect.Y + ((hitRect.Height - boxSize) * 0.5f), boxSize, boxSize);
-        var hover = Input.IsHover(hitRect);
-        var borderCol = isChecked ? Theme.GreenDark : hover ? Theme.Primary : Theme.Gray.Darken(0.15f);
-        var fillCol = isChecked ? Theme.Green : Color.White;
+        var keyActivated = KeyboardFocusNav.RegisterRect(hitRect, enabled: true, out var keyFocused);
+        var hover = Input.IsHover(hitRect) || keyFocused;
+        if (Raylib.IsWindowReady())
+        {
+            var borderCol = isChecked ? Theme.GreenDark : hover ? Theme.Primary : Theme.Gray.Darken(0.15f);
+            var fillCol = isChecked ? Theme.Green : Color.White;
 
-        Raylib.DrawRectangleRounded(box, 0.28f, 8, fillCol);
-        Raylib.DrawRectangleRoundedLinesEx(box, 0.28f, 8, 3f, borderCol);
-        if (isChecked)
-            Shapes.DrawCheck(new Vector2(box.X + (box.Width * 0.5f), box.Y + (box.Height * 0.5f)), boxSize * 0.72f, Color.White);
+            Raylib.DrawRectangleRounded(box, 0.28f, 8, fillCol);
+            Raylib.DrawRectangleRoundedLinesEx(box, 0.28f, 8, 3f, borderCol);
+            if (isChecked)
+                Shapes.DrawCheck(new Vector2(box.X + (box.Width * 0.5f), box.Y + (box.Height * 0.5f)), boxSize * 0.72f, Color.White);
 
-        var textX = box.X + boxSize + 14f;
-        var textW = MathF.Max(80f, hitRect.Width - boxSize - 14f);
-        Text.DrawWrapped(label, new Vector2(textX, hitRect.Y + 4f), textW, fontSize, Theme.Text, bold: isChecked, lineSpacing: 1.25f);
+            var textX = box.X + boxSize + 14f;
+            var textW = MathF.Max(80f, hitRect.Width - boxSize - 14f);
+            Text.DrawWrapped(label, new Vector2(textX, hitRect.Y + 4f), textW, fontSize, Theme.Text, bold: isChecked, lineSpacing: 1.25f);
+        }
 
-        return Input.ClickedIn(hitRect);
+        return keyActivated || Input.ClickedIn(hitRect);
     }
 
     /// <summary>Draws a soft dimmed backdrop for modals / overlays.</summary>
     public static void DimBackdrop(float alpha = 0.45f)
     {
+        if (!Raylib.IsWindowReady())
+            return;
+
         Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, new Color(25, 22, 40, (int)(255 * alpha)));
     }
 

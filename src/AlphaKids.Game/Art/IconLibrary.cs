@@ -15,6 +15,12 @@ public static class IconLibrary
     /// <summary>Active painted lexicon atlas bound by <see cref="GameApp"/> / lessons (null in clean public clones).</summary>
     internal static LexiconIconAtlas? ActiveLexicon { get; set; }
 
+    /// <summary>
+    /// Verdadeiro quando esta palavra tem aquarela pintada residente. Sem ela, o cartão mantém a própria moldura
+    /// e o desenho de reserva volta a ganhar o aro de fundo.
+    /// </summary>
+    internal static bool HasPaintedWord(string? key) => ActiveLexicon is { IsAvailable: true } lexicon && lexicon.HasWord(key);
+
     public static void Draw(string? key, Vector2 center, float size, float time = 0f) =>
         Draw(key, center, size, time, alpha: 1f, tiltDeg: 0f);
 

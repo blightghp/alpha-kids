@@ -27,7 +27,7 @@ public sealed partial class IslandMapScene(
     GameServices services,
     int worldId,
     string? newlyCompletedStageId = null,
-    IReadOnlyList<string>? newlyUnlockedStageIds = null) : Scene(services), IDisposable
+    IReadOnlyList<string>? newlyUnlockedStageIds = null) : Scene(services), IDisposable, IPaintedBackdropScene
 {
     private static readonly Vector2 MapOrigin = new(64f, 108f);
     private static readonly Vector2 MapSize = new(1152f, 444f);
@@ -270,8 +270,9 @@ public sealed partial class IslandMapScene(
         // Advance Lalá's real flight controller (10-pose wingbeats + Lie-group banking + dynamic shadow!)
         UpdateLalaFlight(dt);
 
-        _praiaTerrain3D?.Update(dt, _lastFlightPose.WorldPosition);
-        _biomeTerrain3D?.Update(dt, _lastFlightPose.WorldPosition);
+        var calm = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
+        _praiaTerrain3D?.Update(dt, _lastFlightPose.WorldPosition, calm);
+        _biomeTerrain3D?.Update(dt, _lastFlightPose.WorldPosition, calm);
 
         // Anfitrião da ilha: depois da câmera, para o apoio acompanhar o terreno no mesmo quadro
         UpdateTicoHost(dt);
@@ -282,16 +283,16 @@ public sealed partial class IslandMapScene(
         var feat = Services.EffectiveFeatures;
         if (feat.XpbdPhysicsEnabled && feat.XpbdSubSteps > 0 && _ropes.Count > 0 && DrawsVectorBunting)
         {
-            var windX = 52f + (MathF.Sin(Time * 1.8f) * 34f) + (MathF.Cos(Time * 3.1f) * 14f);
-            var windY = MathF.Sin(Time * 2.3f) * 10f;
-            _xpbd.ApplyRadialPush(Input.Mouse, 64f, new Vector2(MathF.Sin(Time * 6f) * 28f, -18f));
+            var windX = 52f + (MathF.Sin(AmbientTime * 1.8f) * 34f) + (MathF.Cos(AmbientTime * 3.1f) * 14f);
+            var windY = MathF.Sin(AmbientTime * 2.3f) * 10f;
+            _xpbd.ApplyRadialPush(Input.Mouse, 64f, new Vector2(MathF.Sin(AmbientTime * 6f) * 28f, -18f));
             if (_lalaFlight.IsInFlight)
                 _xpbd.ApplyRadialPush(_avatarPos, 62f, new Vector2(_avatarFacingDir * 28f, 36f));
             _xpbd.Step(dt, new Vector2(0f, 340f), new Vector2(windX, windY), damping: 1.55f, subSteps: feat.XpbdSubSteps);
         }
 
         // Step O(1) Flow Field ambient fauna avoiding reading panels
-        _fauna.Update(dt, Time);
+        _fauna.Update(calm ? 0f : dt, AmbientTime);
     }
 
     protected override void OnDraw()
@@ -304,7 +305,7 @@ public sealed partial class IslandMapScene(
             DrawPaintedBackdrop();
             // Atrás das etapas: no mapa pintado a fauna não passa por cima dos nomes
             if (DrawsAmbientFauna)
-                _fauna.Draw(Time);
+                _fauna.Draw(AmbientTime);
         }
         else if (_praiaTerrain3D is not null)
         {
@@ -334,7 +335,7 @@ public sealed partial class IslandMapScene(
 
         // 6. Dyslexia-safe ambient biome fauna avoiding HUD & reading card
         if (_painted is null)
-            _fauna.Draw(Time);
+            _fauna.Draw(AmbientTime);
 
         // 7. Top HUD bar & bottom tactile SDF Selected-Stage info card (rendered ABOVE 3D for razor-sharp Lexend!)
         DrawTopHud(_profile);
@@ -379,6 +380,9 @@ public sealed partial class IslandMapScene(
 
     private void HandleKeyboardSelection()
     {
+        if (KeyboardFocusNav.IsKeyboardMode)
+            return;
+
         var forward = Input.KeyPressed(KeyboardKey.Right) || Input.KeyPressed(KeyboardKey.D);
         var backward = !forward && (Input.KeyPressed(KeyboardKey.Left) || Input.KeyPressed(KeyboardKey.A));
         var launch = !forward && !backward && (Input.KeyPressed(KeyboardKey.Enter) || Input.KeyPressed(KeyboardKey.Space));

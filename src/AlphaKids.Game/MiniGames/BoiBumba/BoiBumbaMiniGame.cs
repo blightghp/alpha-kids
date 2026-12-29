@@ -463,7 +463,8 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
 
     private void DrawTopMedallionAndBeats()
     {
-        var hasPicture = !string.IsNullOrWhiteSpace(Exercise.ImageKey);
+        var picKey = Services.LexiconIcons.ResolveWordKey(Exercise.ImageKey, Exercise.Focus);
+        var hasPicture = !string.IsNullOrWhiteSpace(picKey);
         var card = new Rectangle(430f, 172f, 420f, 88f);
         LessonHudKit.DrawToonReadingCard(card, highlighted: HintActive);
 
@@ -472,7 +473,7 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
             var picPos = new Vector2(492f, 216f);
             Raylib.DrawCircleV(picPos, 36f, Theme.Background);
             Raylib.DrawCircleLinesV(picPos, 36f, Theme.Orange.WithAlpha(0.65f));
-            IconLibrary.Draw(Exercise.ImageKey, picPos, 68f, Time);
+            IconLibrary.Draw(picKey, picPos, 68f, Time);
 
             var muted = !Services.Speech.Enabled;
             DrawSpeakingRing(new Vector2(598f, 216f));
@@ -575,7 +576,7 @@ public sealed class BoiBumbaMiniGame : MiniGameBase
     private void DrawIlluminatedSyllables(bool isHintRhythmMode)
     {
         var count = _syllables.Count;
-        var activeRhythmIdx = isHintRhythmMode ? ((int)(Time / 0.65f)) % count : -1;
+        var activeRhythmIdx = isHintRhythmMode ? ((int)(RealTime / 0.65f)) % count : -1;
 
         for (var i = 0; i < count; i++)
         {

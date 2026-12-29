@@ -104,7 +104,7 @@ public sealed class LalaCrestXpbdChain
             UsedBakedAnalyticalFallback = true;
             LastSubStepsExecuted = 0;
 
-            var amp = Math.Clamp(profile.MotionAmplitude, 0f, 1f);
+            var amp = profile.DecorativeMotionAmplitude; // Conforto: crista sem brisa
             var theta = Math.Clamp((-0.0018f * vel.X) - (0.0012f * vel.Y), -0.48f, 0.48f)
                 + (amp * 0.05f * MathF.Sin(4.2f * elapsedTime));
             CurrentAngleRad = theta;

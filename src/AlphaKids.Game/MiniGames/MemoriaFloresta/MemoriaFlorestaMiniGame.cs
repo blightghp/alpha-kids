@@ -366,7 +366,8 @@ public sealed partial class MemoriaFlorestaMiniGame : MiniGameBase
                         MathF.Min(vis.Width - 28f, 118f),
                         card.Matched ? Theme.Green : Theme.Primary,
                         parallax,
-                        Time);
+                        Time * Motion,
+                        drawBackingRing: !(painted && IconLibrary.HasPaintedWord(card.Option.ImageKey)));
                 }
 
                 if (card.Matched)

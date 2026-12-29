@@ -156,11 +156,20 @@ public sealed class StageAlpha4AlbumProfilesHostsTests : IDisposable
         Assert.False(services.ToonAtlases.TryGetAtlas("album_stickers_p3", out _));
         Assert.False(services.ToonAtlases.TryGetAtlas("album_stickers_p4", out _));
 
-        // Trocar para o spread 2 descarrega p1 e mantém somente p3 residente
+        // Ao virar para o spread 2, p1 fica só até a folha pousar (ela ainda mostra as figurinhas antigas)
         scene.TurnToSpread(2);
         scene.Update(1f / 60f);
         Assert.Equal(2, scene.SpreadIndex);
         Assert.Equal(2, scene.ResidentStickerSpread);
+        Assert.True(scene.IsPageFlipPlaying);
+        Assert.True(services.ToonAtlases.TryGetAtlas("album_stickers_p1", out _));
+        Assert.True(services.ToonAtlases.TryGetAtlas("album_stickers_p3", out _));
+
+        for (var frame = 0; frame < 60; frame++)
+            scene.Update(1f / 60f);
+
+        // Depois da virada, somente p3 continua residente
+        Assert.False(scene.IsPageFlipPlaying);
         Assert.False(services.ToonAtlases.TryGetAtlas("album_stickers_p1", out _));
         Assert.True(services.ToonAtlases.TryGetAtlas("album_stickers_p3", out _));
 

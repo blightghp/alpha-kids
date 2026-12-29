@@ -18,8 +18,10 @@ namespace AlphaKids.Game.Scenes;
 /// avatars (PR-UI-04: Caio, Bia, Lucas, Tainá, Pedro, Mariana, Yumi e Léo) over <c>ui_universal</c>,
 /// preserving 100% compatibility with legacy avatar keys and vector fallback without private art.
 /// </summary>
-public sealed class CreateProfileScene(GameServices services, bool illustratedArt = true) : Scene(services)
+public sealed class CreateProfileScene(GameServices services, bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
+    private readonly StageGuide _guide = new();
+
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
     private static readonly Color HeadingNavy = new(33, 56, 82, 255);
 
@@ -46,6 +48,8 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
 
     internal bool IsIllustrated => _illustratedArt && _kit.IsAvailable;
     internal bool HasIllustratedAvatars => _illustratedArt && _avatars.IsAvailable;
+    internal string NameForTest => _name;
+    internal string SelectedAvatarForTest => _selectedAvatar;
 
     public override void Enter()
     {
@@ -78,19 +82,24 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
         PrepareArt();
         if (_created) return;
 
-        if (Input.KeyPressed(KeyboardKey.Enter) && IsNameValid)
+        if (Input.KeyPressed(KeyboardKey.Escape))
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Go(new ProfileSelectScene(Services));
+            return;
+        }
+
+        if (!KeyboardFocusNav.IsKeyboardMode && Input.KeyPressed(KeyboardKey.Enter) && IsNameValid)
             CreateAndStart();
     }
 
     protected override void OnDraw()
     {
-        if (!Raylib.IsWindowReady())
-            return;
-
+        // Sem janela (testes) os desenhos são no-op, mas os controles continuam registrados e clicáveis
         var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         if (Raylib.IsWindowReady())
         {
-            WorldBackgrounds.Draw(Services.ActivePreferredTheme, comfort ? 0f : Time);
+            Services.Backdrop.Draw(Services.ActivePreferredTheme, Services.QualityManager.ActiveProfile, comfort ? 0f : Time);
             Raylib.DrawRectangle(
                 0,
                 0,
@@ -104,16 +113,9 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
 
         // Top Bar
         var backCenter = new Vector2(58, 48);
-        bool back;
-        if (IsIllustrated)
-        {
-            _kit.Image("ui_btn_round_rope_back_idle", new Rectangle(backCenter.X - 31f, backCenter.Y - 31f, 62f, 62f), Color.White);
-            back = Input.ClickedInCircle(backCenter, 31f);
-        }
-        else
-        {
-            back = Raylib.IsWindowReady() ? Widgets.BackButton(backCenter) : Input.ClickedInCircle(backCenter, 28f);
-        }
+        var back = IsIllustrated
+            ? _kit.RoundButton(backCenter, 31f, "ui_btn_round_rope_back_idle")
+            : Widgets.BackButton(backCenter);
 
         if (back)
         {
@@ -125,7 +127,7 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
         IllustratedUiKit.Label("Nova Criança", 112, 28, 38f, IsIllustrated ? HeadingNavy : Theme.PrimaryDark, bold: true);
 
         var muted = !Services.Speech.Enabled;
-        if (Raylib.IsWindowReady() && Widgets.SpeakerButton(new Vector2(1216, 48), 30, Services.Speech.IsSpeaking, comfort ? 0f : Time, muted: muted))
+        if (Widgets.SpeakerButton(new Vector2(1216, 48), 30, Services.Speech.IsSpeaking, comfort ? 0f : Time, muted: muted))
         {
             Services.Sfx.Play(SfxId.Click);
             if (muted) Services.ToggleNarration();
@@ -139,11 +141,10 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
         var ctaRect = new Rectangle(425, 616, 430, 80);
         var ctaClicked = IsIllustrated
             ? IsNameValid && _kit.Button(ctaRect, "ui_btn_rope_green_wide_idle", "Começar Aventura!", 30f, ToonPalette.ReadText)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(ctaRect, "Começar Aventura!", Theme.Green, Color.White, fontSize: 32f, enabled: IsNameValid)
-                : IsNameValid && Input.ClickedIn(ctaRect);
+            : Widgets.Button(ctaRect, "Começar Aventura!", Theme.Green, Color.White, fontSize: 32f, enabled: IsNameValid);
         if (IsIllustrated && !IsNameValid)
         {
+            KeyboardFocusNav.RegisterRect(ctaRect, enabled: false, out _); // guarda o lugar: os índices não andam
             _kit.Panel("ui_btn_option_wood_idle", ctaRect, new Color((byte)200, (byte)195, (byte)190, (byte)220), ctaRect.Height / 42f);
             IllustratedUiKit.Centered("Começar Aventura!", ctaRect, 28f, Theme.TextSoft, bold: true);
         }
@@ -170,7 +171,8 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
         if (Raylib.IsWindowReady())
         {
             var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Happy;
-            MascotRenderer.Draw(new Vector2(126, 200), 0.82f, mood, comfort ? 0f : Time);
+            if (!_guide.TryShow(Services, new Vector2(126, 200), 0.82f, mood, Time))
+                MascotRenderer.Draw(new Vector2(126, 200), 0.82f, mood, comfort ? 0f : Time);
 
             var bubble = new Rectangle(200, 140, 424, 92);
             ToonZoneA.SpeechBalloon(
@@ -179,10 +181,11 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
                 "Como você se chama?\nDigite o nome da criança:",
                 fontSize: 21f);
 
-            var inputRect = new Rectangle(76, 254, 544, 72);
-            _name = Widgets.TextInput(inputRect, _name, "Digite seu nome...", maxLength: 16, time: comfort ? 0f : Time, active: true);
-            Text.Draw("Digite no teclado ou toque nas letras:", 78, 342, 18f, Theme.TextSoft);
         }
+
+        var inputRect = new Rectangle(76, 254, 544, 72);
+        _name = Widgets.TextInput(inputRect, _name, "Digite seu nome...", maxLength: 16, time: comfort ? 0f : Time, active: true);
+        Text.Draw("Digite no teclado ou toque nas letras:", 78, 342, 18f, Theme.TextSoft);
 
         DrawKeyRow(KeyboardRow1, 74, 376, 39f, 44f, 4f);
         DrawKeyRow(KeyboardRow2, 74, 430, 39f, 44f, 4f);
@@ -190,20 +193,17 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
         var spaceRect = new Rectangle(74, 486, 260, 50);
         var spaceClicked = IsIllustrated
             ? _kit.Button(spaceRect, "ui_btn_option_wood_idle", "Espaço", 19f, ToonPalette.ReadText)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(spaceRect, "Espaço", Theme.Background, Theme.Text, fontSize: 20f)
-                : Input.ClickedIn(spaceRect);
+            : Widgets.Button(spaceRect, "Espaço", Theme.Background, Theme.Text, fontSize: 20f);
         if (spaceClicked)
             AppendKey(" ");
 
         var delRect = new Rectangle(350, 486, 268, 50);
         var delClicked = IsIllustrated
             ? _name.Length > 0 && _kit.Button(delRect, "ui_btn_wood_orange_idle", "Apagar", 19f, Color.White, shadow: true)
-            : Raylib.IsWindowReady()
-                ? Widgets.Button(delRect, "Apagar", Theme.Orange, Color.White, fontSize: 20f, enabled: _name.Length > 0)
-                : _name.Length > 0 && Input.ClickedIn(delRect);
+            : Widgets.Button(delRect, "Apagar", Theme.Orange, Color.White, fontSize: 20f, enabled: _name.Length > 0);
         if (IsIllustrated && _name.Length == 0)
         {
+            KeyboardFocusNav.RegisterRect(delRect, enabled: false, out _); // guarda o lugar: o foco não cai no avatar
             _kit.Panel("ui_btn_option_wood_idle", delRect, new Color((byte)200, (byte)195, (byte)190, (byte)210), delRect.Height / 42f);
             IllustratedUiKit.Centered("Apagar", delRect, 19f, Theme.TextSoft, bold: true);
         }
@@ -222,9 +222,7 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
             var rect = new Rectangle(startX + (i * (keyW + gap)), y, keyW, keyH);
             var clicked = IsIllustrated
                 ? _kit.Button(rect, "ui_frame_card_inset_cream", keys[i], 19f, ToonPalette.ReadText)
-                : Raylib.IsWindowReady()
-                    ? Widgets.Button(rect, keys[i], Theme.Background, Theme.PrimaryDark, fontSize: 20f)
-                    : Input.ClickedIn(rect);
+                : Widgets.Button(rect, keys[i], Theme.Background, Theme.PrimaryDark, fontSize: 20f);
             if (clicked)
                 AppendKey(keys[i]);
         }
@@ -281,7 +279,8 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
             var rect = new Rectangle(startX + (col * (cellW + gapX)), startY + (row * (cellH + gapY)), cellW, cellH);
 
             var selected = key == _selectedAvatar;
-            var hover = Input.IsHover(rect);
+            var keyActivated = KeyboardFocusNav.RegisterRect(rect, enabled: true, out var keyFocused);
+            var hover = Input.IsHover(rect) || keyFocused;
             var scale = comfort ? 1f : selected ? 0.94f + (0.08f * _avatarBounce) : hover ? 1.03f : 1f;
             var drawW = rect.Width * scale;
             var drawH = rect.Height * scale;
@@ -322,7 +321,7 @@ public sealed class CreateProfileScene(GameServices services, bool illustratedAr
                 }
             }
 
-            if (Input.ClickedIn(rect))
+            if (keyActivated || Input.ClickedIn(rect))
             {
                 _selectedAvatar = key;
                 _avatarBounce = comfort ? 1f : 0f;

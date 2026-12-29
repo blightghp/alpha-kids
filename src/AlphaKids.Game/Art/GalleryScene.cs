@@ -11,11 +11,28 @@ namespace AlphaKids.Game.Art;
 /// <summary>Debug art gallery (--scene gallery) showcasing all icons, stickers, avatars, mascot moods and worlds.</summary>
 public sealed class GalleryScene(GameServices services) : Scene(services)
 {
+    private static readonly string[] StickerKeys = [.. StickerCatalog.All.Select(static s => s.Key)];
     private int _page;
     private int _worldIdx;
 
+    public override void Enter()
+    {
+        Services.LexiconIcons.Prepare(Services.QualityManager.ActiveProfile);
+        if (Services.LexiconIcons.IsAvailable)
+            IconLibrary.ActiveLexicon = Services.LexiconIcons;
+    }
+
+    public override void Exit()
+    {
+        if (ReferenceEquals(IconLibrary.ActiveLexicon, Services.LexiconIcons))
+            IconLibrary.ActiveLexicon = null;
+        Services.LexiconIcons.Release();
+    }
+
     protected override void OnUpdate(float dt)
     {
+        if (KeyboardFocusNav.IsKeyboardMode)
+            return;
         if (Input.KeyPressed(Raylib_cs.KeyboardKey.Right)) _page = (_page + 1) % 4;
         if (Input.KeyPressed(Raylib_cs.KeyboardKey.Left)) _page = (_page + 3) % 4;
     }
@@ -26,7 +43,7 @@ public sealed class GalleryScene(GameServices services) : Scene(services)
         WorldBackgrounds.Draw(themes[_worldIdx % themes.Length], Time);
 
         Shapes.DrawCard(new Raylib_cs.Rectangle(24, 16, 1232, 68), Theme.Panel.WithAlpha(0.95f), Theme.Primary, 0.25f);
-        string[] titles = ["Palavras (ArtKeys)", "Figurinhas (24)", "Avatares & Mascote Lalá", "Fundos dos Mundos"];
+        string[] titles = ["Palavras (52 ArtKeys)", "Figurinhas (48)", "Avatares & Mascote Lalá", "Fundos dos Mundos"];
         Text.DrawCentered($"Galeria de Arte — {titles[_page]} ({_page + 1}/4)", 640, 50, 28, Theme.Text, bold: true);
 
         if (Widgets.Button(new Raylib_cs.Rectangle(40, 26, 150, 48), "< Anterior", Theme.Primary, fontSize: 22))
@@ -40,7 +57,7 @@ public sealed class GalleryScene(GameServices services) : Scene(services)
                 DrawGrid(ArtKeys.Words, 13, 4);
                 break;
             case 1:
-                DrawGrid(StickerCatalog.All.Select(s => s.Key).ToList(), 6, 4);
+                DrawGrid(StickerKeys, 8, 6);
                 break;
             case 2:
                 DrawAvatarsAndMascot();

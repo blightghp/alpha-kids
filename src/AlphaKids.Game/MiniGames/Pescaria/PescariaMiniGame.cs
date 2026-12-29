@@ -182,7 +182,7 @@ public sealed class PescariaMiniGame : MiniGameBase
                 fish.Position = Vector2.Lerp(fish.Position, targetLiftPos, Math.Clamp(dt * 5.5f, 0f, 1f));
                 fish.Position = new Vector2(
                     fish.Position.X,
-                    fish.Position.Y + (MathF.Sin(Time * 9f) * 1.5f * liftEase));
+                    fish.Position.Y + (MathF.Sin(Time * 9f * Motion) * 1.5f * liftEase));
                 continue;
             }
 
@@ -205,7 +205,7 @@ public sealed class PescariaMiniGame : MiniGameBase
                 fish.Direction = -1f;
             }
 
-            var bobY = MathF.Sin((Time * 2.4f) + fish.Phase) * 4.5f;
+            var bobY = MathF.Sin((Time * 2.4f * Motion) + fish.Phase) * 4.5f;
             var diveOffset = eliminated ? 8f : 0f;
             fish.Position = new Vector2(nextX, fish.BaseLaneY + bobY + diveOffset);
         }
@@ -341,13 +341,13 @@ public sealed class PescariaMiniGame : MiniGameBase
         else
         {
             desiredHook = new Vector2(
-                PondRect.X + (PondRect.Width * 0.5f) + (MathF.Sin(Time * 1.1f) * 90f),
-                PondRect.Y + 72f + (MathF.Sin(Time * 2.2f) * 10f));
+                PondRect.X + (PondRect.Width * 0.5f) + (MathF.Sin(Time * 1.1f * Motion) * 90f),
+                PondRect.Y + 72f + (MathF.Sin(Time * 2.2f * Motion) * 10f));
         }
 
         var desiredTip = new Vector2(
             Math.Clamp(Easing.Lerp(PoleBase.X, desiredHook.X, 0.72f), PondRect.X + 90f, PondRect.X + PondRect.Width - 90f),
-            196f + (MathF.Sin(Time * 2.4f) * 3f));
+            196f + (MathF.Sin(Time * 2.4f * Motion) * 3f));
 
         var follow = Math.Clamp(dt * 14f, 0f, 1f);
         _rodTip = Vector2.Lerp(_rodTip, desiredTip, follow);
@@ -547,10 +547,10 @@ public sealed class PescariaMiniGame : MiniGameBase
     private static float FishScale(SwimFish fish, bool isHooked) =>
         fish.Scale * (1f + (fish.HoverT * 0.06f) + (isHooked ? 0.07f : 0f));
 
-    private static Vector2 FishCenter(SwimFish fish)
+    private Vector2 FishCenter(SwimFish fish)
     {
         var wiggleOffset = fish.WiggleTimer > 0f
-            ? MathF.Sin(fish.WiggleTimer * 44f) * 9f * (fish.WiggleTimer / 0.55f)
+            ? MathF.Sin(fish.WiggleTimer * 16f) * 9f * (fish.WiggleTimer / 0.55f) * Motion
             : 0f;
 
         return fish.Position + new Vector2(wiggleOffset, 0f);

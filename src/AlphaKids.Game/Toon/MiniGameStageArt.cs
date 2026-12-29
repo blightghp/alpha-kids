@@ -382,52 +382,71 @@ public sealed class MiniGameStageArt
     private void BindBackdrop()
     {
         _layers = [];
-        if (_backdropAtlas is not { } atlas)
-            return;
-
-        if (_backdrop == BeachContext)
+        if (_backdropAtlas is { } atlas && TryBindLayers(atlas, _backdrop, _layout, out var layers, out var positions, out var scales))
         {
-            var sprites = new ToonSprite[BeachLayers.Length];
+            _layers = layers;
+            _layerPositions = positions;
+            _layerScales = scales;
+        }
+    }
+
+    /// <summary>Camadas paradas de um fundo pintado, com posição e escala; falso se faltar região ou disposição.</summary>
+    internal static bool TryBindLayers(
+        ToonAtlas atlas,
+        string backdrop,
+        ToonSceneLayout? layout,
+        out ToonSprite[] sprites,
+        out Vector2[] positions,
+        out float[] scales)
+    {
+        sprites = [];
+        positions = [];
+        scales = [];
+
+        if (backdrop == BeachContext)
+        {
+            var beach = new ToonSprite[BeachLayers.Length];
             for (var i = 0; i < BeachLayers.Length; i++)
             {
                 if (!atlas.TryGetRegion(BeachLayers[i].Id, out var region))
-                    return;
+                    return false;
 
-                sprites[i] = atlas.Sprite(region);
+                beach[i] = atlas.Sprite(region);
             }
 
-            _layers = sprites;
-            _layerPositions = [.. BeachLayers.Select(l => l.TopLeft)];
-            _layerScales = [BeachScale, BeachScale, BeachScale];
-            return;
+            sprites = beach;
+            positions = [.. BeachLayers.Select(l => l.TopLeft)];
+            scales = [BeachScale, BeachScale, BeachScale];
+            return true;
         }
 
-        if (_layout is null)
-            return;
+        if (layout is null)
+            return false;
 
-        var layers = _layout.Layers;
+        var layers = layout.Layers;
         var bound = new ToonSprite[layers.Length];
-        var positions = new Vector2[layers.Length];
-        var scales = new float[layers.Length];
+        var at = new Vector2[layers.Length];
+        var size = new float[layers.Length];
         var count = 0;
         for (var i = 0; i < layers.Length; i++)
         {
-            // O anfitrião da tela inicial não vem para a lição: o tutor já está no poleiro
+            // O anfitrião da tela inicial não vem para o fundo: o tutor já está no poleiro
             if (layers[i].Id.StartsWith(HostLayerPrefix, StringComparison.Ordinal))
                 continue;
 
             if (!atlas.TryGetRegion(layers[i].Id, out var region))
-                return;
+                return false;
 
             bound[count] = atlas.Sprite(region);
-            positions[count] = layers[i].Position;
-            scales[count] = layers[i].Scale;
+            at[count] = layers[i].Position;
+            size[count] = layers[i].Scale;
             count++;
         }
 
-        _layers = bound[..count];
-        _layerPositions = positions[..count];
-        _layerScales = scales[..count];
+        sprites = bound[..count];
+        positions = at[..count];
+        scales = size[..count];
+        return true;
     }
 
     private void BindEffects()

@@ -45,11 +45,29 @@ public enum ToonIcon
 /// </summary>
 public static class ToonUiKit
 {
-    /// <summary>Alvo mínimo de toque para ações da criança (px virtuais).</summary>
+    /// <summary>Alvo mínimo de toque para ações da criança (largura / diâmetro em px virtuais).</summary>
     public const float MinChildTargetPx = 96f;
+
+    /// <summary>Altura mínima ergonômica de toque infantil em pílulas/botões retangulares (px virtuais, TA-24).</summary>
+    public const float MinChildTargetHeightPx = 64f;
 
     /// <summary>Raio da área de toque: o visual pode ser menor, a área nunca (hit slop).</summary>
     public static float HitRadius(float visualRadius) => MathF.Max(visualRadius, MinChildTargetPx / 2f);
+
+    /// <summary>
+    /// Expande simetricamente o retângulo sensível ao toque infantil até pelo menos <paramref name="minWidth"/>×<paramref name="minHeight"/>
+    /// sem alterar o tamanho visual nem comprimir a Zona A (TA-24).
+    /// </summary>
+    public static Rectangle HitRect(Rectangle visual, float minWidth = MinChildTargetPx, float minHeight = MinChildTargetHeightPx)
+    {
+        var w = MathF.Max(visual.Width, minWidth);
+        var h = MathF.Max(visual.Height, minHeight);
+        return new Rectangle(
+            visual.X - ((w - visual.Width) * 0.5f),
+            visual.Y - ((h - visual.Height) * 0.5f),
+            w,
+            h);
+    }
 
     /// <summary>
     /// Botão circular da prancha PR-G3. <paramref name="boing"/> é a mola de soltura (use <see cref="CartoonMotion.ElasticSettle"/>);
@@ -63,22 +81,31 @@ public static class ToonUiKit
         float time,
         bool enabled = true,
         float boing = 0f,
-        float motionAmplitude = 1f)
+        float motionAmplitude = 1f,
+        float maxHitRadius = 0f)
     {
         var hitRadius = HitRadius(radius);
+        if (maxHitRadius > 0f)
+            hitRadius = MathF.Min(hitRadius, maxHitRadius);
         var hover = enabled && Input.IsHoverCircle(center, hitRadius);
         var pressed = hover && Input.Down;
+        var keyActivated = UI.KeyboardFocusNav.RegisterCircle(center, radius, enabled, out var keyFocused);
+        var visualHover = hover || keyFocused;
         var amp = Math.Clamp(motionAmplitude, 0f, 1f);
 
-        var stretch = pressed ? -0.08f : hover ? 0.03f * MathF.Sin(time * 6f) : 0f;
+        var stretch = pressed ? -0.08f : visualHover ? 0.03f * MathF.Sin(time * 6f) : 0f;
         stretch += 0.12f * boing;
-        var scale = CartoonMotion.SquashStretch(stretch * amp) * (hover && !pressed ? 1.04f : 1f);
+        var scale = CartoonMotion.SquashStretch(stretch * amp) * (visualHover && !pressed ? 1.04f : 1f);
         var rx = radius * scale.X;
         var ry = radius * scale.Y;
         var c = center + new Vector2(0f, pressed ? radius * 0.06f : 0f);
         var ink = ToonShapes.InkWidth(radius * 2f);
 
         var (rim, face, iconColor, outlinedIcon) = ButtonColors(style, enabled);
+        if (enabled && pressed)
+            face = face.Darken(0.10f);
+        else if (enabled && visualHover)
+            face = face.Lighten(0.08f);
 
         ToonShapes.DropShadow(center + new Vector2(0f, radius * 0.95f), radius * 0.82f, radius * 0.20f);
         Raylib.DrawEllipseV(c, rx, ry, ToonPalette.Ink);
@@ -89,10 +116,10 @@ public static class ToonUiKit
         ToonShapes.Highlight(c + new Vector2(-rx * 0.22f, -ry * 0.36f), rx * 0.28f, ry * 0.13f, enabled ? 0.42f : 0.2f);
 
         DrawIcon(icon, c, radius * 0.92f, iconColor, outlinedIcon);
-        return enabled && Input.ClickedInCircle(center, hitRadius);
+        return enabled && (keyActivated || Input.ClickedInCircle(center, hitRadius));
     }
 
-    /// <summary>Botão em pílula com rótulo (menus e diálogos). O texto usa sempre a cor de leitura invariante.</summary>
+    /// <summary>Botão em pílula com rótulo (4 estados + foco por teclado + hit-padding ergonômico opcional).</summary>
     public static bool LabelButton(
         Rectangle rect,
         string label,
@@ -100,31 +127,39 @@ public static class ToonUiKit
         float time,
         bool enabled = true,
         float fontSize = 24f,
-        float motionAmplitude = 1f)
+        float motionAmplitude = 1f,
+        bool ergonomicChildHit = false)
     {
         ArgumentNullException.ThrowIfNull(label);
-        var hover = enabled && Input.IsHover(rect);
+        var hit = ergonomicChildHit ? HitRect(rect) : rect;
+        var hover = enabled && Input.IsHover(hit);
         var pressed = hover && Input.Down;
+        var keyActivated = UI.KeyboardFocusNav.RegisterRect(rect, enabled, out var keyFocused);
+        var visualHover = hover || keyFocused;
         var amp = Math.Clamp(motionAmplitude, 0f, 1f);
-        var stretch = (pressed ? -0.06f : hover ? 0.02f * MathF.Sin(time * 6f) : 0f) * amp;
+        var stretch = (pressed ? -0.06f : visualHover ? 0.02f * MathF.Sin(time * 6f) : 0f) * amp;
         var scale = CartoonMotion.SquashStretch(stretch);
 
         var cx = rect.X + (rect.Width / 2f);
         var cy = rect.Y + (rect.Height / 2f) + (pressed ? 3f : 0f);
-        var w = rect.Width * scale.X * (hover && !pressed ? 1.02f : 1f);
+        var w = rect.Width * scale.X * (visualHover && !pressed ? 1.02f : 1f);
         var h = rect.Height * scale.Y;
         var face = new Rectangle(cx - (w / 2f), cy - (h / 2f), w, h);
         var ink = ToonShapes.InkWidth(h);
         var (rim, fill, _, _) = ButtonColors(style, enabled);
+        if (enabled && pressed)
+            fill = fill.Darken(0.10f);
+        else if (enabled && visualHover)
+            fill = fill.Lighten(0.08f);
 
         ToonShapes.DropShadow(new Vector2(cx, rect.Y + rect.Height + 2f), w * 0.46f, h * 0.16f);
         ToonShapes.InkRoundedRect(face, 1f, rim, ink);
         var inner = new Rectangle(face.X + (ink * 1.8f), face.Y + (ink * 1.6f), face.Width - (ink * 3.6f), face.Height - (ink * 3.2f));
         ToonShapes.InkRoundedRect(inner, 1f, fill, ink * 0.6f);
-        ToonShapes.Highlight(new Vector2(inner.X + (inner.Width * 0.3f), inner.Y + (inner.Height * 0.28f)), inner.Width * 0.22f, inner.Height * 0.14f, 0.3f);
+        ToonShapes.Highlight(new Vector2(inner.X + (inner.Width * 0.3f), inner.Y + (inner.Height * 0.28f)), inner.Width * 0.22f, inner.Height * 0.14f, enabled ? 0.3f : 0.12f);
 
         Text.DrawCentered(label, new Vector2(cx, cy), fontSize, enabled ? Theme.Text : Theme.TextSoft, bold: true);
-        return enabled && Input.ClickedIn(rect);
+        return enabled && (keyActivated || Input.ClickedIn(hit));
     }
 
     /// <summary>Retrato circular com aro dourado (PR-G3). <paramref name="drawCharacter"/> recebe o centro e o raio útil.</summary>
@@ -207,9 +242,7 @@ public static class ToonUiKit
         var ink = ToonShapes.InkWidth(MathF.Min(rect.Width, rect.Height) * 0.7f);
 
         // A base da cauda nasce dentro do corpo; o preenchimento é redesenhado por cima para apagar a junção.
-        var baseY = rect.Y + rect.Height - (ink * 4f);
-        var baseL = new Vector2(rect.X + (rect.Width * 0.16f), baseY);
-        var baseR = new Vector2(rect.X + (rect.Width * 0.30f), baseY);
+        var (baseL, baseR) = BalloonTailBase(rect, tailTip, ink * 4f);
         var shrunkL = ToonShapes.ShrinkTowardIncenter(baseL, baseL, baseR, tailTip, ink);
         var shrunkR = ToonShapes.ShrinkTowardIncenter(baseR, baseL, baseR, tailTip, ink);
         var shrunkTip = ToonShapes.ShrinkTowardIncenter(tailTip, baseL, baseR, tailTip, ink);
@@ -217,6 +250,35 @@ public static class ToonUiKit
         ToonShapes.InkTriangle(baseL, baseR, tailTip, fill, ink);
         ToonShapes.InkRoundedRect(rect, 0.55f, fill, ink);
         ToonShapes.FillTriangle(shrunkL, shrunkR, shrunkTip, fill);
+    }
+
+    // A base fica na borda voltada para a ponta: cauda para o lado nascendo embaixo virava um risco fino
+    internal static (Vector2 Left, Vector2 Right) BalloonTailBase(Rectangle rect, Vector2 tip, float inset)
+    {
+        var bottom = rect.Y + rect.Height;
+        var right = rect.X + rect.Width;
+        var corner = 0.55f * MathF.Min(rect.Width, rect.Height) * 0.5f;
+
+        if (tip.Y < bottom && (tip.X < rect.X || tip.X > right))
+        {
+            var half = MathF.Min(16f, rect.Height * 0.2f);
+            var y = Within(tip.Y, rect.Y + corner + half, bottom - corner - half);
+            var x = tip.X < rect.X ? rect.X + inset : right - inset;
+            return (new Vector2(x, y - half), new Vector2(x, y + half));
+        }
+
+        if (tip.Y < rect.Y)
+        {
+            var half = MathF.Min(26f, rect.Width * 0.07f);
+            var x = Within(tip.X, rect.X + corner + half, right - corner - half);
+            return (new Vector2(x - half, rect.Y + inset), new Vector2(x + half, rect.Y + inset));
+        }
+
+        return (
+            new Vector2(rect.X + (rect.Width * 0.16f), bottom - inset),
+            new Vector2(rect.X + (rect.Width * 0.30f), bottom - inset));
+
+        static float Within(float value, float min, float max) => min <= max ? Math.Clamp(value, min, max) : (min + max) * 0.5f;
     }
 
     /// <summary>Espessura da moldura de madeira de <see cref="WoodPanel"/>, reutilizada por <see cref="ToonZoneA"/>.</summary>

@@ -18,8 +18,8 @@ namespace AlphaKids.Game.Core;
 /// --perf                                         show live Stage 2/6 performance &amp; memory telemetry HUD (F3 toggles)
 /// --quality auto|low|medium|high|ultra|eco       override graphics tier for deterministic QA benchmarking
 /// --theme praia|floresta|arraial|rio|folclore    override preferred scenic biome for splash/menu QA
-/// --toon                                         force Toon 2D visual mode (default since v0.4.0-alpha.5 / TA-23)
-/// --classic                                      opt-out to legacy classic transitions &amp; captions for one version (TA-23)
+/// --toon                                         no-op (visual Toon 2D é o caminho único padrão desde TA-23/TA-24)
+/// --classic                                      aposentado em v0.4.0-alpha.6 (ignorado silenciosamente por compatibilidade)
 /// </code>
 /// In screenshot mode the game runs with a fixed timestep of 1/60 s.
 /// </summary>
@@ -43,11 +43,11 @@ public sealed class LaunchOptions
     public Domain.Worlds.WorldTheme? ThemeOverride { get; private set; }
 
     /// <summary>
-    /// Visual Toon 2D ativo por padrão desde <c>v0.4.0-alpha.5</c> (TA-23 / ADR-0027): ativa transições de íris
-    /// (com corte calmo no Modo de Conforto Visual) e pílula de legenda no estilo Zona A. Pode ser desativado
-    /// temporariamente por uma versão via <c>--classic</c>.
+    /// Visual Toon 2D consolidado como caminho único padrão em <c>v0.4.0-alpha.6</c> (TA-23 → TA-24 / ADR-0027):
+    /// transições de íris com corte calmo no Modo de Conforto Visual e pílula de legenda no estilo Zona A.
+    /// A flag transitória <c>--classic</c> foi aposentada; o fallback vetorial automático permanece intacto sem arte privada.
     /// </summary>
-    public bool ToonPreview { get; private set; } = true;
+    public bool ToonPreview => true;
 
     public bool IsScreenshotMode => ScreenshotPath is not null && ScreenshotFrames.Count > 0;
 
@@ -101,6 +101,8 @@ public sealed class LaunchOptions
                         if (xy.Length == 2
                             && float.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var cx)
                             && float.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var cy)
+                            && float.IsFinite(cx)
+                            && float.IsFinite(cy)
                             && int.TryParse(at[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var frame)
                             && frame is >= 0 and <= 36_000)
                         {
@@ -115,10 +117,8 @@ public sealed class LaunchOptions
                     o.Hidden = true;
                     break;
                 case "--toon":
-                    o.ToonPreview = true;
-                    break;
                 case "--classic":
-                    o.ToonPreview = false;
+                    // TA-23 → TA-24: Toon 2D é o único caminho padrão; flags legadas são ignoradas sem erro para não quebrar scripts.
                     break;
                 case "--dev":
                 case "--dev-services":
@@ -243,8 +243,8 @@ public sealed class LaunchOptions
             return false;
 
         var fileName = Path.GetFileName(full);
-        var firstSegment = fileName.Split('.')[0];
-        var baseName = Path.GetFileNameWithoutExtension(full);
+        var firstSegment = fileName.Split('.')[0].TrimEnd();
+        var baseName = Path.GetFileNameWithoutExtension(full).TrimEnd();
         if (string.IsNullOrWhiteSpace(baseName)
             || ReservedWindowsNames.Contains(baseName)
             || ReservedWindowsNames.Contains(firstSegment))

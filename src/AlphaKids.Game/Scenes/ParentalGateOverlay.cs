@@ -71,17 +71,7 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
         {
             if (Input.ClickedIn(GetChoiceRect(card, i)))
             {
-                if (_choices[i] == _answer)
-                {
-                    Services.Sfx.Play(SfxId.Click);
-                    Services.Scenes.Pop();
-                    _onUnlocked();
-                    return;
-                }
-
-                Services.Sfx.Play(SfxId.TryAgain);
-                _feedback = "Ops! Tente esta nova conta:";
-                GenerateQuestion();
+                ActivateChoice(i);
                 return;
             }
         }
@@ -98,9 +88,31 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
 
     protected override void OnDraw()
     {
-        Widgets.DimBackdrop(0.55f);
-
         var card = GetCardRect();
+        if (!Raylib.IsWindowReady())
+        {
+            if (_popProgress < 0.6f)
+                return;
+
+            var activated = -1;
+            var cancelled = false;
+            for (var i = 0; i < _choices.Length; i++)
+            {
+                if (KeyboardFocusNav.RegisterRect(GetChoiceRect(card, i), enabled: true, out _))
+                    activated = i;
+            }
+
+            if (KeyboardFocusNav.RegisterRect(GetCancelRect(card), enabled: true, out _))
+                cancelled = true;
+
+            if (activated >= 0)
+                ActivateChoice(activated);
+            else if (cancelled)
+                Close();
+            return;
+        }
+
+        Widgets.DimBackdrop(0.55f);
         Shapes.DrawCard(card, Theme.Panel, Theme.Primary, 0.14f, 4f, shadow: true);
 
         if (_popProgress < 0.6f) return;
@@ -113,11 +125,38 @@ public sealed class ParentalGateOverlay(GameServices services, Action onUnlocked
         Text.DrawCentered(_feedback, 640f, card.Y + 104f, 22f, Theme.TextSoft);
         Text.DrawCentered(_question, 640f, card.Y + 158f, 42f, Theme.Text, bold: true);
 
-        // 2×2 grid of numeric answer buttons (click already consumed in OnUpdate)
+        // 2×2 grid of numeric answer buttons (all 5 controls always rendered/registered before activating so Tab wrap never truncates)
+        var activatedChoice = -1;
         for (var i = 0; i < _choices.Length; i++)
-            Widgets.Button(GetChoiceRect(card, i), _choiceLabels[i], Theme.Primary, Color.White, fontSize: 32f);
+        {
+            if (Widgets.Button(GetChoiceRect(card, i), _choiceLabels[i], Theme.Primary, Color.White, fontSize: 32f))
+                activatedChoice = i;
+        }
 
-        Widgets.Button(GetCancelRect(card), "Cancelar", Theme.Gray.Lighten(0.35f), Theme.Text, fontSize: 22f);
+        var cancelActivated = Widgets.Button(GetCancelRect(card), "Cancelar", Theme.Gray.Lighten(0.35f), Theme.Text, fontSize: 22f);
+
+        if (activatedChoice >= 0)
+            ActivateChoice(activatedChoice);
+        else if (cancelActivated)
+            Close();
+    }
+
+    private void ActivateChoice(int index)
+    {
+        if (index < 0 || index >= _choices.Length)
+            return;
+
+        if (_choices[index] == _answer)
+        {
+            Services.Sfx.Play(SfxId.Click);
+            Services.Scenes.Pop();
+            _onUnlocked();
+            return;
+        }
+
+        Services.Sfx.Play(SfxId.TryAgain);
+        _feedback = "Ops! Tente esta nova conta:";
+        GenerateQuestion();
     }
 
     private Rectangle GetCardRect()

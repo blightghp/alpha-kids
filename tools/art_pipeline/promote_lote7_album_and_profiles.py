@@ -38,6 +38,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
+from album_art_fixes import compose_album_desk, peel_light_rim
+
 cv2.setNumThreads(1)
 if hasattr(cv2, "ocl"):
     cv2.ocl.setUseOpenCL(False)
@@ -530,7 +532,8 @@ def promote_album_ui(sources: SourceCache, batch: BatchCollector) -> None:
 
     # 1. Mesa de madeira rústica (mestra 1440x810 -> lógico 720x405, escalado 16/9 na tela 1280x720)
     src = f"{ALBUM_UI_RAW}/album_bg_mesa_madeira_rustica_lupa_xicara__58b320e7e74bbb43.jpeg"
-    desk = denoise_rgb(resize_pma(sources.open_rgba(src), 1440, 810), 22.0, 3.0)
+    # Objetos da mesa levados para as bordas, fora da área do caderno.
+    desk = denoise_rgb(resize_pma(compose_album_desk(sources.open_rgba(src)), 1440, 810), 22.0, 3.0)
     desk[..., 3] = 255
     batch.emit(ctx, "album_bg_desk", desk, f"{out_dir}/ui_album_bg_desk.png", src, (0.0, 0.0))
 
@@ -540,14 +543,14 @@ def promote_album_ui(sources: SourceCache, batch: BatchCollector) -> None:
     # Limpa "Pág. 02" (canto inf. esq.) e "Pág. 03" (canto inf. dir.) antes de redimensionar
     book = clean_parchment_region(book, 290, 1210, 460, 1280, dark_delta=20.0)
     book = clean_parchment_region(book, 2225, 1210, 2395, 1280, dark_delta=20.0)
-    book = trim_alpha(book, threshold=10, margin=4)
+    book = trim_alpha(peel_light_rim(book), threshold=10, margin=4)
     book = denoise_rgb(fit_canvas(book, 1440, 840, pad=4), 20.0, 3.0)
     batch.emit(ctx, "album_book_open", book, f"{out_dir}/ui_album_book_open.png", src)
 
     # 3. Capa fechada em couro dourado (remove fundo creme externo)
     src = f"{ALBUM_UI_RAW}/album_ui_capa_fechada_couro_dourado__c291856f6c7d847f.jpeg"
     cover = remove_outer_bg(sources.open_rgba(src), hard_tol=20.0, soft_tol=46.0)
-    cover = trim_alpha(cover, threshold=10, margin=4)
+    cover = trim_alpha(peel_light_rim(cover), threshold=10, margin=4)
     cover = denoise_rgb(fit_canvas(cover, 800, 532, pad=4), 20.0, 2.5)
     batch.emit(ctx, "album_book_cover", cover, f"{out_dir}/ui_album_book_cover.png", src)
 
@@ -658,7 +661,7 @@ def promote_album_ui(sources: SourceCache, batch: BatchCollector) -> None:
     back_states: dict[str, np.ndarray] = {}
     for st, (x0, y0, x1, y1) in back_boxes.items():
         sub = remove_outer_bg(nav_img[y0:y1, x0:x1], bg_rgb=(255.0, 255.0, 254.0), hard_tol=18.0, soft_tol=46.0)
-        sub = trim_alpha(sub, threshold=12, margin=2)
+        sub = trim_alpha(peel_light_rim(sub), threshold=12, margin=2)
         sh, sw = sub.shape[:2]
         sub = clean_wood_text_region(sub, int(sw * 0.36), int(sh * 0.24), int(sw * 0.84), int(sh * 0.72))
         back_states[st] = fit_canvas(sub, 340, 112, pad=2)
@@ -675,7 +678,7 @@ def promote_album_ui(sources: SourceCache, batch: BatchCollector) -> None:
     page_states: dict[str, np.ndarray] = {}
     for st, (x0, y0, x1, y1) in page_boxes.items():
         sub = remove_outer_bg(nav_img[y0:y1, x0:x1], bg_rgb=(255.0, 255.0, 254.0), hard_tol=18.0, soft_tol=46.0)
-        sub = trim_alpha(sub, threshold=12, margin=2)
+        sub = trim_alpha(peel_light_rim(sub), threshold=12, margin=2)
         sh, sw = sub.shape[:2]
         sub = clean_parchment_region(sub, int(sw * 0.24), int(sh * 0.22), int(sw * 0.90), int(sh * 0.78), dark_delta=20.0)
         page_states[st] = resize_pma(sub, 360, 112)
@@ -694,7 +697,7 @@ def promote_album_ui(sources: SourceCache, batch: BatchCollector) -> None:
     }
     for st, (x0, y0, x1, y1) in close_boxes.items():
         sub = remove_outer_bg(nav_img[y0:y1, x0:x1], bg_rgb=(255.0, 255.0, 254.0), hard_tol=18.0, soft_tol=46.0)
-        sub = fit_canvas(trim_alpha(sub, threshold=12, margin=2), 128, 128, pad=2)
+        sub = fit_canvas(trim_alpha(peel_light_rim(sub), threshold=12, margin=2), 128, 128, pad=2)
         batch.emit(ctx, f"album_btn_close_{st}", sub, f"{out_dir}/ui_album_btn_close__{st}.png", src_nav)
 
     audio_boxes = {
@@ -704,7 +707,7 @@ def promote_album_ui(sources: SourceCache, batch: BatchCollector) -> None:
     }
     for st, (x0, y0, x1, y1) in audio_boxes.items():
         sub = remove_outer_bg(nav_img[y0:y1, x0:x1], bg_rgb=(255.0, 255.0, 254.0), hard_tol=18.0, soft_tol=46.0)
-        sub = fit_canvas(trim_alpha(sub, threshold=12, margin=2), 128, 128, pad=2)
+        sub = fit_canvas(trim_alpha(peel_light_rim(sub), threshold=12, margin=2), 128, 128, pad=2)
         batch.emit(ctx, f"album_btn_audio_{st}", sub, f"{out_dir}/ui_album_btn_audio__{st}.png", src_nav)
 
     # 15. Flipbook de virada de página em 6 quadros (grade 3x2 — recorte exato sem os números 01..06)
@@ -822,6 +825,8 @@ def promote_album_vfx(sources: SourceCache, batch: BatchCollector) -> None:
         # Margem interna de 48 px elimina 100% da moldura fina preta de cada célula
         cell = sheet[r * ch + 52:(r + 1) * ch - 52, c * cw + 46:(c + 1) * cw - 46].copy()
         cell[:68, :86] = 0  # remove número 01..06
+        cell[:26, :] = cell[-26:, :] = 0  # sobra da moldura fina entre as células
+        cell[:, :26] = cell[:, -26:] = 0
         side = min(cell.shape[0], cell.shape[1])
         ox = (cell.shape[1] - side) // 2
         oy = (cell.shape[0] - side) // 2

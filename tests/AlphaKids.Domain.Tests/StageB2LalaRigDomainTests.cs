@@ -250,6 +250,43 @@ public sealed class StageB2LalaRigDomainTests
     }
 
     [Fact]
+    public void RigController_ComfortModeHoldsBodyTailAndCrestStillWhileTheBeakStillSpeaks()
+    {
+        static (float Travel, float BeakDeg) Run(GraphicsQualityProfile profile)
+        {
+            var rig = new LalaRigController();
+            var input = new LalaRigStepInput(
+                RootPosition: new Vector2(560f, 440f), Velocity: Vector2.Zero, Scale: 2f, FacingDir: 1,
+                Expression: LalaExpression.Speaking, PoseMode: LalaPoseMode.IdlePerched, SpeechAmplitude: 0.6f);
+            for (var i = 0; i < 120; i++)
+                rig.Step(1f / 60f, in input, profile); // molas assentadas
+
+            var tail = rig.Skeleton.GetBoneWorldPosition(LalaBoneId.TailTip);
+            var chest = rig.Skeleton.GetBoneWorldPosition(LalaBoneId.SpineChest);
+            var wing = rig.Skeleton.GetBoneWorldPosition(LalaBoneId.WingLElbow);
+            var crest = rig.Crest.CurrentAngleRad;
+            var travel = 0f;
+            for (var i = 0; i < 90; i++)
+            {
+                rig.Step(1f / 60f, in input, profile);
+                travel = MathF.Max(travel, Vector2.Distance(tail, rig.Skeleton.GetBoneWorldPosition(LalaBoneId.TailTip)));
+                travel = MathF.Max(travel, Vector2.Distance(chest, rig.Skeleton.GetBoneWorldPosition(LalaBoneId.SpineChest)));
+                travel = MathF.Max(travel, Vector2.Distance(wing, rig.Skeleton.GetBoneWorldPosition(LalaBoneId.WingLElbow)));
+                travel = MathF.Max(travel, MathF.Abs(crest - rig.Crest.CurrentAngleRad) * 100f);
+            }
+
+            return (travel, rig.Expressions.CurrentState.BeakOpenAngleDeg);
+        }
+
+        var normal = GraphicsQualityProfiles.ForLevel(GraphicsQualityLevel.High);
+        var comfort = Run(GraphicsQualityProfiles.ApplyComfortMode(normal));
+
+        Assert.True(Run(normal).Travel > 1f, "Fora do Conforto o corpo precisa respirar e gesticular.");
+        Assert.InRange(comfort.Travel, 0f, 0.05f);
+        Assert.True(comfort.BeakDeg > 4f, $"A fala precisa continuar mexendo o bico: {comfort.BeakDeg:F1}°");
+    }
+
+    [Fact]
     public void RigController_12000TicksAcrossAll4ProfilesAllocateZeroBytesOnGcHeap()
     {
         var rig = new LalaRigController();

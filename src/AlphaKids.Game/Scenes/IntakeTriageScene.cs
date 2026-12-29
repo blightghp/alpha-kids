@@ -27,8 +27,11 @@ public sealed class IntakeTriageScene(
     ChildProfile profile,
     AccessRole responderRole = AccessRole.Responsavel,
     TriageEvaluation? initialEvaluation = null,
-    bool illustratedArt = true) : Scene(services)
+    bool illustratedArt = true) : Scene(services), IPaintedBackdropScene
 {
+    private readonly StageGuide _headerGuide = new();
+    private readonly StageGuide _planGuide = new();
+
     private static readonly Color HeadingNavy = new(33, 56, 82, 255);
     private static readonly Color WarmInk = new(74, 46, 22, 255);
     private static readonly string[] OptionLetters = ["A", "B", "C", "D", "E", "F"];
@@ -166,7 +169,7 @@ public sealed class IntakeTriageScene(
         var comfort = Services.QualityManager.ActiveProfile.VisualComfortModeActive;
         var animTime = comfort ? 0f : Time;
         var theme = _evaluation?.Profile.FavoriteTheme ?? Services.ActivePreferredTheme;
-        WorldBackgrounds.Draw(theme, animTime);
+        Services.Backdrop.Draw(theme, Services.QualityManager.ActiveProfile, animTime);
         Raylib.DrawRectangle(
             0,
             0,
@@ -207,6 +210,11 @@ public sealed class IntakeTriageScene(
                     return;
                 }
             }
+            else
+            {
+                // Guarda o lugar do voltar: na segunda pergunta o foco não anda
+                KeyboardFocusNav.RegisterRect(new Rectangle(38f, 20f, 50f, 50f), enabled: false, out _);
+            }
 
             IllustratedUiKit.Label(
                 _titleText,
@@ -229,7 +237,9 @@ public sealed class IntakeTriageScene(
         }
         else
         {
-            if (_questionIndex > 0 && Widgets.BackButton(new Vector2(56, 52)))
+            if (_questionIndex == 0)
+                KeyboardFocusNav.RegisterCircle(new Vector2(56, 52), 34f, enabled: false, out _);
+            else if (Widgets.BackButton(new Vector2(56, 52)))
             {
                 Services.Sfx.Play(SfxId.Click);
                 _questionIndex--;
@@ -271,7 +281,11 @@ public sealed class IntakeTriageScene(
         }
 
         if (Raylib.IsWindowReady())
-            MascotRenderer.Draw(new Vector2(162f, 150f), 0.62f, Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Thinking, animTime);
+        {
+            var mood = Services.Speech.IsSpeaking ? MascotMood.Talking : MascotMood.Thinking;
+            if (!_headerGuide.TryShow(Services, new Vector2(162f, 150f), 0.62f, mood, Time))
+                MascotRenderer.Draw(new Vector2(162f, 150f), 0.62f, mood, animTime);
+        }
 
         Text.Draw(_roleCue, new Vector2(226f, 108f), 14.5f, HeadingNavy, bold: true);
         Text.DrawWrapped(q.Prompt, new Vector2(226f, 128f), 926f, 25f, ToonPalette.ReadText, bold: true, lineSpacing: 1.18f);
@@ -394,8 +408,11 @@ public sealed class IntakeTriageScene(
             Shapes.DrawCard(banner, Theme.Panel, Theme.Green, 0.16f, 3.5f);
         }
 
-        if (Raylib.IsWindowReady())
+        if (Raylib.IsWindowReady()
+            && !_planGuide.TryShow(Services, new Vector2(106f, 60f), 0.56f, MascotMood.Happy, Time))
+        {
             MascotRenderer.Draw(new Vector2(106f, 60f), 0.56f, MascotMood.Celebrating, animTime);
+        }
 
         Text.Draw(_planTitleText, new Vector2(164f, 26f), 24f, Theme.GreenDark, bold: true);
         var headlineSize = 17.5f;

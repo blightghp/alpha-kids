@@ -23,6 +23,7 @@ public enum RigDetail : byte
 /// <param name="SpeechAmplitude">Amplitude de fala 0..1 para a sincronia da boca.</param>
 /// <param name="ProtectedZone">Área de leitura que os dedos nunca invadem.</param>
 /// <param name="Clip">Clipe em curso, quando ele troca anexos (<c>overrides</c>).</param>
+/// <param name="Flight">Voo ou agachar/pousar: substitui o salto e a camada de desenho animado neste quadro.</param>
 public readonly record struct RigArtPose(
     Vector2 Feet,
     float Scale,
@@ -31,7 +32,16 @@ public readonly record struct RigArtPose(
     Vector2? PointTarget,
     float SpeechAmplitude,
     LalaRect2D? ProtectedZone = null,
-    RigClip? Clip = null);
+    RigClip? Clip = null,
+    RigFlight? Flight = null);
+
+/// <summary>Pose de voo (rigs de ave com o esqueleto do domínio): asas batendo, corpo inclinado e pernas recolhidas.</summary>
+/// <param name="WingRad">Asas (positivo: para cima).</param>
+/// <param name="TiltRad">Inclinação para a frente.</param>
+/// <param name="TailRad">Cauda (positivo: levantada).</param>
+/// <param name="LegRad">Pernas (positivo: recolhidas para trás).</param>
+/// <param name="Stretch">Esticar e achatar da figura.</param>
+public readonly record struct RigFlight(float WingRad, float TiltRad, float TailRad, float LegRad, Vector2 Stretch);
 
 /// <summary>
 /// Pose e desenho de um personagem texturizado. O <see cref="LalaRigController"/> do domínio decide expressão,
@@ -138,6 +148,12 @@ public sealed class TexturedCharacterRig
     public TexturedMeshRig2D Meshes => _meshes;
     public TexturedRigDocument Document => _document;
 
+    /// <summary>Camada de desenho animado das cenas (<c>null</c>: só a pose do rig, como nos testes e nos retratos).</summary>
+    public CartoonPerformer? Performer { get; set; }
+
+    /// <summary>Altura do chão no último pulinho, em fração da altura (para a sombra encolher junto).</summary>
+    public float CartoonLift { get; private set; }
+
     /// <summary>Caixa da pose neutra em unidades do rig (pés na origem, y para baixo).</summary>
     public Vector2 RestMin { get; }
 
@@ -240,12 +256,18 @@ public sealed class TexturedCharacterRig
             speech);
         controller.Step(step, in input, profile);
 
-        var amp = Math.Clamp(profile.MotionAmplitude, 0f, 1f);
+        // No modo Conforto o enfeite para de vez (pulinho, balanço, batida de asa); expressão, piscada, fala e apontar seguem
+        var amp = profile.VisualComfortModeActive ? 0f : Math.Clamp(profile.MotionAmplitude, 0f, 1f);
         Detail = DetailFor(profile);
 
         // Direto da amplitude: o mapeamento do domínio põe um piso em quem fala (a boca quase não fechava). A histerese
         // já filtra a troca de desenho.
         UpdateMouth(speech, step);
+
+        var cartoon = pose.Flight is { } air
+            ? new CartoonFrame(air.Stretch, air.TiltRad, 0f, 0f, 0f)
+            : Performer?.Advance(step, expression, speech, amp, controller.ElapsedTime) ?? CartoonFrame.Rest;
+        CartoonLift = cartoon.Lift;
 
         var target = SafePointTarget(in pose, feet, new Vector2(facing * scale, scale));
         var wantsPoint = target.HasValue && _document.PointIk is { Slot: >= 0 } ik
@@ -254,18 +276,23 @@ public sealed class TexturedCharacterRig
             ReleasePoint();
 
         SelectAttachments(expression, wantsPoint, controller.VisualState.EyeBlinkClosed01, pose.Clip?.Overrides);
-        SetLocalPose(controller, expression, speech, amp, step);
+        SetLocalPose(controller, expression, speech, amp, step, in cartoon, pose.Flight);
         ForwardKinematics();
 
         // Squash & stretch na figura inteira, ancorado nos pés: só nas distâncias entre ossos, os desenhos se separavam e
         // a comemoração abria uma fresta no pescoço
         var squash = controller.Skeleton.SquashScale;
-        var artScale = new Vector2(facing * scale * ClampSquash(squash.X), scale * ClampSquash(squash.Y));
+        var artScale = new Vector2(
+            facing * scale * ClampSquash(squash.X) * cartoon.Stretch.X,
+            scale * ClampSquash(squash.Y) * cartoon.Stretch.Y);
+        var lean = cartoon.LeanRad * facing;
+        var ground = feet - new Vector2(0f, cartoon.Lift * RestHeight * scale);
 
         if (wantsPoint)
-            AimPoint((target.GetValueOrDefault() - feet) / artScale, step);
+            AimPoint(Rotate(target.GetValueOrDefault() - ground, -lean) / artScale, step);
 
-        var toScreen = Matrix3x2.CreateScale(artScale) * Matrix3x2.CreateTranslation(feet);
+        var toScreen = Matrix3x2.CreateScale(artScale) * Matrix3x2.CreateRotation(lean)
+            * Matrix3x2.CreateTranslation(ground);
         for (var i = 0; i < _skin.Length; i++)
         {
             _skin[i] = Matrix3x2.CreateTranslation(-_bind[i])
@@ -455,7 +482,14 @@ public sealed class TexturedCharacterRig
     }
 
     // Rotações locais (ângulo positivo = horário na tela) lidas do domínio já resolvido
-    private void SetLocalPose(LalaRigController controller, LalaExpression expression, float speech, float amp, float dt)
+    private void SetLocalPose(
+        LalaRigController controller,
+        LalaExpression expression,
+        float speech,
+        float amp,
+        float dt,
+        in CartoonFrame cartoon,
+        RigFlight? flight)
     {
         Array.Clear(_localRotation);
         Array.Clear(_localOffset);
@@ -468,7 +502,7 @@ public sealed class TexturedCharacterRig
         // Respiração e salto em px do domínio: o salto de Vitória vai na raiz (na pélvis ele esticaria as pernas)
         var lift = ((pelvis.Position.Y - root.Position.Y) / (skeleton.Scale * ClampSquash(skeleton.SquashScale.Y)))
             - LalaSkeleton2D.GetRestLocalOffset(LalaBoneId.Pelvis).Y;
-        var hop = expression == LalaExpression.Victory
+        var hop = expression == LalaExpression.Victory && flight is null
             ? -MathF.Abs(MathF.Sin(time * HopFrequency)) * HopHeightPx * amp
             : 0f;
 
@@ -477,6 +511,9 @@ public sealed class TexturedCharacterRig
         else
             ApplyPoseMotion(controller, expression, speech, amp, hop, lift - hop, dt);
 
+        ApplyCartoonBones(expression, in cartoon);
+        if (flight is { } wings && _document.Driver == RigDriver.DomainSkeleton)
+            ApplyFlightBones(in wings);
         ApplyBoneAdjustments();
     }
 
@@ -587,6 +624,31 @@ public sealed class TexturedCharacterRig
         var wave = MathF.Sin(controller.ElapsedTime * motion.GestureFrequency) * amp * MathF.Min(1f, speech * 2f);
         for (var g = 0; g < motion.GestureBones.Length; g++)
             _localRotation[motion.GestureBones[g]] += motion.GestureRad[g] * wave;
+    }
+
+    // Em voo os ossos das asas, pernas e cauda obedecem à batida, não ao pouso
+    private void ApplyFlightBones(in RigFlight flight)
+    {
+        _localRotation[(int)LalaBoneId.WingLShoulder] = flight.WingRad;
+        _localRotation[(int)LalaBoneId.WingRShoulder] = -flight.WingRad;
+        _localRotation[(int)LalaBoneId.WingLElbow] += flight.WingRad * 0.35f;
+        _localRotation[(int)LalaBoneId.WingRElbow] -= flight.WingRad * 0.35f;
+        _localRotation[(int)LalaBoneId.LegLeft] += flight.LegRad;
+        _localRotation[(int)LalaBoneId.LegRight] += flight.LegRad;
+        _localRotation[(int)LalaBoneId.TailBase] += flight.TailRad;
+    }
+
+    // Cabeça que olha em volta e braços que acenam: só onde o rig permite inclinar a cabeça e declara gesto
+    private void ApplyCartoonBones(LalaExpression expression, in CartoonFrame cartoon)
+    {
+        if (cartoon.HeadRad != 0f && _document.HeadBone >= 0 && _document.IsHeadTiltAllowed(expression))
+            _localRotation[_document.HeadBone] += cartoon.HeadRad;
+
+        if (cartoon.Gesture == 0f || _document.Motion is not { } motion)
+            return;
+
+        for (var g = 0; g < motion.GestureBones.Length; g++)
+            _localRotation[motion.GestureBones[g]] += motion.GestureRad[g] * cartoon.Gesture;
     }
 
     private void ApplyBoneAdjustments()

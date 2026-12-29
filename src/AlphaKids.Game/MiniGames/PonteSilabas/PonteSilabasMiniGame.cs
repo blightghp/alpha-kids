@@ -146,16 +146,19 @@ public sealed partial class PonteSilabasMiniGame : MiniGameBase
         // Medalhão da palavra em moldura Toon 2D Zona A (clicável para ouvir!)
         var crestHover = !IsCompleting && Input.IsHover(WordCrestRect);
         LessonHudKit.DrawToonReadingCard(WordCrestRect, highlighted: crestHover || HintActive);
-        var medal = Exercise.ImageKey == "banana" ? art?.Prop("mg_11_medal_banana") ?? default : default;
+        var picKey = Services.LexiconIcons.ResolveWordKey(Exercise.ImageKey, Exercise.Focus);
+        var hasPaintedWord = Services.LexiconIcons.HasWord(picKey);
+        var medal = !hasPaintedWord && picKey == "banana" ? art?.Prop("mg_11_medal_banana") ?? default : default;
         if (!MiniGameStageArt.DrawFit(medal, new Rectangle(466f, 181f, 92f, 92f)))
         {
             CardDeckRenderer.DrawIllustratedMedallion(
-                Exercise.ImageKey,
+                picKey,
                 new Vector2(512f, 227f),
-                76f,
+                hasPaintedWord ? 84f : 76f,
                 Theme.Green,
                 Vector2.Zero,
-                Time * Motion);
+                Time * Motion,
+                drawBackingRing: !hasPaintedWord);
         }
 
         Text.DrawInRect(

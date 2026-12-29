@@ -50,11 +50,14 @@ public static class LalaRig2DRenderer
     public static void Draw(
         LalaRigController rig,
         bool drawGroundShadow = true,
-        LalaRigDebugFlags debugFlags = LalaRigDebugFlags.None)
+        LalaRigDebugFlags debugFlags = LalaRigDebugFlags.None,
+        bool calm = false)
     {
         ArgumentNullException.ThrowIfNull(rig);
         if (!Raylib.IsWindowReady())
             return;
+
+        var clock = calm ? 0f : rig.ElapsedTime; // Conforto: mapa, olho-estrela, bússola e estrelas parados
 
         var sk = rig.Skeleton;
         var mesh = rig.ActiveMesh;
@@ -109,22 +112,22 @@ public static class LalaRig2DRenderer
 
         // 7) Prop opcional do Mapa-Múndi (pequeno mapa brilhante carregado sob as garras)
         if (vis.ShowHeldWorldMap)
-            DrawGlowingWorldMapProp(pelvis + new Vector2(2f * facing * s, 10f * s), s, rig.ElapsedTime, inkW);
+            DrawGlowingWorldMapProp(pelvis + new Vector2(2f * facing * s, 10f * s), s, clock, inkW);
 
         // 8) Cabeça, topete físico XPBD de 3 penas, anel ocular amarelo, bico curvado com lip-sync e 6 expressões
         DrawCrestFeathers(rig.Crest, s, inkW);
-        DrawExpressiveHead(sk, vis, head, facing, s, inkW, rig.ElapsedTime);
+        DrawExpressiveHead(sk, vis, head, facing, s, inkW, clock);
 
         // 9) Asa dianteira (aponta em 2-Bone IK ou segura a bússola aberta em Dúvida Gentil)
         DrawWing(sk, mesh, isRightWing: !backWingIsRight, isForeground: true, facing, s, inkW);
 
         // 10) Bússola aberta segurada pela asa esquerda em Dúvida Gentil (PR-RIG-LALA)
         if (vis.ShowHeldOpenCompass)
-            DrawHeldOpenCompass(sk.GetSocketPose(LalaSocketId.PropHandL).Position, s, rig.ElapsedTime, inkW);
+            DrawHeldOpenCompass(sk.GetSocketPose(LalaSocketId.PropHandL).Position, s, clock, inkW);
 
         // 11) 3 estrelas douradas acima da cabeça em Vitória! (socket head_fx)
         if (vis.ShowVictoryHeadStars)
-            DrawVictoryHeadStars(sk.GetSocketPose(LalaSocketId.HeadFx).Position, s, rig.ElapsedTime);
+            DrawVictoryHeadStars(sk.GetSocketPose(LalaSocketId.HeadFx).Position, s, clock);
 
         // 12) Sobreposição opcional de auditoria técnica (Aba 5 do Laboratório Toon 2D)
         if (debugFlags != LalaRigDebugFlags.None)

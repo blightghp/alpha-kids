@@ -193,6 +193,53 @@ public sealed class ShaderLibrary : IDisposable
         }
         """;
 
+    private const string StickerFoilFragmentSource = """
+        #version 330
+
+        in vec2 fragTexCoord;
+        in vec4 fragColor;
+
+        uniform sampler2D texture0;
+        uniform vec4 uRegion;
+        uniform vec2 uTilt;
+        uniform float uSweep;
+        uniform float uStrength;
+
+        out vec4 finalColor;
+
+        void main()
+        {
+            vec4 tex = texture(texture0, fragTexCoord);
+            if (tex.a < 0.01) discard;
+
+            // Posição dentro da figurinha (0..1), independente de onde ela está no atlas.
+            vec2 local = (fragTexCoord - uRegion.xy) / uRegion.zw;
+            float diag = local.x * 0.80 + local.y * 0.60;
+            vec3 color = tex.rgb;
+
+            // Faixa furta-cor que acompanha a inclinação, como uma figurinha brilhante virando na mão.
+            float center = 0.70 + uTilt.x * 0.55 - uTilt.y * 0.35;
+            float d = diag - center;
+            float band = 1.0 / (1.0 + d * d * 52.0);
+            float hue = fract(diag * 0.85 + uTilt.x * 0.35 + uTilt.y * 0.25);
+            vec3 rainbow = clamp(abs(fract(vec3(hue) + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+            color = mix(color, mix(vec3(1.0), rainbow, 0.60), band * uStrength);
+            float glint = diag - (center + 0.20);
+            color += vec3(1.0, 0.97, 0.90) * (uStrength * 0.55 / (1.0 + glint * glint * 700.0));
+
+            // Lampejo único ao ampliar (uSweep < 0 = sem lampejo).
+            if (uSweep >= 0.0)
+            {
+                float s = diag - (uSweep * 2.0 - 0.3);
+                float fade = smoothstep(0.0, 0.15, uSweep) * (1.0 - smoothstep(0.85, 1.0, uSweep));
+                float flare = fade * 0.45 / (1.0 + s * s * 170.0);
+                color += (vec3(1.0, 0.98, 0.92) - color) * flare; // clareia sem apagar o desenho
+            }
+
+            finalColor = vec4(min(color, vec3(1.0)), tex.a) * fragColor;
+        }
+        """;
+
     // Cached uniform locations (0 heap allocations per draw!)
     private Shader _sdfCardShader;
     private int _cardRectSizeLoc = -1;
@@ -224,10 +271,17 @@ public sealed class ShaderLibrary : IDisposable
     private int _surfVignetteLoc = -1;
     private int _surfWarmTintLoc = -1;
 
+    private Shader _stickerFoilShader;
+    private int _foilRegionLoc = -1;
+    private int _foilTiltLoc = -1;
+    private int _foilSweepLoc = -1;
+    private int _foilStrengthLoc = -1;
+
     private bool _disposed;
 
     public bool IsSdfCardReady => !_disposed && Raylib.IsShaderValid(_sdfCardShader) && _cardRectSizeLoc >= 0;
     public bool IsSdfOrganicReady => !_disposed && Raylib.IsShaderValid(_sdfOrganicShader) && _orgSizeLoc >= 0;
+    public bool IsStickerFoilReady => !_disposed && Raylib.IsShaderValid(_stickerFoilShader) && _foilRegionLoc >= 0;
     public bool IsStorybookSurfaceReady => !_disposed && Raylib.IsShaderValid(_storybookSurfaceShader) && _surfTilingLoc >= 0;
 
     /// <summary>Global active instance initialized by <see cref="Core.GameApp"/> for zero-plumbing access from UI/Shapes/Art.</summary>
@@ -294,6 +348,45 @@ public sealed class ShaderLibrary : IDisposable
         {
             _storybookSurfaceShader = default;
         }
+
+        try
+        {
+            _stickerFoilShader = Raylib.LoadShaderFromMemory(null, StickerFoilFragmentSource);
+            if (Raylib.IsShaderValid(_stickerFoilShader))
+            {
+                _foilRegionLoc = Raylib.GetShaderLocation(_stickerFoilShader, "uRegion");
+                _foilTiltLoc = Raylib.GetShaderLocation(_stickerFoilShader, "uTilt");
+                _foilSweepLoc = Raylib.GetShaderLocation(_stickerFoilShader, "uSweep");
+                _foilStrengthLoc = Raylib.GetShaderLocation(_stickerFoilShader, "uStrength");
+            }
+        }
+        catch
+        {
+            _stickerFoilShader = default;
+        }
+    }
+
+    /// <summary>
+    /// Liga o brilho de figurinha para os próximos desenhos de <paramref name="texture"/> (região <paramref name="source"/> em
+    /// pixels). O brilho segue a máscara da própria figurinha. <paramref name="sweep"/> &lt; 0 desliga o lampejo único.
+    /// Devolve false (e não altera nada) sem o shader; quando devolve true, o chamador encerra com <c>Raylib.EndShaderMode()</c>.
+    /// </summary>
+    public bool TryBeginStickerFoil(Texture2D texture, Rectangle source, Vector2 tilt, float sweep, float strength)
+    {
+        if (!IsStickerFoilReady || texture.Width <= 0 || texture.Height <= 0)
+            return false;
+
+        var region = new Vector4(
+            source.X / texture.Width,
+            source.Y / texture.Height,
+            source.Width / texture.Width,
+            source.Height / texture.Height);
+        Raylib.SetShaderValue(_stickerFoilShader, _foilRegionLoc, region, ShaderUniformDataType.Vec4);
+        Raylib.SetShaderValue(_stickerFoilShader, _foilTiltLoc, tilt, ShaderUniformDataType.Vec2);
+        Raylib.SetShaderValue(_stickerFoilShader, _foilSweepLoc, sweep, ShaderUniformDataType.Float);
+        Raylib.SetShaderValue(_stickerFoilShader, _foilStrengthLoc, strength, ShaderUniformDataType.Float);
+        Raylib.BeginShaderMode(_stickerFoilShader);
+        return true;
     }
 
     /// <summary>
@@ -429,10 +522,13 @@ public sealed class ShaderLibrary : IDisposable
             Raylib.UnloadShader(_sdfOrganicShader);
         if (Raylib.IsShaderValid(_storybookSurfaceShader))
             Raylib.UnloadShader(_storybookSurfaceShader);
+        if (Raylib.IsShaderValid(_stickerFoilShader))
+            Raylib.UnloadShader(_stickerFoilShader);
 
         _sdfCardShader = default;
         _sdfOrganicShader = default;
         _storybookSurfaceShader = default;
+        _stickerFoilShader = default;
     }
 
     private static Vector4 ToVec4(Color c) => new(c.R / 255f, c.G / 255f, c.B / 255f, c.A / 255f);

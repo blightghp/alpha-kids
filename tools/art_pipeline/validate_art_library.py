@@ -123,9 +123,10 @@ def _has_post_v1_fragment(rel_path: str) -> bool:
 
 
 def read_png_dimensions(png_path: Path) -> tuple[int, int]:
+    _check_no_symlink_chain(png_path, REPO_ROOT)
     _check_no_symlink_chain(png_path, ART_ROOT)
     resolved = png_path.resolve()
-    if not resolved.is_relative_to(ART_ROOT.resolve()):
+    if not resolved.is_relative_to(REPO_ROOT.resolve()) or not resolved.is_relative_to(ART_ROOT.resolve()):
         raise ValueError("PNG fora de assets/art")
     if not resolved.is_file():
         raise ValueError("não é um arquivo comum")
@@ -1133,9 +1134,10 @@ ALL_MINIGAME_KITS = tuple(f"mg{i:02d}" for i in range(1, 16))
 
 def hash_confined(path: Path, root: Path, limit: int) -> str:
     """SHA-256 em blocos, com confinamento (CWE-22), recusa de symlinks/junções (CWE-59) e teto (CWE-400)."""
+    _check_no_symlink_chain(path, REPO_ROOT)
     _check_no_symlink_chain(path, root)
     resolved = path.resolve()
-    if not resolved.is_relative_to(root.resolve()):
+    if not resolved.is_relative_to(REPO_ROOT.resolve()) or not resolved.is_relative_to(root.resolve()):
         raise ValueError(f"caminho fora de {root.name}")
     if not resolved.is_file():
         raise ValueError("não é um arquivo comum")
@@ -1676,14 +1678,29 @@ LOTE8_POLISH_REQUIRED_IDS = (
 )
 
 
+def _read_canonical_artkey_words(errors: list[str]) -> set[str]:
+    """Lê a lista canônica ArtKeys.Words diretamente de src/AlphaKids.Domain/Art/ArtKeys.cs (sem duplicação manual)."""
+    raw = read_checked(REPO_ROOT / "src" / "AlphaKids.Domain" / "Art" / "ArtKeys.cs", REPO_ROOT, MAX_JSON_BYTES, errors, "Lote 8")
+    if raw is None:
+        return set()
+    text = raw.decode("utf-8", errors="replace")
+    m = re.search(r"Words\s*=\s*\[(.*?)\];", text, re.S)
+    if not m:
+        errors.append("[ArtKeys.cs] não foi possível localizar a lista Words")
+        return set()
+    return set(re.findall(r'"([a-z0-9_]+)"', m.group(1)))
+
+
 def check_lote8(errors: list[str]) -> str:
-    """Valida Lote 8 Pré-v1.0: proveniência completa, lexicon_icons, mg_polish, truecolor nos 9 rigs, .gitignore e bloqueio pós-v1.0."""
+    """Valida Lote 8 Pré-v1.0: proveniência completa, lexicon_icons (52/52 ArtKeys.Words), mg_polish, truecolor nos 9 rigs, .gitignore e bloqueio pós-v1.0."""
     before = len(errors)
     word_count = 0
     cat_count = 0
     polish_count = 0
     rigs_truecolor = 0
     manifest_ids: set[str] = set()
+    manifest_files: set[str] = set()
+    manifest_dims: dict[str, tuple[int, int]] = {}
     try:
         prov = load_json_object(REPO_ROOT / "art" / "manifest" / "lote8_lexicon_polish_provenance.json", errors, "Lote 8")
         if prov is not None:
@@ -1698,51 +1715,101 @@ def check_lote8(errors: list[str]) -> str:
                 errors.append("[lote8_lexicon_polish_provenance.json] lista 'assets' vazia ou ausente")
                 assets_list = []
 
+            verified_sources: set[str] = set()
             for sentry in sources_list:
                 if not isinstance(sentry, dict):
                     errors.append("[lote8_lexicon_polish_provenance.json] entrada em 'sources' deve ser objeto")
                     continue
-                srel = str(sentry.get("path") or "")
-                ssha = str(sentry.get("sha256") or "")
+                srel = sentry.get("path")
+                ssha = sentry.get("sha256")
+                if not isinstance(srel, str) or not isinstance(ssha, str):
+                    errors.append("[lote8_lexicon_polish_provenance.json] fonte com campos não-string")
+                    continue
                 if _has_post_v1_fragment(srel):
                     errors.append(f"[lote8_lexicon_polish_provenance.json] fonte reservada pós-v1.0 proibida: {srel}")
                     continue
                 if not is_repo_relative(srel) or not SHA256_RE.fullmatch(ssha):
                     errors.append(f"[lote8_lexicon_polish_provenance.json] fonte inválida: {srel}")
                     continue
+                if srel in verified_sources:
+                    errors.append(f"[lote8_lexicon_polish_provenance.json] fonte duplicada: {srel}")
+                    continue
                 spath = REPO_ROOT / srel
+                try:
+                    _check_no_symlink_chain(spath, REPO_ROOT)
+                except (OSError, ValueError) as exc:
+                    errors.append(f"[Lote 8] fonte bloqueada (CWE-59): {srel} ({exc})")
+                    continue
                 if os.path.lexists(spath):
                     sdata = read_checked(spath, REPO_ROOT, 48 << 20, errors, "Lote 8")
                     if sdata is not None and hashlib.sha256(sdata).hexdigest() != ssha:
                         errors.append(f"[Lote 8] hash da fonte divergente: {srel}")
+                        continue
+                verified_sources.add(srel)
 
             for item in assets_list:
-                item_id = str(item.get("id") or "")
-                master_rel = str(item.get("file") or "")
-                expected_sha = str(item.get("sha256") or "")
-                item_sources = item.get("sources") or []
-                if _has_post_v1_fragment(master_rel) or any(_has_post_v1_fragment(str(s)) for s in item_sources):
+                if not isinstance(item, dict):
+                    errors.append("[lote8_lexicon_polish_provenance.json] entrada em 'assets' deve ser objeto")
+                    continue
+                item_id = item.get("id")
+                master_rel = item.get("file")
+                expected_sha = item.get("sha256")
+                item_sources = item.get("sources")
+                master_size = item.get("master_size")
+                if not isinstance(item_id, str) or not isinstance(master_rel, str) or not isinstance(expected_sha, str):
+                    errors.append("[lote8_lexicon_polish_provenance.json] ativo com metadados não-string")
+                    continue
+                if not isinstance(item_sources, list) or not item_sources or not all(isinstance(s, str) for s in item_sources):
+                    errors.append(f"[lote8_lexicon_polish_provenance.json] lista 'sources' inválida no ativo: {item_id}")
+                    continue
+                if _has_post_v1_fragment(master_rel) or any(_has_post_v1_fragment(s) for s in item_sources):
                     errors.append(f"[lote8_lexicon_polish_provenance.json] ativo reservado pós-v1.0 proibido: {item_id}")
                     continue
+                if any(not is_repo_relative(s) or s not in verified_sources for s in item_sources):
+                    errors.append(f"[lote8_lexicon_polish_provenance.json] ativo referencia fonte não verificada: {item_id}")
+                    continue
                 if (not item_id or not is_repo_relative(master_rel) or not SHA256_RE.fullmatch(expected_sha)
-                        or "_inbox_raw" in master_rel.replace("\\", "/").lower() or not item_sources):
+                        or "_inbox_raw" in master_rel.replace("\\", "/").lower()):
                     errors.append(f"[lote8_lexicon_polish_provenance.json] entrada inválida: {item_id}")
                     continue
+                if item_id in manifest_ids or master_rel in manifest_files:
+                    errors.append(f"[lote8_lexicon_polish_provenance.json] ativo ou arquivo duplicado: {item_id} ({master_rel})")
+                    continue
                 manifest_ids.add(item_id)
+                manifest_files.add(master_rel)
                 data = read_checked(REPO_ROOT / master_rel, ART_ROOT, MAX_PNG_BYTES, errors, "Lote 8")
-                if data is not None and hashlib.sha256(data).hexdigest() != expected_sha:
-                    errors.append(f"[Lote 8] master alterado após promoção: {master_rel}")
+                if data is not None:
+                    if hashlib.sha256(data).hexdigest() != expected_sha:
+                        errors.append(f"[Lote 8] master alterado após promoção: {master_rel}")
+                    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+                        errors.append(f"[Lote 8] assinatura PNG inválida: {master_rel}")
+                    else:
+                        pw, ph = struct.unpack(">II", data[16:24])
+                        manifest_dims[item_id] = (int(pw), int(ph))
+                        if (not isinstance(master_size, list) or len(master_size) != 2
+                                or master_size != [int(pw), int(ph)]):
+                            errors.append(f"[Lote 8] master_size divergente em {item_id}: manifesto={master_size} png={[pw, ph]}")
 
-        # 1. Atlas lexicon_icons
+        # 1. Atlas lexicon_icons (cobertura 1:1 com os 52 ArtKeys.Words canônicos)
         check_atlas("lexicon_icons", "Lote 8", errors)
+        canonical_words = _read_canonical_artkey_words(errors)
         lex_job = load_json_object(JOBS_DIR / "lexicon_icons.job.json", errors, "Lote 8")
         lex_ids: set[str] = set()
+        job_logical: dict[str, tuple[int, int]] = {}
         if lex_job is not None:
-            lex_ids = {str(d.get("id", "")) for d in lex_job.get("drawings") or []}
-            word_count = sum(1 for i in lex_ids if i.startswith("lex_word_"))
+            for d in lex_job.get("drawings") or []:
+                did = str(d.get("id", ""))
+                lex_ids.add(did)
+                if isinstance(d.get("width"), int) and isinstance(d.get("height"), int):
+                    job_logical[did] = (d["width"], d["height"])
+            word_ids = {i[len("lex_word_"):] for i in lex_ids if i.startswith("lex_word_")}
+            word_count = len(word_ids & canonical_words) if canonical_words else len(word_ids)
             cat_count = sum(1 for c in LOTE8_CATEGORY_IDS if c in lex_ids)
-            if word_count < 24:
-                errors.append(f"[lexicon_icons] mínimo de 24 pictogramas de palavras, encontrado {word_count}")
+            if canonical_words:
+                if missing_words := sorted(canonical_words - word_ids):
+                    errors.append(f"[lexicon_icons] palavras de ArtKeys.Words ausentes: {missing_words}")
+            elif word_count < 52:
+                errors.append(f"[lexicon_icons] cobertura 100% exige 52 pictogramas de palavras, encontrado {word_count}")
             if missing_cats := [c for c in LOTE8_CATEGORY_IDS if c not in lex_ids]:
                 errors.append(f"[lexicon_icons] medalhões de categoria ausentes: {missing_cats}")
 
@@ -1751,7 +1818,11 @@ def check_lote8(errors: list[str]) -> str:
         pol_job = load_json_object(JOBS_DIR / "mg_polish.job.json", errors, "Lote 8")
         pol_ids: set[str] = set()
         if pol_job is not None:
-            pol_ids = {str(d.get("id", "")) for d in pol_job.get("drawings") or []}
+            for d in pol_job.get("drawings") or []:
+                did = str(d.get("id", ""))
+                pol_ids.add(did)
+                if isinstance(d.get("width"), int) and isinstance(d.get("height"), int):
+                    job_logical[did] = (d["width"], d["height"])
             polish_count = sum(1 for req in LOTE8_POLISH_REQUIRED_IDS if req in pol_ids)
             if missing_pol := [req for req in LOTE8_POLISH_REQUIRED_IDS if req not in pol_ids]:
                 errors.append(f"[mg_polish] peças obrigatórias ausentes: {missing_pol}")
@@ -1764,6 +1835,9 @@ def check_lote8(errors: list[str]) -> str:
                 f"[lote8_lexicon_polish_provenance.json] cobertura 1:1 divergente "
                 f"(ausentes={missing_in_manifest}, extras={extra_in_manifest})"
             )
+        for did, (lw, lh) in job_logical.items():
+            if did in manifest_dims and manifest_dims[did] != (lw * 2, lh * 2):
+                errors.append(f"[Lote 8] dimensão 2x inconsistente em {did}: master={manifest_dims[did]} job2x={(lw * 2, lh * 2)}")
 
         # 3. Truecolor RGBA8 obrigatório em TODAS as páginas de TODOS os 9 rigs (*rig* nunca podem usar --palette!)
         for rctx in LOTE8_ALL_RIG_CONTEXTS:
@@ -1802,28 +1876,45 @@ def validate_art_tree(require_lote1: bool = False, require_lote2: bool = False, 
         print(f"ERROR: Pasta {ART_ROOT} ausente.", file=sys.stderr)
         return 1
 
-    for path in sorted(ART_ROOT.rglob("*")):
-        if not path.is_file() or "_inbox_raw" in path.parts or path.name in (".gitkeep", "README.md"):
-            continue
+    for dirpath, dirnames, filenames in os.walk(ART_ROOT, followlinks=False):
+        base = Path(dirpath)
+        safe_dirs: list[str] = []
+        for dname in sorted(dirnames):
+            if dname == "_inbox_raw":
+                continue
+            dpath = base / dname
+            if _is_reparse_or_link(dpath):
+                errors.append(f"Diretório symlink/junção proibido (CWE-59): {dpath.relative_to(ART_ROOT)}")
+                continue
+            safe_dirs.append(dname)
+        dirnames[:] = safe_dirs
 
-        if path.suffix.lower() == ".png":
-            png_count += 1
-            if not NAME_RE.match(path.name):
-                errors.append(f"Nome fora da taxonomia ISO (04 §1.2): {path.relative_to(ART_ROOT)}")
-            try:
-                w, h = read_png_dimensions(path)
-                if w <= 0 or h <= 0 or w > 4096 or h > 4096:
-                    errors.append(f"Dimensão PNG fora do limite 1..4096 ({w}x{h}): {path.name}")
-            except Exception as exc:
-                errors.append(f"PNG corrompido ({path.name}): {exc}")
+        for fname in sorted(filenames):
+            if fname in (".gitkeep", "README.md"):
+                continue
+            path = base / fname
+            if _is_reparse_or_link(path):
+                errors.append(f"Arquivo symlink/junção proibido (CWE-59): {path.relative_to(ART_ROOT)}")
+                continue
 
-        elif path.name.endswith(".9slice.json"):
-            slice_count += 1
-            check_slice_sidecar(path, errors)
+            if path.suffix.lower() == ".png":
+                png_count += 1
+                if not NAME_RE.match(path.name):
+                    errors.append(f"Nome fora da taxonomia ISO (04 §1.2): {path.relative_to(ART_ROOT)}")
+                try:
+                    w, h = read_png_dimensions(path)
+                    if w <= 0 or h <= 0 or w > 4096 or h > 4096:
+                        errors.append(f"Dimensão PNG fora do limite 1..4096 ({w}x{h}): {path.name}")
+                except Exception as exc:
+                    errors.append(f"PNG corrompido ({path.name}): {exc}")
 
-        elif path.name.endswith(".rig.json"):
-            rig_count += 1
-            check_library_rig(path, errors)
+            elif path.name.endswith(".9slice.json"):
+                slice_count += 1
+                check_slice_sidecar(path, errors)
+
+            elif path.name.endswith(".rig.json"):
+                rig_count += 1
+                check_library_rig(path, errors)
 
     lote1_ready = sum(1 for rel in LOTE1_EXPECTED_REL_PATHS if (ART_ROOT / rel).exists())
     if require_lote1 and lote1_ready < len(LOTE1_EXPECTED_REL_PATHS):

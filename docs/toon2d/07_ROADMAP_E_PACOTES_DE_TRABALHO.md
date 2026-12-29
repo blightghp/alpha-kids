@@ -178,13 +178,9 @@ Entradas: TA-08, TA-13.
 
 ### Marco A4 — Lançamento da repaginação
 
-**TA-23 — Virada** · M · ✅ **entregue** — visual Toon 2D ativo por padrão (com `--classic` como opt-out por uma
-versão); `Map3D/` restrito ao fallback vetorial em clones sem arte privada (piloto 3D mantido apenas como rota
-diagnóstica no Painel do Educador). Aceite: suíte completa verde; nenhuma cena de produto sem desenho Toon.
+**TA-23 — Virada** · M · ✅ **encerrado (`v0.4.0-alpha.6`)** — visual Toon 2D consolidado como caminho único padrão após o ciclo transitório de `--classic` em `alpha.5` (`--classic` aposentado e ignorado silenciosamente em `LaunchOptions.Parse`); `Map3D/` restrito ao fallback vetorial em clones sem arte privada (piloto 3D mantido apenas como rota diagnóstica no Painel do Educador). Aceite: suíte completa verde; nenhuma cena de produto sem desenho Toon.
 
-**TA-24 — Polimento, testes com usuários e vitrine** · G — auditoria completa de acessibilidade, teste de apelo
-com crianças (meta média ≥ 4,2 na escala de carinhas), kit de imprensa com capturas e vídeo gravado do jogo,
-versão pública (DEC-04).
+**TA-24 — Polimento, certificação de acessibilidade, soak test e validação com usuários** · G · 🟡 **certificação técnica entregue em `v0.4.0-alpha.6`; validação empírica de campo pendente para `v1.0`** — auditoria técnica completa de acessibilidade (alvos táteis infantis `>= 96×64 px`, 4 estados visuais, navegação por teclado `KeyboardFocusNav` 0 B/quadro, simulação matemática de daltonismo `Protanopia`/`Deuteranopia`/`Tritanopia`, segurança fotossensível `<= 3 Hz`), cobertura `52/52` dos pictogramas do léxico e Soak Test determinístico (`>= 240` transições) concluídos; resta teste empírico de apelo com crianças/educadores (meta média ≥ 4,2 na escala de carinhas) e kit de imprensa para a publicação `v1.0` (DEC-04).
 
 ## 4. Pacotes da Fase B (planejados)
 
@@ -209,25 +205,25 @@ nunca bloqueiam o progresso de leitura.
 
 * **Planejamento do sprint:** só entram pacotes *Ready* ([08 §1](08_GATES_DE_QUALIDADE_E_DOD.md#1-definition-of-ready)).
 * **Revisão de arte semanal:** prancha e captura lado a lado, por tier.
-* **Demonstração quinzenal:** build jogável no visual Toon 2D padrão (com `--classic` disponível para comparação).
+* **Demonstração quinzenal:** build jogável no visual Toon 2D padrão (com fallback vetorial automático em clones públicos sem arte privada).
 * **Retrospectiva por marco** e revisão deste roadmap (tamanhos, ordem, riscos).
 
-## 6. Estado atual (`v0.4.0-alpha.5` — Estágio Alpha)
+## 6. Estado atual (`v0.4.0-alpha.6` — Estágio Alpha)
 
 | Pacote | Estado |
 |--------|--------|
 | **TA-00** | ✅ Entregue (`89` pranchas canônicas verificadas em `.gitignore`, `IsMislabeled == false`; DEC-02 e DEC-05 fechadas) |
 | **TA-01** | ✅ Entregue (fundação Toon, laboratório, documentação, ADRs) |
 | **TA-02** | ✅ Entregue (atlas mestra única `2x`, flipbook, sockets, `AtlasPacker`, `ArtBake`) |
-| **TA-03** | ✅ Entregue (`ui_universal` em 9-slice, 4 estados, logotipo madeira/corda e fallback vetorial) |
-| **TA-04** | ✅ Entregue (`ToonZoneA`, contraste WCAG AA/AAA com `#1A66CC` `5,06:1`, balões e legendas ancoradas sem colisão) |
+| **TA-03** | ✅ Entregue (`ui_universal` em 9-slice, 4 estados unificados `Idle/Hover/Pressed/Disabled`, logotipo madeira/corda e fallback vetorial) |
+| **TA-04** | ✅ Entregue (`ToonZoneA`, contraste WCAG AA/AAA com `#1A66CC` `5,06:1`, balões, legendas ancoradas sem colisão e alvos táteis infantis ergonômicos) |
 | **TA-05** | ✅ Entregue (`ToonStage` 12 faixas, parallax das ilhas, papel pergaminho e vinheta fora da Zona A, desligados no `Baixo` e no Conforto Visual) |
 | **TA-06** | ✅ Entregue (`--bench-json` e auditoria determinística nos 4 perfis `Baixo`/`Médio`/`Alto`/`Muito Alto`) |
-| **TA-07…TA-12** | ✅ Entregue (casca 100 % ilustrada: Splash, Transições/Íris/Loading com 42 cartões, Perfis com 8 avatares, Boas-Vindas, Termos LGPD, Triagem, Arquipélago, Mapas Internos Ilhas 1–5, Álbum 48 figurinhas, Configurações com botão de Conforto Visual e Painel do Educador) |
+| **TA-07…TA-12** | ✅ Entregue (casca 100 % ilustrada: Splash, Transições/Íris/Loading com 42 cartões, Perfis com 8 avatares, Boas-Vindas, Termos LGPD, Triagem, Arquipélago, Mapas Internos Ilhas 1–5, Álbum 48 figurinhas, Configurações com botão de Conforto Visual e Painel do Educador + navegação por teclado `KeyboardFocusNav`) |
 | **TA-13…TA-15** | ✅ Entregue (`9` rigs animados truecolor: Lalá, Lucas, Bia, Tico + Caju, Dona Capivara, Pipoca, Saci sem cachimbo e Boi-Bumbá) |
-| **TA-16…TA-20** | ✅ Entregue (moldura da lição, `ResultScene` com baú 2D e figurinha real ilustrada, `15/15` minijogos 100 % pintados incluindo fechamento de `mg_02`/`mg_04`/`mg_11` e pictogramas `lexicon_icons`) |
+| **TA-16…TA-20** | ✅ Entregue (moldura da lição, `ResultScene` com baú 2D e figurinha real ilustrada, `15/15` minijogos 100 % pintados e cobertura **`52/52` (`100 %`)** dos pictogramas do léxico em `lexicon_icons`) |
 | **TA-21** | 🟡 Parcial (manifesto ISO de 1.151 clipes validado e gatilhos sincronizados prontos; gravação/masterização final de voz fora do escopo visual) |
 | **TA-22** | ⏸️ Reservado pós-`v1.0` (acervos de Chefes das Ilhas 1–6 catalogados em reserva estrita pós-`v1.0`) |
-| **TA-23** | ✅ Entregue (visual Toon 2D e `IrisTransition` com suporte a Conforto Visual ativos por padrão; `--classic` mantido por uma versão; `Map3D/` apenas no fallback vetorial e piloto diagnóstico) |
-| **TA-24** | ⏳ Próximo marco pré-`v1.0` (testes empíricos com crianças/educadores e publicação `v1.0`) |
+| **TA-23** | ✅ Encerrado (`v0.4.0-alpha.6`: visual Toon 2D e `IrisTransition` com Conforto Visual como caminho único padrão; `--classic` aposentado; `Map3D/` apenas no fallback vetorial e piloto diagnóstico) |
+| **TA-24** | 🟡 Certificação técnica concluída em `v0.4.0-alpha.6` (tátil, teclado, CVD `Protanopia`/`Deuteranopia`/`Tritanopia`, `<= 3 Hz`, Soak Test `>= 240` transições); resta validação empírica com crianças/educadores para `v1.0` |
 | **TB-01…TB-11** | ⏸️ Planejados para Fase B pós-`v1.0` (jogos eletrônicos de plataforma) |

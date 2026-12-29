@@ -54,15 +54,16 @@ public static class LessonHudKit
 
         DrawWoodenTopBarBacking();
 
-        // Botão circular Voltar em madeira (PR-G3)
+        // Botão circular Voltar em madeira (PR-G3) — área sensível contida dentro da barra (x: 4..76, sem invadir stagePill em x=84)
         var backClicked = ToonUiKit.RoundButton(
-            new Vector2(44f, 37f),
+            new Vector2(40f, 37f),
             24f,
             ToonButtonStyle.Wood,
             ToonIcon.ArrowLeft,
             time,
             enabled: interactive,
-            motionAmplitude: motionAmplitude);
+            motionAmplitude: motionAmplitude,
+            maxHitRadius: 36f);
 
         // Placa da ilha / fase em creme quente
         var stagePill = new Rectangle(84f, 15f, 272f, 44f);
@@ -86,7 +87,7 @@ public static class LessonHudKit
             ToonIcon.Star,
             StarLabels[Math.Clamp(earnedStars, 0, 3)]);
 
-        // Botões rápidos de Voz e Música em pílulas cartum PR-G3
+        // Botões rápidos de Voz e Música em pílulas cartum PR-G3 (área de toque ergonômica infantil)
         var vozLabel = speechEnabled ? "Voz: ON" : "Voz: OFF";
         var vozStyle = speechEnabled ? ToonButtonStyle.ActionTeal : ToonButtonStyle.Wood;
         var voiceClicked = ToonUiKit.LabelButton(
@@ -96,7 +97,8 @@ public static class LessonHudKit
             time,
             enabled: interactive,
             fontSize: 15f,
-            motionAmplitude: motionAmplitude);
+            motionAmplitude: motionAmplitude,
+            ergonomicChildHit: true);
 
         var musicLabel = musicEnabled ? "Música: ON" : "Música: OFF";
         var musicStyle = musicEnabled ? ToonButtonStyle.ActionTeal : ToonButtonStyle.Wood;
@@ -107,7 +109,8 @@ public static class LessonHudKit
             time,
             enabled: interactive,
             fontSize: 15f,
-            motionAmplitude: motionAmplitude);
+            motionAmplitude: motionAmplitude,
+            ergonomicChildHit: true);
 
         return new LessonTopBarActions(backClicked, voiceClicked, musicClicked);
     }
@@ -145,9 +148,21 @@ public static class LessonHudKit
             motionAmplitude: motionAmplitude);
     }
 
+    /// <summary>Centro do botão de áudio da barra de instrução.</summary>
+    internal static readonly Vector2 InstructionSpeakerCenter = new(154f, 121f);
+
+    /// <summary>Raio ergonômico do botão de áudio na barra de instrução (diâmetro 80 px, sem invadir texto).</summary>
+    internal const float InstructionSpeakerHitRadius = 40f;
+
+    /// <summary>Retângulo visual do botão "Dica" na barra de instrução.</summary>
+    internal static readonly Rectangle InstructionHintVisualRect = new(1048f, 97f, 108f, 48f);
+
+    /// <summary>Área sensível ergonômica de toque infantil do botão "Dica" (108×64 px, TA-24).</summary>
+    internal static Rectangle InstructionHintHitRect => ToonUiKit.HitRect(InstructionHintVisualRect);
+
     /// <summary>
     /// Barra de instrução comum dos 15 minijogos em <b>Zona A</b> (<c>#FBF5E6</c> / <c>#2B2B2B</c> Lexend 1.0×),
-    /// emoldurada em madeira <c>PR-G3</c>, com botão de áudio e botão <c>"Dica"</c>.
+    /// emoldurada em madeira <c>PR-G3</c>, com botão de áudio ergonômico e botão <c>"Dica"</c> (&ge; 96×64 px).
     /// </summary>
     public static LessonInstructionActions DrawInstructionBar(
         string instructionText,
@@ -160,7 +175,18 @@ public static class LessonHudKit
         float motionAmplitude)
     {
         if (!Raylib.IsWindowReady())
-            return default;
+        {
+            var spkKey = UI.KeyboardFocusNav.RegisterCircle(InstructionSpeakerCenter, 28f, enabled: interactive, out _);
+            var spkClick = interactive && (spkKey || Input.ClickedInCircle(InstructionSpeakerCenter, InstructionSpeakerHitRadius));
+            var hntClick = false;
+            if (showHintButton && interactive)
+            {
+                var hntKey = UI.KeyboardFocusNav.RegisterRect(InstructionHintVisualRect, enabled: true, out _);
+                hntClick = hntKey || Input.ClickedIn(InstructionHintHitRect);
+            }
+
+            return new LessonInstructionActions(spkClick, hntClick);
+        }
 
         var bar = new Rectangle(110f, 84f, 1060f, 74f);
         var ink = ToonShapes.InkWidth(bar.Height);
@@ -178,13 +204,15 @@ public static class LessonHudKit
             ToonShapes.InkRoundedRect(inner, 0.30f, ToonPalette.ReadBackground, ink * 0.55f);
         }
 
-        // Botão de áudio infantil à esquerda
+        // Botão de áudio infantil à esquerda com área ergonômica de toque (diâmetro 80 px, x=114..194, sem invadir textRect)
         var speakerClicked = Widgets.SpeakerButton(
-            new Vector2(154f, 121f),
+            InstructionSpeakerCenter,
             28f,
             isSpeaking,
-            time,
-            muted: speechMuted);
+            time * motionAmplitude,
+            muted: speechMuted,
+            hitRadius: InstructionSpeakerHitRadius,
+            enabled: interactive);
 
         var textRect = new Rectangle(196f, 88f, showHintButton ? 842f : 956f, 66f);
         Text.DrawInRect(instructionText, textRect, 23.5f, ToonPalette.ReadText, bold: true);
@@ -192,16 +220,17 @@ public static class LessonHudKit
         var hintClicked = false;
         if (showHintButton && interactive)
         {
-            var hintRect = new Rectangle(1048f, 97f, 108f, 48f);
+            // Alvo visual 108x48 com hit-padding ergonômico 108x64 (y=89..153), sem encolher a Zona A
             var hintStyle = hintActive ? ToonButtonStyle.ActionGreen : ToonButtonStyle.ActionTeal;
             hintClicked = ToonUiKit.LabelButton(
-                hintRect,
+                InstructionHintVisualRect,
                 "Dica",
                 hintStyle,
                 time,
                 enabled: interactive,
                 fontSize: 19f,
-                motionAmplitude: motionAmplitude);
+                motionAmplitude: motionAmplitude,
+                ergonomicChildHit: true);
         }
 
         return new LessonInstructionActions(speakerClicked, hintClicked);

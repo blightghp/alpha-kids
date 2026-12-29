@@ -34,7 +34,7 @@ internal enum RewardStep
 /// O Modo Conforto Visual mostra a versão calma (sem tremor, giro, confete nem explosões).
 /// </remarks>
 public sealed class ResultScene(GameServices services, SessionSummary summary, bool illustratedArt = true)
-    : Scene(services), IDisposable
+    : Scene(services), IDisposable, IPaintedBackdropScene
 {
     internal const float CrackAtSeconds = 0.6f;
     internal const float OpenAtSeconds = 1.2f;
@@ -80,6 +80,9 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     private float _rewardStickerScale;
     private WorldTheme _theme;
     private float _levelBannerScale;
+    private const float RewardSweepDelay = 0.75f;
+    private const float RewardSweepSeconds = 0.9f;
+
     private float _stickerScale;
     private float _openedAt;
     private float _fountainAt = -10f;
@@ -270,6 +273,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     protected override void OnUpdate(float dt)
     {
         PrepareArt();
+        _chest.Calm = Calm;
         _chest.Update(dt);
         if (IsIllustrated && _lala is { } lala)
         {
@@ -301,7 +305,10 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
     private void DrawIllustrated()
     {
         if (Raylib.IsWindowReady())
-            WorldBackgrounds.Draw(_theme, 0f);
+        {
+            Services.Backdrop.Draw(_theme, Services.QualityManager.ActiveProfile, 0f);
+            Raylib.DrawRectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height, ToonPalette.ReadBackground.WithAlpha(0.18f));
+        }
 
         DrawChestStage();
 
@@ -352,7 +359,7 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
                 if (!calm)
                 {
                     position.Y -= (1f - arrive) * (1f - arrive) * 60f;
-                    rotation = arrive >= 1f ? MathF.Sin(Time * 30f) * 1.1f : 0f;
+                    rotation = arrive >= 1f ? MathF.Sin(Time * 14f) * 1.1f : 0f;
                 }
 
                 break;
@@ -360,8 +367,8 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
                 art = "ui_treasure_chest_cracking";
                 if (!calm)
                 {
-                    position.X += MathF.Sin(Time * 46f) * 4f;
-                    rotation = MathF.Sin(Time * 37f) * 2.2f;
+                    position.X += MathF.Sin(Time * 16f) * 4f;
+                    rotation = MathF.Sin(Time * 15f) * 2.2f;
                 }
 
                 break;
@@ -593,15 +600,10 @@ public sealed class ResultScene(GameServices services, SessionSummary summary, b
         var w = 96f * scale;
         var h = 128f * scale;
         var cardRect = new Rectangle(center.X - (w * 0.5f), center.Y - (h * 0.5f), w, h);
-        var frameRect = new Rectangle(cardRect.X - 5f, cardRect.Y - 5f, cardRect.Width + 10f, cardRect.Height + 10f);
-        Raylib.DrawRectangleRounded(
-            new Rectangle(frameRect.X + 2f, frameRect.Y + 4f, frameRect.Width, frameRect.Height),
-            0.14f,
-            8,
-            new Color(40, 24, 10, 75));
-        Raylib.DrawRectangleRounded(frameRect, 0.14f, 8, ToonPalette.ReadBackground);
-        Raylib.DrawRectangleRoundedLinesEx(frameRect, 0.14f, 8, 2.5f, ToonPalette.Gold);
-        Raylib.DrawTexturePro(tex, atlas.GetSourceRect(region), cardRect, Vector2.Zero, 0f, Color.White);
+
+        // A arte já vem com a borda recortada: só a sombra dela e um lampejo único quando termina o salto.
+        var sweep = Calm || !_openedOnce ? -1f : (Time - _openedAt - RewardSweepDelay) / RewardSweepSeconds;
+        StickerFoil.Draw(Services.Shaders, tex, atlas.GetSourceRect(region), cardRect, Vector2.Zero, sweep is >= 0f and <= 1f ? sweep : -1f, 0f);
         return true;
     }
 

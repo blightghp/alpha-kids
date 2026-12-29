@@ -253,18 +253,20 @@ public sealed partial class AdivinhaSaciMiniGame : MiniGameBase
             if (painted)
                 MiniGameStageArt.DrawFit(piece, Mg11To15ArtKit.Inset(vis, -1f, -1f), alpha);
 
-            // Cartas de fruta já trazem a figura pintada; as demais levam o medalhão no papel em branco
-            var fruitArt = painted && opt.ImageKey is "abacaxi" or "banana" or "caju";
+            // Palavra com aquarela residente: pergaminho em branco + aquarela; as demais mantêm a carta própria
+            var hasLexicon = IconLibrary.HasPaintedWord(opt.ImageKey);
+            var fruitArt = !hasLexicon && painted && opt.ImageKey is "abacaxi" or "banana" or "caju";
             if (!fruitArt)
             {
                 CardDeckRenderer.DrawIllustratedMedallion(
                     opt.ImageKey,
                     new Vector2(vis.X + (vis.Width * 0.5f), vis.Y + (painted ? 88f : 78f)),
-                    painted ? 92f : 108f,
+                    painted ? (hasLexicon ? 102f : 92f) : 108f,
                     accent,
                     parallax,
-                    Time,
-                    alpha: alpha);
+                    Time * Motion,
+                    alpha: alpha,
+                    drawBackingRing: !(painted && hasLexicon));
             }
 
             var label = Text.FormatReading(opt.Text);

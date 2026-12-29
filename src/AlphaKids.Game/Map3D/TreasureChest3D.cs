@@ -64,6 +64,9 @@ public sealed class TreasureChest3D : IDisposable
             accentColor: new Vector3(1.00f, 0.84f, 0.40f));
     }
 
+    /// <summary>Modo de Conforto Visual: o baú abre, mas não gira, não flutua e os raios não pulsam.</summary>
+    public bool Calm { get; set; }
+
     public bool OpenTriggered => _opening;
     public bool IsOpen => _lidAngleDeg.Value >= 82f || _openProgress >= 0.85f;
     public float LidAngleDegrees => _lidAngleDeg.Value;
@@ -134,8 +137,8 @@ public sealed class TreasureChest3D : IDisposable
         var tris = 0;
         var drawCalls = 0;
 
-        var yawRad = MathF.Sin(_time * 0.85f) * (17f * (MathF.PI / 180f));
-        var idleFloat = MathF.Sin(_time * 2.1f) * 0.032f;
+        var yawRad = Calm ? 0f : MathF.Sin(_time * 0.85f) * (17f * (MathF.PI / 180f));
+        var idleFloat = Calm ? 0f : MathF.Sin(_time * 2.1f) * 0.032f;
         var yLift = Math.Max(0f, _bounceY.Value) + idleFloat;
         var scalePop = 1f + Math.Clamp(_bounceY.Value * 0.22f, 0f, 0.09f);
 
@@ -275,7 +278,7 @@ public sealed class TreasureChest3D : IDisposable
     private void DrawGoldenRays()
     {
         var intensity = Math.Clamp((_openProgress - 0.08f) / 0.72f, 0f, 1f);
-        var pulse = 0.88f + (0.12f * MathF.Sin(_time * 4.5f));
+        var pulse = Calm ? 0.88f : 0.88f + (0.12f * MathF.Sin(_time * 4.5f));
         var rayH = 2.45f * intensity * pulse;
 
         // Additive glow with depth-write disabled -> luminous storybook sunshine with ZERO gray muddiness or occlusion!

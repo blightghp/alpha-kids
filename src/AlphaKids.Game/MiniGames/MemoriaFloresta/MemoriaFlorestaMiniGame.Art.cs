@@ -21,15 +21,21 @@ public sealed partial class MemoriaFlorestaMiniGame
     private int _matchA = -1;
     private int _matchB = -1;
 
-    // Figuras pintadas só para as palavras que têm carta no atlas; as demais usam o papel em branco com o medalhão
-    private static ToonSprite PictureArt(MiniGameStageArt art, string imageKey) => imageKey switch
+    // Palavra com aquarela residente em lexicon_icons: a carta usa o papel em branco e a aquarela
+    private static ToonSprite PictureArt(MiniGameStageArt art, string imageKey)
     {
-        "gato" => art.Prop("mg_12_card_picture_cat"),
-        "sapo" => art.Prop("mg_12_card_picture_frog"),
-        "bola" => art.Prop("mg_12_card_picture_ball"),
-        "casa" => art.Prop("mg_12_card_picture_house"),
-        _ => default,
-    };
+        if (Art.IconLibrary.HasPaintedWord(imageKey))
+            return default;
+
+        return imageKey switch
+        {
+            "gato" => art.Prop("mg_12_card_picture_cat"),
+            "sapo" => art.Prop("mg_12_card_picture_frog"),
+            "bola" => art.Prop("mg_12_card_picture_ball"),
+            "casa" => art.Prop("mg_12_card_picture_house"),
+            _ => default,
+        };
+    }
 
     // Largura do desenho da carta de frente: a da peça, alargada quando a palavra não caberia (medida uma vez)
     private static float FaceWidth(MemoryCard card)

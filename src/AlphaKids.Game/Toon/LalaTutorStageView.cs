@@ -43,10 +43,20 @@ public sealed class LalaTutorStageView
     /// <summary>Área central padrão protegida da Zona A nos minijogos de leitura (Lalá nunca invade este retângulo).</summary>
     public static readonly LalaRect2D DefaultReadingZoneA = new(195f, 172f, 890f, 415f);
 
+    // Placa pintada do poleiro (a mesma da tela inicial), medidas em px lógicos do desenho a partir do pivô
+    private const float SignArtHeadroom = 237f;
+    private static readonly Vector2 SignFaceOffset = new(-4f, 37f);
+    private static readonly Rectangle SignBoardCrop = new(72f, 104f, 156f, 80f); // só a tábua, sem o galho
+
     private readonly LalaRigController _rig = new();
     private GameServices? _services;
     private CharacterRigActor? _textured;
     private string? _texturedId;
+    private ToonAtlas? _signAtlas;
+    private ToonSprite _sign;
+    private Vector2 _guideFeet;
+    private bool _calm;
+    private float _guideHeight = 90f;
 
     public LalaRigController Rig => _rig;
     public LalaExpression ActiveExpression => _rig.VisualState.Expression;
@@ -54,6 +64,12 @@ public sealed class LalaTutorStageView
     public string ActivePlaqueText { get; private set; } = "sílabas";
     public Vector2 PerchRootPosition { get; private set; } = new(90f, 654f);
     public Vector2? ActivePointTarget { get; private set; }
+
+    /// <summary>
+    /// Chão do cartão em telas em que o guia fica no meio (colocação, desafio): a placa ganha um mourão até ele, e os
+    /// guias humanos ficam de pé ali. <c>null</c>: guia no canto inferior, placa presa ao tronco da borda.
+    /// </summary>
+    public float? PerchGroundY { get; set; }
 
     /// <summary>Guia texturizada pronta para desenhar; <c>null</c> quando vale o desenho vetorial.</summary>
     public CharacterRigActor? TexturedGuide => _textured is { IsDrawable: true } ? _textured : null;
@@ -135,6 +151,7 @@ public sealed class LalaTutorStageView
     {
         ArgumentNullException.ThrowIfNull(profile);
 
+        _calm = profile.VisualComfortModeActive;
         PerchRootPosition = perchAnchor;
         ActivePerch = ResolvePerchForTheme(theme);
         if (!string.IsNullOrEmpty(plaqueLabel))
@@ -183,9 +200,10 @@ public sealed class LalaTutorStageView
             _textured = CharacterRigActor.TryCreate(_services, id);
         }
 
+        _guideHeight = GuideHeight(persona, scale);
+        _guideFeet = persona != VoicePersona.LalaJovem && PerchGroundY is { } ground ? new Vector2(feet.X, ground) : feet;
         _textured?.Update(
-            dt, feet, GuideHeight(persona, scale), facingDir, expression, ActivePointTarget, speechAmplitude,
-            protectedZoneA, profile);
+            dt, _guideFeet, _guideHeight, facingDir, expression, ActivePointTarget, speechAmplitude, protectedZoneA, profile);
     }
 
     /// <summary>
@@ -204,17 +222,33 @@ public sealed class LalaTutorStageView
         if (!Raylib.IsWindowReady())
             return;
 
-        // 1) Placa de madeira ou galho tropical ancorado exatamente sob o ponto pivô verde (0, 0) da Lalá!
-        DrawPerchSupport(PerchRootPosition, _rig.Skeleton.Scale, ActivePerch, ActivePlaqueText);
+        var textured = TexturedGuide is { } ready
+            && string.Equals(ready.CharacterId, CharacterRigCatalog.CharacterIdFor(persona), StringComparison.Ordinal)
+                ? ready
+                : null;
 
-        // 2) Guia animado pousado no poleiro: a arte texturizada quando pronta, senão o desenho vetorial
-        if (TexturedGuide is { } guide && string.Equals(guide.CharacterId, CharacterRigCatalog.CharacterIdFor(persona), StringComparison.Ordinal))
+        // 1) Apoio do guia: a ave pousa na placa (ou galho); Lucas e Bia ficam de pé no chão, com sombra
+        var standing = textured is not null && persona != VoicePersona.LalaJovem;
+        if (standing)
         {
-            guide.Draw();
+            var rig = textured!.Rig;
+            GroundShadow.Draw(_guideFeet, _guideHeight * (rig.RestMax.X - rig.RestMin.X) / rig.RestHeight, rig.CartoonLift);
+        }
+        else if (textured is null || !TryDrawPaintedSign(textured, PerchRootPosition, _guideHeight, ActivePlaqueText))
+        {
+            DrawPerchSupport(PerchRootPosition, _rig.Skeleton.Scale, ActivePerch, ActivePlaqueText);
+        }
+
+        // 2) Guia animado: a arte texturizada quando pronta, senão o desenho vetorial
+        if (textured is not null)
+        {
+            textured.Draw();
+            if (standing && PerchGroundY is null)
+                DrawNameTag(_guideFeet, ActivePlaqueText);
         }
         else if (persona == VoicePersona.LalaJovem)
         {
-            LalaRig2DRenderer.Draw(_rig, drawGroundShadow: false);
+            LalaRig2DRenderer.Draw(_rig, drawGroundShadow: false, calm: _calm);
         }
         else
         {
@@ -225,7 +259,7 @@ public sealed class LalaTutorStageView
                 companionCenter,
                 0.76f,
                 legacyMood,
-                time,
+                _calm ? 0f : time, // desenho vetorial de Lucas e Bia parado no Conforto
                 flipX: _rig.Skeleton.FacingDir < 0,
                 pointTarget: ActivePointTarget,
                 speechAmplitude: speechAmplitude);
@@ -248,6 +282,79 @@ public sealed class LalaTutorStageView
         }
     }
 
+    // Placa pintada sob a ave: com o tronco quando o poleiro fica na borda; no meio da tela, tábua sobre um mourão
+    private bool TryDrawPaintedSign(CharacterRigActor guide, Vector2 root, float guideHeight, string text)
+    {
+        if (_services is null || !_services.ToonAtlases.TryGetAtlas(guide.Rig.Document.AtlasContext, out var atlas))
+            return false;
+
+        if (!ReferenceEquals(atlas, _signAtlas))
+        {
+            _signAtlas = atlas;
+            _sign = atlas.TryGetRegion(guide.Rig.Document.PerchRegionId, out var region) ? atlas.Sprite(region) : default;
+        }
+
+        if (_sign.IsEmpty)
+            return false;
+
+        var s = Math.Clamp(guideHeight / SignArtHeadroom * 1.35f, 0.45f, 1f);
+        if (PerchGroundY is not { } ground && root.X - (_sign.Pivot.X * s) <= 12f)
+        {
+            _sign.Draw(root, s, 0f, Color.White);
+        }
+        else
+        {
+            var bottom = PerchGroundY ?? root.Y + (110f * s);
+            DrawBoardOnPost(atlas, root, s, bottom);
+        }
+
+        // A palavra cabe na face da tábua, mesmo as longas ("boas-vindas")
+        var size = MathF.Max(13f, 30f * s);
+        var width = Text.Measure(text, size, bold: true).X;
+        var room = 122f * s;
+        if (width > room)
+            size = MathF.Max(11f, size * room / width);
+
+        Text.DrawCarved(text, root + (SignFaceOffset * s), size);
+        return true;
+    }
+
+    private void DrawBoardOnPost(ToonAtlas atlas, Vector2 root, float s, float ground)
+    {
+        var top = root.Y + (74f * s);
+        if (ground > top)
+        {
+            GroundShadow.Draw(new Vector2(root.X - (7f * s), ground), 110f * s);
+            var post = new Rectangle(root.X - (16f * s), top, 18f * s, ground - top);
+            ToonShapes.InkRoundedRect(post, 0.2f, Theme.Hex(0x9A6331), 2.2f);
+            Raylib.DrawRectangleRec(new Rectangle(post.X + (4f * s), post.Y, 4f * s, post.Height - 3f), Theme.Hex(0xB98046));
+        }
+
+        var draw = _sign.ComputeDraw(root, s, 0f);
+        if (!draw.IsVisible || !atlas.TryGetPageTexture(draw.Page, out var texture))
+            return;
+
+        var logical = _sign.LogicalSize;
+        var ratio = new Vector2(draw.Source.Width / logical.X, draw.Source.Height / logical.Y);
+        var source = new Rectangle(
+            draw.Source.X + (SignBoardCrop.X * ratio.X), draw.Source.Y + (SignBoardCrop.Y * ratio.Y),
+            SignBoardCrop.Width * ratio.X, SignBoardCrop.Height * ratio.Y);
+        var topLeft = root - (_sign.Pivot * s) + (new Vector2(SignBoardCrop.X, SignBoardCrop.Y) * s);
+        var destination = new Rectangle(topLeft.X, topLeft.Y, SignBoardCrop.Width * s, SignBoardCrop.Height * s);
+        Raylib.DrawTexturePro(texture, source, destination, Vector2.Zero, 0f, Color.White);
+    }
+
+    // Plaquinha com a palavra-guia aos pés de Lucas e Bia
+    private static void DrawNameTag(Vector2 feet, string text)
+    {
+        var tag = new Rectangle(feet.X - 48f, feet.Y + 12f, 96f, 30f);
+        if (tag.Y + tag.Height > VirtualScreen.Height - 2f)
+            return;
+
+        ToonShapes.InkRoundedRect(tag, 0.3f, ToonPalette.WoodFrame, 2.2f);
+        Text.DrawCentered(text, new Vector2(feet.X, tag.Y + (tag.Height * 0.5f)), 15f, ToonPalette.ReadBackground, bold: true);
+    }
+
     private static void DrawPerchSupport(Vector2 root, float rigScale, LalaPerchKind kind, string plaqueText)
     {
         var ink = ToonPalette.Ink;
@@ -255,10 +362,11 @@ public sealed class LalaTutorStageView
 
         if (kind == LalaPerchKind.TropicalBranch)
         {
-            // Galho tropical lateral entrando pela borda esquerda com 3 folhinhas (PR-RIG-LALA)
-            var leftEdge = new Vector2(MathF.Min(0f, root.X - (98f * s)), root.Y + (22f * s));
-            var rightTip = new Vector2(root.X + (56f * s), root.Y - (4f * s));
-            var mid = new Vector2(root.X - (10f * s), root.Y + (2f * s));
+            // Galho tropical com 3 folhinhas: o topo passa sob os pés e só alcança a borda quando o poleiro está perto dela
+            var leftX = root.X - (150f * s) <= 0f ? -6f : root.X - (98f * s);
+            var leftEdge = new Vector2(leftX, root.Y + (30f * s));
+            var rightTip = new Vector2(root.X + (56f * s), root.Y + (5f * s));
+            var mid = new Vector2(root.X - (10f * s), root.Y + (10f * s));
 
             VectorArt.BezierCurve(leftEdge, mid, rightTip, 20f * s, ink, 10);
             VectorArt.BezierCurve(leftEdge, mid, rightTip, 14f * s, Theme.Hex(0x8C5932), 10);

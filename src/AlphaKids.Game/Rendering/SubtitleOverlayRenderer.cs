@@ -39,9 +39,9 @@ public readonly record struct SubtitleSafeBand(
     int MaxLines = 2);
 
 /// <summary>
-/// Global WCAG AAA synchronized closed-caption / subtitle overlay (Alpha Kids v2.1).
+/// Global WCAG AAA synchronized closed-caption / subtitle overlay (Alpha Kids v0.4.0-alpha.6 / TA-04).
 /// Renders every spoken cue from <see cref="Application.Abstractions.ISpeechService"/> in crisp,
-/// dyslexia-friendly Lexend typography on a calm dark-slate translucent pill (&gt; 13:1 contrast),
+/// dyslexia-friendly Lexend typography on the Zona A warm-cream pill (#FBF5E6 / #2B2B2B, &gt; 13:1 contrast),
 /// even when voice narration is muted, without ever blocking pointer input or overlapping primary controls.
 /// </summary>
 public sealed class SubtitleOverlayRenderer
@@ -157,7 +157,8 @@ public sealed class SubtitleOverlayRenderer
                 _compact[i] = lines[i];
 
             var last = lines[count - 1];
-            _compact[count - 1] = last.Length > 3 ? last[..Math.Min(last.Length, 74)] + "..." : last;
+            var clipped = last.Length > 71 ? last[..71].TrimEnd() : last;
+            _compact[count - 1] = last.Length > 3 ? clipped + "..." : last;
         }
 
         return _compact;
@@ -261,9 +262,9 @@ public sealed class SubtitleOverlayRenderer
         var selected = services.Speech.Persona;
         var persona = _persona?.Persona == selected ? _persona : _persona = VoicePersonaCatalog.Get(selected);
         var fullText = _captionText.For((persona.ShortName, services.Speech.Enabled, caption));
-        var useToonKit = services.Options.ToonPreview;
 
-        LastRenderedToonKitStyle = useToonKit;
+        // TA-23 → TA-24: pílula de legenda WCAG AAA no estilo Toon Zona A (#FBF5E6 / #2B2B2B, 14,1:1) consolidada como caminho único
+        LastRenderedToonKitStyle = true;
         LastCaptionText = fullText;
 
         var maxPillW = safeArea is { Width: > 40f } sa
@@ -278,11 +279,11 @@ public sealed class SubtitleOverlayRenderer
             };
 
         var fontSize = (dock == SubtitleDockMode.BottomLeft || maxPillW < 450f)
-            ? (useToonKit ? ToonZoneA.MinCaptionFontSize : 16.5f)
+            ? ToonZoneA.MinCaptionFontSize
             : 18.5f;
-        var padX = useToonKit ? 20f : 18f;
-        var dotReserve = useToonKit ? 44f : 34f; // espaço à esquerda para aro + ponto indicador de fala
-        var padY = safeArea is { Height: <= 68f } ? 7f : (useToonKit ? 10f : 9f);
+        const float padX = 20f;
+        const float dotReserve = 44f; // espaço à esquerda para aro + ponto indicador de fala
+        var padY = safeArea is { Height: <= 68f } ? 7f : 10f;
         var maxLines = Math.Max(1, safeArea?.MaxLines ?? MaxCaptionLines(dock));
         var lineH = fontSize * 1.20f;
         var effectiveMaxLines = safeArea is { Height: > 24f } vBand
@@ -300,14 +301,14 @@ public sealed class SubtitleOverlayRenderer
 
         var innerMaxW = MathF.Max(120f, maxPillW - dotReserve - padX);
 
-        var lines = Text.WrapLines(fullText, innerMaxW, fontSize, bold: useToonKit);
+        var lines = Text.WrapLines(fullText, innerMaxW, fontSize, bold: true);
         if (lines.Count > effectiveMaxLines)
             lines = CompactCaption(lines, effectiveMaxLines);
 
         var longestLineW = 0f;
         for (var i = 0; i < lines.Count; i++)
         {
-            var w = Text.Measure(lines[i], fontSize, bold: useToonKit).X;
+            var w = Text.Measure(lines[i], fontSize, bold: true).X;
             if (w > longestLineW)
                 longestLineW = w;
         }
@@ -318,44 +319,6 @@ public sealed class SubtitleOverlayRenderer
         LastPillRect = rect;
 
         var comfort = services.QualityManager.ActiveProfile.VisualComfortModeActive;
-        if (useToonKit)
-        {
-            ToonZoneA.DrawKitCaptionPill(rect, lines, fontSize, lineH, padY, alpha, speaking, comfort, _elapsedSinceStart);
-            return;
-        }
-
-        // High-contrast WCAG AAA dark-slate translucent pill (#1A2133 @ 92% vs #FFFDF7 text -> ~14:1 contrast)
-        var bg = new Color(26, 33, 51, (int)(236 * alpha));
-        var accent = Theme.Hex(persona.AccentColorHex);
-        var border = (speaking ? Theme.Yellow : accent.Lighten(0.25f)).WithAlpha(0.88f * alpha);
-
-        // Subtle soft drop shadow
-        Raylib.DrawRectangleRounded(
-            new Rectangle(rect.X, rect.Y + 3f, rect.Width, rect.Height),
-            0.42f,
-            10,
-            new Color(10, 14, 24, (int)(95 * alpha)));
-
-        Raylib.DrawRectangleRounded(rect, 0.42f, 10, bg);
-        Raylib.DrawRectangleRoundedLinesEx(rect, 0.42f, 10, 2.2f, border);
-
-        // Animated speaking pulse indicator dot on left edge (estático no Modo de Conforto Visual)
-        var dotCenter = new Vector2(rect.X + 18f, rect.Y + (rect.Height * 0.5f));
-        var pulse = speaking && !comfort ? 0.5f + (0.5f * MathF.Sin(_elapsedSinceStart * 11f)) : 0f;
-        if (speaking && !comfort)
-        {
-            Raylib.DrawCircleV(dotCenter, 7.5f + (pulse * 2.5f), Theme.Yellow.WithAlpha(0.32f * alpha));
-        }
-
-        Raylib.DrawCircleV(dotCenter, 4.8f, (speaking ? Theme.Yellow : accent.Lighten(0.30f)).WithAlpha(alpha));
-
-        // Render crisp cream Lexend caption lines
-        var textColor = Theme.Panel.WithAlpha(alpha);
-        var textX = rect.X + 34f;
-        var textY = rect.Y + padY + 1f;
-        for (var i = 0; i < lines.Count; i++)
-        {
-            Text.Draw(lines[i], textX, textY + (i * lineH), fontSize, textColor, bold: false);
-        }
+        ToonZoneA.DrawKitCaptionPill(rect, lines, fontSize, lineH, padY, alpha, speaking, comfort, _elapsedSinceStart);
     }
 }

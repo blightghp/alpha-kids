@@ -9,7 +9,7 @@ using Raylib_cs;
 namespace AlphaKids.Game.Rendering;
 
 /// <summary>
-/// Caminho <b>ilustrado</b> das Ilhas 2–5: as quatro camadas pintadas do atlas <c>splash_ilhaN</c>, dispostas por
+/// Caminho <b>ilustrado</b> das Ilhas 2–6: as camadas pintadas (quatro; uma só na Ilha 6) do atlas <c>splash_ilhaN</c>, dispostas por
 /// <c>splash_ilhaN.layout.json</c> (posição, escala e fator de parallax de cada desenho), com as brisas e notas do
 /// <c>splash_fx</c> por cima. Camadas <c>host_*</c> do arquivo são o anfitrião da ilha (salta na comemoração); sem elas
 /// vale o anfitrião vetorial. Sem o atlas ou o arquivo completo, a ilha inteira volta ao desenho procedural.
@@ -21,7 +21,7 @@ public sealed partial class SplashParallaxStage
     private const int PaintedBandCount = 4;
 
     private static readonly string[] PaintedSplashContexts =
-        [PraiaAtlasContext, "splash_ilha2", "splash_ilha3", "splash_ilha4", "splash_ilha5"];
+        [PraiaAtlasContext, "splash_ilha2", "splash_ilha3", "splash_ilha4", "splash_ilha5", "splash_ilha6"];
 
     // Lido uma vez por palco: a disposição não muda com o jogo aberto
     private readonly ToonSceneLayout?[] _islandLayouts = new ToonSceneLayout?[PaintedSplashContexts.Length];
@@ -112,6 +112,7 @@ public sealed partial class SplashParallaxStage
         SplashWallpaperId.Ilha3Arraial => "splash_ilha3",
         SplashWallpaperId.Ilha4Rio => "splash_ilha4",
         SplashWallpaperId.Ilha5Folclore => "splash_ilha5",
+        SplashWallpaperId.Ilha6Torre => "splash_ilha6",
         _ => null,
     };
 
@@ -327,7 +328,7 @@ public sealed partial class SplashParallaxStage
             return;
         }
 
-        var hop = _hostCheerTimer > 0f ? MathF.Abs(MathF.Sin(_hostCheerTimer * 9f)) * 12f : 0f;
+        var hop = _hostCheerTimer > 0f ? MathF.Abs(MathF.Sin(_hostCheerTimer * 8.4f)) * 12f : 0f;
         if (_islandHostLayer >= 0)
         {
             var layer = _islandLayers[_islandHostLayer];
