@@ -28,6 +28,9 @@ ADR novo que o **substitui** ou o **estende**.
 | [0027](0027-strangler-migration-behind-toon-flag.md) | Migração Estranguladora Cena a Cena atrás da Flag `--toon` | Aceito |
 | [0028](0028-toon-atlas-regions-flipbook-sampling-and-sockets.md) | Atlas Toon: Arquivo de Regiões, Escala por Tier, Alfa Direto com *Bleed*, Flipbooks por Amostragem e Sockets | Aceito |
 | [0029](0029-art-masters-storage-dec-07.md) | Onde Guardar os *Masters* de Arte (DEC-07) | Aceito |
+| 0030–0031 | Reservados no [plano de reconciliação documental](../00_projeto_ativos_iso/06_PLANO_RECONCILIACAO_DOCUMENTAL_ISO12207.md) | — |
+| [0032](0032-four-phases-per-island-and-difficulty-ruler.md) | Quatro Fases por Ilha e Régua de Dificuldade | Aceito |
+| [0033](0033-in-house-animation-core.md) | Núcleo de Animação Próprio (Derailed Motor) | Proposto |
 
 ## Lacuna 0016–0022
 
@@ -35,7 +38,7 @@ Os números 0016 a 0022 não têm arquivo no repositório. O `ADR-0022` é citad
 `src/AlphaKids.Game/Rendering/RenderPassGraph.cs` como a decisão do slot opcional de pós-processamento fílmico
 (Pass 3.5). Encaminhamento: decisão **DEC-06** da
 [carta do Programa Toon 2D](../toon2d/00_CARTA_DO_PROGRAMA.md#9-decisões-abertas) — recuperar os textos ou
-registrá-los retroativamente (pacote TA-05). Novos ADRs continuam a partir de 0030.
+registrá-los retroativamente (pacote TA-05). Novos ADRs continuam a partir de 0034.
 
 ## Como escrever um ADR
 

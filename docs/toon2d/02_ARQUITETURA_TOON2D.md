@@ -92,7 +92,7 @@ flowchart TB
 
 | Tipo | Camada | Estado | Responsabilidade |
 |------|--------|--------|------------------|
-| `ToonCastCatalog` | Domínio | ✅ TA-01 | 21 personagens, 6 ilhas, 18 fases, papéis e medidas |
+| `ToonCastCatalog` | Domínio | ✅ TA-01 | 22 personagens, 6 ilhas, 24 fases, papéis e medidas |
 | `ToonBoardRegistry`, `ToonImageSignature` | Domínio | ✅ TA-00/01 | 89 pranchas canônicas em JPEG real (`IsMislabeled == false` em todas; pasta local `docs/toons/` no `.gitignore`), incluindo 6 wallpapers animados, 11 modelos repaginados de telas e 6-A/6-B |
 | `ToonPaletteTokens` | Domínio | ✅ TA-01 | 24 tokens medidos + invariantes de leitura |
 | `ToonRenderProfiles` | Domínio | ✅ TA-01 | Matriz T0–T3, downshift e conforto ([03](03_MATRIZ_DE_TIERS_E_BENCHMARK.md)) |
@@ -207,10 +207,11 @@ A Fase B implementa os contratos `v4.0` já existentes em `src/AlphaKids.Applica
 | Contrato | Implementação planejada | Pacote |
 |----------|-------------------------|--------|
 | `IStoryUnlockPolicy` | Desbloqueio de fases pelo progresso de leitura e pela história | TB-02 |
-| `IPlatformerStageCatalog` | Catálogo das fases `1-A…6-C` a partir de `ToonCastCatalog.Islands` | TB-08 |
+| `IPlatformerStageCatalog` | Catálogo das fases `1-A…6-D` a partir de `ToonCastCatalog.Islands` | TB-08 |
 | `IPlatformerLauncher` | Abre a fase de plataforma Toon 2D a partir do mapa | TB-03 |
 
-Medidas já fixadas no domínio: bloco de 32 px, fase de 160 × 24 blocos, altura e *coyote time* de cada
+Medidas já fixadas no domínio: bloco de 32 px, fase de 160 × 24 blocos, fase do chefão de 96 × 24 com arena de 40
+([ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)), altura e *coyote time* de cada
 protagonista, prancha de parallax e kit modular de cada ilha.
 
 ## 10. Débitos e riscos técnicos

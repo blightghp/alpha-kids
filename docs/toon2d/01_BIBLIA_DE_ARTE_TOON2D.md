@@ -107,7 +107,7 @@ Os demais personagens estão com paleta `Pending` (decisão DEC-03).
 
 ## 4. Elenco
 
-Fonte: `ToonCastCatalog` (21 personagens), validado por teste contra o registro de pranchas e contra o
+Fonte: `ToonCastCatalog` (22 personagens), validado por teste contra o registro de pranchas e contra o
 `BossLoreCatalog`. Altura em blocos e tolerância de pulo (*coyote time*) valem para a Fase B.
 
 | Chave | Nome | Papel | Ilha | Altura | Coyote | Voa | Pranchas |
@@ -126,6 +126,7 @@ Fonte: `ToonCastCatalog` (21 personagens), validado por teste contra o registro 
 | `tio_tedio` | Tio Tédio — o fiscal do psiu | Sub-chefe | 3 | — | — | — | PR-CAP, PR-SPR-CAP, PR-C3-INIMIGOS |
 | `nando_nuvem_suja` | Nando Nuvem-Suja | Sub-chefe | 4 | — | — | — | PR-CAP, PR-SPR-CAP |
 | `zuzu_zumbido` | Zuzu Zumbido | Sub-chefe | 5 | — | — | — | PR-CAP, PR-SPR-CAP |
+| `robo_cofre` | Robô-Cofre | Sub-chefe | 6 | — | — | — | PR-F6B (falta o guia PR-RIG-SUB6) |
 | `murilo_muro_alto` | Murilo Muro-Alto | Chefe | 1 | — | — | — | PR-CHF, PR-SPR-CHF |
 | `coronel_bento_bauxita` | Coronel Bento Bauxita | Chefe | 2 | — | — | — | PR-CHF, PR-SPR-CHF |
 | `condessa_clotilde` | Condessa Clotilde Sem-Ritmo | Chefe | 3 | — | — | — | PR-CHF, PR-SPR-CHF |
