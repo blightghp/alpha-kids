@@ -24,7 +24,7 @@ Cada pacote abaixo traz: objetivo · entradas (pranchas e pacotes) · entregáve
 | **A4** | Lançamento da repaginação | TA-23, TA-24 | Visual Toon como padrão; testes com usuários; versão pública |
 | **B0** | História e mapa | TB-01, TB-02 | Roteiro aprovado e mapa de fases navegável |
 | **B1** | Plataforma — fatia vertical | TB-03…TB-08 | Ilha 1 jogável em plataforma (fases 1-A a 1-C) |
-| **B2** | Chefes e ilhas 2–5 | TB-09, TB-10 | Campanha das ilhas 1–5 |
+| **B2** | Chefes e ilhas 2–5 | TB-09, TB-10 | Campanha das ilhas 1–5, com as fases do chefão (1-D a 5-D) |
 | **B3** | Final | TB-11 | Ilha 6 e desfecho |
 
 ```mermaid
@@ -189,14 +189,14 @@ Entradas: TA-08, TA-13.
 | **TB-01** Bíblia narrativa e roteiro | M | Arco das seis ilhas, falas, papel de cada vilão; fecha DEC-01 | Lore existente, pranchas de fase |
 | **TB-02** Mapa de fases em vista superior | G | Caminhos, fases secretas e saídas alternativas; implementa `IStoryUnlockPolicy` | TA-11, TB-01 |
 | **TB-03** Motor de plataforma 2D | G | Personagem determinístico em passo fixo (ADR-0009), *coyote time*, buffer de pulo, blocos de 32 px, câmera; **modo assistido** (flutuar em bolha ao cair, sem "fim de jogo"); implementa `IPlatformerLauncher` | Medidas de `ToonCastCatalog` |
-| **TB-04** Tilesets e editor de fases | G | Kits PR-B1…B6 e PR-G1; formato JSON de fase (160 × 24 blocos) com validador | TB-03 |
+| **TB-04** Tilesets e editor de fases | G | Kits PR-B1…B6 e PR-G1; formato JSON de fase (160 × 24 blocos; 96 × 24 na fase do chefão) com validador | TB-03 |
 | **TB-05** Animação de plataforma | G | Correr, pular, cair, planar/voar (Lalá) | TA-14 |
 | **TB-06** Inimigos e capangas | G | Inimigos comuns e projéteis (`PR-C1…C6-INIMIGOS`, `PR-G2`), capangas (PR-CAP, PR-SPR-CAP) com padrões legíveis | TB-03 |
 | **TB-07** Checkpoints, coletáveis e portões de leitura | M | A leitura abre caminhos; portões **nunca** cronometrados | TB-03, TA-16 |
 | **TB-08** Fatia vertical da Ilha 1 | G | Fases 1-A, 1-B e 1-C; implementa `IPlatformerStageCatalog` | TB-03…TB-07 |
-| **TB-09** Chefes vencidos por leitura | G | Padrões de chefe intercalados com momentos de leitura, sem reflexo cronometrado | PR-CHF, PR-SPR-CHF, TB-08 |
-| **TB-10** Ilhas 2 a 5 | 4 × G | Doze fases em lotes de três | TB-08, TB-09 |
-| **TB-11** Ilha 6 e final | G | Fases 6-A, 6-B e 6-C (`PR-F6A`, `PR-F6B`, `PR-F6C`), Barão Aurélio e Cofre-Aranha | PR-CHF-FINAL, PR-F6A…F6C |
+| **TB-09** Chefes vencidos por leitura | G | Padrões de chefe intercalados com momentos de leitura, sem reflexo cronometrado; fase 1-D, a primeira de chefão ([ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)) | PR-CHF, PR-SPR-CHF, prancha da 1-D (a desenhar), TB-08 |
+| **TB-10** Ilhas 2 a 5 | 4 × G | Dezesseis fases em lotes de quatro (A, B, C e D) | TB-08, TB-09, pranchas das fases D (a desenhar) |
+| **TB-11** Ilha 6 e final | G | Fases 6-A, 6-B, com o Robô-Cofre, e 6-C (`PR-F6A`, `PR-F6B`, `PR-F6C`); fase 6-D, com Barão Aurélio e Cofre-Aranha | PR-CHF-FINAL, PR-F6A…F6C, prancha da 6-D e PR-RIG-SUB6 (a desenhar) |
 
 Regra da Fase B herdada da Fase A: **a leitura nunca tem relógio.** Desafios de plataforma têm modo assistido e
 nunca bloqueiam o progresso de leitura.

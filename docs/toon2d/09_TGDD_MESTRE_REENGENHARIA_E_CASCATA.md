@@ -52,7 +52,7 @@ flowchart TB
         STAGE["ToonStage e RenderPassGraph (Pass 1..3.5: Parallax 4 Camadas, Farol, Nevoa)"]
         ZONA_A["Pass 4: ToonZoneA Blindada 1.0x (#FBF5E6, #2B2B2B, Lexend, FlowField 255)"]
         LALA["LalaRig2DRenderer (15 Ossos, 2-Bone IK, Mesh 2D, Topete XPBD, 6 Expressoes)"]
-        PLAT["Motor de Plataforma 32x32 — Blocos C e D (160x24 Tiles, 5 Setores, Coyote 150ms)"]
+        PLAT["Motor de Plataforma 32x32 — Blocos C e D (160x24 Tiles em 5 Setores, 96x24 em 3 na fase D, Coyote 150ms)"]
     end
 
     APP <--> PORT_UI
@@ -266,7 +266,7 @@ A prancha `guia_animacao_lala.jpg` especifica separação estrita entre volume v
 Conforme as pranchas `PR-F1A` a `PR-F6C` (em especial **`PR-F1C` — Fase 1-C: Escadaria do Farol Cercado**), toda fase padrão mede exatamente **`160 × 24` tiles de `32 × 32 px` (`5120 × 768 px` virtuais)**, dividida em **5 Setores de `32` colunas (`1024 px`) cada**:
 
 ```csharp
-// Representação compacta em cache L1: 160 * 24 * 2 bytes = 7.680 bytes por fase!
+// Representação compacta em cache L1: 160 * 24 * 2 bytes = 7.680 bytes por fase (4.608 na fase D, com 96 colunas)!
 // Bits 0..9: VisualTileId (atlas PR-B1..B6) | Bits 10..13: TileCollisionKind | Bits 14..15: Flags (OneWay, SecretMask)
 public enum TileCollisionKind : byte
 {
@@ -280,10 +280,11 @@ public enum TileCollisionKind : byte
 }
 ```
 
-* **Particionamento nos 5 Setores (`SectorDescriptor[5]`):** Cada setor (`cols 0..31`, `32..63`, `64..95`, `96..127`, `128..159`) declara limites opcionais de câmera vertical, tema sonoro local, lista imutável de *spawns* e metadados pedagógicos.
+* **Fase do chefão (`x-D`, [ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)):** é mais curta, com `96 × 24` tiles em **3 setores**: dois de percurso (`0..31` e `32..55`) e a arena do chefão (`56..95`), uma tela com a câmera parada. Não tem rota secreta.
+* **Particionamento em Setores (`SectorDescriptor[]`, 5 nas fases A, B e C e 3 na D):** Cada setor (`cols 0..31`, `32..63`, `64..95`, `96..127`, `128..159`; na D, `0..31`, `32..55` e `56..95`) declara limites opcionais de câmera vertical, tema sonoro local, lista imutável de *spawns* e metadados pedagógicos.
 * **Object Pooling Estrito (`PlatformerEntityPool`) & Camera Culling $O(1)$:**
   * Na entrada da fase (`Enter`), um único pool SoA pré-aloca `128` slots reutilizáveis para entidades dinâmicas (conchas, caranguejos, plataformas móveis, castelos de areia `1,5 s`, molas, alavancas, lentes, partículas locais). **Zero `new` durante toda a partida (`0 B/quadro`).**
-  * **Tile Frustum Culling:** O renderizador calcula `c0 = Max(0, (int)(camLeft / 32) - 2)` e `c1 = Min(159, (int)(camRight / 32) + 2)`, iterando apenas sobre as $\sim 44$ colunas visíveis ($\sim 1\,056$ células em vez de $3\,840$), agrupadas em *sprite batches* de 1 único `DrawTexturePro` de página de atlas!
+  * **Tile Frustum Culling:** O renderizador calcula `c0 = Max(0, (int)(camLeft / 32) - 2)` e `c1 = Min(widthTiles - 1, (int)(camRight / 32) + 2)`, iterando apenas sobre as $\sim 44$ colunas visíveis ($\sim 1\,056$ células em vez de $3\,840$ nas fases A, B e C, ou $2\,304$ na D), agrupadas em *sprite batches* de 1 único `DrawTexturePro` de página de atlas!
   * **Entity Activation Window:** Entidades dinâmicas fora da janela `[camLeft - 192 px, camRight + 192 px]` entram em estado `Dormant` (exceto plataformas móveis sincronizadas por tempo global $t_{\text{tick}} \cdot h_{\text{fix}}$, garantindo fase determinística mesmo quando fora da câmera!).
 
 ### 5.2 Máquina de Estados e Física de Plataforma em Fixed Timestep (`h = 1/60 s`)
@@ -341,7 +342,7 @@ flowchart TD
     end
 
     subgraph BD["BLOCO D — Engenharia de Fases 32x32 e Narrativa (Fase 1-C)"]
-        D1["D.1 Parser de Grade 32x32 (160x24, 5 Setores), Object Pool & Camera Culling"]
+        D1["D.1 Parser de Grade 32x32 (160x24 em 5 Setores, 96x24 em 3 na fase D), Object Pool & Camera Culling"]
         D2["D.2 Fase 1-C Setores 1 e 2: Revisão Vogais, Molas, Alavancas e Barreiras"]
         D3["D.3 Fase 1-C Setores 3 e 4: Jangada Checkpoint, Castelos 1,5s, Lentes e Fenda do Caderno"]
         D4["D.4 Fase 1-C Setor 5 (Farol & Tico), Conectores Pedagógicos e Mapa da Ilha 1"]
@@ -467,7 +468,7 @@ flowchart TD
 ### Micro-Fase B.5 — Mapas Internos das 6 Ilhas (`PR-UI-ILHA-1…6`) e Tela de Prêmio do Baú 2D (`PR-UI-PREMIO-BAU`)
 1. **ID e Nome + Dependência Direta:** `B.5 — IslandMapScene 2D e ResultScene (Timeline 4 Etapas do Baú 2D)` · **Dependência:** `B.4`.
 2. **Escopo Técnico Exato:**
-   * Repaginar `IslandMapScene` conforme `PR-UI-ILHA-1…6`: pergaminho costeiro sobre o mar, nós circulares numerados `1..5` + nó dourado de Fase Bônus (`Tesouro das Vogais`) + Portão do Chefe (`Farol das Vogais`), e a trilha inferior sinalizada pela placa `"MINIJOGOS BÔNUS — Opcionais • Não bloqueiam as fases!"` (já preparada visualmente com estado bloqueado/oculto limpo até a ativação opcional do Bloco D via `IStoryUnlockPolicy`).
+   * Repaginar `IslandMapScene` conforme `PR-UI-ILHA-1…6`: pergaminho costeiro sobre o mar, nós circulares numerados `1..5` + nó dourado de Fase Bônus (`Tesouro das Vogais`) + Portão do Chefe (`Farol das Vogais`), e a trilha inferior sinalizada pela placa `"MINIJOGOS BÔNUS — Opcionais • Não bloqueiam as fases!"` (já preparada visualmente com estado bloqueado/oculto limpo até os minijogos bônus existirem). As fases de plataforma do Bloco D têm medalhões próprios no mesmo mapa, liberados por `IStoryUnlockPolicy` ([ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)).
    * Repaginar `ResultScene` conforme a timeline exata de 4 etapas da prancha `PR-UI-PREMIO-BAU`:
      1. `0.0s–0.6s`: Chegada & tremor suave do baú 2D artesanal com poeira (sem tremor no Modo Conforto);
      2. `0.6s–1.2s`: Abertura da tampa & explosão de luz, notas e confetes + Lalá celebrando;
@@ -536,15 +537,15 @@ flowchart TD
 
 ## BLOCO D — Engenharia de Fases e Narrativa (Grade 32×32 e Fase 1-C)
 
-### Micro-Fase D.1 — Parser de Grade `32×32` (`160 × 24` Tiles, 5 Setores), Object Pooling e Camera Culling
+### Micro-Fase D.1 — Parser de Grade `32×32` (`160 × 24` em 5 Setores, `96 × 24` em 3 na fase D), Object Pooling e Camera Culling
 1. **ID e Nome + Dependência Direta:** `D.1 — Parser/Validador de Fase 32x32, SoA Entity Pool e Frustum Culling` · **Dependência:** `C.3`.
 2. **Escopo Técnico Exato:**
-   * Criar `PlatformerStageDocument` + `PlatformerStageValidator` (garantindo grade `160 × 24`, célula `32 × 32`, `5` setores contíguos, presença de spawn, checkpoint, rota secreta e saída, sem sobreposição ilegal de colisores).
+   * Criar `PlatformerStageDocument` + `PlatformerStageValidator` (garantindo célula `32 × 32`, setores contíguos, presença de spawn, checkpoint e saída, sem sobreposição ilegal de colisores). A grade é `160 × 24` com `5` setores nas fases A, B e C, onde a rota secreta é obrigatória, e `96 × 24` com `3` setores na fase D, que tem a arena no lugar dela ([ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)).
    * Implementar `TilemapChunkRenderer2D` (culling horizontal $O(1)$ desenhando apenas as $\sim 44$ colunas visíveis sobre o parallax costeiro de 4 camadas) e `PlatformerEntityPool` (`128` entidades SoA pré-alocadas, `0 B/quadro`).
 3. **Padrão de Commits Controlados:**
-   * `feat(stage-grid): add 160x24 (32x32) 5-sector stage schema, parser and structural validator`
+   * `feat(stage-grid): add 160x24 and 96x24 (32x32) stage schema, parser and structural validator`
    * `feat(stage-runtime): implement O(1) camera column culling and zero-allocation SoA entity pool`
-4. **Critérios de Auditoria e Aceite (DoD):** Varredura de câmera de `x = 0` a `x = 5120 px` mantendo `0 B` alocados no GC, `< 45` *draw calls* totais no `LOW` e validação de rejeição segura para JSONs de fase malformados.
+4. **Critérios de Auditoria e Aceite (DoD):** Varredura de câmera de `x = 0` até o fim da fase (`5120 px`, ou `3072 px` na fase D) mantendo `0 B` alocados no GC, `< 45` *draw calls* totais no `LOW` e validação de rejeição segura para JSONs de fase malformados.
 
 ---
 
@@ -576,7 +577,7 @@ flowchart TD
 1. **ID e Nome + Dependência Direta:** `D.4 — Setor 5 da Fase 1-C, Conectores Narrativos e Desbloqueio no Mapa da Ilha 1` · **Dependência:** `D.3`.
 2. **Escopo Técnico Exato:**
    * Construir o **Setor 5 (`cols 128..159`)**: portão libertado, **Farol das Vogais** reacendendo seu feixe pulsante máximo, faixa musical de vitória, recepção animada do **Tico Tucano** no poleiro e transição em íris para a recompensa.
-   * Substituir `NoOpStoryUnlockPolicy`, `EmptyPlatformerStageCatalog` e `IPlatformerLauncher` pelas implementações reais da Ilha 1: liberar a trilha opcional no Mapa Interno da Ilha 1 (`PR-UI-ILHA-1`) em harmonia com o domínio pedagógico (regra inclusiva de trilha dupla: o minigame recompensa com figurinhas/caderno e encantamento narrativo, **sem jamais bloquear** o avanço de alfabetização de uma criança que prefira focar só nas lições).
+   * Substituir `NoOpStoryUnlockPolicy`, `EmptyPlatformerStageCatalog` e `IPlatformerLauncher` pelas implementações reais da Ilha 1: liberar no Mapa Interno da Ilha 1 (`PR-UI-ILHA-1`) os quatro medalhões das fases de plataforma, que são próprios e não usam a trilha dos minijogos bônus ([ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)), em harmonia com o domínio pedagógico (regra inclusiva de trilha dupla: o minigame recompensa com figurinhas/caderno e encantamento narrativo, **sem jamais bloquear** o avanço de alfabetização de uma criança que prefira focar só nas lições).
 3. **Padrão de Commits Controlados:**
    * `feat(stage-1c): complete Sector 5 lighthouse summit celebration with Tico reception`
    * `feat(expansion): wire IStoryUnlockPolicy, StageCatalog and PlatformerLauncher into Island 1 map`

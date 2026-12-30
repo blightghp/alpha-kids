@@ -4,6 +4,14 @@ All notable changes to **Alpha Kids** follow [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added — Quarta fase por ilha e sub-chefe da Ilha 6 no plano da Fase B (ADR-0032)
+
+- **Fases:** `ToonCastCatalog` passa de 18 para **24 fases**. Cada ilha ganha a fase D, do chefão, com `96 × 24` blocos: um percurso curto e uma arena de 40 blocos (uma tela de 1280 px com a câmera parada). `ToonPhaseSpec` ganha `WidthTiles`, `IsBossPhase` e `BossArenaStartTile`.
+- **Elenco:** o Robô-Cofre da prancha `PR-F6B` entra como sub-chefe da Ilha 6 (`robo_cofre`, 22º personagem). A 6-C passa a se chamar "A Subida da Torre", porque o confronto final foi para a 6-D; a prancha mantém o título original.
+- **Decisões:** ADR-0032 (quatro fases por ilha e régua de dificuldade, aceito) e ADR-0033 (núcleo de animação próprio, **proposto**).
+- **Pendente:** as pranchas das seis fases D e o guia de animação do Robô-Cofre (`PR-RIG-SUB6`). O teste do elenco registra essa lacuna pelo nome e falha quando ela for preenchida, para a lista não envelhecer.
+- Nada muda no jogo em execução: nenhuma tela usa essas fases ainda.
+
 ### Changed — `--bench-json` mede quadros reais (esquema 2)
 
 - **Medição:** o benchmark abre uma janela (oculta; `--bench-visible` mostra) e roda as cenas principais (título, mapa, mapa da ilha, lição, álbum e resultado) sem VSync nem limite de quadros, esperando a GPU a cada quadro, um processo por perfil. Informa média, p50, p95, p99, pior quadro e 1% mais lento, CPU de atualização e desenho, alocação por quadro e memória do processo. `--scene`, `--minigame`, `--quality`, `--bench-frames` e `--bench-warmup` restringem a medição.

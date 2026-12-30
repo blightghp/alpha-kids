@@ -64,8 +64,10 @@ Dois princípios inegociáveis guiam o programa:
 
 ### 4.3 Fase B — Jogo com história (marcos B0–B3, planejada)
 
-Mapa de fases em vista superior com caminhos e segredos; fases de plataforma 2D (6 ilhas × 3 fases, blocos de
-32 px, fases de 160 × 24 blocos); capangas e chefes **vencidos por leitura** (nunca por reflexo cronometrado);
+Mapa de fases em vista superior com caminhos e segredos; fases de plataforma 2D (6 ilhas × 4 fases, blocos de
+32 px; as três primeiras com 160 × 24 blocos e a quarta, do chefão, com 96 × 24, conforme o
+[ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md)); capangas e chefes **vencidos por
+leitura** (nunca por reflexo cronometrado);
 desfecho na Torre Cifra-Cinza. Pacotes `TB-01…TB-11` em [07](07_ROADMAP_E_PACOTES_DE_TRABALHO.md).
 
 ## 5. Premissas e restrições
@@ -150,13 +152,15 @@ desfecho na Torre Cifra-Cinza. Pacotes `TB-01…TB-11` em [07](07_ROADMAP_E_PACO
 | **DEC-02** | Higiene das pranchas | **Fechada (TA-00)** — todas as 89 pranchas canônicas em `docs/toons/` (mantidas localmente via `.gitignore`, removidas do remoto) são JPEG reais com extensão coerente (`IsMislabeled == false`), sem duplicatas `prancha_B*` nem ponto duplo | Mantido como regra permanente em teste de repositório | AT | Concluída |
 | **DEC-03** | Paletas dos personagens não protagonistas | Status `Pending` no catálogo | Medir nas pranchas PR-ANF, PR-CAP, PR-CHF, PR-CHF-FINAL e registrar tokens | AT + DA | TA-15 / TA-22 |
 | **DEC-04** | Numeração de versão | O CHANGELOG previa as fases-pilares já na `v4.0.0` | `v4.0.0` = repaginação (fim de A4); fases jogáveis a partir da `v4.1.0` | PO | Fim de A1 |
-| **DEC-05** | Fases 6-A e 6-B sem prancha | **Fechada** — pranchas `PR-F6A` (`FASE 6-A BASE DA TORRE CIFRA-CINZA`) e `PR-F6B` (`FASE 6-B O SAGUÃO DAS ENGRENAGENS E O ROBÔ-COFRE`) entregues e registradas em `ToonCastCatalog` (18/18 fases cobertas) | Manter rastreabilidade até TB-11 | DA | Concluída |
-| **DEC-06** | ADRs 0016–0022 citados mas ausentes | `ADR-0022` é citado em `RenderPassGraph.cs` (slot de pós-processo do Pass 3.5) | Recuperar os textos ou registrá-los retroativamente; novos ADRs começam em 0023 | TL | TA-05 |
+| **DEC-05** | Fases 6-A e 6-B sem prancha | **Fechada** — pranchas `PR-F6A` (`FASE 6-A BASE DA TORRE CIFRA-CINZA`) e `PR-F6B` (`FASE 6-B O SAGUÃO DAS ENGRENAGENS E O ROBÔ-COFRE`) entregues e registradas em `ToonCastCatalog` (as 18 fases A, B e C cobertas; as fases D estão na DEC-12) | Manter rastreabilidade até TB-11 | DA | Concluída |
+| **DEC-06** | ADRs 0016–0022 citados mas ausentes | `ADR-0022` é citado em `RenderPassGraph.cs` (slot de pós-processo do Pass 3.5) | Recuperar os textos ou registrá-los retroativamente; novos ADRs seguem a numeração do [índice](../adr/README.md) | TL | TA-05 |
 | **DEC-07** | Onde guardar os masters de arte | **Fechada ([ADR-0029](../adr/0029-art-masters-storage-dec-07.md) — Aceito em 2026-12-13):** repositório de arte separado com Git LFS (opção B); este repositório guarda só manifesto, jobs, ferramentas e atlas empacotados, e build e CI não usam LFS | Seguir Opção B (`art/masters/` e `docs/toons/` no `.gitignore`) | AT + TL | Concluída |
 | **DEC-08** | Fonte de títulos | Lexend em todo texto | Lexend em todo texto que a criança lê; fonte "display" cartum só em logotipo e arte de marca | DA + PE | TA-03 |
 | **DEC-09** | Pranchas dos minijogos | Não existem pranchas específicas para os 15 minijogos | A DA entrega uma prancha por lote, derivada dos kits modulares, do kit universal e do atlas de VFX, como condição de *Ready* do lote | DA | Antes de TA-17…TA-20 |
 | **DEC-10** | Visual do Lucas: o das poses ilustradas ou o das pranchas? | **Fechada (2026-12-23)** — valem as 12 poses de `assets/art/characters/lucas/`: camisa salmão, colete verde-oliva, bermuda oliva, botas marrons com cadarço laranja, chapéu de explorador com faixa e contas, meias listradas e mochila com saco de dormir | Pranchas continuam como referência de pose e movimento, não de cor nem figurino; o Lucas desenhado em código sai quando o rig texturizado entrar | PO + DA | Concluída |
 | **DEC-11** | Visual da Bia: o das poses ilustradas ou o das pranchas e do catálogo? | **Aberta** — as 10 poses de `assets/art/characters/bia/` (conferidas em 2026-12-23) mostram **um** puff afro (não dois coques), **sem** óculos, macacão amarelo comprido com barra dobrada, caderno verde `#5F8648` (marrom `#894728` só na vitória, ΔE00 39,8), tênis em dois tons de roxo e sem o lápis nas poses de queda, pulo, mapa e idle alternativo. A Bíblia de Arte, o `ToonCastCatalog` e o inventário ISO 04 descrevem óculos (o inventário, também dois coques) | Seguir o critério da DEC-10 (valem as poses; pranchas como referência de pose e movimento) e ajustar os textos depois da escolha; o inventário ISO só muda com nova versão aprovada | PO + DA | Antes do rig da Bia |
+| **DEC-12** | Quatro fases por ilha, com o chefão na quarta | **Fechada (2026-12-30, [ADR-0032](../adr/0032-four-phases-per-island-and-difficulty-ruler.md))** — `ToonCastCatalog` tem 24 fases, e o Robô-Cofre da prancha `PR-F6B` é o sub-chefe da Ilha 6 | Desenhar as pranchas das seis fases D e o guia de animação `PR-RIG-SUB6`; corrigir "5 sub-chefes" no inventário ISO 04 na próxima versão aprovada | DA | Antes de TB-09 |
+| **DEC-13** | Trocar de motor ou criar um núcleo de animação próprio? | **Aberta** — [ADR-0033](../adr/0033-in-house-animation-core.md) proposto: ficar no .NET 9 + Raylib-cs, com biblioteca própria e um editor visual só para a arte | Aceitar o ADR e começar por tirar os pulos entre poses com o código atual | PO + TL | Antes da próxima versão com rig novo |
 
 Decisões fechadas migram para um ADR (técnicas) ou para a seção correspondente da Bíblia de Arte (visuais), com
 data e responsável.
