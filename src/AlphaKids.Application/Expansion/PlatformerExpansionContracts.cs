@@ -4,7 +4,7 @@ namespace AlphaKids.Application.Expansion;
 
 /// <summary>
 /// Read-only evaluation returned by <see cref="IStoryUnlockPolicy"/> indicating whether an episodic
-/// extra platformer chapter (<c>1-A..6-C</c>) is unlocked under the inclusive dual-track rule (Doc 07 §1.1).
+/// extra platformer chapter (<c>1-A..6-D</c>) is unlocked under the inclusive dual-track rule (Doc 07 §1.1).
 /// </summary>
 public sealed record StoryUnlockEvaluation(
     string ExtraStageId,

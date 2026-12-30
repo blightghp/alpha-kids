@@ -55,15 +55,15 @@ public sealed partial class StageTA01ToonFoundationTests
     }
 
     [Fact]
-    public void Rosters_SixIslandsThreePhasesEachWithConsistentRoles()
+    public void Rosters_SixIslandsFourPhasesEachWithConsistentRoles()
     {
         Assert.Equal([1, 2, 3, 4, 5, 6], ToonCastCatalog.Islands.Select(r => r.IslandId).ToArray());
         foreach (var roster in ToonCastCatalog.Islands)
         {
             Assert.Equal(
-                [$"{roster.IslandId}-A", $"{roster.IslandId}-B", $"{roster.IslandId}-C"],
+                [$"{roster.IslandId}-A", $"{roster.IslandId}-B", $"{roster.IslandId}-C", $"{roster.IslandId}-D"],
                 roster.Phases.Select(ph => ph.Code).ToArray());
-            Assert.Equal([0, 1, 2], roster.Phases.Select(ph => ph.ChallengeLevel).ToArray());
+            Assert.Equal([0, 1, 2, 3], roster.Phases.Select(ph => ph.ChallengeLevel).ToArray());
             Assert.All(roster.Phases.Where(ph => ph.BoardId is not null), ph => Assert.True(ToonBoardRegistry.Contains(ph.BoardId!)));
             Assert.True(ToonBoardRegistry.Contains(roster.ParallaxBoardId!));
             Assert.True(ToonBoardRegistry.Contains(roster.ModularKitBoardId!));
@@ -83,17 +83,40 @@ public sealed partial class StageTA01ToonFoundationTests
                 Assert.Equal(roster.IslandId, boss.IslandId);
             });
 
-            if (roster.SubBossKey is { } sub)
-            {
-                var spec = ToonCastCatalog.Get(sub);
-                Assert.Equal(ToonRole.SubBoss, spec.Role);
-                Assert.Equal(roster.IslandId, spec.IslandId);
-            }
+            // Toda ilha tem sub-chefe na fase B (ADR-0032).
+            var sub = ToonCastCatalog.Get(roster.SubBossKey!);
+            Assert.Equal(ToonRole.SubBoss, sub.Role);
+            Assert.Equal(roster.IslandId, sub.IslandId);
         }
 
-        // Todas as 18 fases (1-A..6-C) têm prancha registrada (DEC-05 fechada).
-        Assert.DoesNotContain(ToonCastCatalog.AllPhases(), ph => ph.BoardId is null);
+        // As 18 fases A, B e C têm prancha registrada (DEC-05 fechada); as 6 fases do chefão ainda serão desenhadas.
+        Assert.Equal(24, ToonCastCatalog.AllPhases().Count());
+        Assert.All(ToonCastCatalog.AllPhases(), ph => Assert.Equal(ph.IsBossPhase, ph.BoardId is null));
         Assert.Equal(18, ToonCastCatalog.AllPhases().Count(ph => ph.BoardId is not null));
+    }
+
+    [Fact]
+    public void Rosters_BossPhaseIsShortAndItsArenaFitsOneFixedScreen()
+    {
+        const int VirtualScreenWidthPx = 1280;
+        Assert.Equal(VirtualScreenWidthPx, ToonCastCatalog.BossArenaWidthTiles * ToonCastCatalog.BlockSizePx);
+
+        foreach (var phase in ToonCastCatalog.AllPhases())
+        {
+            if (!phase.IsBossPhase)
+            {
+                Assert.Equal(ToonCastCatalog.PhaseWidthTiles, phase.WidthTiles);
+                Assert.Equal(0, phase.BossArenaStartTile);
+                continue;
+            }
+
+            Assert.EndsWith("-D", phase.Code, StringComparison.Ordinal);
+            Assert.Equal(ToonCastCatalog.BossPhaseWidthTiles, phase.WidthTiles);
+            Assert.True(phase.WidthTiles < ToonCastCatalog.PhaseWidthTiles, phase.Code);
+            // O chefão ocupa a segunda metade: a arena começa depois do meio da fase e vai até o fim.
+            Assert.InRange(phase.BossArenaStartTile, phase.WidthTiles / 2, phase.WidthTiles - 1);
+            Assert.Equal(phase.WidthTiles, phase.BossArenaStartTile + ToonCastCatalog.BossArenaWidthTiles);
+        }
     }
 
     [Fact]
@@ -108,6 +131,10 @@ public sealed partial class StageTA01ToonFoundationTests
             var boss = ToonCastCatalog.Get(Assert.Single(roster.BossKeys));
             Assert.Equal(BossLoreCatalog.GetForWorld(island).VillainName, boss.DisplayName);
         }
+
+        // A Ilha 6 tem o Robô-Cofre da prancha 6-B como sub-chefe e o Barão com o Cofre-Aranha na fase final.
+        Assert.Equal("robo_cofre", ToonCastCatalog.RosterFor(6)!.SubBossKey);
+        Assert.Equal(["barao_aurelio", "cofre_aranha"], ToonCastCatalog.RosterFor(6)!.BossKeys);
 
         Assert.Null(ToonCastCatalog.RosterFor(7));
         Assert.Throws<KeyNotFoundException>(() => ToonCastCatalog.Get("nao_existe"));
@@ -151,15 +178,24 @@ public sealed partial class StageTA01ToonFoundationTests
         var villains = ToonCastCatalog.All
             .Where(c => c.Role is ToonRole.SubBoss or ToonRole.IslandBoss or ToonRole.FinalBoss)
             .ToList();
-        Assert.Equal(12, villains.Count);
+        Assert.Equal(13, villains.Count);
 
         var linked = new HashSet<string>(StringComparer.Ordinal);
+        var withoutGuide = new List<string>();
         foreach (var villain in villains)
         {
             var guides = villain.BoardRefs.Where(b => b.StartsWith("PR-RIG-", StringComparison.Ordinal)).ToList();
-            Assert.True(guides.Count >= 1, $"{villain.Key} sem guia de animação individual");
+            if (guides.Count == 0)
+            {
+                withoutGuide.Add(villain.Key);
+            }
+
             linked.UnionWith(guides);
         }
+
+        // Única pendência conhecida (ADR-0032): o Robô-Cofre só aparece na prancha de fase PR-F6B; falta desenhar a PR-RIG-SUB6.
+        // Quando a prancha chegar e for registrada, este teste falha até a lista ficar vazia.
+        Assert.Equal(["robo_cofre"], withoutGuide);
 
         var guideIds = ToonBoardRegistry.All
             .Where(b => b.Id.StartsWith("PR-RIG-CHF", StringComparison.Ordinal) || b.Id.StartsWith("PR-RIG-SUB", StringComparison.Ordinal))
